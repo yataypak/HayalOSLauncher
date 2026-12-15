@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import android.content.Intent
+import android.app.AlertDialog
 import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent
@@ -23,9 +24,13 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.coroutines.flow.first
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private object RetroCoreCatalog {
     private val cores = mapOf(
@@ -44,8 +49,29 @@ private object RetroCoreCatalog {
         "z64" to ("libmupen64plus_next_gles2_libretro_android.so" to "Nintendo 64"),
         "nds" to ("libdesmume_libretro_android.so" to "Nintendo DS"),
         "cso" to ("libppsspp_libretro_android.so" to "PSP"),
+        "bin" to ("libgenesis_plus_gx_libretro_android.so" to "Sega Mega Drive"),
     )
     fun find(file: File): Pair<String, String>? = cores[file.extension.lowercase()]
+}
+
+private data class RetroReadyGame(
+    val title: String,
+    val fileName: String,
+    val description: String,
+    val downloadUrl: String
+)
+
+private object RetroReadyCatalog {
+    const val source = "https://github.com/monteslu/retro-homebrew-games"
+    const val license = "MIT"
+    val games = listOf(
+        RetroReadyGame("Tank Battle", "tank-battle.bin", "1–2 oyuncu • Tank savaşı", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/tank-battle.bin"),
+        RetroReadyGame("Battle 4Tris", "battle-4tris.bin", "1–2 oyuncu • Rekabetçi blok bulmacası", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/battle-4tris.bin"),
+        RetroReadyGame("Pong", "pong.bin", "1–2 oyuncu • Klasik masa tenisi", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/pong.bin"),
+        RetroReadyGame("Snake Arena", "snake.bin", "1–2 oyuncu • Yılan arenası", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/snake.bin"),
+        RetroReadyGame("Space Shooter", "space-shooter.bin", "1–2 oyuncu • Uzay çatışması", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/space-shooter.bin"),
+        RetroReadyGame("Breakout", "breakout.bin", "1 oyuncu • Tuğla kırma", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/breakout.bin")
+    )
 }
 
 class RetroLibraryActivity : ComponentActivity() {
@@ -77,6 +103,16 @@ class RetroLibraryActivity : ComponentActivity() {
             text = "＋  Oyun dosyası ekle"
             setOnClickListener { picker.launch(arrayOf("*/*")) }
         })
+        root.addView(Button(this).apply {
+            text = "🎮  Hazır ücretsiz retro oyunlar  •  6 oyun"
+            setOnClickListener { showReadyCatalog() }
+        })
+        root.addView(TextView(this).apply {
+            text = "Hazır katalog: Sega Mega Drive • MIT lisanslı • tek dokunuşla indir ve oyna"
+            textSize = 12f
+            setTextColor(0xFF9DB5D2.toInt())
+            setPadding(0, 0, 0, 10)
+        })
         list = ListView(this)
         adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
         list.adapter = adapter
@@ -95,6 +131,56 @@ class RetroLibraryActivity : ComponentActivity() {
         root.addView(Button(this).apply { text = "Kapat"; setOnClickListener { finish() } })
         setContentView(root)
         refresh()
+    }
+
+    private fun showReadyCatalog() {
+        val labels = RetroReadyCatalog.games.map { "${it.title}  •  ${it.description}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Ücretsiz Retro Oyun Kataloğu")
+            .setItems(labels) { _, index -> downloadAndPlay(RetroReadyCatalog.games[index]) }
+            .setNegativeButton("Kapat", null)
+            .show()
+    }
+
+    private fun downloadAndPlay(game: RetroReadyGame) {
+        val target = File(File(filesDir, "retro/roms").apply { mkdirs() }, game.fileName)
+        lifecycleScope.launch {
+            runCatching {
+                if (!target.exists() || target.length() < 16_384L) {
+                    withContext(Dispatchers.IO) {
+                        val connection = (URL(game.downloadUrl).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 20_000
+                            readTimeout = 30_000
+                            instanceFollowRedirects = true
+                            requestMethod = "GET"
+                        }
+                        try {
+                            connection.connect()
+                            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                                error("İndirme sunucusu HTTP ${connection.responseCode} yanıtı verdi.")
+                            }
+                            connection.inputStream.use { input ->
+                                target.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            if (target.length() < 16_384L) error("İndirilen oyun dosyası eksik görünüyor.")
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }
+                }
+                if (paths.none { it == target.absolutePath }) paths.add(target.absolutePath)
+                getSharedPreferences("hayalos_retro_library", MODE_PRIVATE).edit()
+                    .putStringSet("rom_paths", paths.toSet()).apply()
+                refresh()
+                startActivity(Intent(this@RetroLibraryActivity, RetroGameActivity::class.java)
+                    .putExtra("rom_path", target.absolutePath)
+                    .putExtra("core_file", "libgenesis_plus_gx_libretro_android.so"))
+            }.onFailure {
+                target.delete()
+                Toast.makeText(this@RetroLibraryActivity, "Oyun indirilemedi: ${it.message ?: "Bağlantıyı kontrol et."}", Toast.LENGTH_LONG).show()
+            }
+        }
+        Toast.makeText(this, "${game.title} indiriliyor…", Toast.LENGTH_SHORT).show()
     }
 
     private fun importRom(uri: Uri) {
