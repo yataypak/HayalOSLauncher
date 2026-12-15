@@ -70,7 +70,7 @@ jobs:
       - name: Download Libretro emulator cores
         run: |
           set -euo pipefail
-          CORES="fceumm snes9x gambatte mgba genesis_plus_gx stella pcsx_rearmed mupen64plus_next ppsspp desmume fbneo"
+          CORES="fceumm snes9x gambatte mgba genesis_plus_gx stella pcsx_rearmed mupen64plus_next_gles2 ppsspp desmume fbneo"
           for ABI in arm64-v8a armeabi-v7a; do
             mkdir -p "app/src/main/jniLibs/$ABI"
             for CORE in $CORES; do
