@@ -246,24 +246,25 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(background)).pointerInput(Unit) { detectTapGestures(onLongPress = { showAdd = true }) }
                 .onPreviewKeyEvent { event ->
-            if (selectedItemId != item.id || remoteEditMode == "off" || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val selectedId = selectedItemId
+            if (selectedId == null || remoteEditMode == "off" || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             val step = if (event.isShiftPressed) .025f else .01f
-            val index = items.indexOfFirst { it.id == item.id }
+            val index = items.indexOfFirst { it.id == selectedId }
             if (index < 0) return@onPreviewKeyEvent false
             val current = items[index]
             val changed = when (event.key) {
-        Key.DirectionLeft -> if (remoteEditMode == "move") current.copy(x = (current.x-step).coerceAtLeast(0f)) else current.copy(w = (current.w-step).coerceAtLeast(.08f))
-        Key.DirectionRight -> if (remoteEditMode == "move") current.copy(x = (current.x+step).coerceAtMost(1f-current.w)) else current.copy(w = (current.w+step).coerceAtMost(.8f))
-        Key.DirectionUp -> if (remoteEditMode == "move") current.copy(y = (current.y-step).coerceAtLeast(0f)) else current.copy(h = (current.h-step).coerceAtLeast(.06f))
-        Key.DirectionDown -> if (remoteEditMode == "move") current.copy(y = (current.y+step).coerceAtMost(1f-current.h)) else current.copy(h = (current.h+step).coerceAtMost(.6f))
-        Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> { BlankCanvasStore.save(context, items); remoteEditMode = "off"; return@onPreviewKeyEvent true }
-        else -> return@onPreviewKeyEvent false
+                Key.DirectionLeft -> if (remoteEditMode == "move") current.copy(x = (current.x-step).coerceAtLeast(0f)) else current.copy(w = (current.w-step).coerceAtLeast(.08f))
+                Key.DirectionRight -> if (remoteEditMode == "move") current.copy(x = (current.x+step).coerceAtMost(1f-current.w)) else current.copy(w = (current.w+step).coerceAtMost(.8f))
+                Key.DirectionUp -> if (remoteEditMode == "move") current.copy(y = (current.y-step).coerceAtLeast(0f)) else current.copy(h = (current.h-step).coerceAtLeast(.06f))
+                Key.DirectionDown -> if (remoteEditMode == "move") current.copy(y = (current.y+step).coerceAtMost(1f-current.h)) else current.copy(h = (current.h+step).coerceAtMost(.6f))
+                Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> { BlankCanvasStore.save(context, items); remoteEditMode = "off"; return@onPreviewKeyEvent true }
+                else -> return@onPreviewKeyEvent false
             }
             recordUndo()
             items[index] = changed
             BlankCanvasStore.save(context, items)
             true
-        }) {
+        } {
         Row(Modifier.align(Alignment.TopEnd).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { remoteEditMode = when (remoteEditMode) { "off" -> "move"; "move" -> "resize"; else -> "off" } },
                 colors = ButtonDefaults.buttonColors(containerColor = if (remoteEditMode == "off") Color(0xCC17243A) else Color(0xFF245B78))) {
