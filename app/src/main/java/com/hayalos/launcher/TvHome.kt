@@ -1754,7 +1754,8 @@ private object ContinueShelfPrefs {
     val count = mutableIntStateOf(6)
     val gap = mutableIntStateOf(1)
     val radius = mutableIntStateOf(2)
-    val inset = mutableIntStateOf(1)
+    val widthInset = mutableIntStateOf(1)
+    val heightInset = mutableIntStateOf(1)
     val border = mutableIntStateOf(1)
     val textScale = mutableIntStateOf(2)
     fun load(context: android.content.Context) {
@@ -1763,7 +1764,8 @@ private object ContinueShelfPrefs {
         count.intValue = p.getInt("count", 6).coerceIn(1, 10)
         gap.intValue = p.getInt("gap", 1).coerceIn(0, 4)
         radius.intValue = p.getInt("radius", 2).coerceIn(0, 5)
-        inset.intValue = p.getInt("inset", 1).coerceIn(0, 4)
+        widthInset.intValue = p.getInt("widthInset", p.getInt("inset", 1)).coerceIn(0, 4)
+        heightInset.intValue = p.getInt("heightInset", p.getInt("inset", 1)).coerceIn(0, 4)
         border.intValue = p.getInt("border", 1).coerceIn(0, 3)
         textScale.intValue = p.getInt("textScale", 2).coerceIn(0, 4)
         loaded = true
@@ -1773,7 +1775,7 @@ private object ContinueShelfPrefs {
             "count" -> value.coerceIn(1, 10)
             "gap" -> value.coerceIn(0, 4)
             "radius" -> value.coerceIn(0, 5)
-            "inset" -> value.coerceIn(0, 4)
+            "widthInset", "heightInset" -> value.coerceIn(0, 4)
             "border" -> value.coerceIn(0, 3)
             else -> value.coerceIn(0, 4)
         }
@@ -1781,7 +1783,8 @@ private object ContinueShelfPrefs {
             "count" -> count.intValue = bounded
             "gap" -> gap.intValue = bounded
             "radius" -> radius.intValue = bounded
-            "inset" -> inset.intValue = bounded
+            "widthInset" -> widthInset.intValue = bounded
+            "heightInset" -> heightInset.intValue = bounded
             "border" -> border.intValue = bounded
             "textScale" -> textScale.intValue = bounded
         }
@@ -1851,7 +1854,8 @@ private fun ContinueShelfAppearanceDialog(onDismiss: () -> Unit) {
             }
             setting("Kartlar arası boşluk", "${gaps[ContinueShelfPrefs.gap.intValue]} dp", "gap", ContinueShelfPrefs.gap.intValue, 4)
             setting("Kart köşe şekli", if (ContinueShelfPrefs.radius.intValue == 0) "Kare" else "${radii[ContinueShelfPrefs.radius.intValue]} dp", "radius", ContinueShelfPrefs.radius.intValue, 5)
-            setting("Kart iç boşluğu / boyutu", "${insets[ContinueShelfPrefs.inset.intValue]} dp", "inset", ContinueShelfPrefs.inset.intValue, 4)
+            setting("Kart genişliği", "${insets[ContinueShelfPrefs.widthInset.intValue]} dp iç pay", "widthInset", ContinueShelfPrefs.widthInset.intValue, 4)
+            setting("Kart yüksekliği", "${insets[ContinueShelfPrefs.heightInset.intValue]} dp iç pay", "heightInset", ContinueShelfPrefs.heightInset.intValue, 4)
             setting("Çerçeve kalınlığı", "${borders[ContinueShelfPrefs.border.intValue]} dp", "border", ContinueShelfPrefs.border.intValue, 3)
             setting("Yazı boyutu", textSizes[ContinueShelfPrefs.textScale.intValue], "textScale", ContinueShelfPrefs.textScale.intValue, 4)
             Text("1–3 kart: tek sıra ve tam yükseklik • 4–6 kart: 3 sütun • 7–10 kart: 5 sütun ve daha küçük kartlar.",
@@ -2265,7 +2269,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 val continueRows = kotlin.math.ceil(continueCount.toFloat() / continueColumns).toInt().coerceAtLeast(1)
                 val continueGap = listOf(2.dp, 4.dp, 7.dp, 10.dp, 14.dp)[ContinueShelfPrefs.gap.intValue]
                 val continueRadius = listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp, 26.dp)[ContinueShelfPrefs.radius.intValue]
-                val continueInset = listOf(0.dp, 2.dp, 4.dp, 6.dp, 9.dp)[ContinueShelfPrefs.inset.intValue]
+                val continueWidthInset = listOf(0.dp, 2.dp, 4.dp, 6.dp, 9.dp)[ContinueShelfPrefs.widthInset.intValue]
+                val continueHeightInset = listOf(0.dp, 2.dp, 4.dp, 6.dp, 9.dp)[ContinueShelfPrefs.heightInset.intValue]
                 val continueBorder = listOf(0.dp, 1.dp, 2.dp, 3.dp)[ContinueShelfPrefs.border.intValue]
                 val continueTextScale = listOf(.8f, .9f, 1f, 1.1f, 1.2f)[ContinueShelfPrefs.textScale.intValue]
                 repeat(continueRows) { row ->
@@ -2275,7 +2280,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             if (cellIndex < continueCount) {
                             val item = continueItems.getOrNull(cellIndex)
                             if (item != null) {
-                                FocusBox(Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueInset / 2, vertical = continueInset / 2), RoundedCornerShape(continueRadius),
+                                FocusBox(Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueWidthInset / 2, vertical = continueHeightInset / 2), RoundedCornerShape(continueRadius),
                                     onLongClick = { showContinueAppearance = true }, onClick = {
                                         // Android TV Provider içeriklerinin intent_uri alanı
                                         // doğrudan ilgili film/bölüm detayını açar. Önce bunu kullan;
@@ -2292,7 +2297,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius))
                                         .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .30f else .16f), themeHues.b.copy(alpha = .10f), Color(0xAA101A28))) else Brush.linearGradient(listOf(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738), if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))))
                                         .border(if (focused) (continueBorder + 1).dp else continueBorder, if (focused) accent else if (themedGlass) themeHues.b.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(continueRadius))
-                                        .padding(continueInset + 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        .padding(continueHeightInset + 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
                                             .background(if (themedGlass) Brush.linearGradient(listOf(themeHues.b.copy(alpha = .22f), Color(0xFF152234))) else Brush.linearGradient(listOf(Color(0xFF26364A), Color(0xFF26364A)))), contentAlignment = Alignment.Center) {
                                             val artworkModel = item.artwork.takeIf { it.isNotBlank() } ?: item.artworkBitmap
