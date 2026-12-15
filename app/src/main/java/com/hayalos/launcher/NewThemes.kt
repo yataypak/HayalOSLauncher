@@ -1245,9 +1245,29 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
                     Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Color(0xFFF0F1F3)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Takvim", color = Color(0xFF707983), fontSize = 10.sp)
                         Text(SimpleDateFormat("MMMM yyyy", Locale("tr")).format(Date()).replaceFirstChar { it.uppercase() }, color = Color(0xFF20262D), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        val today = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
-                        Text("Pzt     Sal     Çar     Per     Cum     Cmt     Paz", color = Color(0xFF7C858E), fontSize = 8.sp)
-                        Text("  1       2       3       4       5       6       7\n  8       9      10      11      12      13      14\n 15      16      17      18      19      20      21", color = Color(0xFF28313A), fontSize = 9.sp, lineHeight = 14.sp)
+                        val calendar = java.util.Calendar.getInstance()
+                        val today = calendar.get(java.util.Calendar.DAY_OF_MONTH)
+                        val firstDay = (calendar.clone() as java.util.Calendar).apply { set(java.util.Calendar.DAY_OF_MONTH, 1) }
+                        val offset = (firstDay.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+                        val daysInMonth = firstDay.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz").forEach { day ->
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text(day, color = Color(0xFF7C858E), fontSize = 7.sp) }
+                            }
+                        }
+                        repeat(6) { week ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                repeat(7) { weekday ->
+                                    val day = week * 7 + weekday - offset + 1
+                                    Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(20.dp))
+                                        .background(if (day == today && day in 1..daysInMonth) Color(0xFFDDE8F3) else Color.Transparent),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(if (day in 1..daysInMonth) day.toString() else "", color = Color(0xFF28313A), fontSize = 8.sp)
+                                    }
+                                }
+                            }
+                        }
+                        Text("• Bugün: $today", color = Color(0xFF606A74), fontSize = 8.sp)
                         Text("• Bugün: $today", color = Color(0xFF606A74), fontSize = 8.sp)
                     }
                 }
