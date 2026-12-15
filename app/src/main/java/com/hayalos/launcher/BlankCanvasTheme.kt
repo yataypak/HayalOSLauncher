@@ -134,6 +134,13 @@ private object BlankCanvasStore {
     fun setBackground(context: android.content.Context, color: Int) { context.getSharedPreferences(PREFS, 0).edit().putInt(BG, color).apply() }
     fun backgroundUri(context: android.content.Context) = context.getSharedPreferences(PREFS, 0).getString(BG_URI, "") ?: ""
     fun setBackgroundUri(context: android.content.Context, uri: String) { context.getSharedPreferences(PREFS, 0).edit().putString(BG_URI, uri).apply() }
+    fun backgroundRect(context: android.content.Context) = context.getSharedPreferences(PREFS, 0).let {
+        floatArrayOf(it.getFloat("bg_x", 0f), it.getFloat("bg_y", 0f), it.getFloat("bg_w", 1f), it.getFloat("bg_h", 1f))
+    }
+    fun setBackgroundRect(context: android.content.Context, x: Float, y: Float, w: Float, h: Float) {
+        context.getSharedPreferences(PREFS, 0).edit().putFloat("bg_x", x).putFloat("bg_y", y)
+            .putFloat("bg_w", w).putFloat("bg_h", h).apply()
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -169,6 +176,12 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     }
     var background by remember { mutableStateOf(BlankCanvasStore.background(context)) }
     var backgroundUri by remember { mutableStateOf(BlankCanvasStore.backgroundUri(context)) }
+    val savedBgRect = remember { BlankCanvasStore.backgroundRect(context) }
+    var bgX by remember { mutableStateOf(savedBgRect[0]) }
+    var bgY by remember { mutableStateOf(savedBgRect[1]) }
+    var bgW by remember { mutableStateOf(savedBgRect[2]) }
+    var bgH by remember { mutableStateOf(savedBgRect[3]) }
+    var selectedItemId by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var showBackground by remember { mutableStateOf(false) }
     var showAppPicker by remember { mutableStateOf(false) }
@@ -196,23 +209,28 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         val canvasWidth = maxWidth
         val canvasHeight = maxHeight
         if (backgroundUri.isNotBlank()) {
+            val bgWidth = (canvasWidth * bgW).coerceIn(24.dp, canvasWidth)
+            val bgHeight = (canvasHeight * bgH).coerceIn(24.dp, canvasHeight)
+            val bgLeft = (canvasWidth * bgX).coerceIn(0.dp, (canvasWidth - bgWidth).coerceAtLeast(0.dp))
+            val bgTop = (canvasHeight * bgY).coerceIn(0.dp, (canvasHeight - bgHeight).coerceAtLeast(0.dp))
             val isVideo = runCatching { context.contentResolver.getType(Uri.parse(backgroundUri))?.startsWith("video/") == true }.getOrDefault(false)
             if (isVideo) {
                 AndroidView(factory = { ctx -> VideoView(ctx).apply {
                     setVideoURI(Uri.parse(backgroundUri))
                     setOnPreparedListener { player -> player.isLooping = true; player.setVolume(0f, 0f); start() }
-                } }, modifier = Modifier.fillMaxSize())
-            } else AsyncImage(model = Uri.parse(backgroundUri), contentDescription = "Tema arka planı", modifier = Modifier.fillMaxSize())
+                } }, modifier = Modifier.offset(bgLeft, bgTop).width(bgWidth).height(bgHeight))
+            } else AsyncImage(model = Uri.parse(backgroundUri), contentDescription = "Tema arka planı",
+                modifier = Modifier.offset(bgLeft, bgTop).width(bgWidth).height(bgHeight))
         }
         items.forEach { item ->
-            val selected = editing == item.id
+            val selected = selectedItemId == item.id
             val w = (canvasWidth * item.w).coerceIn(48.dp, canvasWidth)
             val h = (canvasHeight * item.h).coerceIn(40.dp, canvasHeight)
             val x = (canvasWidth * item.x).coerceIn(0.dp, (canvasWidth - w).coerceAtLeast(0.dp))
             val y = (canvasHeight * item.y).coerceIn(0.dp, (canvasHeight - h).coerceAtLeast(0.dp))
             Box(Modifier.offset(x, y).width(w).height(h)
                 .pointerInput(item.id, canvasWidth, canvasHeight) {
-                    detectDragGestures(onDrag = { change, drag ->
+                    detectDragGestures(onDragStart = { recordUndo() }, onDrag = { change, drag ->
                         change.consume()
                         val dx = with(density) { drag.x.toDp() } / canvasWidth
                         val dy = with(density) { drag.y.toDp() } / canvasHeight
@@ -224,7 +242,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 .clip(RoundedCornerShape(item.corner.dp))
                 .background(Color(item.color).copy(alpha = item.opacity))
                 .border(if (selected) 2.dp else item.frameWidth.dp, if (selected) Color(0xFF70D8FF) else Color(item.frameColor), RoundedCornerShape(item.corner.dp))
-                .combinedClickable(onClick = { runBlankAction(context, ui, item) }, onLongClick = {
+                .combinedClickable(onClick = { selectedItemId = item.id; runBlankAction(context, ui, item) }, onLongClick = {
+                    selectedItemId = item.id
                     editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
                 }).focusable(), contentAlignment = Alignment.Center) {
                 when (item.type) {
@@ -241,7 +260,53 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     "shelf" -> Text("▤  ${item.title}", color = Color.White, fontSize = 14.sp)
                     else -> Text(item.title, color = Color.White, fontSize = 15.sp)
                 }
-                if (selected) Text("⋮", color = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp))
+                if (selected) {
+                    Text("⋮", color = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp))
+                    listOf(Alignment.TopStart to "nw", Alignment.TopEnd to "ne", Alignment.BottomStart to "sw", Alignment.BottomEnd to "se").forEach { (handleAlignment, corner) ->
+                        Box(
+                            Modifier.align(handleAlignment).size(22.dp)
+                                .background(Color(0xFF70D8FF), RoundedCornerShape(50))
+                                .border(2.dp, Color.White, RoundedCornerShape(50))
+                                .pointerInput(item.id, corner, canvasWidth, canvasHeight) {
+                                    detectDragGestures(onDragStart = { recordUndo() }, onDrag = { change, drag ->
+                                        change.consume()
+                                        val dx = with(density) { drag.x.toDp() } / canvasWidth
+                                        val dy = with(density) { drag.y.toDp() } / canvasHeight
+                                        val index = items.indexOfFirst { it.id == item.id }
+                                        if (index >= 0) {
+                                            val current = items[index]
+                                            val left = current.x; val top = current.y
+                                            val right = current.x + current.w; val bottom = current.y + current.h
+                                            val updated = when (corner) {
+                                                "nw" -> {
+                                                    val nx = (left + dx).coerceIn(0f, right - .08f)
+                                                    val ny = (top + dy).coerceIn(0f, bottom - .06f)
+                                                    current.copy(x = nx, y = ny, w = right - nx, h = bottom - ny)
+                                                }
+                                                "ne" -> {
+                                                    val nr = (right + dx).coerceIn(left + .08f, 1f)
+                                                    val ny = (top + dy).coerceIn(0f, bottom - .06f)
+                                                    current.copy(y = ny, w = nr - left, h = bottom - ny)
+                                                }
+                                                "sw" -> {
+                                                    val nx = (left + dx).coerceIn(0f, right - .08f)
+                                                    val nb = (bottom + dy).coerceIn(top + .06f, 1f)
+                                                    current.copy(x = nx, w = right - nx, h = nb - top)
+                                                }
+                                                else -> {
+                                                    val nr = (right + dx).coerceIn(left + .08f, 1f)
+                                                    val nb = (bottom + dy).coerceIn(top + .06f, 1f)
+                                                    current.copy(w = nr - left, h = nb - top)
+                                                }
+                                            }
+                                            items[index] = updated
+                                        }
+                                    }, onDragEnd = { BlankCanvasStore.save(context, items) })
+                                }.focusable(),
+                            contentAlignment = Alignment.Center
+                        ) { Text("•", color = Color.White, fontSize = 12.sp) }
+                    }
+                }
             }
         }
         if (items.isEmpty()) {
@@ -323,6 +388,25 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     }
                     TextButton(onClick = { imagePicker.launch(arrayOf("image/*")) }) { Text("Arka plan görseli seç") }
                     TextButton(onClick = { imagePicker.launch(arrayOf("video/*")) }) { Text("Arka plan videosu seç") }
+                    Text("Arka plan ölçüsü", color = Color.White)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { bgX = 0f; bgY = 0f; bgW = 1f; bgH = 1f; BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("Tam ekran") }
+                        TextButton(onClick = { bgX = .08f; bgY = .12f; bgW = .84f; bgH = .76f; BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("Dar alan") }
+                        TextButton(onClick = { bgX = .25f; bgY = .25f; bgW = .5f; bgH = .5f; BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("Yarım") }
+                    }
+                    Text("Genişlik / yükseklik", color = Color.White)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { bgW = (bgW - .05f).coerceAtLeast(.12f); BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("Genişlik −") }
+                        TextButton(onClick = { bgW = (bgW + .05f).coerceAtMost(1f - bgX); BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("Genişlik +") }
+                        TextButton(onClick = { bgH = (bgH - .05f).coerceAtLeast(.12f); BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("Yükseklik −") }
+                        TextButton(onClick = { bgH = (bgH + .05f).coerceAtMost(1f - bgY); BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("Yükseklik +") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { bgX = (bgX - .03f).coerceAtLeast(0f); BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("←") }
+                        TextButton(onClick = { bgY = (bgY - .03f).coerceAtLeast(0f); BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("↑") }
+                        TextButton(onClick = { bgY = (bgY + .03f).coerceAtMost(1f - bgH); BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("↓") }
+                        TextButton(onClick = { bgX = (bgX + .03f).coerceAtMost(1f - bgW); BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("→") }
+                    }
                     TextButton(onClick = { backgroundUri = ""; BlankCanvasStore.setBackgroundUri(context, "") }) { Text("Arka plan medyasını kaldır") }
                 } }, confirmButton = { TextButton(onClick = { showBackground = false }) { Text("Tamam") } })
         }
