@@ -1699,7 +1699,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
         10 -> listOf(
             SRow("İzin ve erişim merkezi", "Mikrofon, bildirim, konum, medya ve özel sistem izinlerini tek yerden görüntüle ve yönet", "Yönet") { ui.go("permissions") },
-            SRow("Bildirim merkezi", "${ui.live.notifCount} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
+            SRow("Bildirim merkezi", "${HayalNotificationListener.items.size} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
             SRow("Ekran üstü bildirim kartı", "Yeni bildirim geldiğinde TV ve mobil ekranda kısa önizleme gösterir", onOff(headsUpEnabled)) {
                 notificationPrefs.edit().putBoolean("heads_up_enabled", !headsUpEnabled).apply()
                 notificationSettingsRevision++
