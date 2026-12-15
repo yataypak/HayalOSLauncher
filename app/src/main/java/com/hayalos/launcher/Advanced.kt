@@ -68,6 +68,7 @@ enum class HayalProfile(val title: String) { MAIN("Ana kullanıcı"), CHILD("Ço
 
 /** HayalOS gelişmiş özellikleri. PIN hiçbir zaman açık metin olarak saklanmaz. */
 class AdvancedPrefs(context: Context) {
+    private val appContext = context.applicationContext
     private val p = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
     private val repository = HayalSettingsRepository(context)
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -329,9 +330,23 @@ class AdvancedPrefs(context: Context) {
         }
     }
 
+    private fun installedRemotePackage(candidates: List<String>): String? =
+        candidates.firstOrNull { pkg -> runCatching { appContext.packageManager.getApplicationInfo(pkg, 0) }.isSuccess }
+
+    private fun defaultMediaKeyAction(keyCode: Int): String = when (keyCode) {
+        KeyEvent.KEYCODE_F2 -> installedRemotePackage(listOf("com.netflix.ninja", "com.netflix.mediaclient"))
+            ?.let { "app:$it" } ?: "haytv"
+        KeyEvent.KEYCODE_F3 -> installedRemotePackage(listOf("com.amazon.amazonvideo.livingroom", "com.amazon.avod.thirdpartyclient"))
+            ?.let { "app:$it" }
+            ?: installedRemotePackage(listOf("com.google.android.youtube.tv", "com.google.android.youtube"))
+                ?.let { "app:$it" } ?: "none"
+        else -> "none"
+    }
+
     fun remoteAction(keyCode: Int, longPress: Boolean = false): String {
         val key = "remote_${keyCode}_${if (longPress) "long" else "short"}"
-        val fallback = if (longPress) "none" else p.getString("remote_$keyCode", "none") ?: "none"
+        val defaultAction = if (longPress) "none" else defaultMediaKeyAction(keyCode)
+        val fallback = if (longPress) "none" else p.getString("remote_$keyCode", defaultAction) ?: defaultAction
         return dataStoreValues[key] as? String ?: p.getString(key, fallback) ?: fallback
     }
 
@@ -494,8 +509,8 @@ fun playHayalBootSound() {
 private val remoteKeys: List<Pair<Int, String>> = listOf(
     KeyEvent.KEYCODE_DPAD_CENTER to "OK / D-Pad Center",
     KeyEvent.KEYCODE_ENTER to "Enter", KeyEvent.KEYCODE_BUTTON_A to "A",
-    KeyEvent.KEYCODE_F1 to "F1", KeyEvent.KEYCODE_F2 to "F2",
-    KeyEvent.KEYCODE_F3 to "F3", KeyEvent.KEYCODE_F4 to "F4",
+    KeyEvent.KEYCODE_F1 to "F1", KeyEvent.KEYCODE_F2 to "Netflix / Canlı TV",
+    KeyEvent.KEYCODE_F3 to "Prime Video / YouTube", KeyEvent.KEYCODE_F4 to "F4",
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "Oynat / Duraklat",
     KeyEvent.KEYCODE_MEDIA_NEXT to "Sonraki", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "Önceki",
     KeyEvent.KEYCODE_GUIDE to "Guide", KeyEvent.KEYCODE_INFO to "Info",
@@ -549,6 +564,7 @@ private val remoteActions = listOf(
     "settings" to "Ayarlar", "search" to "Ara", "control" to "Kontrol merkezi",
     "widgets" to "Widget Studio", "favorites" to "Favoriler", "recent" to "Son uygulamalar",
     "nowplaying" to "Medya oynatıcı", "notif" to "Bildirim merkezi",
+    "haytv" to "Canlı TV (HayTv)",
     "open_apps" to "Sistem açık uygulamalar",
     "volume_up" to "Ses artır", "volume_down" to "Ses azalt", "mute" to "Sessize al",
     "media_play" to "Oynat", "media_pause" to "Duraklat", "media_next" to "Sonraki içerik", "media_previous" to "Önceki içerik"
@@ -575,6 +591,7 @@ fun performRemoteAction(
         action == "open_apps" -> if (systemAction != null) systemAction.invoke("open_apps") else go("recent")
         action == "nowplaying" -> go("nowplaying")
         action == "notif" -> go("notif")
+        action == "haytv" -> go("haytv")
         action in setOf("volume_up", "volume_down", "mute", "media_play", "media_pause", "media_next", "media_previous") -> systemAction?.invoke(action)
     }
 }
