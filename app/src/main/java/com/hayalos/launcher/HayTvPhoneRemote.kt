@@ -21,6 +21,8 @@ import java.util.Collections
 internal object HayTvPhoneRemote {
     private val mutableCommands = MutableSharedFlow<String>(extraBufferCapacity = 32)
     val commands = mutableCommands.asSharedFlow()
+    private val mutableCastRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val castRequests = mutableCastRequests.asSharedFlow()
 
     @Volatile private var server: NanoHTTPD? = null
     @Volatile private var accessToken: String = ""
@@ -38,6 +40,28 @@ internal object HayTvPhoneRemote {
                     path == "/" -> {
                         val html = remotePage(token)
                         newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html)
+                    }
+                    path == "/cast" && session.method == Method.POST -> {
+                        if (session.parameters["token"]?.firstOrNull() != token) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Eşleştirme doğrulanamadı.\"}")
+                        } else {
+                            try {
+                                val files = HashMap<String, String>()
+                                session.parseBody(files)
+                                val raw = JSONObject(files["postData"].orEmpty()).optString("url").trim()
+                                val parsed = android.net.Uri.parse(raw)
+                                val valid = raw.length <= 4096 && parsed.scheme?.lowercase() in setOf("http", "https") && !parsed.host.isNullOrBlank() && parsed.userInfo == null
+                                if (!valid) {
+                                    newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Geçerli bir http/https bağlantısı girin.\"}")
+                                } else if (!mutableCastRequests.tryEmit(parsed.toString())) {
+                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV şu anda meşgul. Tekrar deneyin.\"}")
+                                } else {
+                                    newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true,\"message\":\"Bağlantı HayTv Player\u0027a gönderildi.\"}")
+                                }
+                            } catch (_: Exception) {
+                                newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Bağlantı okunamadı.\"}")
+                            }
+                        }
                     }
                     path == "/command" && session.method == Method.POST -> {
                         if (session.parameters["token"]?.firstOrNull() != token) {
@@ -112,8 +136,9 @@ internal object HayTvPhoneRemote {
         .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px auto;max-width:290px}
         button{border:0;border-radius:16px;background:#29243b;color:white;font-size:22px;min-height:64px;touch-action:manipulation}
         button:active{background:#754ac5;transform:scale(.97)}.wide{font-size:15px;min-height:54px}
-        .status{font-size:12px;min-height:20px}
+        .status{font-size:12px;min-height:20px}.cast{margin:18px 0;padding:16px;text-align:left;background:#211d32;border:1px solid #59417b;border-radius:18px}.cast h3{margin:0;color:#c6a7ff;font-size:17px}.cast input{width:100%;min-height:50px;margin:10px 0;padding:12px;border:1px solid #65558a;border-radius:12px;background:#0d1020;color:white;font-size:15px}.cast button{width:100%;background:#7045b8;font-size:15px}
         </style></head><body><main><h2>HayTv Kumanda</h2><p>Telefon ve TV aynı Wi-Fi ağına bağlı olmalı.</p>
+        <section class="cast"><h3>HayCast · Player\u0027a yansıt</h3><p>Video sayfasının bağlantısını yapıştır. HayTv Player kaynağı analiz etmeyi denesin.</p><form id="castForm"><input id="castUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://site.com/video" required><button class="wide" type="submit">Player\u0027a gönder</button></form><div id="castStatus" class="status"></div></section>
         <div class="pad">
         <button disabled></button><button data-a="up">▲</button><button disabled></button>
         <button data-a="left">◀</button><button data-a="ok">OK</button><button data-a="right">▶</button>
@@ -128,6 +153,7 @@ internal object HayTvPhoneRemote {
         const token=new URLSearchParams(location.search).get('token')||'';
         async function send(action){try{const r=await fetch('/command?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});document.getElementById('status').textContent=r.ok?'Komut gönderildi':'Bağlantı reddedildi';}catch(e){document.getElementById('status').textContent='TV bağlantısı kesildi';}}
         document.querySelectorAll('button[data-a]').forEach(b=>{b.addEventListener('click',()=>send(b.dataset.a));b.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});});
+        document.getElementById('castForm').addEventListener('submit',async e=>{e.preventDefault();const url=document.getElementById('castUrl').value.trim();const status=document.getElementById('castStatus');status.textContent='Bağlantı TV’ye gönderiliyor…';try{const r=await fetch('/cast?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});const data=await r.json();status.textContent=data.message||data.error||(r.ok?'Gönderildi':'Gönderilemedi');if(r.ok)document.getElementById('castUrl').value='';}catch(err){status.textContent='TV bağlantısı kesildi. Aynı Wi-Fi ağında olduğunuzu kontrol edin.';}});
         </script></body></html>
     """.trimIndent()
 
