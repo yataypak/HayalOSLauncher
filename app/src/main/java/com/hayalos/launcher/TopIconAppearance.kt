@@ -374,6 +374,25 @@ fun ShelfTitleAppearanceDialog(
             FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.showCategoryDots, onClick = {
                 ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(showCategoryDots = !a.showCategoryDots))
             }) { Text(if (a.showCategoryDots) "Kategori renk işaretleri: AÇIK" else "Kategori renk işaretleri: KAPALI", color = Color.White) }
+            Text("Raf başlık ikonu", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf("Otomatik", "Film", "TV", "Dizi", "Yıldız", "Oynat", "Video", "Radyo").forEachIndexed { index, name ->
+                    FocusBox(Modifier.weight(1f).size(30.dp), RoundedCornerShape(7.dp), selected = a.titleIcon == index - 1, onClick = {
+                        ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(titleIcon = index - 1))
+                    }) { Text(name, color = Color.White, fontSize = 8.sp) }
+                }
+            }
+            Text("Kategori şeridi rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).size(25.dp), CircleShape, selected = a.categoryColor == -1, onClick = {
+                    ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryColor = -1))
+                }) { Text("O", color = Color.White, fontSize = 9.sp) }
+                swatches.forEachIndexed { index, color ->
+                    FocusBox(Modifier.weight(1f).size(25.dp), CircleShape, selected = a.categoryColor == index, onClick = {
+                        ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryColor = index))
+                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                }
+            }
             Text("Başlık rengi", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 FocusBox(Modifier.weight(1f).size(26.dp), CircleShape, selected = a.accent == -1, onClick = {
