@@ -142,6 +142,8 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
     val apps = remember(ui.favorites, ui.top, ui.recents, ui.apps) {
         (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(12)
     }
+    val heroAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "hero.banner", defaultRadius = 4)
+    val heroShape = if (heroAppearance.radius != 4) RoundedCornerShape((heroAppearance.radius.coerceIn(0, 5) * 4).dp) else RoundedCornerShape(16.dp)
     val nav = listOf(
         Triple("⌂", "Ana Ekran", "home"),
         Triple("▦", "Uygulamalar", "apps"),
@@ -325,10 +327,19 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(Brush.linearGradient(if (noir) listOf(Color(0xEE38260F), Color(0xBB1A1209), Color(0xEE080706))
-                                else listOf(Color(0xCC17649A), Color(0x8836A5E8), Color(0xEE03142D))))
-                            .border(1.2.dp, glassEdgeBrush, RoundedCornerShape(16.dp)).padding(if (compact) 12.dp else 22.dp)) {
+                        val heroBase = if (heroAppearance.background != 0x332A3548) Color(heroAppearance.background) else panel
+                        val heroBrush = when {
+                            heroAppearance.backgroundPack > 0 -> themeElementBackgroundBrush(heroAppearance, heroBase, accent)
+                            heroAppearance.background != 0x332A3548 -> Brush.linearGradient(listOf(heroBase, heroBase.copy(alpha = .86f)))
+                            else -> Brush.linearGradient(if (noir) listOf(Color(0xEE38260F), Color(0xBB1A1209), Color(0xEE080706))
+                                else listOf(Color(0xCC17649A), Color(0x8836A5E8), Color(0xEE03142D)))
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth().then(themeElementMotion(heroAppearance))
+                            .clip(heroShape)
+                            .pointerInput(themeId) { detectTapGestures(onLongPress = { appearanceTarget = "hero.banner" to "Karşılama bannerı" }) }
+                            .background(heroBrush, heroShape)
+                            .border(1.2.dp, if (heroAppearance.border != 0x667E9AB8) Color(heroAppearance.border) else glassEdgeBrush, heroShape)
+                            .padding(if (compact) 12.dp else 22.dp)) {
                             // Banner yüzeyinde temaya özel ışık katmanları; içerik ve tıklama alanları korunur.
                             Box(
                                 Modifier.align(Alignment.TopStart).fillMaxWidth(.72f).fillMaxHeight()
