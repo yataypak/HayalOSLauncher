@@ -138,6 +138,14 @@ private fun hayEpgChannelMatches(programChannelId: String, entry: IptvEntry): Bo
 private fun hayIsRadioEntry(entry: IptvEntry): Boolean =
     entry.kind.equals("radio", true) || entry.group.contains("radio", true) || entry.group.contains("radyo", true)
 
+private fun hayIsImageStream(context: android.content.Context, raw: String): Boolean {
+    if (raw.isBlank()) return false
+    val mime = runCatching { context.contentResolver.getType(android.net.Uri.parse(raw)) }.getOrNull().orEmpty()
+    if (mime.startsWith("image/", true)) return true
+    val path = runCatching { android.net.Uri.parse(raw).lastPathSegment.orEmpty().substringBefore('?').lowercase(Locale.ROOT) }.getOrDefault("")
+    return listOf(".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp").any(path::endsWith)
+}
+
 private fun hayLiveCategoryMatches(entry: IptvEntry, selected: String): Boolean {
     val group = entry.group.lowercase(Locale("tr", "TR"))
     val aliases = when (selected) {
@@ -1018,6 +1026,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             player.pause()
             return@LaunchedEffect
         }
+        if (hayIsImageStream(context, stream)) {
+            player.pause()
+            playbackError = ""
+            return@LaunchedEffect
+        }
         playbackError = ""
         position = 0L
         duration = 0L
@@ -1392,6 +1405,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val modeRowHeight = (maxHeight * 0.05f).coerceIn(28.dp, 46.dp) * uiScale
         val channelCardWidth = if (wide) ((maxWidth - horizontal * 2 - 60.dp) / 12f).coerceIn(56.dp, 92.dp) else (maxWidth * 0.064f).coerceIn(64.dp, 104.dp) * uiScale
         val channelLogoSize = (channelCardWidth * 0.49f).coerceIn(28.dp * uiScale, 48.dp * uiScale)
+        val imageStream = currentChannel?.streamUrl?.let { hayIsImageStream(context, it) } == true
 
         // Live video is always the full-screen background, never a small embedded window.
         AndroidView(
@@ -1427,9 +1441,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 }
             },
             modifier = Modifier.fillMaxSize().then(
-                if (radioScreenOff && currentChannel?.let { hayIsRadioEntry(it) } == true) Modifier.alpha(0f) else Modifier
+                if (imageStream || (radioScreenOff && currentChannel?.let { hayIsRadioEntry(it) } == true)) Modifier.alpha(0f) else Modifier
             )
         )
+        if (imageStream) {
+            AsyncImage(
+                model = currentChannel?.streamUrl,
+                contentDescription = currentChannel?.name ?: "Paylaşılan görsel",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             0f to Color(0x99060910), .20f to Color.Transparent,
             .58f to Color.Transparent, .76f to Color(0x55060910), 1f to Color(0xE6090B10)
