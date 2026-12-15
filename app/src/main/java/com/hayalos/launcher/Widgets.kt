@@ -253,7 +253,7 @@ fun HayalCategoryChip(
 
 /** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
-fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 9.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null) {
+fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 11.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null) {
     FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
             targetValue = if (focused) focusScaleFactor.coerceIn(1f, 1.3f) else 1f,
@@ -1302,7 +1302,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val dockHeightScale = dockPrefs.getFloat("dockHeightScale", 1f).coerceIn(.7f, 1.3f)
     val customLabelColorIndex = dockPrefs.getInt("customLabelColor", -1)
     val customTileColorIndex = dockPrefs.getInt("customTileColor", -1)
-    val dockLabelSize = (7 + dockPrefs.getInt("labelSize", 2).coerceIn(0, 6)).sp
+    val dockLabelSize = (7 + dockPrefs.getInt("labelSize", 4).coerceIn(0, 6)).sp
     val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else null
     val dockTileColor = if (customTileColorIndex in dockPalette.indices) dockPalette[customTileColorIndex] else null
     val itemGap = if (angledTiles) 0.dp else dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
@@ -1432,7 +1432,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
     val customLabelColorIndex = dockPrefs.getInt("customLabelColor", -1)
     val customTileColorIndex = dockPrefs.getInt("customTileColor", -1)
-    val dockLabelSize = (7 + dockPrefs.getInt("labelSize", 2).coerceIn(0, 6)).sp
+    val dockLabelSize = (7 + dockPrefs.getInt("labelSize", 4).coerceIn(0, 6)).sp
     val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else null
     val dockTileColor = if (customTileColorIndex in dockPalette.indices) dockPalette[customTileColorIndex] else null
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
@@ -1778,10 +1778,10 @@ private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockHeightScale", (prefs.getFloat("dockHeightScale", 1f) - .05f).coerceAtLeast(.7f)) }) { Text("−", color = Color.White) }
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockHeightScale", (prefs.getFloat("dockHeightScale", 1f) + .05f).coerceAtMost(1.3f)) }) { Text("+", color = Color.White) }
             }
-            Text("Uygulama adı yazı boyutu: " + (7 + prefs.getInt("labelSize", 2).coerceIn(0, 6)) + " sp", color = Color(0xFFB8C7D9))
+            Text("Uygulama adı yazı boyutu: " + (7 + prefs.getInt("labelSize", 4).coerceIn(0, 6)) + " sp", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("labelSize", (prefs.getInt("labelSize", 2) - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
-                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("labelSize", (prefs.getInt("labelSize", 2) + 1).coerceAtMost(6)) }) { Text("+", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("labelSize", (prefs.getInt("labelSize", 4) - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("labelSize", (prefs.getInt("labelSize", 4) + 1).coerceAtMost(6)) }) { Text("+", color = Color.White) }
             }
             Text("Uygulama kartı vurgu rengi", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
