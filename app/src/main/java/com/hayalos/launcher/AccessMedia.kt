@@ -169,11 +169,44 @@ private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
                 }
                 3 -> Text("İpucu: Medya eklemek için dosya seçiciyi açtığında yalnızca seçtiğin içeriğe erişim verilir.", color = Ink.muted, fontSize = 12.sp)
                 4 -> {
-                    GlassButton("Erişilebilirlik ayarlarını aç", Icons.Rounded.Settings) {
-                        runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    Text("Aşağıdaki ayarlar isteğe bağlıdır. Yalnızca kullanacağın özelliğe izin ver; her düğme Android'in kendi sistem ayarını açar.", color = Ink.muted, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassButton("Erişilebilirlik", Icons.Rounded.Settings) {
+                            runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                                .onFailure { Toast.makeText(ctx, "Erişilebilirlik ayarı açılamadı.", Toast.LENGTH_LONG).show() }
+                        }
+                        GlassButton("Ekran üstü gösterim", Icons.Rounded.Settings) {
+                            runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }
+                                .onFailure { Toast.makeText(ctx, "Bu cihazda ekran üstü ayarı açılamadı.", Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassButton("Kullanım erişimi", Icons.Rounded.Settings) {
+                            runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+                                .onFailure { Toast.makeText(ctx, "Kullanım erişimi ayarı açılamadı.", Toast.LENGTH_LONG).show() }
+                        }
+                        GlassButton("Pil kısıtlaması", Icons.Rounded.Settings) {
+                            runCatching {
+                                if (Build.VERSION.SDK_INT >= 23) ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+                                else ctx.startActivity(Intent(Settings.ACTION_SETTINGS))
+                            }.onFailure { Toast.makeText(ctx, "Pil ayarı açılamadı.", Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassButton("Kesin alarm", Icons.Rounded.Settings) {
+                            runCatching {
+                                if (Build.VERSION.SDK_INT >= 31) ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
+                                else ctx.startActivity(Intent(Settings.ACTION_SETTINGS))
+                            }.onFailure { Toast.makeText(ctx, "Alarm ayarı açılamadı.", Toast.LENGTH_LONG).show() }
+                        }
+                        GlassButton("Rahatsız Etmeyin", Icons.Rounded.Settings) {
+                            runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+                                .onFailure { Toast.makeText(ctx, "Rahatsız Etmeyin ayarı açılamadı.", Toast.LENGTH_LONG).show() }
+                        }
                     }
                     GlassButton("Uygulama izinleri ve özel erişimler", Icons.Rounded.Settings) {
                         runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))) }
+                            .onFailure { Toast.makeText(ctx, "Uygulama ayarları açılamadı.", Toast.LENGTH_LONG).show() }
                     }
                 }
             }
