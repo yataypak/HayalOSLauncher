@@ -15,6 +15,7 @@ object HayalBackup {
         "hayalos_top_icon_appearance",
         "hayalos_top_menu_frame",
         "hayalos_shelf_title_appearance",
+        "hayalos_shelf_category_labels",
         "hayalos_weather_appearance",
         "hayalos_side_dock",
         "hayalos_news_ticker",
