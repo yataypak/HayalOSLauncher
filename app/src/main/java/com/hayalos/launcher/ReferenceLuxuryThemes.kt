@@ -119,7 +119,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         ReferenceLuxuryBackdrop(noir)
         val portrait = maxWidth < 600.dp && maxHeight > maxWidth
         val compact = maxWidth < 850.dp || maxHeight < 520.dp
-        val sideWidth = when { portrait -> 48.dp; compact -> 116.dp; else -> 166.dp }
+        val sideWidth = when { portrait -> 42.dp; compact -> 116.dp; else -> 166.dp }
         val rightWidth = when { portrait -> 108.dp; compact -> 148.dp; else -> 218.dp }
         Row(Modifier.fillMaxSize().padding(if (compact) 6.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
             Column(Modifier.width(sideWidth).fillMaxHeight().focusGroup().clip(RoundedCornerShape(18.dp))
@@ -179,7 +179,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
-                Row(Modifier.fillMaxWidth().height(if (compact) 38.dp else 48.dp).focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().height(if (portrait) 32.dp else if (compact) 38.dp else 48.dp).focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (portrait) 4.dp else 10.dp)) {
                     FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(24.dp), onClick = { ui.go("search") }) { focused ->
                         Row(
                             Modifier.fillMaxSize()
@@ -212,7 +212,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
                         }
                     }
-                    FocusBox(Modifier.size(if (compact) 32.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showQuickSettings = true }) { focused ->
+                    FocusBox(Modifier.size(if (portrait) 28.dp else if (compact) 32.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showQuickSettings = true }) { focused ->
                         Box(
                             Modifier.fillMaxSize()
                                 .background(if (focused) accent.copy(alpha = .28f) else panel, RoundedCornerShape(12.dp))
@@ -229,7 +229,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             .padding(horizontal = if (compact) 7.dp else 11.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        StatusIcons(ui, accent)
+                        if (!portrait) StatusIcons(ui, accent)
                     }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,26 +273,26 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                     fontWeight = FontWeight.Light, letterSpacing = 1.2.sp)
                             }
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                                Text(if (noir) "HAYALOS  •  PRIVATE CINEMA" else "HAYALOS  •  BEYOND THE SCREEN", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                                Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+                                Text(if (noir) "HAYALOS  •  PRIVATE CINEMA" else "HAYALOS  •  BEYOND THE SCREEN", color = accent, fontSize = if (portrait) 6.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                Spacer(Modifier.height(if (portrait) 3.dp else if (compact) 6.dp else 10.dp))
                                 Text(
                                     "HayalOS'a\\nHoş Geldiniz",
                                     color = accentSoft,
-                                    fontSize = if (portrait) 15.sp else if (compact) 23.sp else 36.sp,
+                                    fontSize = if (portrait) 13.sp else if (compact) 23.sp else 36.sp,
                                     fontWeight = FontWeight.Light,
-                                    lineHeight = if (portrait) 18.sp else if (compact) 27.sp else 41.sp,
+                                    lineHeight = if (portrait) 15.sp else if (compact) 27.sp else 41.sp,
                                     letterSpacing = if (noir) .15.sp else .35.sp
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Text(
                                     if (noir) "Seçkin içerikler, tek bir kusursuz deneyimde." else "Daha fazlası için keşfet, eğlencenin merkezine geç.",
                                     color = Color.White.copy(alpha = .9f),
-                                    fontSize = if (portrait) 7.sp else if (compact) 9.sp else 12.sp,
-                                    lineHeight = if (compact) 12.sp else 16.sp,
+                                    fontSize = if (portrait) 6.sp else if (compact) 9.sp else 12.sp,
+                                    lineHeight = if (portrait) 8.sp else if (compact) 12.sp else 16.sp,
                                     maxLines = 2
                                 )
-                                Spacer(Modifier.height(12.dp))
-                                FocusBox(Modifier.width(if (compact) 104.dp else 142.dp).height(if (compact) 30.dp else 38.dp), RoundedCornerShape(20.dp), onClick = { ui.goApps("Tümü") }) { focused ->
+                                Spacer(Modifier.height(if (portrait) 5.dp else 12.dp))
+                                FocusBox(Modifier.width(if (portrait) 88.dp else if (compact) 104.dp else 142.dp).height(if (portrait) 26.dp else if (compact) 30.dp else 38.dp), RoundedCornerShape(20.dp), onClick = { ui.goApps("Tümü") }) { focused ->
                                     Box(
                                         Modifier.fillMaxSize()
                                             .background(
@@ -305,10 +305,10 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(if (focused) "✦  KEŞFET" else "▶  KEŞFET", color = Color.White,
-                                            fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = if (focused) 1.sp else .4.sp)
+                                            fontSize = if (portrait) 8.sp else 10.sp, fontWeight = FontWeight.Bold, letterSpacing = if (focused) 1.sp else .4.sp)
                                     }
                                 }
-                                Spacer(Modifier.height(if (compact) 7.dp else 11.dp))
+                                Spacer(Modifier.height(if (portrait) 4.dp else if (compact) 7.dp else 11.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                     repeat(5) { dot ->
                                         Box(Modifier.width(if (dot == 0) 18.dp else 5.dp).height(5.dp)
@@ -318,7 +318,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 }
                             }
                         }
-                        Column(Modifier.fillMaxWidth().height(if (portrait) 82.dp else if (compact) 104.dp else 132.dp).clip(RoundedCornerShape(14.dp))
+                        Column(Modifier.fillMaxWidth().height(if (portrait) 74.dp else if (compact) 104.dp else 132.dp).clip(RoundedCornerShape(14.dp))
                             .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("▦  UYGULAMALAR", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -341,12 +341,12 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             }
                             Spacer(Modifier.height(5.dp))
                             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (portrait) 5.dp else if (compact) 6.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                FocusBox(Modifier.width(if (portrait) 48.dp else if (compact) 70.dp else 94.dp).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) {
+                                FocusBox(Modifier.width(if (portrait) 42.dp else if (compact) 70.dp else 94.dp).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) {
                                     Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(accent.copy(alpha = .28f), accent.copy(alpha = .08f))))
                                         .border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(10.dp)).padding(5.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Text("▦", color = accentSoft, fontSize = if (compact) 22.sp else 28.sp, fontWeight = FontWeight.Bold)
-                                        Text("TÜM UYGULAMALAR", color = Color.White, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                        Text("▦", color = accentSoft, fontSize = if (portrait) 17.sp else if (compact) 22.sp else 28.sp, fontWeight = FontWeight.Bold)
+                                        Text("TÜM UYGULAMALAR", color = Color.White, fontSize = if (portrait) 5.sp else if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                                         Text("${apps.size} uygulama  ›", color = accentSoft, fontSize = 6.sp)
                                     }
                                 }
@@ -358,10 +358,10 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                     items(apps, key = { it.pkg }) { app ->
                                         AppTile(
                                             app, ui,
-                                            if (portrait) 30.dp else if (compact) 42.dp else 54.dp,
+                                            if (portrait) 26.dp else if (compact) 42.dp else 54.dp,
                                             focusScaleFactor = 1.07f,
                                             shapeKind = 2,
-                                            labelSize = if (portrait) 6.sp else if (compact) 7.sp else 9.sp,
+                                            labelSize = if (portrait) 5.sp else if (compact) 7.sp else 9.sp,
                                             labelColorOverride = Color.White,
                                             tileAccentOverride = accent
                                         )
