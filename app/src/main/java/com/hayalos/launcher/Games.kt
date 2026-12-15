@@ -67,6 +67,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.widget.Toast
 
+internal object HayalGameRemoteInput {
+    private val stream = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 64)
+    val actions = stream.asSharedFlow()
+    fun emit(action: String) { stream.tryEmit(action) }
+}
+
 private data class HayalGameInfo(val id: String, val title: String, val category: String, val players: String, val description: String, val symbol: String)
 
 @Composable
@@ -75,6 +81,16 @@ fun GamesPage(onBack: () -> Unit) {
     val screenWidth = LocalConfiguration.current.screenWidthDp
     var selected by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Hepsi") }
+    var phoneRemoteUrl by rememberSaveable { mutableStateOf("") }
+    var phoneRemoteQr by remember { mutableStateOf<Bitmap?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { HayTvPhoneRemote.stop() }
+    }
+    androidx.compose.runtime.LaunchedEffect(selected) {
+        if (selected.isNotBlank()) {
+            HayTvPhoneRemote.commands.collect { action -> HayalGameRemoteInput.emit(action) }
+        }
+    }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
 
     val games = listOf(
@@ -93,6 +109,33 @@ fun GamesPage(onBack: () -> Unit) {
     val visible = games.filter { category == "Hepsi" || it.category == category }
     val horizontalPadding = if (screenWidth >= 1200) 34.dp else if (screenWidth >= 700) 24.dp else 14.dp
     val minCardWidth = if (screenWidth >= 1200) 250.dp else if (screenWidth >= 700) 205.dp else 148.dp
+
+    if (phoneRemoteUrl.isNotBlank() && phoneRemoteQr != null) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = {
+            phoneRemoteUrl = ""
+            phoneRemoteQr = null
+            HayTvPhoneRemote.stop()
+        }) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF111C2D)).padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("TELEFONU OYUN KUMANDASI YAP", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                Text("Telefon ve TV aynı Wi-Fi ağına bağlı olsun. QR kodu okut ve açılan kumandayı kullan.",
+                    color = Color(0xFFB9C9DC), fontSize = 12.sp)
+                Image(phoneRemoteQr!!.asImageBitmap(), contentDescription = "Telefon eşleştirme QR kodu",
+                    modifier = Modifier.size(if (screenWidth >= 700) 230.dp else 190.dp))
+                Text(phoneRemoteUrl, color = LocalTheme.current.hues.a, fontSize = 10.sp)
+                FocusBox(Modifier.fillMaxWidth().height(44.dp), RoundedCornerShape(12.dp), onClick = {
+                    phoneRemoteUrl = ""
+                    phoneRemoteQr = null
+                    HayTvPhoneRemote.stop()
+                }) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("BAĞLANTIYI KAPAT", color = Color.White, fontWeight = FontWeight.Bold)
+                } }
+            }
+        }
+    }
 
     if (selected.isNotBlank()) {
         Box(Modifier.fillMaxSize().background(themeColor(Color(0xFF080D18), LocalTheme.current)).padding(horizontal = horizontalPadding, vertical = 14.dp)) {
@@ -125,6 +168,17 @@ fun GamesPage(onBack: () -> Unit) {
                     fontSize = if (screenWidth >= 1200) 32.sp else if (screenWidth >= 700) 27.sp else 22.sp,
                     fontWeight = FontWeight.Black)
                 Text("Kumanda • Gamepad • Dokunmatik", color = Color(0xFF9BAAC0), fontSize = 10.sp)
+            }
+            FocusBox(Modifier.size(if (screenWidth >= 700) 48.dp else 40.dp), RoundedCornerShape(14.dp), onClick = {
+                runCatching {
+                    val (url, _) = HayTvPhoneRemote.start()
+                    phoneRemoteUrl = url
+                    phoneRemoteQr = HayTvPhoneRemote.qrCode(url)
+                }.onFailure { Toast.makeText(context, it.message ?: "Telefon bağlantısı başlatılamadı", Toast.LENGTH_LONG).show() }
+            }) { focused ->
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                    .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .25f) else Color(0xFF1A2940)),
+                    contentAlignment = Alignment.Center) { Text("📱", fontSize = 19.sp) }
             }
             FocusBox(Modifier.size(if (screenWidth >= 700) 48.dp else 40.dp), RoundedCornerShape(14.dp), onClick = onBack) { focused ->
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
