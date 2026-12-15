@@ -1144,27 +1144,47 @@ fun OrbitThemeHome(ui: UiCtx) {
     }.take(8)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF05050B))) {
         val narrow = maxWidth < 760.dp
-        Row(Modifier.fillMaxSize().padding(if (narrow) 8.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(
-                Modifier.width(if (narrow) 48.dp else 64.dp).fillMaxHeight()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF252633), Color(0xFF11121B), Color(0xFF080910))))
-                    .border(1.dp, Color(0x446F718D), RoundedCornerShape(28.dp))
-                    .padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                listOf("⌂" to "Ana ekran", "▣" to "Canlı TV", "⌕" to "Ara", "◇" to "Oyunlar", "▱" to "Kütüphane", "⚙" to "Ayarlar").forEachIndexed { index, pair ->
-                    FocusBox(Modifier.size(if (narrow) 34.dp else 42.dp), RoundedCornerShape(22.dp), onClick = {
-                        when (index) { 0 -> ui.go("home"); 1 -> ui.go("haytv"); 2 -> ui.go("search"); 3 -> ui.go("games"); 4 -> ui.go("apps"); else -> ui.go("settings") }
-                    }) { focused ->
-                        Box(Modifier.fillMaxSize().background(if (focused || index == 0) Color(0x665D4B82) else Color.Transparent, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
-                            Text(pair.first, color = if (focused || index == 0) Color(0xFFE7D5FF) else Color(0xFFADB0C0), fontSize = 21.sp)
+        val portrait = maxHeight > maxWidth
+        Column(Modifier.fillMaxSize().padding(if (portrait || narrow) 8.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (portrait) {
+                Row(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF252633), Color(0xFF11121B), Color(0xFF080910))))
+                    .border(1.dp, Color(0x446F718D), RoundedCornerShape(24.dp)).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                    listOf("⌂" to "Ana ekran", "▣" to "Canlı TV", "⌕" to "Ara", "◇" to "Oyunlar", "▱" to "Kütüphane", "⚙" to "Ayarlar").forEachIndexed { index, pair ->
+                        FocusBox(Modifier.size(34.dp), RoundedCornerShape(18.dp), onClick = {
+                            when (index) { 0 -> ui.go("home"); 1 -> ui.go("haytv"); 2 -> ui.go("search"); 3 -> ui.go("games"); 4 -> ui.go("apps"); else -> ui.go("settings") }
+                        }) { focused ->
+                            Box(Modifier.fillMaxSize().background(if (focused || index == 0) Color(0x665D4B82) else Color.Transparent, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                                Text(pair.first, color = if (focused || index == 0) Color(0xFFE7D5FF) else Color(0xFFADB0C0), fontSize = 19.sp)
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f))
-                Text("ORBIT", color = Color(0xFFB4A3D2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!portrait) {
+                Column(
+                    Modifier.width(if (narrow) 48.dp else 64.dp).fillMaxHeight()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF252633), Color(0xFF11121B), Color(0xFF080910))))
+                        .border(1.dp, Color(0x446F718D), RoundedCornerShape(28.dp))
+                        .padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    listOf("⌂" to "Ana ekran", "▣" to "Canlı TV", "⌕" to "Ara", "◇" to "Oyunlar", "▱" to "Kütüphane", "⚙" to "Ayarlar").forEachIndexed { index, pair ->
+                        FocusBox(Modifier.size(if (narrow) 34.dp else 42.dp), RoundedCornerShape(22.dp), onClick = {
+                            when (index) { 0 -> ui.go("home"); 1 -> ui.go("haytv"); 2 -> ui.go("search"); 3 -> ui.go("games"); 4 -> ui.go("apps"); else -> ui.go("settings") }
+                        }) { focused ->
+                            Box(Modifier.fillMaxSize().background(if (focused || index == 0) Color(0x665D4B82) else Color.Transparent, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
+                                Text(pair.first, color = if (focused || index == 0) Color(0xFFE7D5FF) else Color(0xFFADB0C0), fontSize = 21.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("ORBIT", color = Color(0xFFB4A3D2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1274,6 +1294,7 @@ fun OrbitThemeHome(ui: UiCtx) {
                 }
 
             }
+            }
         }
     }
 }
@@ -1300,11 +1321,14 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
             Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (c.wClock.value) ClockBlock(ui, if (narrow) 20.sp else 26.sp, dateSize = 8.sp)
                 Spacer(Modifier.weight(1f))
-                listOf("Ana Ekran", "Keşfet", "Kütüphane", "Uygulamalar", "Ayarlar").forEachIndexed { i, label ->
-                    FocusBox(Modifier.padding(horizontal = 3.dp).clip(RoundedCornerShape(20.dp)).background(if (i == 0) Color(0xFFE5E8EC) else Color.Transparent).padding(horizontal = if (narrow) 5.dp else 12.dp, vertical = 7.dp), RoundedCornerShape(20.dp), onClick = {
-                        when (i) { 0 -> ui.go("home"); 1 -> ui.goApps("Tümü"); 2 -> ui.go("recent"); 3 -> ui.go("apps"); else -> ui.go("settings") }
-                    }) { focused ->
-                        Text(label, color = if (focused) Color(0xFF17202A) else Color(0xFF606A74), fontSize = if (narrow) 8.sp else 11.sp, fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal)
+                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    items(listOf("Ana Ekran", "Keşfet", "Kütüphane", "Uygulamalar", "Ayarlar")) { label ->
+                        val i = listOf("Ana Ekran", "Keşfet", "Kütüphane", "Uygulamalar", "Ayarlar").indexOf(label)
+                        FocusBox(Modifier.padding(horizontal = 3.dp).clip(RoundedCornerShape(20.dp)).background(if (i == 0) Color(0xFFE5E8EC) else Color.Transparent).padding(horizontal = if (narrow) 5.dp else 12.dp, vertical = 7.dp), RoundedCornerShape(20.dp), onClick = {
+                            when (i) { 0 -> ui.go("home"); 1 -> ui.goApps("Tümü"); 2 -> ui.go("recent"); 3 -> ui.go("apps"); else -> ui.go("settings") }
+                        }) { focused ->
+                            Text(label, color = if (focused) Color(0xFF17202A) else Color(0xFF606A74), fontSize = if (narrow) 8.sp else 11.sp, fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal)
+                        }
                     }
                 }
                 Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE9ECEF)), contentAlignment = Alignment.Center) { Text("A", color = Color(0xFF66717B), fontSize = 11.sp) }
