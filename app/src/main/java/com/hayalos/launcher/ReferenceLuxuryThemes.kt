@@ -167,7 +167,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         Column(Modifier.fillMaxWidth().height(if (compact) 104.dp else 132.dp).clip(RoundedCornerShape(14.dp))
                             .background(panel).border(1.dp, border.copy(alpha = .6f), RoundedCornerShape(14.dp)).padding(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("▦  Tüm Uygulamalar", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("▦  UYGULAMALAR", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                 Spacer(Modifier.weight(1f))
                                 Text("Tümünü gör  ›", color = accent, fontSize = 8.sp, modifier = Modifier.clickable { ui.goApps("Tümü") })
                             }
@@ -187,12 +187,12 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                 Row(Modifier.fillMaxWidth().height(if (compact) 34.dp else 42.dp).clip(RoundedCornerShape(22.dp))
                     .background(panel).border(1.dp, border, RoundedCornerShape(22.dp)).padding(horizontal = 5.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("▣  Tümü", "▤  Kanallar", "●  Filmler", "▰  Diziler", "★  Favori TV", "♫  Favori Radyo").forEachIndexed { index, label ->
+                    listOf("✦  Öne Çıkanlar", "◉  En Çok İzlenenler", "✧  Yeni Eklenenler", "🎮  Oyunlar", "▦  Uygulama Kategorileri").forEachIndexed { index, label ->
                         var focused by remember { mutableStateOf(false) }
                         Text(label, color = if (index == 0 || focused) accentSoft else Color.White, fontSize = if (compact) 7.sp else 9.sp,
                             fontWeight = if (index == 0 || focused) FontWeight.Bold else FontWeight.Medium,
                             modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (index == 0 || focused) accent.copy(alpha = .16f) else Color.Transparent)
-                                .onFocusChanged { focused = it.isFocused }.clickable { ui.goApps(if (index == 0) "Tümü" else label.substringAfter("  ")) }.focusable().padding(horizontal = 5.dp, vertical = 6.dp))
+                                .onFocusChanged { focused = it.isFocused }.clickable { when (index) { 0, 1, 2 -> ui.go("home"); 3 -> ui.go("games"); else -> ui.goApps("Tümü") } }.focusable().padding(horizontal = 5.dp, vertical = 6.dp))
                     }
                 }
             }
