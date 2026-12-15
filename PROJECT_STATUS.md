@@ -4,6 +4,12 @@
 > Ana açık işler listesi: [docs/ROADMAP_MASTER.md](docs/ROADMAP_MASTER.md)
 > Repo: `yataypak/HayalOSLauncher` · Çalışma dalı: `main`
 
+## Son teknik denetim
+
+- İlk bölüm bölüm kod denetimi: [docs/TECHNICAL_AUDIT.md](docs/TECHNICAL_AUDIT.md)
+- Denetim kapsamı: ana ekran, temalar, Oyun Merkezi, HayTv Player, HayStore, ayarlar/DNS/VPN, güncelleme/yayın, güvenlik ve test kapsamı.
+- Denetimde bulunan açık uyumsuzluklar raporda kanıt ve test durumu ayrı tutularak kaydedildi.
+
 ## Yeni sohbet için talimat
 
 Kullanıcı "HayalOS Launcher projesine kaldığımız yerden devam et" dediğinde:
