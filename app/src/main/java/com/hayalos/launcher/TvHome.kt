@@ -2289,7 +2289,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
                                         }
                                     }) { focused ->
-                                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius))
                                         .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .30f else .16f), themeHues.b.copy(alpha = .10f), Color(0xAA101A28))) else Brush.linearGradient(listOf(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738), if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))))
                                         .border(if (focused) (continueBorder + 1).dp else continueBorder, if (focused) accent else if (themedGlass) themeHues.b.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(continueRadius))
                                         .padding(continueInset + 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2324,7 +2324,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         onLongClick = { showContinueAppearance = true }, onClick = { ui.go("notif") }
                                     ) { focused ->
                                         Box(
-                                            Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))
+                                            Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius))
                                                 .background(if (focused) accent.copy(alpha = .18f) else Color(0x771B2738))
                                                 .border(1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp)),
                                             contentAlignment = Alignment.Center
