@@ -10,7 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -150,7 +150,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         val canvasWidth = maxWidth
         val canvasHeight = maxHeight
         if (backgroundUri.isNotBlank()) {
-            val isVideo = backgroundUri.substringBefore("?").lowercase().let { it.endsWith(".mp4") || it.endsWith(".webm") || it.endsWith(".mkv") }
+            val isVideo = runCatching { context.contentResolver.getType(Uri.parse(backgroundUri))?.startsWith("video/") == true }.getOrDefault(false)
             if (isVideo) {
                 AndroidView(factory = { ctx -> VideoView(ctx).apply {
                     setVideoURI(Uri.parse(backgroundUri))
@@ -166,7 +166,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
             val h = (canvasHeight * item.h).coerceIn(44.dp, canvasHeight)
             Box(Modifier.offset(x, y).width(w).height(h)
                 .pointerInput(item.id, canvasWidth, canvasHeight) {
-                    detectDragGesturesAfterLongPress(onDrag = { change, drag ->
+                    detectDragGestures(onDrag = { change, drag ->
                         change.consume()
                         val dx = with(density) { drag.x.toDp() } / canvasWidth
                         val dy = with(density) { drag.y.toDp() } / canvasHeight
@@ -184,6 +184,11 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     "image" -> if (item.mediaUri.isNotBlank()) AsyncImage(model = Uri.parse(item.mediaUri), contentDescription = item.title, modifier = Modifier.fillMaxSize())
                     "video" -> if (item.mediaUri.isNotBlank()) AndroidView(factory = { ctx -> VideoView(ctx).apply { setVideoURI(Uri.parse(item.mediaUri)); setOnPreparedListener { it.isLooping = true; start() } } }, modifier = Modifier.fillMaxSize())
                     "clock" -> Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White, fontSize = 30.sp)
+                    "weather" -> Text("☀  Hava Durumu", color = Color.White, fontSize = 14.sp)
+                    "prayer" -> Text("☾  Namaz Vakitleri", color = Color.White, fontSize = 14.sp)
+                    "calendar" -> Text("▦  Takvim", color = Color.White, fontSize = 14.sp)
+                    "menu" -> Text("☷  ${item.title}", color = Color.White, fontSize = 14.sp)
+                    "widget" -> Text("▣  ${item.title}", color = Color.White, fontSize = 14.sp)
                     "app" -> Text("▣  ${item.title}", color = Color.White, fontSize = 15.sp)
                     "button", "link" -> Text("●  ${item.title}", color = Color.White, fontSize = 14.sp)
                     "shelf" -> Text("▤  ${item.title}", color = Color.White, fontSize = 14.sp)
@@ -212,9 +217,9 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         if (showAdd) {
             AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Bileşen ekle") },
                 text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "app" to "Uygulama kısayolu", "shelf" to "Raf / içerik kartı", "image" to "Görsel", "video" to "Video").forEach { (type, label) ->
+                    listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri", "calendar" to "Takvim", "app" to "Uygulama kısayolu", "menu" to "Menü", "shelf" to "Raf / içerik kartı", "widget" to "Araç / bileşen", "image" to "Görsel", "video" to "Video").forEach { (type, label) ->
                         TextButton(onClick = {
-                            draftType = type; draftTitle = when(type) { "clock" -> "Saat"; "app" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "image" -> "Görsel"; "video" -> "Video"; else -> label }
+                            draftType = type; draftTitle = when(type) { "clock" -> "Saat"; "app" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; else -> label }
                             draftAction = when(type) { "app" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
                             showAdd = false
                             if (type == "image" || type == "video") itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
