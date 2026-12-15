@@ -55,7 +55,16 @@ private object RetroCoreCatalog {
         "bin" to ("libgenesis_plus_gx_libretro_android.so" to "Sega Mega Drive"),
         "sms" to ("libgenesis_plus_gx_libretro_android.so" to "Sega Master System"),
     )
-    fun find(file: File): Pair<String, String>? = cores[file.extension.lowercase()]
+    fun find(file: File): Pair<String, String>? {
+        if (file.extension.equals("bin", ignoreCase = true)) {
+            return when (file.parentFile?.name?.lowercase()) {
+                "a26" -> "libstella_libretro_android.so" to "Atari 2600"
+                "gba" -> "libmgba_libretro_android.so" to "Game Boy Advance"
+                else -> cores["bin"]
+            }
+        }
+        return cores[file.extension.lowercase()]
+    }
 }
 
 private data class RetroReadyGame(
@@ -153,10 +162,10 @@ private object RetroHomebrewCatalog {
                                 "nes" -> ext in setOf("nes", "fds", "unf")
                                 "snes" -> ext in setOf("sfc", "smc")
                                 "gbc" -> ext == "gb" || ext == "gbc"
-                                "gba" -> ext == "gba"
+                                "gba" -> ext == "gba" || ext == "bin"
                                 "md" -> ext in setOf("bin", "gen", "md", "smd")
                                 "sms" -> ext == "sms"
-                                "a26" -> ext == "a26"
+                                "a26" -> ext == "a26" || ext == "bin"
                                 else -> false
                             }
                             if (path.isNotBlank() && !path.contains("..") && accepted) {
