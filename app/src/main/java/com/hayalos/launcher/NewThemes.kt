@@ -1187,7 +1187,7 @@ private fun ReferenceThemeInfoColumn(ui: UiCtx, accent: Color, compact: Boolean)
 }
 
 @Composable
-private fun ReferenceThemeAppShelf(ui: UiCtx, apps: List<AppInfo>, accent: Color, compact: Boolean) {
+private fun ReferenceThemeAppShelf(ui: UiCtx, apps: List<TvApp>, accent: Color, compact: Boolean) {
     Column(Modifier.fillMaxWidth().height(if (compact) 82.dp else 112.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("UYGULAMALAR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         if (apps.isEmpty()) {
@@ -1208,6 +1208,7 @@ private fun ReferenceThemeAppShelf(ui: UiCtx, apps: List<AppInfo>, accent: Color
     }
 }
 
+@Composable
 fun OrbitFloatingMediaCard(item: IptvHomeItem, ui: UiCtx, accent: Color, compact: Boolean) {
     val context = LocalContext.current
     Box(Modifier.fillMaxWidth().height(if (compact) 58.dp else 78.dp)
@@ -1233,7 +1234,6 @@ fun OrbitFloatingMediaCard(item: IptvHomeItem, ui: UiCtx, accent: Color, compact
 }
 
 /* Orbit ve Minimal Beyaz: diğer temalardan bağımsız, tema kimliğine özel ana ekranlar. */
-@Composable
 @Composable
 fun OrbitThemeHome(ui: UiCtx) {
     val context = LocalContext.current
@@ -1296,7 +1296,6 @@ fun OrbitThemeHome(ui: UiCtx) {
     }
 }
 
-@Composable
 @Composable
 fun MinimalWhiteThemeHome(ui: UiCtx) {
     val allApps = (ui.favorites + ui.recents + ui.apps).distinctBy { it.pkg }
