@@ -291,6 +291,7 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
         "minimal-white" -> MinimalWhiteThemeHome(ui)
         "aether-glass" -> AetherGlassReferenceHome(ui)
         "noir-luxe" -> NoirLuxeReferenceHome(ui)
+        "blank-studio" -> BlankCanvasThemeHome(ui)
         else -> MosaicTvHome(ui, theme)
     }
 }
