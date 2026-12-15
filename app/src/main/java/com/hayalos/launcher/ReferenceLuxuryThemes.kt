@@ -151,8 +151,16 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         .onFocusChanged { focused = it.isFocused }.clickable { selectedNav = index; ui.go(item.third) }.focusable()
                         .padding(horizontal = 7.dp, vertical = if (compact) 6.dp else 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(item.first, color = accentSoft, fontSize = if (compact) 12.sp else 17.sp)
-                        if (!portrait) Text(item.second, color = Color.White, fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (index == selectedNav) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        Box(
+                            Modifier.size(if (compact) 25.dp else 30.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(accent.copy(alpha = if (focused) .24f else if (index == selectedNav) .16f else .035f))
+                                .border(.6.dp, accent.copy(alpha = if (focused) .72f else if (index == selectedNav) .42f else .08f), RoundedCornerShape(9.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(item.first, color = if (focused) Color.White else accentSoft, fontSize = if (compact) 12.sp else 17.sp)
+                        }
+                        if (!portrait) Text(item.second, color = if (focused) Color.White else Color.White.copy(alpha = if (index == selectedNav) 1f else .78f), fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (focused || index == selectedNav) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -391,8 +399,17 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             )
                             .onFocusChanged { focused = it.isFocused }.clickable { selectedCategory = index; when (index) { 0 -> ui.goApps("Tümü"); 1 -> ui.goApps("Son kullanılan"); 2 -> ui.goApps("Son yüklenen"); 3 -> ui.goApps("Oyun"); else -> ui.goApps("Tümü") } }.focusable()
                             .padding(horizontal = 3.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-                            Text(label, color = if (index == selectedCategory || focused) accentSoft else Color.White, fontSize = if (compact) 6.sp else 8.sp,
-                                fontWeight = if (index == selectedCategory || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, lineHeight = if (compact) 7.sp else 9.sp)
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Text(label, color = if (index == selectedCategory || focused) accentSoft else Color.White.copy(alpha = .82f), fontSize = if (compact) 6.sp else 8.sp,
+                                    fontWeight = if (index == selectedCategory || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, lineHeight = if (compact) 7.sp else 9.sp)
+                                Spacer(Modifier.height(2.dp))
+                                Box(
+                                    Modifier.width(if (focused) 22.dp else if (index == selectedCategory) 14.dp else 4.dp)
+                                        .height(if (focused || index == selectedCategory) 2.dp else 1.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(if (focused || index == selectedCategory) accentSoft else Color.White.copy(alpha = .22f))
+                                )
+                            }
                         }
                     }
                 }
