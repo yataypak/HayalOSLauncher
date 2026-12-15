@@ -2893,7 +2893,11 @@ private fun MosaicContentShelf(
                             }
                             .clip(elementShape)
                             .background(
-                                if (itemAppearance.background == 0x332A3548) Brush.linearGradient(listOf(
+                                if (itemAppearance.backgroundPack > 0) themeElementBackgroundBrush(
+                                    itemAppearance,
+                                    if (itemAppearance.background == 0x332A3548) cardAccent.copy(alpha = if (glassTheme) .22f else .16f) else Color(itemAppearance.background),
+                                    cardAccent
+                                ) else if (itemAppearance.background == 0x332A3548) Brush.linearGradient(listOf(
                                     cardAccent.copy(alpha = if (glassTheme) .22f else .16f),
                                     Color(0xFF11182B), Color(0xFF080F1B),
                                     cardAccent.copy(alpha = .12f)
@@ -3064,7 +3068,10 @@ private fun HayalTopNavItem(
         Column(
             Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
                 .then(if (iconAppearance.shadow || elementAppearance.shadow > 1 || elementAppearance.glow > 0) Modifier.shadow((if (iconAppearance.shadow) 8 else elementAppearance.shadow * 3 + elementAppearance.glow * 2).dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
-                .then(if (iconAppearance.backgroundColor > 0 || !iconAppearance.iconBackground) {
+                .then(if (elementAppearance.backgroundPack > 0) {
+                    val base = if (elementAppearance.background != 0x332A3548) Color(elementAppearance.background) else TopIconAppearancePrefs.background(context, iconKey, iconAccent, active)
+                    Modifier.background(themeElementBackgroundBrush(elementAppearance, base, iconAccent))
+                } else if (iconAppearance.backgroundColor > 0 || !iconAppearance.iconBackground) {
                     Modifier.background(if (elementAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(elementAppearance.background), Color(elementAppearance.background))) else Brush.linearGradient(listOf(TopIconAppearancePrefs.background(context, iconKey, iconAccent, active), TopIconAppearancePrefs.background(context, iconKey, iconAccent, active))))
                 } else if (glassTheme) Modifier else Modifier.background(
                     when {
