@@ -49,7 +49,7 @@ internal fun SilentLiveCardPreview(streamUrl: String, modifier: Modifier = Modif
                 useController = false
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                player = null
+                this.player = null
             }
         },
         update = { view ->
