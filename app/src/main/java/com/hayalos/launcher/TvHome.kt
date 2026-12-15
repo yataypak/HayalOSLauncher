@@ -2482,6 +2482,7 @@ private fun MosaicContentShelf(
     val shelfDisplayTitle = shelfAppearance.titleOverride.ifBlank { title }
     var showShelfAppearance by remember(categoryType) { mutableStateOf(false) }
     var categoryToRename by remember(categoryType) { mutableStateOf<String?>(null) }
+    var cardAppearanceTarget by remember(categoryType) { mutableStateOf<Pair<String, String>?>(null) }
     val shelfAccentBase = when (LocalTheme.current.id) {
         "glass-label" -> when (categoryType) {
             "movie" -> HayalDockAccentPalette[7]
@@ -2771,10 +2772,16 @@ private fun MosaicContentShelf(
                     } else {
                         HayalMainDockPalette[index % HayalMainDockPalette.size]
                     }
+                    val itemAppearanceKey = "shelf.$categoryType.${item.id}"
+                    val itemAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, itemAppearanceKey)
                     val cardShape = RoundedCornerShape(listOf(0.dp, 4.dp, 7.dp, 12.dp, 18.dp)[shelfAppearance.cardRadius])
+                    val elementShape = RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[itemAppearance.radius.coerceIn(0, 5)])
+                    val itemWidthScale = 0.85f + itemAppearance.width * 0.075f
+                    val itemHeightScale = 0.85f + itemAppearance.height * 0.075f
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    FocusBox(Modifier.width((if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }) * dimensionScale[shelfAppearance.cardWidth]).height(shelfCardHeight),
-                        cardShape, onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
+                    FocusBox(Modifier.width((if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }) * dimensionScale[shelfAppearance.cardWidth] * itemWidthScale).height(shelfCardHeight * itemHeightScale),
+                        elementShape, onLongClick = { cardAppearanceTarget = itemAppearanceKey to item.title },
+                        onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(cardShape)
                             .background(
@@ -2867,6 +2874,14 @@ private fun MosaicContentShelf(
             }
         }
         }
+    }
+    cardAppearanceTarget?.let { target ->
+        ThemeElementAppearanceDialog(
+            themeId = LocalTheme.current.id,
+            elementId = target.first,
+            title = target.second,
+            onDismiss = { cardAppearanceTarget = null }
+        )
     }
     if (showShelfAppearance) {
         ShelfTitleAppearanceDialog(
