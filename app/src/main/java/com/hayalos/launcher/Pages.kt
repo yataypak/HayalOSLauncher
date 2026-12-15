@@ -11,6 +11,8 @@ import android.os.Build
 import android.provider.Settings
 import android.view.KeyEvent as AndroidKeyEvent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -1343,6 +1345,28 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         backupOptions.edit().putBoolean(key, !current).apply()
         backupSettingsRevision++
     }
+    val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val saved = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backupJson(ctx)) }
+                    ?: error("Dosya oluşturulamadı")
+            }.isSuccess
+            Toast.makeText(ctx, if (saved) "HayalOS yedeği seçtiğin konuma kaydedildi." else "Yedek dosyası kaydedilemedi.", Toast.LENGTH_LONG).show()
+        }
+    }
+    val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val restored = runCatching {
+                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { restoreBackupJson(ctx, it.readText()) } ?: false
+            }.getOrDefault(false)
+            if (restored) {
+                Toast.makeText(ctx, "Yedek geri yüklendi. HayalOS yeniden açılıyor.", Toast.LENGTH_LONG).show()
+                ctx.findActivity()?.recreate()
+            } else {
+                Toast.makeText(ctx, "Yedek dosyası geçersiz veya geri yüklenemedi.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     var soundSettingsRevision by remember { mutableIntStateOf(0) }
     val soundStandardLevel = remember(soundSettingsRevision) { advanced.soundLevel("standard") }
     val soundCinemaLevel = remember(soundSettingsRevision) { advanced.soundLevel("cinema") }
@@ -1687,7 +1711,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             },
         )
         13 -> listOf(
-            SRow("Ayarları dışa aktar", "Aşağıda seçtiğin kategorileri JSON yedeğine kaydeder", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Seçilen ayarlarla yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
+            SRow("Ayarları dışa aktar", "Seçtiğin kategorileri JSON dosyası olarak cihazında istediğin konuma kaydet", "Dosya oluştur") { backupExportLauncher.launch("HayalOS-Yedek.json") },
             SRow("Widget yerleşimini yedekle", "Widget boyutu, sırası, görünürlüğü ve tema yerleşimini yedeğe ekler", onOff(backupWidgets)) { toggleBackupOption("include_widgets", backupWidgets) },
             SRow("Namaz ve Kur'an ayarlarını yedekle", "Şehir, vakit ve ilgili tercihleri yedeğe ekler", onOff(backupPrayer)) { toggleBackupOption("include_prayer", backupPrayer) },
             SRow("Haber ve RSS kaynaklarını yedekle", "Kullanıcının eklediği haber akışı kaynaklarını yedeğe ekler", onOff(backupFeeds)) { toggleBackupOption("include_feeds", backupFeeds) },
@@ -1696,7 +1720,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Özel simgeleri yedekle", "Icon Studio ile kaydedilen simge görsellerini ve eşleştirmelerini yedeğe ekler", onOff(backupIcons)) { toggleBackupOption("include_icons", backupIcons) },
             SRow("Devam et medya tercihlerini yedekle", "Kaldığın yerden devam et kartının desteklenen kayıtlarını yedeğe ekler", onOff(backupContinue)) { toggleBackupOption("include_continue", backupContinue) },
             SRow("İçerik güncelleme tercihlerini yedekle", "Akış kataloglarının yerel kontrol tercihlerini yedeğe ekler; indirilen medya dosyaları eklenmez", onOff(backupContentUpdates)) { toggleBackupOption("include_content_updates", backupContentUpdates) },
-            SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğindeki mevcut kategorileri geri yükler; yedekte bulunmayan kategorilere dokunmaz", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() },
+            SRow("Yedekten geri yükle", "Dosyalar, USB bellek veya bulut depolamadan HayalOS JSON yedeğini seç", "Dosya seç") { backupImportLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
         )
         15 -> emptyList()
         16 -> listOf(
