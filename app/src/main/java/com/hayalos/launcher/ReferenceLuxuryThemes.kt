@@ -299,7 +299,15 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             .padding(horizontal = if (compact) 7.dp else 11.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        StatusIcons(ui, accent, compact = portrait || narrowLandscape)
+                        StatusIcons(ui, accent, compact = portrait || narrowLandscape, onLongClick = { key ->
+                            appearanceTarget = "top.$key" to when (key) {
+                                "wifi" -> "Wi-Fi"
+                                "bluetooth" -> "Bluetooth"
+                                "sound" -> "Ses"
+                                "notifications" -> "Bildirimler"
+                                else -> key
+                            }
+                        })
                     }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
