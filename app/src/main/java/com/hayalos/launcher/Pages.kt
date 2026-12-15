@@ -347,7 +347,7 @@ fun AppSheet(
                     row.forEach { group -> GlassButton(if (store.appGroups[app.pkg] == group) "✓ $group" else group, Icons.Rounded.Folder, Modifier.weight(1f)) { store.assignAppGroup(app.pkg, group); onDismiss() } }
                 }
             }
-            if (app.pkg in store.appGroups) GlassButton("Grubu kaldır", Icons.Rounded.FolderOff, Modifier.fillMaxWidth()) { store.assignAppGroup(app.pkg, ""); onDismiss() }
+            if (app.pkg in store.appGroups) GlassButton("Grubu kaldır", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { store.assignAppGroup(app.pkg, ""); onDismiss() }
             GlassButton("Yeniden adlandır", Icons.Rounded.Edit, Modifier.fillMaxWidth(), onClick = onRename)
             GlassButton(if (hidden) "Göster" else "Gizle", if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, Modifier.fillMaxWidth()) { store.toggleHidden(app.pkg); onDismiss() }
             GlassButton("Uygulama bilgisi", Icons.Rounded.Info, Modifier.fillMaxWidth(), onClick = onInfo)
