@@ -16,9 +16,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -323,6 +327,7 @@ fun ShelfTitleAppearanceDialog(
     )
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth(.94f).widthIn(max = 430.dp)
+            .verticalScroll(rememberScrollState())
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
             .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp))
             .padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -420,6 +425,54 @@ fun ShelfTitleAppearanceDialog(
                 FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
                     Text("Tamam", color = Color.White)
                 }
+            }
+        }
+    }
+}
+
+
+object ShelfCategoryLabelPrefs {
+    private const val FILE = "hayalos_shelf_category_labels"
+    private fun key(shelf: String, original: String) = "${shelf}_${original.hashCode()}"
+    fun get(context: Context, shelf: String, original: String): String =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(key(shelf, original), null)
+            ?.takeIf { it.isNotBlank() } ?: original
+    fun set(context: Context, shelf: String, original: String, value: String) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(key(shelf, original), value.trim()).apply()
+    }
+    fun reset(context: Context, shelf: String, original: String) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().remove(key(shelf, original)).apply()
+    }
+}
+
+@Composable
+fun ShelfCategoryRenameDialog(
+    shelfKey: String,
+    originalName: String,
+    onDismiss: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var value by remember(originalName) {
+        mutableStateOf(ShelfCategoryLabelPrefs.get(context, shelfKey, originalName))
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth(.94f).widthIn(max = 400.dp)
+            .clip(RoundedCornerShape(16.dp)).background(Color(0xF0141D2C))
+            .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(16.dp))
+            .padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("KATEGORİ ADINI DÜZENLE", color = Color.White)
+            OutlinedTextField(value = value, onValueChange = { value = it.take(32) },
+                singleLine = true, label = { Text("Yeni kategori adı") })
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                FocusBox(Modifier.weight(1f).size(36.dp), RoundedCornerShape(8.dp), onClick = {
+                    ShelfCategoryLabelPrefs.reset(context, shelfKey, originalName)
+                    onDismiss()
+                }) { Text("Varsayılana dön", color = Color(0xFFB8C7D9)) }
+                FocusBox(Modifier.weight(1f).size(36.dp), RoundedCornerShape(8.dp), onClick = {
+                    if (value.isNotBlank()) ShelfCategoryLabelPrefs.set(context, shelfKey, originalName, value)
+                    onDismiss()
+                }) { Text("Kaydet", color = Color.White) }
             }
         }
     }
