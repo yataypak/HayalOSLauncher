@@ -1081,7 +1081,7 @@ fun restoreBackupJson(ctx: Context, json: String): Boolean {
     return try {
         require(json.isNotBlank() && json.length <= 5 * 1024 * 1024) { "Yedek dosyası boş veya 5 MB sınırını aşıyor." }
         val root = JSONObject(json)
-        if (root.optString("application") == "com.hayalos.launcher") {
+        val restored = if (root.optString("application") == "com.hayalos.launcher") {
             HayalBackup.restore(ctx, root.toString())
         } else {
             if (root.optString("app") != "HayalOS") return false
@@ -1117,6 +1117,12 @@ fun restoreBackupJson(ctx: Context, json: String): Boolean {
                 }
             }.isSuccess
         }
+        if (restored) {
+            TopIconAppearancePrefs.clearCache()
+            TopMenuFramePrefs.clearCache()
+            ShelfTitleAppearancePrefs.clearCache()
+        }
+        restored
     } catch (_: Exception) { false }
 }
 
