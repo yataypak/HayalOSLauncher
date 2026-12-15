@@ -639,6 +639,25 @@ object IptvHomeContentRepository {
                 .apply()
         }
     }
+    /**
+     * Resolve a single live-card preview from the encrypted source vault.
+     * The stream URL is returned only to the focused UI and is never written to the home cache.
+     */
+    suspend fun resolvePreviewStream(context: Context, sourceId: String, itemId: String): String? =
+        withContext(Dispatchers.IO) {
+            val source = IptvVault.load(context).firstOrNull { it.id == sourceId } ?: return@withContext null
+            val entry = runCatching {
+                IptvRepository.load(context.applicationContext, source)
+                    .firstOrNull { it.id == itemId && it.kind == "live" }
+            }.getOrNull() ?: return@withContext null
+            val url = entry.streamUrl.trim()
+            val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return@withContext null
+            url.takeIf {
+                (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
+                    !uri.host.isNullOrBlank()
+            }
+        }
+
     fun read(context: Context): List<IptvHomeItem> = runCatching {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_ITEMS, "[]") ?: "[]"
