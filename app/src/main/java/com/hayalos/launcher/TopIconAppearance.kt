@@ -175,15 +175,15 @@ fun TopIconAppearanceDialog(
         }
     }
     @Composable fun colorPicker(label: String, selected: Int, change: (Int) -> Unit) {
-        Text(label, color = Color(0xFFB8C7D9))
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            colorValues.chunked(6).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    row.forEach { color ->
-                        val index = colorValues.indexOf(color)
-                        FocusBox(Modifier.size(31.dp), CircleShape, selected = selected == index, onClick = { change(index) }) {
-                            Box(Modifier.fillMaxWidth().padding(4.dp).clip(CircleShape).background(color)
-                                .border(if (selected == index) 2.dp else 0.dp, Color.White, CircleShape))
+        Text("$label • Seçili: ${colors.getOrElse(selected) { "Otomatik" }}", color = Color(0xFFB8C7D9), fontSize = 10.sp)
+        colorValues.forEachIndexed { index, color ->
+            if (index % 5 == 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                colorValues.drop(index).take(5).forEachIndexed { offset, swatch ->
+                    val swatchIndex = index + offset
+                    FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(8.dp), selected = selected == swatchIndex, onClick = { change(swatchIndex) }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(13.dp).clip(CircleShape).background(swatch).border(if (selected == swatchIndex) 2.dp else 0.dp, Color.White, CircleShape))
+                            Text(if (swatchIndex == 0) "Oto" else colors[swatchIndex - 1], color = Color.White, fontSize = 7.sp, maxLines = 1)
                         }
                     }
                 }
@@ -197,6 +197,25 @@ fun TopIconAppearanceDialog(
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("$title • AYRINTILI İKON STÜDYOSU", color = Color.White)
             Text("Bu ayarlar yalnızca seçtiğin üst menü ikonuna uygulanır.", color = Color(0xFF9FB2C8))
+            Text("HAZIR İKON TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            listOf(
+                "Cam" to a.copy(shape = 1, ring = true, iconBackground = true, backgroundColor = 3, backgroundOpacity = 3, outline = true, outlineColor = 2, outlineWidth = 1, shadow = true),
+                "Neon" to a.copy(shape = 0, ring = true, iconBackground = true, backgroundColor = 6, backgroundOpacity = 4, outline = true, outlineColor = 6, outlineWidth = 2, shadow = true),
+                "Minimal" to a.copy(shape = 2, ring = false, iconBackground = false, outline = false, shadow = false, color = 0),
+                "Tema uyumlu" to TopIconAppearance()
+            ).chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (name, preset) ->
+                        FocusBox(Modifier.weight(1f).height(46.dp), RoundedCornerShape(9.dp), onClick = { TopIconAppearancePrefs.set(context, iconKey, preset) }) {
+                            Column(Modifier.fillMaxWidth().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Box(Modifier.size(17.dp).clip(if (preset.shape == 0) CircleShape else RoundedCornerShape(6.dp))
+                                    .background(TopIconAppearancePrefs.palette[(preset.backgroundColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)]))
+                                Text(name, color = Color.White, fontSize = 8.sp)
+                            }
+                        }
+                    }
+                }
+            }
             Text("İKON GÖRÜNÜMÜ", color = Color(0xFF75D8FF))
             stepper("İkon boyutu", a.size, sizes) { TopIconAppearancePrefs.set(context, iconKey, a.copy(size = it)) }
             stepper("İkon şekli", a.shape, shapes) { TopIconAppearancePrefs.set(context, iconKey, a.copy(shape = it)) }
