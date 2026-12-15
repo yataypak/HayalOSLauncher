@@ -389,8 +389,13 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         if (linkedApp != null) {
                             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center) {
-                                Image(rememberAppIcon(linkedApp), linkedApp.label,
-                                    Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)))
+                                AndroidView(
+                                    factory = { ctx -> android.widget.ImageView(ctx).apply {
+                                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                                        setImageDrawable(runCatching { ctx.packageManager.getApplicationIcon(linkedApp.pkg) }.getOrNull())
+                                    } },
+                                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
+                                )
                                 Text(linkedApp.label, color = Color(item.textColor), fontSize = item.fontSize.sp,
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
                                     textAlign = TextAlign.Center)
