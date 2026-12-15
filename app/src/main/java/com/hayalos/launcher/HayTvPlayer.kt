@@ -891,7 +891,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             delay(500L)
         }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(initialStreamUrl) {
         val savedSources = IptvVault.load(context)
         val allSources = (HAYALOS_BUILTIN_IPTV_SOURCES + savedSources).distinctBy { it.id }
         val loadableSources = allSources.filterNot { it.type == "radio-browser" }
