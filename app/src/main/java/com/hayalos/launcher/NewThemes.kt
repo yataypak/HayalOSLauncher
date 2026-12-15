@@ -1142,7 +1142,9 @@ fun OrbitThemeHome(ui: UiCtx) {
                     if (ui.cfg.wClock.value) ClockBlock(ui, if (narrow) 14.sp else 18.sp, dateSize = 7.sp)
                 }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val cardWidth = if (narrow) maxWidth * .78f else maxWidth * .40f
+                    val orbitContentWidth = maxWidth
+                    val orbitContentHeight = maxHeight
+                    val cardWidth = if (narrow) orbitContentWidth * .78f else orbitContentWidth * .40f
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                             val cx = size.width * .5f; val cy = size.height * .48f
@@ -1176,14 +1178,14 @@ fun OrbitThemeHome(ui: UiCtx) {
                             }
                         }
                         if (!narrow) {
-                            Column(Modifier.align(Alignment.CenterStart).width(maxWidth * .22f).height(maxHeight * .36f).clip(RoundedCornerShape(16.dp))
+                            Column(Modifier.align(Alignment.CenterStart).width(orbitContentWidth * .22f).height(orbitContentHeight * .36f).clip(RoundedCornerShape(16.dp))
                                 .background(Color(0xAA17283A)).border(1.dp, Color(0x5576B7C6), RoundedCornerShape(16.dp)).padding(9.dp),
                                 verticalArrangement = Arrangement.Center) {
                                 Text("KEŞFET", color = Color(0xFF9DDAD4), fontSize = 8.sp)
                                 Text("İçeriklerin", color = Color.White, fontSize = 13.sp)
                                 Text("Film • Dizi • TV", color = Color(0xFFB5C5D5), fontSize = 8.sp)
                             }
-                            Column(Modifier.align(Alignment.CenterEnd).width(maxWidth * .22f).height(maxHeight * .36f).clip(RoundedCornerShape(16.dp))
+                            Column(Modifier.align(Alignment.CenterEnd).width(orbitContentWidth * .22f).height(orbitContentHeight * .36f).clip(RoundedCornerShape(16.dp))
                                 .background(Color(0xAA30243C)).border(1.dp, Color(0x55C7A4E8), RoundedCornerShape(16.dp)).padding(9.dp),
                                 verticalArrangement = Arrangement.Center) {
                                 Text("KÜTÜPHANE", color = Color(0xFFD5B8F3), fontSize = 8.sp)
