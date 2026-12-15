@@ -721,43 +721,59 @@ fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
 
 // ───────────────────────── Durum simgeleri ─────────────────────────
 @Composable
-private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, compact: Boolean = false, onClick: () -> Unit) {
-    val h = LocalTheme.current.hues
-    val controlSize = if (compact) 19.dp else 24.dp
-    FocusBox(Modifier.size(controlSize), RoundedCornerShape(0.dp), onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (focused) Color.White else tint, modifier = Modifier.size(if (compact) 13.dp else 16.dp))
+private fun StatusBtn(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    compact: Boolean = false,
+    appearanceKey: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    val theme = LocalTheme.current
+    val context = LocalContext.current
+    val appearance = if (appearanceKey != null) ThemeElementAppearancePrefs.get(context, theme.id, "top.$appearanceKey") else ThemeElementAppearance()
+    val shape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
+    val size = (if (compact) 19.dp else 24.dp) * (0.85f + appearance.width * 0.075f)
+    FocusBox(
+        Modifier.size(size).then(if (appearanceKey != null) themeElementMotion(appearance) else Modifier),
+        shape,
+        showFocusBorder = false,
+        onLongClick = onLongClick,
+        onClick = onClick
+    ) { focused ->
+        val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
+        Box(
+            Modifier.fillMaxSize().clip(shape)
+                .then(if (appearance.backgroundPack > 0) Modifier.background(themeElementBackgroundBrush(appearance, base, tint), shape)
+                    else if (appearance.background != 0x332A3548) Modifier.background(base, shape) else Modifier)
+                .then(if (appearance.border != 0x667E9AB8) Modifier.border(1.dp, Color(appearance.border), shape) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null,
+                tint = if (focused) Color.White else themeElementIconTint(appearance, if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else tint, tint),
+                modifier = Modifier.size(if (compact) 13.dp else 16.dp))
             if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
-                .clip(RoundedCornerShape(2.dp)).background(h.a))
+                .clip(RoundedCornerShape(2.dp)).background(tint))
         }
     }
 }
 
 @Composable
-fun StatusIcons(ui: UiCtx, accentOverride: Color? = null, compact: Boolean = false) {
+fun StatusIcons(
+    ui: UiCtx,
+    accentOverride: Color? = null,
+    compact: Boolean = false,
+    onLongClick: ((String) -> Unit)? = null
+) {
     val h = LocalTheme.current.hues
     val statusAccent = accentOverride ?: h.a
-    val controlSize = if (compact) 19.dp else 24.dp
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 7.dp)) {
-        StatusBtn(Icons.Rounded.Wifi, statusAccent, compact) { ui.quick() }
-        FocusBox(Modifier.size(controlSize), RoundedCornerShape(0.dp), onClick = { ui.quick() }) { focused ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Bluetooth, null,
-                    tint = if (focused) Color.White else statusAccent,
-                    modifier = Modifier.size(if (compact) 14.dp else 18.dp))
-                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
-                    .clip(RoundedCornerShape(2.dp)).background(h.a))
-            }
-        }
-        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, statusAccent, compact) { ui.quick() }
-        FocusBox(Modifier.size(controlSize), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else statusAccent, modifier = Modifier.size(if (compact) 14.dp else 18.dp))
-                if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(if (compact) 4.dp else 5.dp).clip(CircleShape).background(themeColor(Color(0xFFFF4D5E), LocalTheme.current)))
-                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
-                    .clip(RoundedCornerShape(2.dp)).background(h.a))
-            }
-        }
+        StatusBtn(Icons.Rounded.Wifi, statusAccent, compact, "wifi", { onLongClick?.invoke("wifi") }) { ui.quick() }
+        StatusBtn(Icons.Rounded.Bluetooth, statusAccent, compact, "bluetooth", { onLongClick?.invoke("bluetooth") }) { ui.quick() }
+        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+            statusAccent, compact, "sound", { onLongClick?.invoke("sound") }) { ui.quick() }
+        StatusBtn(Icons.Rounded.Notifications, statusAccent, compact, "notifications",
+            { onLongClick?.invoke("notifications") }) { ui.go("notif") }
     }
 }
 
