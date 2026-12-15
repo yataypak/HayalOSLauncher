@@ -509,32 +509,65 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 } }, confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Kapat") } })
         }
         if (showTemplatePicker) {
-            val readyTemplates = listOf("shelf" to "Film & dizi rafı", "shelf" to "TV kanalları rafı", "shelf" to "Favori uygulamalar", "shelf" to "İzlemeye devam", "clock" to "Saat kartı", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri", "calendar" to "Takvim kartı", "menu" to "Üst menü", "button" to "Kısayol butonu", "widget" to "Bilgi widget’ı", "text" to "Bölüm başlığı", "image" to "Görsel vitrin", "custom" to "Özel bileşen")
-            AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("Hazır bileşen şablonları") },
-                text = { Column(Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Bir hazır düzen seç. Eklendikten sonra başlığını, boyutunu, rengini ve konumunu değiştirebilirsin.", color = Color(0xFFB8C7D9), fontSize = 11.sp)
-                    readyTemplates.chunked(2).forEach { templateRow ->
+            val readyTemplates = listOf(
+                "shelf" to "Film • Sinema vitrini", "shelf" to "Dizi • Bölüm rafı", "shelf" to "Canlı TV • Kanal şeridi", "shelf" to "Favori uygulama dock'u", "shelf" to "İzlemeye devam rafı",
+                "clock" to "Dijital saat", "clock" to "Analog saat", "clock" to "Saat + tarih", "clock" to "Çift saat paneli", "clock" to "Minimal saat kartı",
+                "weather" to "Hava durumu • Güncel", "weather" to "5 günlük tahmin", "weather" to "Hava + konum", "weather" to "Minimal hava kartı", "weather" to "Geniş hava paneli",
+                "prayer" to "Namaz vakitleri", "prayer" to "Ezan geri sayımı", "prayer" to "İmsak • Güneş", "prayer" to "Namaz mini kartı", "prayer" to "Geniş namaz paneli",
+                "calendar" to "Aylık takvim", "calendar" to "Günlük ajanda", "calendar" to "Tarih kartı", "calendar" to "Etkinlik listesi", "calendar" to "Takvim + saat",
+                "menu" to "Üst gezinme menüsü", "menu" to "Yatay kategori menüsü", "menu" to "Dikey yan menü", "menu" to "Cam sekme menüsü", "menu" to "Kompakt menü şeridi",
+                "button" to "Altın çerçeveli buton", "button" to "Cam kısayol butonu", "button" to "İkonlu kare buton", "button" to "Geniş eylem butonu", "button" to "Minimal metin butonu",
+                "widget" to "Bilgi paneli", "widget" to "Medya kontrol paneli", "widget" to "Döviz bilgi kartı", "widget" to "Sistem durumu kartı", "widget" to "Bildirim özeti",
+                "image" to "Film afişi vitrini", "image" to "Geniş tanıtım bannerı", "image" to "Poster duvarı", "image" to "Tek görsel kartı", "image" to "Kapak + açıklama",
+                "custom" to "Özel HTML bileşeni", "custom" to "CSS tasarım kartı", "custom" to "Canlı bilgi bileşeni", "custom" to "Özel medya paneli", "custom" to "Gelişmiş kod widget'ı"
+            )
+            val templatePalettes = listOf(
+                0xFF142C49L to 0xFF69CFFF, 0xFF172B3DL to 0xFF8BE8FF, 0xFF27203FL to 0xFFB8A1FF,
+                0xFF302315L to 0xFFFFD477, 0xFF102F2BL to 0xFF80E0C0, 0xFF321D2BL to 0xFFFF91B5,
+                0xFF202A3BL to 0xFFA6BFFF, 0xFF28313BL to 0xFFE4EAF2, 0xFF3A2020L to 0xFFFFA078,
+                0xFF152F3AL to 0xFF73E6E0
+            )
+            AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("50 hazır tasarım • 10 kategori") },
+                text = { Column(Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Her kategoride 5 farklı başlangıç tasarımı var. Ekledikten sonra konum, boyut, renk, çerçeve ve içerik ayarlarını değiştirebilirsin.", color = Color(0xFFB8C7D9), fontSize = 11.sp)
+                    readyTemplates.chunked(2).forEachIndexed { rowIndex, templateRow ->
+                        if (rowIndex % 5 == 0) {
+                            val section = listOf("RAF VE MEDYA", "SAAT", "HAVA DURUMU", "NAMAZ", "TAKVİM", "MENÜ", "BUTON", "WIDGET", "GÖRSEL", "ÖZEL BİLEŞEN")[rowIndex / 5]
+                            Text(section, color = Color(0xFF70D8FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            templateRow.forEach { (type, label) ->
+                            templateRow.forEachIndexed { columnIndex, (type, label) ->
+                                val templateIndex = rowIndex * 2 + columnIndex
+                                val palette = templatePalettes[templateIndex % templatePalettes.size]
                                 Button(onClick = {
-                                    val item = when (type) {
-                                        "shelf" -> BlankCanvasItem(type = type, title = label, w = .82f, h = .34f, color = 0xFF18283E, frameColor = 0xFF70D8FF, frameWidth = 1.5f, corner = 18f, cardTitles = listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet"))
-                                        "clock" -> BlankCanvasItem(type = type, title = label, w = .28f, h = .20f, color = 0xFF202F4B, frameColor = 0xFF70D8FF, corner = 18f, fontSize = 24f)
-                                        "weather" -> BlankCanvasItem(type = type, title = label, w = .32f, h = .22f, color = 0xFF183A50, frameColor = 0xFF70D8FF, corner = 18f)
-                                        "prayer" -> BlankCanvasItem(type = type, title = label, w = .36f, h = .24f, color = 0xFF3D2E4D, frameColor = 0xFFFFD166, corner = 18f)
-                                        "calendar" -> BlankCanvasItem(type = type, title = label, w = .30f, h = .24f, color = 0xFF253A43, frameColor = 0xFF9ADBC5, corner = 18f)
-                                        "menu" -> BlankCanvasItem(type = type, title = label, w = .78f, h = .12f, color = 0xFF202B40, frameColor = 0xFF70D8FF, corner = 14f)
-                                        "button" -> BlankCanvasItem(type = type, title = label, w = .30f, h = .14f, color = 0xFF355A80, frameColor = 0xFF8FCBFF, corner = 16f)
-                                        "widget" -> BlankCanvasItem(type = type, title = label, w = .34f, h = .22f, color = 0xFF29364A, frameColor = 0xFF8FCBFF, corner = 18f)
-                                        "image" -> BlankCanvasItem(type = type, title = label, w = .70f, h = .40f, color = 0xFF1C2B40, frameColor = 0xFF70D8FF, corner = 18f)
-                                        "custom" -> BlankCanvasItem(type = type, title = label, w = .42f, h = .24f, color = 0xFF2D294A, frameColor = 0xFFB9A4FF, corner = 18f, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
-                                        else -> BlankCanvasItem(type = type, title = label, w = .42f, h = .16f, color = 0xFF26364B, frameColor = 0xFF70D8FF, corner = 14f)
+                                    val (w, h) = when (type) {
+                                        "shelf" -> (.70f + (templateIndex % 3) * .06f) to (.28f + (templateIndex % 2) * .05f)
+                                        "clock" -> (.22f + (templateIndex % 3) * .04f) to (.16f + (templateIndex % 2) * .04f)
+                                        "weather", "prayer", "calendar", "widget" -> (.28f + (templateIndex % 3) * .04f) to (.20f + (templateIndex % 2) * .04f)
+                                        "menu" -> (.72f + (templateIndex % 3) * .05f) to (.10f + (templateIndex % 2) * .025f)
+                                        "button" -> (.24f + (templateIndex % 3) * .06f) to (.12f + (templateIndex % 2) * .03f)
+                                        "image" -> (.58f + (templateIndex % 3) * .08f) to (.32f + (templateIndex % 2) * .06f)
+                                        else -> (.36f + (templateIndex % 3) * .05f) to (.20f + (templateIndex % 2) * .04f)
                                     }
+                                    val item = BlankCanvasItem(
+                                        type = type, title = label,
+                                        x = .05f + (templateIndex % 3) * .025f, y = .10f + (templateIndex % 4) * .025f,
+                                        w = w, h = h, color = palette.first, frameColor = palette.second,
+                                        textColor = 0xFFFFFFFF, fontSize = if (type == "clock") 22f + (templateIndex % 3) * 2f else 13f,
+                                        opacity = .82f + (templateIndex % 3) * .06f,
+                                        corner = 10f + (templateIndex % 5) * 5f,
+                                        frameWidth = 1f + (templateIndex % 3) * .5f,
+                                        shadow = (templateIndex % 4) * 3f,
+                                        cardTitles = listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet"),
+                                        htmlCode = if (type == "custom") draftHtml else "",
+                                        cssCode = if (type == "custom") draftCss else "",
+                                        jsCode = if (type == "custom") draftJs else ""
+                                    )
                                     recordUndo(); items.add(item); BlankCanvasStore.save(context, items)
                                     selectedItemId = item.id; editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
                                     draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode; draftCardTitles = item.cardTitles.joinToString("\n")
                                     showTemplatePicker = false
-                                }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF20334B), contentColor = Color.White)) { Text(label, maxLines = 2) }
+                                }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(palette.first), contentColor = Color.White)) { Text(label, maxLines = 2, fontSize = 10.sp) }
                             }
                             if (templateRow.size == 1) Spacer(Modifier.weight(1f))
                         }
