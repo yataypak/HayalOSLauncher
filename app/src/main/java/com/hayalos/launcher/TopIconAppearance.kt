@@ -34,62 +34,112 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-data class TopIconAppearance(val shape: Int = 1, val color: Int = 0, val size: Int = 2, val ring: Boolean = true)
+data class TopIconAppearance(
+    val shape: Int = 1,
+    val color: Int = 0,
+    val size: Int = 2,
+    val ring: Boolean = true,
+    val iconBackground: Boolean = true,
+    val backgroundColor: Int = 0,
+    val backgroundOpacity: Int = 2,
+    val outline: Boolean = false,
+    val outlineColor: Int = 1,
+    val outlineWidth: Int = 1,
+    val shadow: Boolean = false,
+    val rotation: Int = 0,
+    val iconStyle: Int = 0,
+    val iconOnly: Boolean = true,
+    val labelVisible: Boolean = true,
+    val customLabel: String = "",
+    val customGlyph: String = "",
+    val horizontalPadding: Int = 2,
+    val verticalPadding: Int = 2,
+    val cornerRadius: Int = 2
+)
 
 object TopIconAppearancePrefs {
     private val cache = mutableStateMapOf<String, TopIconAppearance>()
     private val loaded = mutableSetOf<String>()
-    private val palette = listOf(
+    val palette = listOf(
         Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF),
         Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFFFFFF),
-        Color(0xFFFF6EAA), Color(0xFF8FA8FF)
+        Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4),
+        Color(0xFFFFB86B)
     )
-    private val scales = listOf(.72f, .86f, 1f, 1.14f, 1.28f)
-
+    private val scales = listOf(.62f, .76f, .88f, 1f, 1.14f, 1.28f, 1.42f)
+    private val shapes = listOf<Shape>(
+        CircleShape, RoundedCornerShape(10.dp), RoundedCornerShape(2.dp),
+        CutCornerShape(7.dp), RoundedCornerShape(3.dp), RoundedCornerShape(18.dp)
+    )
     fun get(context: Context, key: String): TopIconAppearance {
         if (loaded.add(key)) {
             val p = context.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE)
             cache[key] = TopIconAppearance(
-                p.getInt("${key}_shape", 1).coerceIn(0, 3),
-                p.getInt("${key}_color", 0).coerceIn(0, palette.size),
-                p.getInt("${key}_size", 2).coerceIn(0, scales.lastIndex),
-                p.getBoolean("${key}_ring", true)
+                shape = p.getInt("${key}_shape", 1).coerceIn(0, shapes.lastIndex),
+                color = p.getInt("${key}_color", 0).coerceIn(0, palette.size),
+                size = p.getInt("${key}_size", 3).coerceIn(0, scales.lastIndex),
+                ring = p.getBoolean("${key}_ring", true),
+                iconBackground = p.getBoolean("${key}_iconBackground", true),
+                backgroundColor = p.getInt("${key}_backgroundColor", 0).coerceIn(0, palette.size),
+                backgroundOpacity = p.getInt("${key}_backgroundOpacity", 2).coerceIn(0, 5),
+                outline = p.getBoolean("${key}_outline", false),
+                outlineColor = p.getInt("${key}_outlineColor", 1).coerceIn(0, palette.size),
+                outlineWidth = p.getInt("${key}_outlineWidth", 1).coerceIn(0, 4),
+                shadow = p.getBoolean("${key}_shadow", false),
+                rotation = p.getInt("${key}_rotation", 0).coerceIn(-180, 180),
+                iconStyle = p.getInt("${key}_iconStyle", 0).coerceIn(0, 3),
+                iconOnly = p.getBoolean("${key}_iconOnly", true),
+                labelVisible = p.getBoolean("${key}_labelVisible", true),
+                customLabel = p.getString("${key}_customLabel", "") ?: "",
+                customGlyph = p.getString("${key}_customGlyph", "") ?: "",
+                horizontalPadding = p.getInt("${key}_horizontalPadding", 2).coerceIn(0, 5),
+                verticalPadding = p.getInt("${key}_verticalPadding", 2).coerceIn(0, 5),
+                cornerRadius = p.getInt("${key}_cornerRadius", 2).coerceIn(0, 5)
             )
         }
         return cache[key] ?: TopIconAppearance()
     }
-
     fun set(context: Context, key: String, value: TopIconAppearance) {
         cache[key] = value
         context.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE).edit()
-            .putInt("${key}_shape", value.shape)
-            .putInt("${key}_color", value.color)
-            .putInt("${key}_size", value.size)
-            .putBoolean("${key}_ring", value.ring)
-            .apply()
+            .putInt("${key}_shape", value.shape).putInt("${key}_color", value.color)
+            .putInt("${key}_size", value.size).putBoolean("${key}_ring", value.ring)
+            .putBoolean("${key}_iconBackground", value.iconBackground)
+            .putInt("${key}_backgroundColor", value.backgroundColor)
+            .putInt("${key}_backgroundOpacity", value.backgroundOpacity)
+            .putBoolean("${key}_outline", value.outline).putInt("${key}_outlineColor", value.outlineColor)
+            .putInt("${key}_outlineWidth", value.outlineWidth).putBoolean("${key}_shadow", value.shadow)
+            .putInt("${key}_rotation", value.rotation).putInt("${key}_iconStyle", value.iconStyle)
+            .putBoolean("${key}_iconOnly", value.iconOnly).putBoolean("${key}_labelVisible", value.labelVisible)
+            .putString("${key}_customLabel", value.customLabel).putString("${key}_customGlyph", value.customGlyph)
+            .putInt("${key}_horizontalPadding", value.horizontalPadding)
+            .putInt("${key}_verticalPadding", value.verticalPadding)
+            .putInt("${key}_cornerRadius", value.cornerRadius).apply()
     }
-
     fun tint(context: Context, key: String, fallback: Color): Color {
-        val color = get(context, key).color
-        return if (color == 0) fallback else palette[color - 1]
+        val index = get(context, key).color
+        return if (index == 0) fallback else palette[index - 1]
     }
-
+    fun background(context: Context, key: String, fallback: Color, focused: Boolean = false): Color {
+        val a = get(context, key)
+        if (!a.iconBackground && !a.ring) return Color.Transparent
+        val base = if (a.backgroundColor == 0) fallback else palette[a.backgroundColor - 1]
+        val alpha = listOf(.04f, .08f, .14f, .22f, .32f, .46f)[a.backgroundOpacity]
+        return base.copy(alpha = if (focused) (alpha + .18f).coerceAtMost(.72f) else alpha)
+    }
+    fun outlineColor(context: Context, key: String, fallback: Color): Color {
+        val index = get(context, key).outlineColor
+        return if (index == 0) fallback else palette[index - 1]
+    }
     fun scale(context: Context, key: String): Float = scales[get(context, key).size]
-
     fun ring(context: Context, key: String): Boolean = get(context, key).ring
-
-    fun shape(context: Context, key: String): Shape = when (get(context, key).shape) {
-        0 -> CircleShape
-        1 -> RoundedCornerShape(10.dp)
-        2 -> RoundedCornerShape(2.dp)
-        else -> CutCornerShape(7.dp)
+    fun shape(context: Context, key: String): Shape {
+        val a = get(context, key)
+        return if (a.shape == 4 || a.shape == 5) RoundedCornerShape(listOf(4, 8, 12, 18, 24, 30)[a.cornerRadius].dp)
+        else shapes[a.shape]
     }
-
     fun reset(context: Context, key: String) = set(context, key, TopIconAppearance())
-    fun clearCache() {
-        cache.clear()
-        loaded.clear()
-    }
+    fun clearCache() { cache.clear(); loaded.clear() }
 }
 
 @Composable
@@ -100,73 +150,78 @@ fun TopIconAppearanceDialog(
     onAdvanced: (() -> Unit)? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val appearance = TopIconAppearancePrefs.get(context, iconKey)
-    val shapeNames = listOf("Daire", "Yuvarlak", "Kare", "Kesik")
-    val colorNames = listOf("Otomatik", "Altın", "Buz", "Mor", "Yeşil", "Mercan", "Beyaz", "Pembe", "Mavi")
-    val sizeNames = listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth(.94f).widthIn(max = 430.dp).clip(RoundedCornerShape(18.dp))
-                .background(Color(0xF0141D2C))
-                .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text("$title İKON AYARLARI", color = Color.White, fontSize = androidx.compose.ui.unit.TextUnit.Unspecified)
-            Text("Şekil", color = Color(0xFFB8C7D9))
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                shapeNames.forEachIndexed { index, name ->
-                    FocusBox(Modifier.weight(1f).size(54.dp), TopIconAppearancePrefs.shape(context, iconKey).let { if (index == 0) CircleShape else RoundedCornerShape(8.dp) },
-                        selected = appearance.shape == index, onClick = {
-                            TopIconAppearancePrefs.set(context, iconKey, appearance.copy(shape = index))
-                        }) { focused ->
-                        Box(Modifier.fillMaxWidth().padding(4.dp).background(if (focused || appearance.shape == index) Color(0x334FC7D8) else Color.Transparent), contentAlignment = Alignment.Center) {
-                            Text(name, color = Color.White)
+    val a = TopIconAppearancePrefs.get(context, iconKey)
+    val colors = listOf("Otomatik", "Altın", "Buz mavisi", "Mor", "Yeşil", "Mercan", "Beyaz", "Pembe", "Mavi", "Turkuaz", "Turuncu")
+    val colorValues = listOf(Color(0xFF9EACC0)) + TopIconAppearancePrefs.palette
+    val sizes = listOf("Minik", "Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük", "Dev")
+    val shapes = listOf("Daire", "Yuvarlak kare", "Kare", "Kesik köşe", "Yumuşak kare", "Oval")
+    val opacities = listOf(4, 8, 14, 22, 32, 46)
+    @Composable fun toggle(label: String, value: Boolean, change: (Boolean) -> Unit) {
+        FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(8.dp), selected = value, onClick = { change(!value) }) {
+            Text("$label: ${if (value) "AÇIK" else "KAPALI"}", color = Color.White)
+        }
+    }
+    @Composable fun stepper(label: String, value: Int, names: List<String>, change: (Int) -> Unit) {
+        Text("$label: ${names[value.coerceIn(0, names.lastIndex)]}", color = Color(0xFFB8C7D9))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = { change((value - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+            FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = { change((value + 1).coerceAtMost(names.lastIndex)) }) { Text("+", color = Color.White) }
+        }
+    }
+    @Composable fun colorPicker(label: String, selected: Int, change: (Int) -> Unit) {
+        Text(label, color = Color(0xFFB8C7D9))
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            colorValues.chunked(6).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    row.forEach { color ->
+                        val index = colorValues.indexOf(color)
+                        FocusBox(Modifier.size(31.dp), CircleShape, selected = selected == index, onClick = { change(index) }) {
+                            Box(Modifier.fillMaxWidth().padding(4.dp).clip(CircleShape).background(color)
+                                .border(if (selected == index) 2.dp else 0.dp, Color.White, CircleShape))
                         }
                     }
                 }
             }
-            Text("Renk", color = Color(0xFFB8C7D9))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                colorNames.forEachIndexed { index, name ->
-                    val swatch = if (index == 0) Color(0xFF9EACC0) else listOf(
-                        Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF),
-                        Color(0xFF72DDAA), Color(0xFFFF9288), Color.White,
-                        Color(0xFFFF6EAA), Color(0xFF8FA8FF)
-                    )[index - 1]
-                    FocusBox(Modifier.weight(1f).size(27.dp), CircleShape, selected = appearance.color == index, onClick = {
-                        TopIconAppearancePrefs.set(context, iconKey, appearance.copy(color = index))
-                    }) { focused ->
-                        Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(swatch)
-                            .border(if (focused || appearance.color == index) 2.dp else 0.dp, Color.White, CircleShape))
-                    }
-                }
+        }
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth(.96f).widthIn(max = 470.dp).verticalScroll(rememberScrollState())
+            .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
+            .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("$title • AYRINTILI İKON STÜDYOSU", color = Color.White)
+            Text("Bu ayarlar yalnızca seçtiğin üst menü ikonuna uygulanır.", color = Color(0xFF9FB2C8))
+            Text("İKON GÖRÜNÜMÜ", color = Color(0xFF75D8FF))
+            stepper("İkon boyutu", a.size, sizes) { TopIconAppearancePrefs.set(context, iconKey, a.copy(size = it)) }
+            stepper("İkon şekli", a.shape, shapes) { TopIconAppearancePrefs.set(context, iconKey, a.copy(shape = it)) }
+            colorPicker("İkon rengi", a.color, colors) { TopIconAppearancePrefs.set(context, iconKey, a.copy(color = it)) }
+            stepper("Dönüş açısı", ((a.rotation + 180) / 15).coerceIn(0, 24), (0..24).map { "${it * 15 - 180}°" }) {
+                TopIconAppearancePrefs.set(context, iconKey, a.copy(rotation = it * 15 - 180))
             }
-            Text("Arka plan halkası", color = Color(0xFFB8C7D9))
-            FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(9.dp), selected = appearance.ring, onClick = {
-                TopIconAppearancePrefs.set(context, iconKey, appearance.copy(ring = !appearance.ring))
-            }) { Text(if (appearance.ring) "AÇIK  •  Dokununca kapat" else "KAPALI  •  Dokununca aç", color = Color.White) }
-            Text("Boyut: ${sizeNames[appearance.size]}", color = Color(0xFFB8C7D9))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = {
-                    TopIconAppearancePrefs.set(context, iconKey, appearance.copy(size = (appearance.size - 1).coerceAtLeast(0)))
-                }) { Text("−", color = Color.White) }
-                FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = {
-                    TopIconAppearancePrefs.set(context, iconKey, appearance.copy(size = (appearance.size + 1).coerceAtMost(4)))
-                }) { Text("+", color = Color.White) }
-            }
+            stepper("İkon stili", a.iconStyle, listOf("Dolu", "İnce", "Kalın", "Yumuşak")) { TopIconAppearancePrefs.set(context, iconKey, a.copy(iconStyle = it)) }
+            toggle("Yalnızca ikon göster", a.iconOnly) { TopIconAppearancePrefs.set(context, iconKey, a.copy(iconOnly = it)) }
+            Text("ARKA PLAN VE HALKA", color = Color(0xFF75D8FF))
+            toggle("İkon arka planı", a.iconBackground) { TopIconAppearancePrefs.set(context, iconKey, a.copy(iconBackground = it)) }
+            toggle("Halka / renk diski", a.ring) { TopIconAppearancePrefs.set(context, iconKey, a.copy(ring = it)) }
+            colorPicker("Arka plan rengi", a.backgroundColor, colors) { TopIconAppearancePrefs.set(context, iconKey, a.copy(backgroundColor = it)) }
+            stepper("Arka plan opaklığı", a.backgroundOpacity, opacities.map { "%$it" }) { TopIconAppearancePrefs.set(context, iconKey, a.copy(backgroundOpacity = it)) }
+            Text("ÇERÇEVE VE DERİNLİK", color = Color(0xFF75D8FF))
+            toggle("İkon kenarlığı", a.outline) { TopIconAppearancePrefs.set(context, iconKey, a.copy(outline = it)) }
+            colorPicker("Kenarlık rengi", a.outlineColor, colors) { TopIconAppearancePrefs.set(context, iconKey, a.copy(outlineColor = it)) }
+            stepper("Kenarlık kalınlığı", a.outlineWidth, listOf("Kapalı", "İnce", "Normal", "Kalın", "Çok kalın")) { TopIconAppearancePrefs.set(context, iconKey, a.copy(outlineWidth = it)) }
+            toggle("Gölge efekti", a.shadow) { TopIconAppearancePrefs.set(context, iconKey, a.copy(shadow = it)) }
+            Text("BOŞLUK VE YAZI", color = Color(0xFF75D8FF))
+            stepper("Yatay iç boşluk", a.horizontalPadding, listOf("0 dp", "2 dp", "4 dp", "6 dp", "8 dp", "10 dp")) { TopIconAppearancePrefs.set(context, iconKey, a.copy(horizontalPadding = it)) }
+            stepper("Dikey iç boşluk", a.verticalPadding, listOf("0 dp", "2 dp", "4 dp", "6 dp", "8 dp", "10 dp")) { TopIconAppearancePrefs.set(context, iconKey, a.copy(verticalPadding = it)) }
+            toggle("Başlık yazısını göster", a.labelVisible) { TopIconAppearancePrefs.set(context, iconKey, a.copy(labelVisible = it)) }
+            OutlinedTextField(value = a.customLabel, onValueChange = { TopIconAppearancePrefs.set(context, iconKey, a.copy(customLabel = it.take(24))) },
+                singleLine = true, label = { Text("Özel ikon adı / etiketi") })
+            OutlinedTextField(value = a.customGlyph, onValueChange = { TopIconAppearancePrefs.set(context, iconKey, a.copy(customGlyph = it.take(4))) },
+                singleLine = true, label = { Text("Özel sembol (emoji veya karakter)") })
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = { TopIconAppearancePrefs.reset(context, iconKey) }) {
-                    Text("Sıfırla", color = Color(0xFFB8C7D9))
-                }
-                if (onAdvanced != null) {
-                    FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = onAdvanced) {
-                        Text("Gelişmiş", color = Color(0xFF75D8FF))
-                    }
-                }
-                FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
-                    Text("Tamam", color = Color.White)
-                }
+                FocusBox(Modifier.weight(1f).size(36.dp), RoundedCornerShape(8.dp), onClick = { TopIconAppearancePrefs.reset(context, iconKey) }) { Text("Varsayılana dön", color = Color(0xFFB8C7D9)) }
+                if (onAdvanced != null) FocusBox(Modifier.weight(1f).size(36.dp), RoundedCornerShape(8.dp), onClick = onAdvanced) { Text("Ek ayarlar", color = Color(0xFF75D8FF)) }
+                FocusBox(Modifier.weight(1f).size(36.dp), RoundedCornerShape(8.dp), onClick = onDismiss) { Text("Tamam", color = Color.White) }
             }
         }
     }
