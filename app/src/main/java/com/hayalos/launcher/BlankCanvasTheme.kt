@@ -185,6 +185,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     var showAdd by remember { mutableStateOf(false) }
     var showBackground by remember { mutableStateOf(false) }
     var showAppPicker by remember { mutableStateOf(false) }
+    var showTargetPicker by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) }
     var draftTitle by remember { mutableStateOf("") }
     var draftAction by remember { mutableStateOf("") }
@@ -329,12 +330,12 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         if (showAdd) {
             AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Bileşen ekle") },
                 text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri", "calendar" to "Takvim", "app" to "Uygulama kısayolu", "menu" to "Menü", "shelf" to "Raf / içerik kartı", "widget" to "Araç / bileşen", "image" to "Görsel", "video" to "Video").forEach { (type, label) ->
+                    listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu aracı", "prayer" to "Namaz vakitleri aracı", "calendar" to "Takvim aracı", "app" to "Uygulama", "shortcut" to "Kısayol", "icon" to "İkon", "menu" to "Menü", "shelf" to "Raf / içerik kartı", "widget" to "Araç / bileşen", "image" to "Görsel", "video" to "Video").forEach { (type, label) ->
                         TextButton(onClick = {
-                            draftType = type; draftTitle = when(type) { "clock" -> "Saat"; "app" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; else -> label }
-                            draftAction = when(type) { "app" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
+                            draftType = type; draftTitle = when(type) { "clock" -> "Saat"; "app", "shortcut" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "icon" -> "İkon"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; else -> label }
+                            draftAction = when(type) { "app", "shortcut" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
                             showAdd = false
-                            if (type == "app") {
+                            if (type == "app" || type == "shortcut") {
                                 showAppPicker = true
                             } else if (type == "image" || type == "video") {
                                 itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
@@ -346,6 +347,26 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         }) { Text(label) }
                     }
                 } }, confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Kapat") } })
+        }
+        if (showTargetPicker) {
+            val targets = listOf(
+                "home" to "Ana sayfa", "haytv" to "HayTv Player", "iptv" to "Canlı TV / IPTV",
+                "store" to "HayStore", "games" to "Oyunlar", "search" to "Arama",
+                "notif" to "Bildirimler", "settings" to "Ayarlar", "prayer_settings" to "Namaz ayarları",
+                "nowplaying" to "Şimdi oynatılıyor"
+            )
+            AlertDialog(onDismissRequest = { showTargetPicker = false }, title = { Text("Açılacak bölümü seç") },
+                text = { Column(Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    targets.forEach { (route, label) ->
+                        TextButton(onClick = {
+                            draftAction = "page:$route"
+                            val index = items.indexOfFirst { it.id == editing }
+                            if (index >= 0) { recordUndo(); items[index] = items[index].copy(action = draftAction); BlankCanvasStore.save(context, items) }
+                            showTargetPicker = false
+                        }, modifier = Modifier.fillMaxWidth()) { Text(label, color = Color.White) }
+                    }
+                } }, confirmButton = { TextButton(onClick = { showTargetPicker = false }) { Text("Kapat") } })
         }
         if (showAppPicker) {
             AlertDialog(
@@ -420,7 +441,11 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     }
                     OutlinedTextField(draftTitle, { draftTitle = it }, label = { Text("Başlık / görünen yazı") }, singleLine = true)
                     OutlinedTextField(draftAction, { draftAction = it }, label = { Text("Görev / bağlantı / paket adı") }, singleLine = true)
-                    Text("Görev örnekleri: url:https://…  •  page:apps  •  app:paket.adı", fontSize = 10.sp)
+                    Text("Görev örnekleri: web adresi, uygulama veya launcher bölümü", fontSize = 10.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        TextButton(onClick = { showAppPicker = true }) { Text("Uygulama seç") }
+                        TextButton(onClick = { showTargetPicker = true }) { Text("Bölüm seç") }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { recordUndo()
                                 val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w-.03f).coerceAtLeast(.08f), h=(items[i].h-.02f).coerceAtLeast(.06f)); BlankCanvasStore.save(context, items) }) { Text("− Boyut") }
@@ -573,7 +598,7 @@ private fun runBlankAction(context: android.content.Context, ui: UiCtx, item: Bl
         action.startsWith("url:", true) -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(action.substringAfter(":")))) }
         action.startsWith("page:", true) -> ui.go(action.substringAfter(":"))
         action.startsWith("app:", true) -> ui.apps.firstOrNull { it.pkg == action.substringAfter(":") }?.let { ui.open(it) }
-        item.type == "app" -> ui.apps.firstOrNull { it.pkg == action || it.label.equals(item.title, true) }?.let { ui.open(it) }
+        item.type == "app" || item.type == "shortcut" -> ui.apps.firstOrNull { it.pkg == action || it.label.equals(item.title, true) }?.let { ui.open(it) }
         item.type == "link" && action.startsWith("http", true) -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(action))) }
     }
 }
