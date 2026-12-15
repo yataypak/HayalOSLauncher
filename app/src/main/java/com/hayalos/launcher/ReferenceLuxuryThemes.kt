@@ -245,7 +245,21 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("▦  UYGULAMALAR", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                 Spacer(Modifier.weight(1f))
-                                Text("Tümünü gör  ›", color = accent, fontSize = 8.sp, modifier = Modifier.clickable { ui.goApps("Tümü") })
+                                FocusBox(
+                                    Modifier.width(if (compact) 62.dp else 78.dp).height(if (compact) 22.dp else 26.dp),
+                                    RoundedCornerShape(10.dp),
+                                    onClick = { ui.goApps("Tümü") }
+                                ) { focused ->
+                                    Box(
+                                        Modifier.fillMaxSize()
+                                            .background(accent.copy(alpha = if (focused) .24f else .08f), RoundedCornerShape(10.dp))
+                                            .border(if (focused) 1.dp else .5.dp, accent.copy(alpha = if (focused) .95f else .42f), RoundedCornerShape(10.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("Tümünü gör  ›", color = if (focused) Color.White else accentSoft,
+                                            fontSize = if (compact) 6.sp else 8.sp, fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium)
+                                    }
+                                }
                             }
                             Spacer(Modifier.height(5.dp))
                             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
