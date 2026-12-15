@@ -254,7 +254,16 @@ data class ShelfTitleAppearance(
     val titleTextColor: Int = 9,
     val categoryColor: Int = -1,
     val titleIcon: Int = -1,
-    val showCategoryDots: Boolean = true
+    val showCategoryDots: Boolean = true,
+    val iconColor: Int = 9,
+    val categoryBackground: Boolean = true,
+    val categoryOutline: Boolean = true,
+    val categoryRadius: Int = 2,
+    val cardRadius: Int = 2,
+    val cardOverlay: Boolean = true,
+    val cardOutline: Boolean = true,
+    val cardTextSize: Int = 2,
+    val cardGap: Int = 2
 )
 
 object ShelfTitleAppearancePrefs {
@@ -281,7 +290,16 @@ object ShelfTitleAppearancePrefs {
                 p.getInt("${key}_titleTextColor", 9).coerceIn(0, 9),
                 p.getInt("${key}_categoryColor", -1).coerceIn(-1, 9),
                 p.getInt("${key}_titleIcon", -1).coerceIn(-1, 7),
-                p.getBoolean("${key}_showCategoryDots", true)
+                p.getBoolean("${key}_showCategoryDots", true),
+                p.getInt("${key}_iconColor", 9).coerceIn(0, 9),
+                p.getBoolean("${key}_categoryBackground", true),
+                p.getBoolean("${key}_categoryOutline", true),
+                p.getInt("${key}_categoryRadius", 2).coerceIn(0, 4),
+                p.getInt("${key}_cardRadius", 2).coerceIn(0, 4),
+                p.getBoolean("${key}_cardOverlay", true),
+                p.getBoolean("${key}_cardOutline", true),
+                p.getInt("${key}_cardTextSize", 2).coerceIn(0, 4),
+                p.getInt("${key}_cardGap", 2).coerceIn(0, 4)
             )
         }
         return cache[key] ?: ShelfTitleAppearance()
@@ -305,7 +323,16 @@ object ShelfTitleAppearancePrefs {
             .putInt("${key}_titleTextColor", a.titleTextColor)
             .putInt("${key}_categoryColor", a.categoryColor)
             .putInt("${key}_titleIcon", a.titleIcon)
-            .putBoolean("${key}_showCategoryDots", a.showCategoryDots).apply()
+            .putBoolean("${key}_showCategoryDots", a.showCategoryDots)
+            .putInt("${key}_iconColor", a.iconColor)
+            .putBoolean("${key}_categoryBackground", a.categoryBackground)
+            .putBoolean("${key}_categoryOutline", a.categoryOutline)
+            .putInt("${key}_categoryRadius", a.categoryRadius)
+            .putInt("${key}_cardRadius", a.cardRadius)
+            .putBoolean("${key}_cardOverlay", a.cardOverlay)
+            .putBoolean("${key}_cardOutline", a.cardOutline)
+            .putInt("${key}_cardTextSize", a.cardTextSize)
+            .putInt("${key}_cardGap", a.cardGap).apply()
     }
     fun reset(context: Context, key: String) {
         set(context, key, ShelfTitleAppearance())
@@ -379,10 +406,34 @@ fun ShelfTitleAppearanceDialog(
             adjustRow("Başlık yazı boyutu", a.titleSize) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(titleSize = it)) }
             adjustRow("Raf ikonu boyutu", a.iconSize) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(iconSize = it)) }
             adjustRow("Kategori yazı boyutu", a.categoryTextSize) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryTextSize = it)) }
+            adjustRow("Kart başlık yazı boyutu", a.cardTextSize) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardTextSize = it)) }
+            adjustRow("Kartlar arası boşluk", a.cardGap) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardGap = it)) }
+            adjustRow("Kart köşe yuvarlaklığı", a.cardRadius) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardRadius = it)) }
+            adjustRow("Kategori köşe yuvarlaklığı", a.categoryRadius) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryRadius = it)) }
+            FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.categoryBackground, onClick = {
+                ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryBackground = !a.categoryBackground))
+            }) { Text(if (a.categoryBackground) "Kategori arka planı: AÇIK" else "Kategori arka planı: KAPALI", color = Color.White) }
+            FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.categoryOutline, onClick = {
+                ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryOutline = !a.categoryOutline))
+            }) { Text(if (a.categoryOutline) "Kategori çerçevesi: AÇIK" else "Kategori çerçevesi: KAPALI", color = Color.White) }
+            FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.cardOverlay, onClick = {
+                ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardOverlay = !a.cardOverlay))
+            }) { Text(if (a.cardOverlay) "Kart görsel karartması: AÇIK" else "Kart görsel karartması: KAPALI", color = Color.White) }
+            FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.cardOutline, onClick = {
+                ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardOutline = !a.cardOutline))
+            }) { Text(if (a.cardOutline) "Kart çerçevesi: AÇIK" else "Kart çerçevesi: KAPALI", color = Color.White) }
             FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.showCategoryDots, onClick = {
                 ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(showCategoryDots = !a.showCategoryDots))
             }) { Text(if (a.showCategoryDots) "Kategori renk işaretleri: AÇIK" else "Kategori renk işaretleri: KAPALI", color = Color.White) }
-            Text("Raf başlık ikonu", color = Color(0xFFB8C7D9))
+            Text("Raf ikonu rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                swatches.forEachIndexed { index, color ->
+                    FocusBox(Modifier.weight(1f).size(24.dp), CircleShape, selected = a.iconColor == index, onClick = {
+                        ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(iconColor = index))
+                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                }
+            }
+                        Text("Raf başlık ikonu", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 listOf("Otomatik", "Film", "TV", "Dizi", "Yıldız", "Oynat", "Video", "Radyo").forEachIndexed { index, name ->
                     FocusBox(Modifier.weight(1f).size(30.dp), RoundedCornerShape(7.dp), selected = a.titleIcon == index - 1, onClick = {
