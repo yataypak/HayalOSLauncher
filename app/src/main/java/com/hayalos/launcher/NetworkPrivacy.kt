@@ -66,6 +66,9 @@ private object HayalNetworkPrefs {
     fun save(context: Context, host: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(SELECTED_DNS, host).apply()
     }
+    fun reset(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(SELECTED_DNS).remove("dns_provider").apply()
+    }
 }
 
 private suspend fun loadHayalDnsProfiles(): List<HayalDnsProfile> = withContext(Dispatchers.IO) {
@@ -187,6 +190,18 @@ fun NetworkPrivacyPage(onBack: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = theme.hues.a, contentColor = Color.White)
         ) {
             Text("DNS'İ ANDROID AYARLARINDA ETKİNLEŞTİR", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Button(
+            onClick = {
+                HayalNetworkPrefs.reset(context)
+                selectedHost = HayalNetworkPrefs.defaults.first().host
+                val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
+                openNetworkSettings(context, action, Settings.ACTION_WIFI_SETTINGS)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = .08f), contentColor = Ink.text)
+        ) {
+            Text("DNS TERCİHİNİ SIFIRLA / OTOMATİK", fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.Icon(Icons.Rounded.Security, null, tint = theme.hues.b, modifier = Modifier.size(20.dp))
