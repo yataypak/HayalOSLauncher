@@ -1051,33 +1051,31 @@ private fun MarketQuoteTile(quote: MarketQuote, accent: Color, modifier: Modifie
 
 
 // ───────────────────────── Yedekleme ─────────────────────────
-private fun backupFile(ctx: Context): File = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
+private fun backupJson(ctx: Context): String {
+    val options = ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE)
+    return HayalBackup.create(
+        ctx,
+        includeWidgets = options.getBoolean("include_widgets", true),
+        includePrayer = options.getBoolean("include_prayer", true),
+        includeFeedSources = options.getBoolean("include_feeds", true),
+        includeUpdates = options.getBoolean("include_updates", true),
+        includeDockAppearance = options.getBoolean("include_dock", true),
+        includeIcons = options.getBoolean("include_icons", true),
+        includeContinueMedia = options.getBoolean("include_continue", true),
+        includeContentUpdates = options.getBoolean("include_content_updates", true)
+    )
+}
 
 fun exportBackup(ctx: Context): String? = try {
-    val options = ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE)
-    val file = backupFile(ctx)
-    file.writeText(
-        HayalBackup.create(
-            ctx,
-            includeWidgets = options.getBoolean("include_widgets", true),
-            includePrayer = options.getBoolean("include_prayer", true),
-            includeFeedSources = options.getBoolean("include_feeds", true),
-            includeUpdates = options.getBoolean("include_updates", true),
-            includeDockAppearance = options.getBoolean("include_dock", true),
-            includeIcons = options.getBoolean("include_icons", true),
-            includeContinueMedia = options.getBoolean("include_continue", true),
-            includeContentUpdates = options.getBoolean("include_content_updates", true)
-        )
-    )
+    val file = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
+    file.writeText(backupJson(ctx))
     file.absolutePath
 } catch (_: Exception) { null }
 
 /** Yeni tam yedek biçimini kullanır; eski v3 yedeklerini de içe aktarabilir. */
-fun importBackup(ctx: Context): Boolean {
+fun restoreBackupJson(ctx: Context, json: String): Boolean {
     return try {
-        val file = backupFile(ctx)
-        if (!file.exists()) return false
-        val root = JSONObject(file.readText())
+        val root = JSONObject(json)
         if (root.optString("application") == "com.hayalos.launcher") {
             HayalBackup.restore(ctx, root.toString())
         } else {
@@ -1115,6 +1113,13 @@ fun importBackup(ctx: Context): Boolean {
             }.isSuccess
         }
     } catch (_: Exception) { false }
+}
+
+fun importBackup(ctx: Context): Boolean {
+    return runCatching {
+        val file = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
+        if (!file.exists()) false else restoreBackupJson(ctx, file.readText())
+    }.getOrDefault(false)
 }
 
 private fun Context.findActivity(): Activity? {
