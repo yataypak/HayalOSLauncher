@@ -55,3 +55,10 @@ HayalOS uses [android-youtube-player](https://github.com/PierfrancescoSoffritti/
 Copyright (c) 2025 Pierfrancesco Soffritti.
 
 MIT License: https://github.com/PierfrancescoSoffritti/android-youtube-player/blob/dev/LICENSE
+
+
+## In-app retro emulation
+
+HayalOS integrates [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) 0.14.0, licensed under GPL-3.0. The Android build workflow downloads Libretro core binaries from the official [Libretro buildbot](https://buildbot.libretro.com/nightly/android/latest/). The bundled core projects have their own licenses and copyright notices; consult each upstream core repository before redistributing modified binaries or source. The included core families are FCEUmm, Snes9x, Gambatte, mGBA, Genesis Plus GX, Stella, PCSX-ReARMed, Mupen64Plus-Next, PPSSPP, DeSmuME and FinalBurn Neo.
+
+HayalOS does not include commercial ROMs or proprietary BIOS/firmware files. Users import their own legally obtained game files. LibretroDroid and each core retain their respective license obligations; the corresponding source code and license texts must be made available with distributed builds.
