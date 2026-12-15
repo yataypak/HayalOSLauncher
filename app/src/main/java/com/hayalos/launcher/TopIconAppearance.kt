@@ -26,7 +26,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 
-data class TopIconAppearance(val shape: Int = 1, val color: Int = 0, val size: Int = 2)
+data class TopIconAppearance(val shape: Int = 1, val color: Int = 0, val size: Int = 2, val ring: Boolean = true)
 
 object TopIconAppearancePrefs {
     private val cache = mutableStateMapOf<String, TopIconAppearance>()
@@ -44,7 +44,8 @@ object TopIconAppearancePrefs {
             cache[key] = TopIconAppearance(
                 p.getInt("${key}_shape", 1).coerceIn(0, 3),
                 p.getInt("${key}_color", 0).coerceIn(0, palette.size),
-                p.getInt("${key}_size", 2).coerceIn(0, scales.lastIndex)
+                p.getInt("${key}_size", 2).coerceIn(0, scales.lastIndex),
+                p.getBoolean("${key}_ring", true)
             )
         }
         return cache[key] ?: TopIconAppearance()
@@ -56,6 +57,7 @@ object TopIconAppearancePrefs {
             .putInt("${key}_shape", value.shape)
             .putInt("${key}_color", value.color)
             .putInt("${key}_size", value.size)
+            .putBoolean("${key}_ring", value.ring)
             .apply()
     }
 
@@ -65,6 +67,8 @@ object TopIconAppearancePrefs {
     }
 
     fun scale(context: Context, key: String): Float = scales[get(context, key).size]
+
+    fun ring(context: Context, key: String): Boolean = get(context, key).ring
 
     fun shape(context: Context, key: String): Shape = when (get(context, key).shape) {
         0 -> CircleShape
@@ -126,6 +130,10 @@ fun TopIconAppearanceDialog(
                     }
                 }
             }
+            Text("Arka plan halkası", color = Color(0xFFB8C7D9))
+            FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(9.dp), selected = appearance.ring, onClick = {
+                TopIconAppearancePrefs.set(context, iconKey, appearance.copy(ring = !appearance.ring))
+            }) { Text(if (appearance.ring) "AÇIK  •  Dokununca kapat" else "KAPALI  •  Dokununca aç", color = Color.White) }
             Text("Boyut: ${sizeNames[appearance.size]}", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = {
@@ -147,6 +155,74 @@ fun TopIconAppearanceDialog(
                 FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
                     Text("Tamam", color = Color.White)
                 }
+            }
+        }
+    }
+}
+
+data class TopMenuFrameAppearance(
+    val background: Boolean = true, val outline: Boolean = true,
+    val radius: Int = 2, val opacity: Int = 2, val outlineWidth: Int = 1
+)
+object TopMenuFramePrefs {
+    private const val FILE = "hayalos_top_menu_frame"
+    private var cached: TopMenuFrameAppearance? = null
+    fun get(context: Context): TopMenuFrameAppearance {
+        cached?.let { return it }
+        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return TopMenuFrameAppearance(
+            p.getBoolean("background", true), p.getBoolean("outline", true),
+            p.getInt("radius", 2).coerceIn(0, 4), p.getInt("opacity", 2).coerceIn(0, 4),
+            p.getInt("outlineWidth", 1).coerceIn(0, 3)
+        ).also { cached = it }
+    }
+    fun set(context: Context, value: TopMenuFrameAppearance) {
+        cached = value
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean("background", value.background).putBoolean("outline", value.outline)
+            .putInt("radius", value.radius).putInt("opacity", value.opacity)
+            .putInt("outlineWidth", value.outlineWidth).apply()
+    }
+    fun reset(context: Context) {
+        cached = TopMenuFrameAppearance()
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+}
+@Composable
+fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val a = TopMenuFramePrefs.get(context)
+    val radii = listOf(8, 16, 24, 30, 40)
+    val opacity = listOf(.04f, .10f, .16f, .23f, .32f)
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth(.94f).widthIn(max = 430.dp).clip(RoundedCornerShape(18.dp))
+            .background(Color(0xF0141D2C)).border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp))
+            .padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("ÜST MENÜ ÇERÇEVE AYARLARI", color = Color.White)
+            FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(8.dp), selected = a.background, onClick = {
+                TopMenuFramePrefs.set(context, a.copy(background = !a.background))
+            }) { Text(if (a.background) "Menü zemini: AÇIK" else "Menü zemini: KAPALI", color = Color.White) }
+            FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(8.dp), selected = a.outline, onClick = {
+                TopMenuFramePrefs.set(context, a.copy(outline = !a.outline))
+            }) { Text(if (a.outline) "Dış çerçeve: AÇIK" else "Dış çerçeve: KAPALI", color = Color.White) }
+            Text("Köşe yuvarlaklığı: ${radii[a.radius]} dp", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = { TopMenuFramePrefs.set(context, a.copy(radius = (a.radius - 1).coerceAtLeast(0))) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = { TopMenuFramePrefs.set(context, a.copy(radius = (a.radius + 1).coerceAtMost(4))) }) { Text("+", color = Color.White) }
+            }
+            Text("Zemin saydamlığı: ${(opacity[a.opacity] * 100).toInt()}%", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = { TopMenuFramePrefs.set(context, a.copy(opacity = (a.opacity - 1).coerceAtLeast(0))) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = { TopMenuFramePrefs.set(context, a.copy(opacity = (a.opacity + 1).coerceAtMost(4))) }) { Text("+", color = Color.White) }
+            }
+            Text("Çerçeve kalınlığı: ${a.outlineWidth + 1}", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = { TopMenuFramePrefs.set(context, a.copy(outlineWidth = (a.outlineWidth - 1).coerceAtLeast(0))) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = { TopMenuFramePrefs.set(context, a.copy(outlineWidth = (a.outlineWidth + 1).coerceAtMost(3))) }) { Text("+", color = Color.White) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = { TopMenuFramePrefs.reset(context) }) { Text("Sıfırla", color = Color(0xFFB8C7D9)) }
+                FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = onDismiss) { Text("Tamam", color = Color.White) }
             }
         }
     }
