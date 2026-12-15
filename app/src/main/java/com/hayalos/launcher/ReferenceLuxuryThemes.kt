@@ -180,12 +180,25 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
             }
             Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
                 Row(Modifier.fillMaxWidth().height(if (compact) 38.dp else 48.dp).focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(24.dp), onClick = { ui.go("search") }) {
-                        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("⌕", color = accent, fontSize = 22.sp)
-                            Text("Ara veya keşfet...", color = Color.White.copy(alpha = .85f), fontSize = 11.sp)
+                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(24.dp), onClick = { ui.go("search") }) { focused ->
+                        Row(
+                            Modifier.fillMaxSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        if (focused) listOf(accent.copy(alpha = .28f), accent.copy(alpha = .12f), panel)
+                                        else listOf(panel.copy(alpha = .72f), panel.copy(alpha = .42f))
+                                    ), RoundedCornerShape(24.dp)
+                                )
+                                .border(if (focused) 1.5.dp else .8.dp,
+                                    if (focused) accentSoft else border.copy(alpha = .68f), RoundedCornerShape(24.dp))
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("⌕", color = if (focused) Color.White else accent, fontSize = 22.sp)
+                            Spacer(Modifier.width(7.dp))
+                            Text("Ara veya keşfet...", color = Color.White.copy(alpha = if (focused) 1f else .82f), fontSize = 11.sp)
                             Spacer(Modifier.weight(1f))
-                            Text("🎙", color = accentSoft, fontSize = 13.sp)
+                            Text("🎙", color = if (focused) Color.White else accentSoft, fontSize = 13.sp)
                         }
                     }
                     if (c.wClock.value) {
@@ -199,9 +212,14 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
                         }
                     }
-                    FocusBox(Modifier.size(if (compact) 32.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showQuickSettings = true }) {
-                        Box(Modifier.fillMaxSize().background(panel, RoundedCornerShape(12.dp)).border(1.dp, border.copy(alpha = .65f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                            Text("⚙", color = accentSoft, fontSize = if (compact) 14.sp else 17.sp)
+                    FocusBox(Modifier.size(if (compact) 32.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showQuickSettings = true }) { focused ->
+                        Box(
+                            Modifier.fillMaxSize()
+                                .background(if (focused) accent.copy(alpha = .28f) else panel, RoundedCornerShape(12.dp))
+                                .border(if (focused) 1.6.dp else 1.dp, if (focused) accentSoft else border.copy(alpha = .65f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("⚙", color = if (focused) Color.White else accentSoft, fontSize = if (compact) 14.sp else 17.sp)
                         }
                     }
                     Box(
@@ -211,7 +229,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             .padding(horizontal = if (compact) 7.dp else 11.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        StatusIcons(ui)
+                        StatusIcons(ui, accent)
                     }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
