@@ -84,7 +84,7 @@ object TopIconAppearancePrefs {
         if (loaded.add(key)) {
             val p = context.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE)
             cache[key] = TopIconAppearance(
-                shape = p.getInt("${key}_shape", 2).coerceIn(0, shapes.lastIndex),
+                shape = (p.getInt("${key}_shape", if (key == "prayer") 1 else 2).let { saved -> if (key == "prayer" && saved in setOf(0, 5)) 1 else saved }).coerceIn(0, shapes.lastIndex),
                 color = p.getInt("${key}_color", 0).coerceIn(0, palette.size),
                 size = p.getInt("${key}_size", 3).coerceIn(0, scales.lastIndex),
                 ring = p.getBoolean("${key}_ring", true),
