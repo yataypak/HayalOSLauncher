@@ -7,6 +7,13 @@ import android.view.KeyEvent
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.Gravity
+import android.view.View
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.TextView
+import android.content.pm.PackageManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
@@ -19,6 +26,9 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import java.io.File
+import kotlinx.coroutines.flow.first
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 private object RetroCoreCatalog {
     private val cores = mapOf(
@@ -131,7 +141,11 @@ class RetroGameActivity : ComponentActivity() {
         window.decorView.systemUiVisibility = 4 or 1024 or 4096 or 512
         val saves = File(filesDir, "retro/saves").apply { mkdirs() }
         val system = File(filesDir, "retro/system").apply { mkdirs() }
+        val saveKey = rom.nameWithoutExtension.replace(Regex("[^A-Za-z0-9_-]"), "_") + "_" + Integer.toHexString(rom.absolutePath.hashCode())
+        val sramFile = File(saves, "$saveKey.srm")
+        val stateFile = File(saves, "$saveKey.state")
         val data = GLRetroViewData(this).apply {
+            saveRAMState = sramFile.takeIf { it.exists() }?.readBytes()
             coreFilePath = core
             gameFilePath = rom.absolutePath
             savesDirectory = saves.absolutePath
@@ -142,7 +156,90 @@ class RetroGameActivity : ComponentActivity() {
         }
         retroView = GLRetroView(this, data)
         lifecycle.addObserver(retroView)
-        setContentView(retroView)
+
+        val root = FrameLayout(this)
+        root.addView(retroView, FrameLayout.LayoutParams(-1, -1))
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
+            addTouchControls(root)
+        }
+        setContentView(root)
+
+        if (stateFile.exists()) {
+            lifecycleScope.launch {
+                runCatching {
+                    retroView.getGLRetroEvents().first { it == com.swordfish.libretrodroid.GLRetroEvents.SurfaceCreated }
+                    retroView.unserializeState(stateFile.readBytes())
+                }
+            }
+        }
+    }
+
+    private fun addTouchControls(root: FrameLayout) {
+        fun button(label: String, keyCode: Int): TextView = TextView(this).apply {
+            text = label
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(13), dp(9), dp(13), dp(9))
+            background = GradientDrawable().apply {
+                setColor(0xCC14263D.toInt())
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0x887FA6D8.toInt())
+            }
+            isClickable = true
+            isFocusable = false
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> retroView.sendKeyEvent(KeyEvent.ACTION_DOWN, keyCode, 0)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> retroView.sendKeyEvent(KeyEvent.ACTION_UP, keyCode, 0)
+                }
+                true
+            }
+        }
+        fun row(vararg items: Pair<String, Int>): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            items.forEach { (label, code) ->
+                addView(button(label, code), LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                })
+            }
+        }
+        val dpad = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(row("▲" to KeyEvent.KEYCODE_DPAD_UP))
+            addView(row("◀" to KeyEvent.KEYCODE_DPAD_LEFT, "●" to KeyEvent.KEYCODE_DPAD_CENTER, "▶" to KeyEvent.KEYCODE_DPAD_RIGHT))
+            addView(row("▼" to KeyEvent.KEYCODE_DPAD_DOWN))
+        }
+        root.addView(dpad, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.LEFT).apply {
+            setMargins(dp(12), 0, 0, dp(12))
+        })
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(row("Y" to KeyEvent.KEYCODE_BUTTON_Y, "X" to KeyEvent.KEYCODE_BUTTON_X))
+            addView(row("B" to KeyEvent.KEYCODE_BUTTON_B, "A" to KeyEvent.KEYCODE_BUTTON_A))
+            addView(row("−" to KeyEvent.KEYCODE_BUTTON_SELECT, "+" to KeyEvent.KEYCODE_BUTTON_START))
+        }
+        root.addView(actions, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.RIGHT).apply {
+            setMargins(0, 0, dp(12), dp(12))
+        })
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    override fun onPause() {
+        if (::retroView.isInitialized) {
+            val romPath = intent.getStringExtra("rom_path")
+            if (romPath != null) runCatching {
+                val rom = File(romPath)
+                val key = rom.nameWithoutExtension.replace(Regex("[^A-Za-z0-9_-]"), "_") + "_" + Integer.toHexString(rom.absolutePath.hashCode())
+                val saves = File(filesDir, "retro/saves").apply { mkdirs() }
+                File(saves, "$key.state").writeBytes(retroView.serializeState())
+                File(saves, "$key.srm").writeBytes(retroView.serializeSRAM())
+            }
+        }
+        super.onPause()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
