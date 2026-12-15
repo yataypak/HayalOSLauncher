@@ -226,7 +226,9 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                if (!portrait) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                if (!portrait) Row(Modifier.fillMaxWidth()
+                    .pointerInput(themeId) { detectTapGestures(onLongPress = { appearanceTarget = "profile.card" to "Profil kartı" }) }
+                    .clip(RoundedCornerShape(20.dp))
                     .background(Brush.horizontalGradient(listOf(accent.copy(alpha = .20f), Color.White.copy(alpha = .045f))))
                     .border(.7.dp, accent.copy(alpha = .38f), RoundedCornerShape(20.dp))
                     .padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -235,7 +237,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     }
                     Spacer(Modifier.width(7.dp))
                     Column {
-                        Text("Misafir", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Ana Kullanıcı", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                         Text("Profil", color = accentSoft, fontSize = 7.sp)
                     }
                 } else Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
