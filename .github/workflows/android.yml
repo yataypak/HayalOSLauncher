@@ -3,6 +3,18 @@ name: HayalOS
 on:
   push:
     branches: [ "**" ]
+    paths:
+      - "app/**"
+      - "updater/**"
+      - "third_party/OpenGateVPN/**"
+      - ".gitmodules"
+      - "scripts/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - "gradle.properties"
+      - "gradlew"
+      - ".github/workflows/android.yml"
   pull_request:
     branches: [ "main" ]
     paths:
