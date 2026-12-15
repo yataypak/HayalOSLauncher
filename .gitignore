@@ -11,4 +11,5 @@ secrets.properties
 # Gemini CLI local settings, context, and telemetry
 .gemini/
 
-# GitHub App credentials\ngha-creds-*.json
+# GitHub App credentials
+gha-creds-*.json
