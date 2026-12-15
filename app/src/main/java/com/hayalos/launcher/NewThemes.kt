@@ -1402,7 +1402,7 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
                             else if (catalogItem != null) {
                                 IptvHomeContentRepository.requestOpen(context, catalogItem.sourceId, catalogItem.id)
                                 ui.go("iptv")
-                            } else suggestions.getOrNull(index)?.let(ui.open) ?: ui.go("recent")
+                            } else suggestions.getOrNull((index - 1).coerceAtLeast(0))?.let(ui.open) ?: ui.go("recent")
                         }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFFDDE2E7)), contentAlignment = Alignment.Center) {
                             val art = ui.live.media?.art
