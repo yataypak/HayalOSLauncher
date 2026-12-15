@@ -302,6 +302,13 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
             Row(Modifier.fillMaxWidth().height(if (compact) 44.dp else 52.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 HLogo(if (compact) 28.dp else 36.dp)
+                if (frameAppearance.imageUri.isNotBlank()) {
+                    AsyncImage(model = frameAppearance.imageUri, contentDescription = null,
+                        modifier = Modifier.matchParentSize().clip(frameShape).graphicsLayer { alpha = 1f },
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = listOf(0f, .12f, .24f, .38f, .52f)[frameAppearance.imageOverlay])))
+                }
+                if (frameAppearance.glow) Box(Modifier.matchParentSize().border(2.dp, Brush.horizontalGradient(listOf(frameBorder.copy(alpha = .65f), Color.Transparent, frameBase.copy(alpha = .65f))), frameShape))
                 HayalTopNavItem("ANA", Icons.Rounded.Home, compact = compact, ultraCompact = false, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.1f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("store") }
@@ -3103,13 +3110,6 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                             modifier = Modifier.size((if (ultraTiny) 17.dp else 21.dp) * searchScale).rotate(searchAppearance.rotation.toFloat()))
                     }
                 }
-                if (frameAppearance.imageUri.isNotBlank()) {
-                    AsyncImage(model = frameAppearance.imageUri, contentDescription = null,
-                        modifier = Modifier.matchParentSize().clip(frameShape).graphicsLayer { alpha = 1f },
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = listOf(0f, .12f, .24f, .38f, .52f)[frameAppearance.imageOverlay])))
-                }
-                if (frameAppearance.glow) Box(Modifier.matchParentSize().border(2.dp, Brush.horizontalGradient(listOf(frameBorder.copy(alpha = .65f), Color.Transparent, frameBase.copy(alpha = .65f))), frameShape))
                 if (showHomeIconAppearance) TopIconAppearanceDialog("nav_ana", "Ana sayfa", onDismiss = { showHomeIconAppearance = false })
                 if (showSearchAppearance) TopIconAppearanceDialog("search", "Arama", onDismiss = { showSearchAppearance = false })
                 if (showTopMenuActions) Dialog(onDismissRequest = { showTopMenuActions = false }) {
