@@ -551,17 +551,6 @@ private fun GameCheckers(onExit: () -> Unit) {
     var forcedFrom by remember { mutableIntStateOf(-1) }
     var message by remember { mutableStateOf("Açık taşların sırası") }
     var gameOver by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        HayalGameRemoteInput.actions.collect { action ->
-            when (action) {
-                "up" -> turn(0)
-                "right" -> turn(1)
-                "down" -> turn(2)
-                "left" -> turn(3)
-                "ok" -> if (gameOver) restart()
-            }
-        }
-    }
 
     fun belongsTo(piece: String, white: Boolean) =
         piece.isNotEmpty() && (piece.first().lowercaseChar() == 'w') == white
@@ -1190,6 +1179,17 @@ private fun GameSnakeTv(onExit: () -> Unit) {
     }
     fun restart() {
         snake = listOf(105, 104, 103); direction = 1; food = 147; score = 0; gameOver = false
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        HayalGameRemoteInput.actions.collect { action ->
+            when (action) {
+                "up" -> turn(0)
+                "right" -> turn(1)
+                "down" -> turn(2)
+                "left" -> turn(3)
+                "ok" -> if (gameOver) restart()
+            }
+        }
     }
     androidx.compose.runtime.LaunchedEffect(gameOver) {
         while (!gameOver) {
