@@ -34,7 +34,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadowToBounds
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -355,7 +357,7 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
     FocusBox(Modifier.width(width).height(38.dp), TopIconAppearancePrefs.shape(context, "weather"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Row(
             Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "weather"))
-                 .then(if (glassTheme || !TopIconAppearancePrefs.ring(context, "clock")) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))))
+                 .then(if (glassTheme || !TopIconAppearancePrefs.ring(context, "weather")) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))))
                 .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -2851,6 +2853,7 @@ private fun HayalTopNavItem(
     val context = LocalContext.current
     val iconKey = "nav_" + label.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_")
     var showIconAppearance by remember { mutableStateOf(false) }
+    val iconAppearance = TopIconAppearancePrefs.get(context, iconKey)
     val iconScale = TopIconAppearancePrefs.scale(context, iconKey)
     FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = LocalTheme.current.id != "glass-label", bareSurface = LocalTheme.current.id == "glass-label", onLongClick = { showIconAppearance = true }, onClick = onClick) { focused ->
         val active = selected || focused
@@ -2878,8 +2881,11 @@ private fun HayalTopNavItem(
             else -> hues.a
         }
         Column(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
-                .then(if (glassTheme) Modifier else Modifier.background(
+            Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
+                .then(if (iconAppearance.shadow) Modifier.shadow(8.dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
+                .then(if (iconAppearance.backgroundColor > 0 || !iconAppearance.iconBackground) {
+                    Modifier.background(TopIconAppearancePrefs.background(context, iconKey, iconAccent, active))
+                } else if (glassTheme) Modifier else Modifier.background(
                     when {
                         suStyle -> Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
                         LocalTheme.current.id == "midnight" && active -> Brush.linearGradient(listOf(iconAccent.copy(alpha = .30f), Color(0xAA17263A), iconAccent.copy(alpha = .14f)))
@@ -2888,28 +2894,48 @@ private fun HayalTopNavItem(
                         else -> Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))
                     }
                 ))
-                .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp, horizontal = 2.dp),
+                .then(if (iconAppearance.outline && iconAppearance.outlineWidth > 0) Modifier.border(
+                    (iconAppearance.outlineWidth * .6f).dp,
+                    TopIconAppearancePrefs.outlineColor(context, iconKey, iconAccent),
+                    TopIconAppearancePrefs.shape(context, iconKey)
+                ) else Modifier)
+                .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp,
+                    horizontal = listOf(0, 2, 4, 6, 8, 10)[iconAppearance.horizontalPadding].dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp)
                 .clip(TopIconAppearancePrefs.shape(context, iconKey))
-                .then(if (TopIconAppearancePrefs.ring(context, iconKey)) Modifier.background(TopIconAppearancePrefs.tint(context, iconKey, iconAccent).copy(alpha = .14f)) else Modifier),
+                .then(if (TopIconAppearancePrefs.ring(context, iconKey) || iconAppearance.iconBackground) Modifier.background(
+                    TopIconAppearancePrefs.background(context, iconKey, iconAccent, active)
+                ) else Modifier)
+                .then(if (iconAppearance.outline && iconAppearance.outlineWidth > 0) Modifier.border(
+                    (iconAppearance.outlineWidth * .6f).dp,
+                    TopIconAppearancePrefs.outlineColor(context, iconKey, iconAccent),
+                    TopIconAppearancePrefs.shape(context, iconKey)
+                ) else Modifier),
                 contentAlignment = Alignment.Center) {
-                Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
+                if (iconAppearance.customGlyph.isNotBlank()) {
+                    Text(iconAppearance.customGlyph, color = TopIconAppearancePrefs.tint(context, iconKey, iconAccent),
+                        fontSize = (if (ultraCompact) 16 else if (compact) 18 else 21).sp * iconScale)
+                } else Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
                     tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) Color.White else TopIconAppearancePrefs.tint(context, iconKey, iconAccent),
-                    modifier = Modifier.size((if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp) * iconScale))
+                    modifier = Modifier.size((if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp) * iconScale)
+                        .rotate(iconAppearance.rotation.toFloat()))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
             }
-            val displayLabel = if (shortLabels) when (label) {
-                "UYGULAMALAR" -> "UYG."
-                "HAYSTORE" -> "MAĞAZA"
-                "AYARLAR" -> "AYAR"
-                "CANLI TV" -> "TV"
-                else -> label
-            } else label
-            Text(displayLabel, color = if (suStyle) Color(0xFF9FF5E7) else if (themedGlass) (if (active) hues.a else Color.White.copy(alpha = .88f)) else if (LocalTheme.current.id == "midnight" && active) iconAccent else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
+            val displayLabel = iconAppearance.customLabel.ifBlank {
+                if (shortLabels) when (label) {
+                    "UYGULAMALAR" -> "UYG."
+                    "HAYSTORE" -> "MAĞAZA"
+                    "AYARLAR" -> "AYAR"
+                    "CANLI TV" -> "TV"
+                    else -> label
+                } else label
+            }
+            if (iconAppearance.labelVisible && !iconAppearance.iconOnly) Text(displayLabel,
+                color = if (suStyle) Color(0xFF9FF5E7) else if (themedGlass) (if (active) hues.a else Color.White.copy(alpha = .88f)) else if (LocalTheme.current.id == "midnight" && active) iconAccent else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
             Box(Modifier.fillMaxWidth(if (active) .72f else 0f).height(2.dp)
