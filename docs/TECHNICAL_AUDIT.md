@@ -41,7 +41,7 @@
 
 **Kodda doğrulanan eksikler**
 - Telefon kumandası komutlarını dinleyen oyun ekranı sayısı üç: 2048, Pong ve Snake. Satranç, Dama, Tavla, XOX, Dört Sırada ve Hafıza ekranlarında aynı telefon komut akışına abone olan kod bulunmadı. Bu nedenle tüm oyunlar için telefon kumandası desteği tamamlanmış değil.
-- Oyun kataloğunda şu an 10 kart var; Okey, Pişti ve Batak kartları mevcut değil.
+- Oyun kataloğunda şu an 10 kart var; yeni oyun türleri ve gerçek oynanış kapsamı mevcut kartlardan ibaret.
 - Dama ekranında bağlı olmayan bir FocusRequester açılışta odak istemek için kullanılıyordu. Bu çağrı kaldırıldı; ilgili değişiklik commit edildi. Gerçek cihaz testi hâlâ gerekli.
 
 **Açık testler**
