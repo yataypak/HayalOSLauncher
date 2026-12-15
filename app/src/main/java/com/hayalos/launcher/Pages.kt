@@ -1276,8 +1276,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val settingsGroups = listOf(
         "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
         "Uygulama yönetimi" to listOf(4),
-        "Kumanda ve medya" to listOf(8, 9, 10),
-        "Güvenlik ve gizlilik" to listOf(7, 17),
+        "Kumanda ve medya" to listOf(8, 9),
+        "Güvenlik ve gizlilik" to listOf(7, 10, 17),
         "Oyunlar ve eğlence" to listOf(16),
         "Sistem ve bakım" to listOf(12, 13, 14)
     )
