@@ -88,7 +88,10 @@ internal object HayCastMediaResolver {
             Regex("""(?is)<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+(?:property|name)=[\"'](?:og:video(?::url)?|twitter:player:stream)[\"']"""),
             Regex("""(?is)<(?:video|source)[^>]+(?:src|data-src)=[\"']([^\"']+)[\"']"""),
             Regex("""(?is)["']contentUrl["']\s*:\s*["']([^"']+)["']"""),
-            Regex("""(?is)["'](?:file|src|source|hls|dashUrl|streamUrl)["']\s*:\s*["']([^"']+)["']""")
+            Regex("""(?is)["'](?:file|src|source|hls|dashUrl|streamUrl)["']\s*:\s*["']([^"']+)["']"""),
+            Regex("""(?is)<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']"""),
+            Regex("""(?is)<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']"""),
+            Regex("""(?is)<img[^>]+(?:src|data-src)=["']([^"']+)["']""")
         )
         return patterns.flatMap { pattern -> pattern.findAll(html).map { decodeHtml(it.groupValues[1]) }.toList() }
             .distinct()
