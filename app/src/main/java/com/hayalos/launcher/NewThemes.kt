@@ -34,6 +34,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.size
@@ -1429,47 +1436,48 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
         val key = (app.label + " " + app.pkg).lowercase()
         listOf("youtube", "netflix", "disney", "prime", "amazon", "tabii").any(key::contains)
     }.take(7).ifEmpty { allApps.take(7) }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080808))) {
+    val accent = Color(0xFF65788C)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFFF4F6F8))) {
         val portrait = maxHeight > maxWidth
         val compact = maxWidth < 900.dp || maxHeight < 520.dp
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height
-            drawRect(Color(0xFF070707))
-            drawRect(Brush.radialGradient(listOf(Color(0xFF292018), Color(0xFF101010), Color(0xFF070707)), Offset(w * .72f, h * .52f), w * .8f))
-            repeat(3) { i ->
+            drawRect(Color(0xFFF4F6F8))
+            drawRect(Brush.radialGradient(listOf(Color(0xFFE5EAF0), Color(0xFFF4F6F8), Color(0xFFF4F6F8)), Offset(w * .72f, h * .52f), w * .8f))
+            repeat(2) { i ->
                 val path = androidx.compose.ui.graphics.Path().apply {
                     moveTo(w * (-.08f), h * (.30f + i * .17f))
                     cubicTo(w * .24f, h * (.02f + i * .20f), w * .48f, h * (.88f - i * .10f), w * 1.10f, h * (.34f + i * .12f))
                 }
-                drawPath(path, Brush.horizontalGradient(listOf(Color(0x00101010), Color(0xFFE0A64D).copy(alpha = .85f - i * .18f), Color(0x00999999))), style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.2f - i * .45f).dp.toPx()))
+                drawPath(path, Color(0xFF9AA8B7).copy(alpha = .10f - i * .025f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.2f - i * .45f).dp.toPx()))
             }
-            drawCircle(Color(0x22F4B75D), h * .26f, Offset(w * .78f, h * .53f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+            drawCircle(Color(0x149AA8B7), h * .26f, Offset(w * .78f, h * .53f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
         }
         if (portrait) {
             Column(Modifier.fillMaxSize().padding(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                ReferenceThemeSidebar(ui, Color(0xFFE0A64D), true, true)
+                ReferenceThemeSidebar(ui, accent, true, true)
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ReferenceThemeBrandAndClock(ui, Color(0xFFE0A64D), true, "Sade, Şık, Modern...")
+                        ReferenceThemeBrandAndClock(ui, accent, true, "Sade, Şık, Modern...")
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                            Text("Sade, Şık, Modern...", color = Color(0xFFF0E6D8), fontSize = 18.sp, fontWeight = FontWeight.Light)
+                            Text("Sade, Şık, Modern...", color = Color(0xFF263545), fontSize = 18.sp, fontWeight = FontWeight.Light)
                         }
-                        ReferenceThemeAppShelf(ui, apps, Color(0xFFE0A64D), true)
+                        ReferenceThemeAppShelf(ui, apps, accent, true)
                     }
-                    ReferenceThemeInfoColumn(ui, Color(0xFFE0A64D), true)
+                    ReferenceThemeInfoColumn(ui, accent, true)
                 }
             }
         } else {
             Row(Modifier.fillMaxSize().padding(if (compact) 10.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                ReferenceThemeSidebar(ui, Color(0xFFE0A64D), false, true)
+                ReferenceThemeSidebar(ui, accent, false, true)
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ReferenceThemeBrandAndClock(ui, Color(0xFFE0A64D), false, "Sade, Şık, Modern...")
+                    ReferenceThemeBrandAndClock(ui, accent, false, "Sade, Şık, Modern...")
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                        Text("Sade, Şık, Modern...", Modifier.padding(start = if (compact) 16.dp else 42.dp), color = Color(0xFFF0E6D8), fontSize = if (compact) 22.sp else 30.sp, fontWeight = FontWeight.Light)
+                        Text("Sade, Şık, Modern...", Modifier.padding(start = if (compact) 16.dp else 42.dp), color = Color(0xFF263545), fontSize = if (compact) 22.sp else 30.sp, fontWeight = FontWeight.Light)
                     }
-                    ReferenceThemeAppShelf(ui, apps, Color(0xFFE0A64D), false)
+                    ReferenceThemeAppShelf(ui, apps, accent, false)
                 }
-                ReferenceThemeInfoColumn(ui, Color(0xFFE0A64D), false)
+                ReferenceThemeInfoColumn(ui, accent, false)
             }
         }
     }
