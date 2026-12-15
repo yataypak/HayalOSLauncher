@@ -419,6 +419,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var showWeatherAppearance by remember { mutableStateOf(false) }
     var showClockAppearance by remember { mutableStateOf(false) }
     var editingTopIcon by remember { mutableStateOf<String?>(null) }
+    var advancedTopElement by remember { mutableStateOf<String?>(null) }
     var adhanPlaying by remember(context) { mutableStateOf(PrayerPrefs.adhanPlaying(context) || PrayerPrefs.testPlaying(context)) }
     var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
     val adhanPulse by rememberInfiniteTransition(label = "top-adhan-pulse").animateFloat(0.30f, 1f,
@@ -513,6 +514,23 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     }
     if (showClockAppearance) ClockAppearanceDialog(ui) { showClockAppearance = false }
     if (showWeatherAppearance) WeatherAppearanceDialog { showWeatherAppearance = false }
+    advancedTopElement?.let { key ->
+        ThemeElementAppearanceDialog(
+            themeId = LocalTheme.current.id,
+            elementId = "top.$key",
+            title = when (key) {
+                "wifi" -> "Wi-Fi"
+                "sound" -> "Ses"
+                "adhan" -> "Ezan"
+                "notifications" -> "Bildirim"
+                "prayer" -> "Namaz"
+                "clock" -> "Saat"
+                "weather" -> "Hava durumu"
+                else -> key
+            },
+            onDismiss = { advancedTopElement = null }
+        )
+    }
     editingTopIcon?.let { key ->
         TopIconAppearanceDialog(
             iconKey = key,
@@ -530,7 +548,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onAdvanced = when (key) {
                 "weather" -> ({ editingTopIcon = null; showWeatherAppearance = true })
                 "clock" -> ({ editingTopIcon = null; showClockAppearance = true })
-                else -> null
+                else -> ({ editingTopIcon = null; advancedTopElement = key })
             }
         )
     }
