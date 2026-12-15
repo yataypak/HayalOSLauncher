@@ -309,7 +309,7 @@ class RetroLibraryActivity : ComponentActivity() {
             setBackgroundColor(0xFF101A2B.toInt())
         }
         val cover = android.widget.ImageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, dp(190))
+            layoutParams = LinearLayout.LayoutParams(-1, (190 * resources.displayMetrics.density).toInt())
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(0xFF080D18.toInt())
         }
@@ -318,7 +318,7 @@ class RetroLibraryActivity : ComponentActivity() {
             text = details
             textSize = 14f
             setTextColor(0xFFE4ECF7.toInt())
-            setPadding(0, dp(12), 0, dp(4))
+            setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, (4 * resources.displayMetrics.density).toInt())
         })
         AlertDialog.Builder(this)
             .setTitle(game.title)
