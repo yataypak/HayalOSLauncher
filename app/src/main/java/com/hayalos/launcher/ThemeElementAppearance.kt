@@ -1,0 +1,213 @@
+package com.hayalos.launcher
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * Ortak görünüm modeli. Her kayıt tema + bileşen anahtarıyla saklanır;
+ * böylece bir temadaki düzenleme diğer temalara taşınmaz.
+ */
+data class ThemeElementAppearance(
+    val background: Int = 0x332A3548,
+    val foreground: Int = 0xFFFFFFFF.toInt(),
+    val border: Int = 0x667E9AB8,
+    val radius: Int = 2,
+    val width: Int = 2,
+    val height: Int = 2,
+    val shadow: Int = 1,
+    val glow: Int = 0,
+    val animation: Int = 0,
+    val font: Int = 0,
+    val iconPack: Int = 0,
+    val backgroundPack: Int = 0
+)
+
+object ThemeElementAppearancePrefs {
+    private const val FILE = "hayalos_theme_element_appearance"
+    private val cache = mutableStateMapOf<String, ThemeElementAppearance>()
+
+    private fun key(themeId: String, elementId: String) =
+        "${themeId.ifBlank { "default" }}::${elementId.ifBlank { "element" }}"
+
+    fun get(context: Context, themeId: String, elementId: String): ThemeElementAppearance {
+        val key = key(themeId, elementId)
+        return cache.getOrPut(key) {
+            val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            val prefix = key + "."
+            ThemeElementAppearance(
+                background = p.getInt(prefix + "background", 0x332A3548),
+                foreground = p.getInt(prefix + "foreground", 0xFFFFFFFF.toInt()),
+                border = p.getInt(prefix + "border", 0x667E9AB8),
+                radius = p.getInt(prefix + "radius", 2),
+                width = p.getInt(prefix + "width", 2),
+                height = p.getInt(prefix + "height", 2),
+                shadow = p.getInt(prefix + "shadow", 1),
+                glow = p.getInt(prefix + "glow", 0),
+                animation = p.getInt(prefix + "animation", 0),
+                font = p.getInt(prefix + "font", 0),
+                iconPack = p.getInt(prefix + "iconPack", 0),
+                backgroundPack = p.getInt(prefix + "backgroundPack", 0)
+            )
+        }
+    }
+
+    fun set(context: Context, themeId: String, elementId: String, value: ThemeElementAppearance) {
+        val key = key(themeId, elementId)
+        val prefix = key + "."
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt(prefix + "background", value.background)
+            .putInt(prefix + "foreground", value.foreground)
+            .putInt(prefix + "border", value.border)
+            .putInt(prefix + "radius", value.radius.coerceIn(0, 5))
+            .putInt(prefix + "width", value.width.coerceIn(0, 4))
+            .putInt(prefix + "height", value.height.coerceIn(0, 4))
+            .putInt(prefix + "shadow", value.shadow.coerceIn(0, 3))
+            .putInt(prefix + "glow", value.glow.coerceIn(0, 3))
+            .putInt(prefix + "animation", value.animation.coerceIn(0, 4))
+            .putInt(prefix + "font", value.font.coerceIn(0, 5))
+            .putInt(prefix + "iconPack", value.iconPack.coerceIn(0, 5))
+            .putInt(prefix + "backgroundPack", value.backgroundPack.coerceIn(0, 5))
+            .apply()
+        cache[key] = value
+    }
+
+    fun reset(context: Context, themeId: String, elementId: String) {
+        val key = key(themeId, elementId)
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
+            listOf("background", "foreground", "border", "radius", "width", "height",
+                "shadow", "glow", "animation", "font", "iconPack", "backgroundPack")
+                .forEach { remove(key + "." + it) }
+        }.apply()
+        cache.remove(key)
+    }
+
+    fun clearCache() = cache.clear()
+}
+
+@Composable
+fun ThemeElementAppearanceDialog(
+    themeId: String,
+    elementId: String,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var appearance by remember(themeId, elementId) {
+        mutableStateOf(ThemeElementAppearancePrefs.get(context, themeId, elementId))
+    }
+    val palette = listOf(
+        0xFFFFFFFF.toInt(), 0xFF111827.toInt(), 0xFF202B3D.toInt(),
+        0xFF00B8D9.toInt(), 0xFF6D5DFB.toInt(), 0xFFFFB547.toInt(),
+        0xFF36C98F.toInt(), 0xFFE45B83.toInt(), 0xFF9B6BFF.toInt(),
+        0xFF5C7899.toInt(), 0xFF000000.toInt()
+    )
+    val fonts = listOf("Tema varsayılanı", "Sans", "Serif", "Monospace", "Yuvarlak", "Kalın")
+    val icons = listOf("Tema varsayılanı", "Minimal", "Dolgun", "Çizgisel", "Renkli", "Neon")
+    val backgrounds = listOf("Tema varsayılanı", "Cam", "Degrade", "Mat", "Parlak", "Görsel")
+    val animations = listOf("Kapalı", "Yumuşak", "Yakınlaşma", "Kayma", "Işıma")
+
+    fun update(value: ThemeElementAppearance) {
+        appearance = value
+        ThemeElementAppearancePrefs.set(context, themeId, elementId, value)
+    }
+    fun step(label: String, value: Int, names: List<String>, change: (Int) -> Unit) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, color = Color(0xFFEAF1FA), fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp),
+                    onClick = { change((value - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                Text(names.getOrElse(value) { names.last() }, color = Color(0xFFB9C8DA), fontSize = 10.sp)
+                FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp),
+                    onClick = { change((value + 1).coerceAtMost(names.lastIndex)) }) { Text("+", color = Color.White) }
+            }
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxWidth(.88f).background(Color(0xF2111826), RoundedCornerShape(18.dp))
+                .padding(18.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("$title · Gelişmiş görünüm", color = Color.White, fontSize = 17.sp)
+            Text("Tema: $themeId  •  Bileşen: $elementId", color = Color(0xFF91A6C0), fontSize = 9.sp)
+            Text("Arka plan rengi", color = Color(0xFFEAF1FA), fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                palette.forEach { color ->
+                    FocusBox(Modifier.weight(1f).height(28.dp), RoundedCornerShape(6.dp),
+                        selected = appearance.background == color,
+                        onClick = { update(appearance.copy(background = color)) }) { focused ->
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.fillMaxWidth().height(20.dp)
+                                .background(Color(color), RoundedCornerShape(5.dp))
+                        )
+                    }
+                }
+            }
+            Text("Yazı / ikon rengi", color = Color(0xFFEAF1FA), fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                palette.forEach { color ->
+                    FocusBox(Modifier.weight(1f).height(28.dp), RoundedCornerShape(6.dp),
+                        selected = appearance.foreground == color,
+                        onClick = { update(appearance.copy(foreground = color)) }) {
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(20.dp)
+                            .background(Color(color), RoundedCornerShape(5.dp)))
+                    }
+                }
+            }
+            Text("Çerçeve rengi", color = Color(0xFFEAF1FA), fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                palette.forEach { color ->
+                    FocusBox(Modifier.weight(1f).height(28.dp), RoundedCornerShape(6.dp),
+                        selected = appearance.border == color,
+                        onClick = { update(appearance.copy(border = color)) }) {
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(20.dp)
+                            .background(Color(color), RoundedCornerShape(5.dp)))
+                    }
+                }
+            }
+            step("Köşe / şekil", appearance.radius, listOf("Keskin", "Az yuvarlak", "Yuvarlak", "Oval", "Hap", "Tam yuvarlak")) { update(appearance.copy(radius = it)) }
+            step("Genişlik", appearance.width, listOf("Çok dar", "Dar", "Normal", "Geniş", "Çok geniş")) { update(appearance.copy(width = it)) }
+            step("Yükseklik", appearance.height, listOf("Çok kısa", "Kısa", "Normal", "Uzun", "Çok uzun")) { update(appearance.copy(height = it)) }
+            step("Gölge", appearance.shadow, listOf("Kapalı", "Hafif", "Orta", "Belirgin")) { update(appearance.copy(shadow = it)) }
+            step("Işıma", appearance.glow, listOf("Kapalı", "Hafif", "Orta", "Güçlü")) { update(appearance.copy(glow = it)) }
+            step("Animasyon", appearance.animation, animations) { update(appearance.copy(animation = it)) }
+            step("Yazı tipi", appearance.font, fonts) { update(appearance.copy(font = it)) }
+            step("Hazır ikon paketi", appearance.iconPack, icons) { update(appearance.copy(iconPack = it)) }
+            step("Hazır arka plan", appearance.backgroundPack, backgrounds) { update(appearance.copy(backgroundPack = it)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(8.dp),
+                    onClick = { ThemeElementAppearancePrefs.reset(context, themeId, elementId); appearance = ThemeElementAppearance() }) {
+                    Text("Varsayılana dön", color = Color(0xFFB9C8DA), fontSize = 10.sp)
+                }
+                FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
+                    Text("Tamam", color = Color.White, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
