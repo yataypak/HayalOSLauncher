@@ -633,6 +633,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "recent" -> RecentAppsPage(ui) { page = "home" }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
+                "phone_edit" -> PhoneEditCenterPage(onBack = { page = "settings" })
                 "store" -> HayStorePage { page = "home" }
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "games" -> GamesPage { page = "home" }
