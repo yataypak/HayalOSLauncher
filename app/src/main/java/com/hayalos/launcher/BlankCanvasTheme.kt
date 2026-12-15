@@ -325,6 +325,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     selectedItemId = item.id
                     editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
                     draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode
+                    draftCardTitles = item.cardTitles.joinToString("\n")
                 }).focusable(), contentAlignment = Alignment.Center) {
                 when (item.type) {
                     "image" -> if (item.mediaUri.isNotBlank()) AsyncImage(model = Uri.parse(item.mediaUri), contentDescription = item.title, modifier = Modifier.fillMaxSize()) else Text("＋ Görsel ekle", color = Color(item.textColor), fontSize = item.fontSize.sp)
@@ -477,22 +478,27 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         }
         if (showAdd) {
             AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Bileşen ekle") },
-                text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu aracı", "prayer" to "Namaz vakitleri aracı", "calendar" to "Takvim aracı", "app" to "Uygulama", "shortcut" to "Kısayol", "icon" to "İkon", "menu" to "Menü", "shelf" to "Raf / içerik kartı", "widget" to "Araç / bileşen", "image" to "Görsel", "video" to "Video", "custom" to "Kod bileşeni").forEach { (type, label) ->
-                        TextButton(onClick = {
-                            draftType = type; draftTitle = when(type) { "clock" -> "Saat"; "app", "shortcut" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "icon" -> "İkon"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; "custom" -> "Özel Bileşen"; else -> label }
-                            draftAction = when(type) { "app", "shortcut" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
-                            showAdd = false
-                            if (type == "app" || type == "shortcut") {
-                                showAppPicker = true
-                            } else if (type == "image" || type == "video") {
-                                itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
-                            } else {
-                                val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction, w = if (type == "shelf") .72f else .22f, h = if (type == "shelf") .34f else .15f, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
-                                items.add(newItem); BlankCanvasStore.save(context, items)
-                                editing = newItem.id
+                text = { Column(Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    val addOptions = listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri", "calendar" to "Takvim", "app" to "Uygulama", "shortcut" to "Kısayol", "icon" to "İkon", "menu" to "Menü", "shelf" to "Raf / kartlar", "widget" to "Widget", "image" to "Görsel", "video" to "Video", "custom" to "Kod bileşeni")
+                    addOptions.chunked(2).forEach { optionRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            optionRow.forEach { (type, label) ->
+                                TextButton(onClick = {
+                                    draftType = type
+                                    draftTitle = when(type) { "clock" -> "Saat"; "app", "shortcut" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "icon" -> "İkon"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; "custom" -> "Özel Bileşen"; else -> label }
+                                    draftAction = when(type) { "app", "shortcut" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
+                                    draftCardTitles = "Öne çıkan\nYeni içerik\nFavoriler\nKeşfet"
+                                    showAdd = false
+                                    if (type == "app" || type == "shortcut") showAppPicker = true
+                                    else if (type == "image" || type == "video") itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
+                                    else {
+                                        val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction, w = if (type == "shelf") .72f else .22f, h = if (type == "shelf") .34f else .15f, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
+                                        items.add(newItem); BlankCanvasStore.save(context, items); editing = newItem.id
+                                    }
+                                }, modifier = Modifier.weight(1f).height(52.dp)) { Text(label, maxLines = 2) }
                             }
-                        }) { Text(label) }
+                            if (optionRow.size == 1) Spacer(Modifier.weight(1f))
+                        }
                     }
                 } }, confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Kapat") } })
         }
