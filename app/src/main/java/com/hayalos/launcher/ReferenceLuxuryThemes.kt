@@ -500,7 +500,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 }
                             }
                         }
-                    }                    }
+                    }
                 }
             }
         }
