@@ -1236,11 +1236,16 @@ fun OrbitThemeHome(ui: UiCtx) {
                             .background(Brush.horizontalGradient(listOf(Color(0xFF9A7CCB), Color(0xFFE4B6F4)))))
                     }
                     Text("✦  Ruh hâli: ${listOf("Rahat Gece", "Aile Zamanı", "Odak", "Enerji")[selectedMood]}", color = Color(0xFFB9A7D5), fontSize = if (narrow) 7.sp else 9.sp)
-                    Box(Modifier.size(if (narrow) 28.dp else 38.dp).clip(RoundedCornerShape(50))
+                    Box(Modifier.size(if (narrow) 30.dp else 42.dp).clip(RoundedCornerShape(50))
                         .background(Brush.radialGradient(listOf(Color(0xFFE9D8FF), Color(0xFF73559B), Color(0x332B2142))))
                         .border(1.dp, Color(0x99C6A5EA), RoundedCornerShape(50))
                         .clickable { ui.go("search") }, contentAlignment = Alignment.Center) {
-                        Text("♫", color = Color(0xFFF5E8FF), fontSize = if (narrow) 14.sp else 19.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf(7, 12, 19, 25, 17, 11, 6).forEach { bar ->
+                                Box(Modifier.width(2.dp).height((if (narrow) bar * .65f else bar.toFloat()).dp)
+                                    .clip(RoundedCornerShape(3.dp)).background(Color(0xFFF5E8FF)))
+                            }
+                        }
                     }
                 }
                 if (videoApps.isNotEmpty()) {
