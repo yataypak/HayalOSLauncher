@@ -74,7 +74,7 @@ jobs:
           for ABI in arm64-v8a armeabi-v7a; do
             mkdir -p "app/src/main/jniLibs/$ABI"
             for CORE in $CORES; do
-              URL="https://buildbot.libretro.com/nightly/android/latest/$ABI/\${CORE}_libretro_android.so.zip"
+              URL="https://buildbot.libretro.com/nightly/android/latest/$ABI/${CORE}_libretro_android.so.zip"
               TMP="$(mktemp -d)"
               echo "Downloading $CORE for $ABI"
               curl --fail --location --retry 3 "$URL" -o "$TMP/core.zip"
