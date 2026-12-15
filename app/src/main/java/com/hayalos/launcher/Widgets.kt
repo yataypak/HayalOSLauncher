@@ -727,7 +727,9 @@ fun StatusIcons(ui: UiCtx) {
         StatusBtn(Icons.Rounded.Wifi, Color(0xFF55C9F5)) { ui.quick() }
         FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = { ui.quick() }) { focused ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("ᛒ", color = if (focused) Color.White else Color(0xFF76CFFF), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Rounded.Bluetooth, null,
+                    tint = if (focused) Color.White else Color(0xFF76CFFF),
+                    modifier = Modifier.size(18.dp))
                 if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
                     .clip(RoundedCornerShape(2.dp)).background(h.a))
             }
