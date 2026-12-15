@@ -1360,8 +1360,8 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         else -> Brush.verticalGradient(listOf(fill, fill))
     }
     BoxWithConstraints(
-        modifier = (if (angledTiles && !themedGlass) modifier else modifier.clip(shape).background(dockBackground)
-            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && (themedGlass || !angledTiles) && dockPrefs.getInt("borderWidth", 2) > 0) Modifier.border((dockPrefs.getInt("borderWidth", 2).coerceIn(0, 4) * .5f).dp, if (customBorderIndex in dockPalette.indices) borderBrush else if (themedGlass) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else borderBrush, shape) else Modifier))
+        modifier = (if (angledTiles && !themedGlass && customBackgroundIndex !in dockPalette.indices) modifier else modifier.clip(shape).background(dockBackground)
+            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && (themedGlass || !angledTiles || customBorderIndex in dockPalette.indices) && dockPrefs.getInt("borderWidth", 2) > 0) Modifier.border((dockPrefs.getInt("borderWidth", 2).coerceIn(0, 4) * .5f).dp, if (customBorderIndex in dockPalette.indices) borderBrush else if (themedGlass) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else borderBrush, shape) else Modifier))
             .pointerInput(Unit) { detectTapGestures(onLongPress = { showDockAppearance = true }) }
             .padding(
                 horizontal = if (angledTiles) 2.dp else if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
