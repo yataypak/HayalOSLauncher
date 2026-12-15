@@ -40,6 +40,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.jar.JarFile
 
 internal data class HayalUpdateRelease(
     val tag: String,
@@ -524,10 +525,33 @@ internal object HayalUpdateManager {
             "İndirilen APK imzası doğrulanamadı: " +
                 result.errors.take(3).joinToString("; ").ifBlank { "APK imza doğrulaması başarısız." }
         }
-        return result.signerCertificates.map { certificate ->
+        val blockSigners = result.signerCertificates.map { certificate ->
             MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         }.toSet()
+        if (blockSigners.isNotEmpty()) return blockSigners
+
+        // Some vendor Android TV PackageManager builds omit archive signing metadata.
+        // If apksig verifies the APK but exposes no certificate list, inspect the
+        // APK's v1/JAR signing records as an additional certificate source. Every
+        // signed entry is fully read before its certificates are trusted.
+        val jarSigners = linkedSetOf<String>()
+        JarFile(file, true).use { jar ->
+            val entries = jar.entries()
+            val buffer = ByteArray(16 * 1024)
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                if (entry.isDirectory || entry.name.startsWith("META-INF/", ignoreCase = true)) continue
+                jar.getInputStream(entry).use { input ->
+                    while (input.read(buffer) != -1) { /* consume entry to trigger JAR signature verification */ }
+                }
+                entry.certificates?.forEach { certificate ->
+                    jarSigners += MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+                        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                }
+            }
+        }
+        return jarSigners
     }
 
     @Suppress("DEPRECATION")
