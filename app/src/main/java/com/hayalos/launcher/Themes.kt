@@ -168,6 +168,9 @@ fun Panel(
         )
     }
     var editing by remember(widgetKey, baseTheme.id) { mutableStateOf(false) }
+    val panelAppearanceId = "panel.${title?.hashCode() ?: 0}"
+    var showPanelAppearance by remember(panelAppearanceId, baseTheme.id) { mutableStateOf(false) }
+    val panelAppearance = ThemeElementAppearancePrefs.get(context, baseTheme.id, panelAppearanceId, defaultRadius = 2)
     // Kart, bir üst widget tarafından zaten yönetiliyorsa ikinci bir düzenleme katmanı ekleme.
     val hasOuterEditor = LocalWidgetEditorHost.current != null
     val screen = LocalConfiguration.current
@@ -181,26 +184,33 @@ fun Panel(
             Modifier.requiredHeight(WidgetLayoutState.height(widgetKey).coerceAtMost(maxHeight).dp)
         } else Modifier)
         else modifier
-    val panelInputModifier = if (widgetKey != null && !hasOuterEditor) {
-        sizedModifier.combinedClickable(onClick = {}, onLongClick = { editing = true })
-    } else sizedModifier
+    val panelInputModifier = when {
+        widgetKey != null && !hasOuterEditor -> sizedModifier.combinedClickable(onClick = {}, onLongClick = { editing = true })
+        widgetKey == null -> sizedModifier.combinedClickable(onClick = {}, onLongClick = { showPanelAppearance = true })
+        else -> sizedModifier
+    }
     CompositionLocalProvider(LocalTheme provides panelTheme) {
         val cardModifier = run {
-            val surfaceShape = panelTheme.shape()
+            val surfaceShape = if (panelAppearance.radius != 2) RoundedCornerShape((panelAppearance.radius.coerceIn(0, 5) * 4).dp) else panelTheme.shape()
             val surfaceAlpha = chosenAlpha.coerceIn(0f, 1f)
-            panelInputModifier.clip(surfaceShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            themeColor(Color(0xAA34465F), panelTheme).copy(alpha = surfaceAlpha),
-                            themeColor(Color(0x66202B3D), panelTheme).copy(alpha = surfaceAlpha),
-                            themeColor(Color(0x553D5270), panelTheme).copy(alpha = surfaceAlpha)
-                        )
-                    )
+            val defaultBrush = Brush.linearGradient(
+                listOf(
+                    themeColor(Color(0xAA34465F), panelTheme).copy(alpha = surfaceAlpha),
+                    themeColor(Color(0x66202B3D), panelTheme).copy(alpha = surfaceAlpha),
+                    themeColor(Color(0x553D5270), panelTheme).copy(alpha = surfaceAlpha)
                 )
+            )
+            val panelBase = if (panelAppearance.background != 0x332A3548) Color(panelAppearance.background) else panelTheme.panelFill
+            val panelBrush = when {
+                panelAppearance.backgroundPack > 0 -> themeElementBackgroundBrush(panelAppearance, panelBase, panelTheme.hues.a)
+                panelAppearance.background != 0x332A3548 -> Brush.linearGradient(listOf(panelBase, panelBase.copy(alpha = .82f)))
+                else -> defaultBrush
+            }
+            panelInputModifier.then(themeElementMotion(panelAppearance)).clip(surfaceShape)
+                .background(panelBrush, surfaceShape)
                 .border(
                     1.dp,
-                    Brush.linearGradient(
+                    if (panelAppearance.border != 0x667E9AB8) Color(panelAppearance.border) else Brush.linearGradient(
                         listOf(
                             panelTheme.hues.a.copy(alpha = 0.48f * surfaceAlpha),
                             themeColor(Color.White.copy(alpha = 0.16f), panelTheme).copy(alpha = surfaceAlpha),
@@ -228,6 +238,13 @@ fun Panel(
     if (editing && widgetKey != null) {
         LocalUiCtx.current?.let { ui -> WidgetEditDialog(widgetKey, ui, context, baseTheme.id) { editing = false } }
     }
+    if (showPanelAppearance && widgetKey == null) ThemeElementAppearanceDialog(
+        themeId = baseTheme.id,
+        elementId = panelAppearanceId,
+        title = title ?: "Panel",
+        onDismiss = { showPanelAppearance = false },
+        defaultRadius = 2
+    )
 }
 
 private fun widgetKeyForPanelTitle(title: String?): String? {
