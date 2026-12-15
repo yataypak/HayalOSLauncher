@@ -21,7 +21,7 @@ on:
 # the newest successful branch build wins the moving latest/latest-debug aliases.
 concurrency:
   group: hayalos-publish-global
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write
