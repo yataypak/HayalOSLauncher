@@ -54,7 +54,7 @@ private data class HayalDnsProfile(val name: String, val host: String, val detai
 
 private object HayalNetworkPrefs {
     private const val PREFS = "hayalos_network_privacy"
-    private const val SELECTED_DNS = "selected_dns"
+    private const val SELECTED_DNS = "dns_hostname"
     val defaults = listOf(
         HayalDnsProfile("Cloudflare", "one.one.one.one", "Hızlı ve gizlilik odaklı"),
         HayalDnsProfile("Google", "dns.google", "Genel amaçlı DNS-over-TLS"),
@@ -69,7 +69,7 @@ private object HayalNetworkPrefs {
 }
 
 private suspend fun loadHayalDnsProfiles(): List<HayalDnsProfile> = withContext(Dispatchers.IO) {
-    val url = "https://raw.githubusercontent.com/yataypak/HayalOSLauncher/fix/haytv-duplicate-controls/network-dns-providers.json"
+    val url = "https://raw.githubusercontent.com/yataypak/HayalOSLauncher/main/network-dns-providers.json"
     runCatching {
         val client = OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
@@ -127,7 +127,7 @@ fun NetworkPrivacyPage(onBack: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PageHeader("AĞ VE GİZLİLİK", "Ücretsiz DNS profilleri ve Android VPN yönetimi", onBack)
+        PageHeader("AĞ VE GİZLİLİK", "Ücretsiz DNS, HayalOS VPN ve Android ağ yönetimi", onBack)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.Icon(Icons.Rounded.Dns, null, tint = theme.hues.a, modifier = Modifier.size(20.dp))
             Text("ÖZEL DNS", color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -191,6 +191,19 @@ fun NetworkPrivacyPage(onBack: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.Icon(Icons.Rounded.Security, null, tint = theme.hues.b, modifier = Modifier.size(20.dp))
             Text("VPN YÖNETİMİ", color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("HayalOS içindeki ücretsiz VPN Gate kataloğundan sunucu seçebilirsin. Sunucu kullanılabilirliği ve hızı değişebilir; hassas işlemler için güvenilir bir sağlayıcı tercih et.", color = Ink.muted, fontSize = 10.sp)
+        Button(
+            onClick = {
+                runCatching { context.startActivity(Intent(context, HayalVpnActivity::class.java)) }
+                    .onFailure { Toast.makeText(context, "HayalOS VPN ekranı açılamadı.", Toast.LENGTH_LONG).show() }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = theme.hues.a.copy(alpha = .9f), contentColor = Color.White)
+        ) {
+            androidx.compose.material3.Icon(Icons.Rounded.VpnKey, null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("HAYALOS ÜCRETSİZ VPN KATALOĞU", fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Text("Android'in yerleşik VPN ekranını açar. VPN bağlantısı için bir VPN sağlayıcısının sunucusu veya kendi güvenilir yapılandırman gerekir; herkese açık GitHub profilleri güvenli VPN garantisi değildir.", color = Ink.muted, fontSize = 10.sp)
         Button(
