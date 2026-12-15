@@ -91,6 +91,12 @@ fun themeElementFontFamily(appearance: ThemeElementAppearance): FontFamily =
     }
 
 @Composable
+fun themeElementSizeScale(appearance: ThemeElementAppearance): Modifier =
+    Modifier.graphicsLayer {
+        scaleX = 0.85f + appearance.width.coerceIn(0, 4) * 0.075f
+        scaleY = 0.85f + appearance.height.coerceIn(0, 4) * 0.075f
+    }
+
 fun themeElementMotion(appearance: ThemeElementAppearance): Modifier {
     if (appearance.animation == 0) return Modifier
     val transition = rememberInfiniteTransition(label = "hayalos-element-motion")
