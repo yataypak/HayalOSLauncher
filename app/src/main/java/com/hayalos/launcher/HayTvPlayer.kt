@@ -1089,6 +1089,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 "vol_up" -> adjustVolume(.05f)
                 "vol_down" -> adjustVolume(-.05f)
                 "play_pause" -> if (player.isPlaying) player.pause() else player.play()
+                "prev" -> stepChannel(-1)
+                "next" -> stepChannel(1)
+                "seek_back" -> seekBy(-30_000L)
+                "seek_forward" -> seekBy(30_000L)
+                "mute" -> toggleMute()
+                "aspect" -> cycleAspectMode()
             }
         }
     }
