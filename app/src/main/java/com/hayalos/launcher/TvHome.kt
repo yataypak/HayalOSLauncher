@@ -2417,13 +2417,12 @@ private fun MosaicContentShelf(
             "live" -> HayalDockAccentPalette[8]
             else -> accent
         }
-        "midnight" -> when (categoryType) {
+        else -> when (categoryType) {
             "movie" -> HayalMainDockPalette[2]
             "series" -> HayalMainDockPalette[6]
             "live" -> HayalMainDockPalette[4]
             else -> HayalMainDockPalette[7]
         }
-        else -> LocalTheme.current.hues.a
     }
     var selectedCategory by rememberSaveable(categoryType) { mutableStateOf("Tümü") }
     val filteredEntries = remember(entries, selectedCategory, categoryType) {
@@ -2569,17 +2568,11 @@ private fun MosaicContentShelf(
                     ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
-                val palette = when (categoryType) {
-                    "movie" -> HayalMovieCategoryPalette
-                    "series" -> HayalSeriesCategoryPalette
-                    "live" -> HayalChannelCategoryPalette
-                    else -> HayalMovieCategoryPalette
-                }
                 val glassTheme = LocalTheme.current.id == "glass-label"
-                val categoryColor = when (LocalTheme.current.id) {
-                    "glass-label" -> HayalDockAccentPalette[index % HayalDockAccentPalette.size]
-                    "midnight" -> HayalMainDockPalette[index % HayalMainDockPalette.size]
-                    else -> themeColor(palette[index % palette.size], LocalTheme.current)
+                val categoryColor = if (glassTheme) {
+                    HayalDockAccentPalette[index % HayalDockAccentPalette.size]
+                } else {
+                    HayalMainDockPalette[index % HayalMainDockPalette.size]
                 }
                 // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
                 val categoryWidth = (category.length * (if (compact) 6.3f else 8.0f) +
