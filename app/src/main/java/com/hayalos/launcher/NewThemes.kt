@@ -1123,6 +1123,10 @@ private fun OrbitFloatingAppCard(app: TvApp, ui: UiCtx, accent: Color, compact: 
 fun OrbitThemeHome(ui: UiCtx) {
     val context = LocalContext.current
     val media = ui.live.media
+    val posterTitle = media?.title ?: ui.live.lastMedia?.title
+    val posterUrl by produceState<String?>(null, posterTitle) {
+        value = withContext(Dispatchers.IO) { posterTitle?.let { HayalPosterRepository.findPoster(context, it) } }
+    }
     val recents = (ui.favorites + ui.recents + ui.apps).distinctBy { it.pkg }
     val videoApps = recents.filter { app ->
         val key = (app.label + " " + app.pkg).lowercase()
@@ -1189,6 +1193,7 @@ fun OrbitThemeHome(ui: UiCtx) {
                             Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 7.dp).clip(RoundedCornerShape(14.dp))
                                 .background(Color(0xFF171C30)), contentAlignment = Alignment.Center) {
                                 if (media?.art != null) Image(media.art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else if (posterUrl != null) AsyncImage(model = posterUrl, contentDescription = posterTitle, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 else if (videoApps.firstOrNull() != null) Image(rememberAppIcon(videoApps.first()), videoApps.first().label, Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)))
                                 else Text("✦", color = Color(0xFFD4B9FF), fontSize = 46.sp)
                             }
@@ -1269,6 +1274,11 @@ fun OrbitThemeHome(ui: UiCtx) {
 fun MinimalWhiteThemeHome(ui: UiCtx) {
     val c = ui.cfg
     val context = LocalContext.current
+    val media = ui.live.media
+    val posterTitle = media?.title ?: ui.live.lastMedia?.title
+    val posterUrl by produceState<String?>(null, posterTitle) {
+        value = withContext(Dispatchers.IO) { posterTitle?.let { HayalPosterRepository.findPoster(context, it) } }
+    }
     val allApps = (ui.favorites + ui.recents + ui.apps).distinctBy { it.pkg }
     val suggestions = allApps.filter { app ->
         val key = (app.label + " " + app.pkg).lowercase()
@@ -1343,6 +1353,7 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
                             val art = ui.live.media?.art
                             val fallbackApp = suggestions.getOrNull(index)
                             if (art != null && index == 0) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else if (index == 0 && posterUrl != null) AsyncImage(model = posterUrl, contentDescription = posterTitle, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             else if (fallbackApp != null) Image(rememberAppIcon(fallbackApp), fallbackApp.label, Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
                             else Text("▶", color = Color(0xFF77838E), fontSize = 22.sp)
                         }
