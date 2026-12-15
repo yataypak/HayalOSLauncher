@@ -65,9 +65,14 @@ internal object BlankCanvasRemoteServer {
                 }
             }
         }
-        instance.start(SOCKET_READ_TIMEOUT, false)
-        server = instance
-        return "http://$ip:$PORT/?key=$token"
+        return try {
+            instance.start(SOCKET_READ_TIMEOUT, false)
+            server = instance
+            "http://$ip:$PORT/?key=$token"
+        } catch (_: Exception) {
+            activeToken = ""
+            ""
+        }
     }
 
     @Synchronized
@@ -165,7 +170,7 @@ internal object BlankCanvasRemoteServer {
 <main><section class="stageWrap"><div class="stage" id="stage"></div><p class="muted">Bileşene dokunup seç. Önizlemede sürükleyerek yerini değiştir.</p></section>
 <section class="tools"><div class="panel"><h3>Bileşenler</h3><div id="items"></div><div class="row"><select id="newType"><option value="text">Metin</option><option value="button">Buton</option><option value="link">Bağlantı</option><option value="app">Uygulama</option><option value="shortcut">Kısayol</option><option value="icon">İkon</option><option value="widget">Araç / widget</option><option value="shelf">Raf / kart</option><option value="clock">Saat</option><option value="weather">Hava durumu</option><option value="prayer">Namaz</option><option value="calendar">Takvim</option><option value="custom">Kod bileşeni</option></select><button id="add">+ Ekle</button></div></div>
 <div class="panel"><h3>Seçili bileşen</h3><div class="grid">
-<label>Başlık<input id="title"></label><label>Tür<select id="type"><option>text</option><option>button</option><option>link</option><option>app</option><option>shortcut</option><option>icon</option><option>widget</option><option>shelf</option><option>clock</option><option>weather</option><option>prayer</option><option>calendar</option></select></label>
+<label>Başlık<input id="title"></label><label>Tür<select id="type"><option>text</option><option>button</option><option>link</option><option>app</option><option>shortcut</option><option>icon</option><option>widget</option><option>shelf</option><option>clock</option><option>weather</option><option>prayer</option><option>calendar</option><option>custom</option></select></label>
 <label class="wide">Eylem / bağlantı / paket<input id="action" placeholder="https://… veya uygulama paketi"></label>
 <label>Sol konum<input id="x" type="range" min="0" max=".94" step=".01"></label><label>Üst konum<input id="y" type="range" min="0" max=".94" step=".01"></label>
 <label>Genişlik<input id="w" type="range" min=".08" max="1" step=".01"></label><label>Yükseklik<input id="h" type="range" min=".06" max="1" step=".01"></label>
