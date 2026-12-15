@@ -2632,6 +2632,7 @@ private fun MosaicContentShelf(
                         color = shelfTitleColor,
                         fontSize = (if (compact) 9.5.sp else 12.sp) * dimensionScale[shelfAppearance.titleSize],
                         fontWeight = FontWeight.Black,
+                        fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)],
                         letterSpacing = if (compact) .75.sp else 1.15.sp,
                         maxLines = 1,
                         softWrap = false,
@@ -2711,6 +2712,7 @@ private fun MosaicContentShelf(
                                     .background(if (selected || focused) Color.White else categoryColor))
                             }
                             Text(categoryLabel, color = titleTextPalette[shelfAppearance.categoryTextColor],
+                                fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)],
                                 fontSize = (if (compact) 9.5.sp else 11.sp) * categoryTextScale,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
                                 letterSpacing = if (glassTheme) .15.sp else .05.sp,
@@ -2819,13 +2821,13 @@ private fun MosaicContentShelf(
                                     }
                                 }
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.72f).padding(6.dp)) {
-                                    Text(item.title, color = titleTextPalette[shelfAppearance.cardTextColor], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
+                                    Text(item.title, color = titleTextPalette[shelfAppearance.cardTextColor], fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             } else {
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, color = titleTextPalette[shelfAppearance.cardTextColor], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
+                                    Text(item.title, color = titleTextPalette[shelfAppearance.cardTextColor], fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (cardLabel.isNotBlank()) {
                                         Box(
