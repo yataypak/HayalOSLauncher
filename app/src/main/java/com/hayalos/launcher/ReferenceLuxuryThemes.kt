@@ -172,9 +172,23 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 Text("Tümünü gör  ›", color = accent, fontSize = 8.sp, modifier = Modifier.clickable { ui.goApps("Tümü") })
                             }
                             Spacer(Modifier.height(5.dp))
-                            if (apps.isEmpty()) Text("Yüklü uygulamalar burada görünecek.", color = Color.White.copy(alpha = .65f), fontSize = 9.sp)
-                            else LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(apps, key = { it.pkg }) { app -> AppTile(app, ui, if (compact) 42.dp else 54.dp, shapeKind = 2, labelColorOverride = Color.White, tileAccentOverride = accent) }
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                FocusBox(Modifier.width(if (compact) 70.dp else 94.dp).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) {
+                                    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(accent.copy(alpha = .28f), accent.copy(alpha = .08f))))
+                                        .border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(10.dp)).padding(5.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Text("▦", color = accentSoft, fontSize = if (compact) 22.sp else 28.sp, fontWeight = FontWeight.Bold)
+                                        Text("TÜM UYGULAMALAR", color = Color.White, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                        Text("${apps.size} uygulama  ›", color = accentSoft, fontSize = 6.sp)
+                                    }
+                                }
+                                if (apps.isEmpty()) {
+                                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                        Text("Yüklü uygulamalar burada görünecek.", color = Color.White.copy(alpha = .65f), fontSize = 9.sp)
+                                    }
+                                } else LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    items(apps, key = { it.pkg }) { app -> AppTile(app, ui, if (compact) 42.dp else 54.dp, shapeKind = 2, labelColorOverride = Color.White, tileAccentOverride = accent) }
+                                }
                             }
                         }
                     }
