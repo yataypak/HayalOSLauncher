@@ -1,0 +1,275 @@
+package com.hayalos.launcher
+
+import android.content.Intent
+import android.net.Uri
+import android.widget.VideoView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+private data class BlankCanvasItem(
+    val id: String = UUID.randomUUID().toString(),
+    val type: String,
+    val title: String,
+    val action: String = "",
+    val mediaUri: String = "",
+    val x: Float = .40f,
+    val y: Float = .38f,
+    val w: Float = .22f,
+    val h: Float = .15f,
+    val color: Long = 0xFF17243A
+)
+
+private object BlankCanvasStore {
+    private const val PREFS = "hayalos_blank_canvas_v1"
+    private const val ITEMS = "items"
+    private const val BG = "background"
+    private const val BG_URI = "background_uri"
+    fun load(context: android.content.Context): List<BlankCanvasItem> = runCatching {
+        val array = JSONArray(context.getSharedPreferences(PREFS, 0).getString(ITEMS, "[]"))
+        (0 until array.length()).map { i ->
+            val o = array.getJSONObject(i)
+            BlankCanvasItem(
+                id = o.optString("id", UUID.randomUUID().toString()),
+                type = o.optString("type", "text"), title = o.optString("title", "Öğe"),
+                action = o.optString("action", ""), mediaUri = o.optString("mediaUri", ""),
+                x = o.optDouble("x", .4).toFloat().coerceIn(0f, .94f),
+                y = o.optDouble("y", .38).toFloat().coerceIn(0f, .90f),
+                w = o.optDouble("w", .22).toFloat().coerceIn(.08f, .8f),
+                h = o.optDouble("h", .15).toFloat().coerceIn(.06f, .6f),
+                color = o.optLong("color", 0xFF17243A)
+            )
+        }
+    }.getOrDefault(emptyList())
+    fun save(context: android.content.Context, items: List<BlankCanvasItem>) {
+        val a = JSONArray()
+        items.forEach { item ->
+            a.put(JSONObject().put("id", item.id).put("type", item.type).put("title", item.title)
+                .put("action", item.action).put("mediaUri", item.mediaUri)
+                .put("x", item.x).put("y", item.y).put("w", item.w).put("h", item.h).put("color", item.color))
+        }
+        context.getSharedPreferences(PREFS, 0).edit().putString(ITEMS, a.toString()).apply()
+    }
+    fun background(context: android.content.Context) = context.getSharedPreferences(PREFS, 0).getInt(BG, 0xFF080D17.toInt())
+    fun setBackground(context: android.content.Context, color: Int) { context.getSharedPreferences(PREFS, 0).edit().putInt(BG, color).apply() }
+    fun backgroundUri(context: android.content.Context) = context.getSharedPreferences(PREFS, 0).getString(BG_URI, "") ?: ""
+    fun setBackgroundUri(context: android.content.Context, uri: String) { context.getSharedPreferences(PREFS, 0).edit().putString(BG_URI, uri).apply() }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun BlankCanvasThemeHome(ui: UiCtx) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val items = remember { mutableStateListOf<BlankCanvasItem>().apply { addAll(BlankCanvasStore.load(context)) } }
+    var background by remember { mutableStateOf(BlankCanvasStore.background(context)) }
+    var backgroundUri by remember { mutableStateOf(BlankCanvasStore.backgroundUri(context)) }
+    var showAdd by remember { mutableStateOf(false) }
+    var showBackground by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<String?>(null) }
+    var draftTitle by remember { mutableStateOf("") }
+    var draftAction by remember { mutableStateOf("") }
+    var draftType by remember { mutableStateOf("text") }
+    val addFocus = remember { FocusRequester() }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            backgroundUri = uri.toString(); BlankCanvasStore.setBackgroundUri(context, backgroundUri)
+        }
+    }
+    val itemPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val item = BlankCanvasItem(type = draftType, title = draftTitle.ifBlank { if (draftType == "video") "Video" else "Görsel" }, mediaUri = uri.toString())
+            items.add(item); BlankCanvasStore.save(context, items)
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { addFocus.requestFocus() } }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(background))) {
+        val canvasWidth = maxWidth
+        val canvasHeight = maxHeight
+        if (backgroundUri.isNotBlank()) {
+            val isVideo = backgroundUri.substringBefore("?").lowercase().let { it.endsWith(".mp4") || it.endsWith(".webm") || it.endsWith(".mkv") }
+            if (isVideo) {
+                AndroidView(factory = { ctx -> VideoView(ctx).apply {
+                    setVideoURI(Uri.parse(backgroundUri))
+                    setOnPreparedListener { player -> player.isLooping = true; player.setVolume(0f, 0f); start() }
+                } }, modifier = Modifier.fillMaxSize())
+            } else AsyncImage(model = Uri.parse(backgroundUri), contentDescription = "Tema arka planı", modifier = Modifier.fillMaxSize())
+        }
+        items.forEach { item ->
+            val selected = editing == item.id
+            val x = (canvasWidth * item.x).coerceIn(0.dp, canvasWidth - 36.dp)
+            val y = (canvasHeight * item.y).coerceIn(0.dp, canvasHeight - 36.dp)
+            val w = (canvasWidth * item.w).coerceIn(74.dp, canvasWidth)
+            val h = (canvasHeight * item.h).coerceIn(44.dp, canvasHeight)
+            Box(Modifier.offset(x, y).width(w).height(h)
+                .pointerInput(item.id, canvasWidth, canvasHeight) {
+                    detectDragGesturesAfterLongPress(onDrag = { change, drag ->
+                        change.consume()
+                        val dx = with(density) { drag.x.toDp() } / canvasWidth
+                        val dy = with(density) { drag.y.toDp() } / canvasHeight
+                        val index = items.indexOfFirst { it.id == item.id }
+                        if (index >= 0) items[index] = items[index].copy(x = (items[index].x + dx).coerceIn(0f, .94f), y = (items[index].y + dy).coerceIn(0f, .90f))
+                    }, onDragEnd = { BlankCanvasStore.save(context, items) })
+                }
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(item.color).copy(alpha = .88f))
+                .border(if (selected) 2.dp else 1.dp, if (selected) Color(0xFF70D8FF) else Color(0x558CB9E8), RoundedCornerShape(14.dp))
+                .combinedClickable(onClick = { runBlankAction(context, ui, item) }, onLongClick = {
+                    editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
+                }).focusable(), contentAlignment = Alignment.Center) {
+                when (item.type) {
+                    "image" -> if (item.mediaUri.isNotBlank()) AsyncImage(model = Uri.parse(item.mediaUri), contentDescription = item.title, modifier = Modifier.fillMaxSize())
+                    "video" -> if (item.mediaUri.isNotBlank()) AndroidView(factory = { ctx -> VideoView(ctx).apply { setVideoURI(Uri.parse(item.mediaUri)); setOnPreparedListener { it.isLooping = true; start() } } }, modifier = Modifier.fillMaxSize())
+                    "clock" -> Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White, fontSize = 30.sp)
+                    "app" -> Text("▣  ${item.title}", color = Color.White, fontSize = 15.sp)
+                    "button", "link" -> Text("●  ${item.title}", color = Color.White, fontSize = 14.sp)
+                    "shelf" -> Text("▤  ${item.title}", color = Color.White, fontSize = 14.sp)
+                    else -> Text(item.title, color = Color.White, fontSize = 15.sp)
+                }
+                if (selected) Text("⋮", color = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp))
+            }
+        }
+        if (items.isEmpty()) {
+            Column(Modifier.align(Alignment.Center).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("KENDİ ANA EKRANINI OLUŞTUR", color = Color.White, fontSize = 18.sp)
+                Text("Henüz bileşen eklenmedi. Başlamak için aşağıdaki düğmeyi kullan.", color = Color(0xFFB8C7D9), fontSize = 11.sp)
+                Button(onClick = { showAdd = true }, modifier = Modifier.focusRequester(addFocus),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6B4EFF))) {
+                    Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text("+ EKLE")
+                }
+            }
+        } else {
+            Button(onClick = { showAdd = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp).focusRequester(addFocus),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6B4EFF))) {
+                Icon(Icons.Rounded.Add, null); Text(" EKLE")
+            }
+            Button(onClick = { showBackground = true }, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC17243A))) { Icon(Icons.Rounded.Tune, null); Text(" ARKA PLAN") }
+        }
+        if (showAdd) {
+            AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Bileşen ekle") },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "app" to "Uygulama kısayolu", "shelf" to "Raf / içerik kartı", "image" to "Görsel", "video" to "Video").forEach { (type, label) ->
+                        TextButton(onClick = {
+                            draftType = type; draftTitle = when(type) { "clock" -> "Saat"; "app" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "image" -> "Görsel"; "video" -> "Video"; else -> label }
+                            draftAction = when(type) { "app" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
+                            showAdd = false
+                            if (type == "image" || type == "video") itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
+                            else {
+                                val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction)
+                                items.add(newItem); BlankCanvasStore.save(context, items)
+                                editing = newItem.id
+                            }
+                        }) { Text(label) }
+                    }
+                } }, confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Kapat") } })
+        }
+        if (showBackground) {
+            AlertDialog(onDismissRequest = { showBackground = false }, title = { Text("Arka plan stüdyosu") },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Renk", color = Color.White)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf(0xFF080D17, 0xFF101827, 0xFF1B1030, 0xFF082B32, 0xFF31131C, 0xFFF1F3F6).forEach { c ->
+                            Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color(c)).border(1.dp, Color.White, RoundedCornerShape(8.dp))
+                                .combinedClickable(onClick = { background = c.toInt(); BlankCanvasStore.setBackground(context, c.toInt()); backgroundUri = ""; BlankCanvasStore.setBackgroundUri(context, "") }, onLongClick = { }))
+                        }
+                    }
+                    TextButton(onClick = { imagePicker.launch(arrayOf("image/*")) }) { Text("Arka plan görseli seç") }
+                    TextButton(onClick = { imagePicker.launch(arrayOf("video/*")) }) { Text("Arka plan videosu seç") }
+                    TextButton(onClick = { backgroundUri = ""; BlankCanvasStore.setBackgroundUri(context, "") }) { Text("Arka plan medyasını kaldır") }
+                } }, confirmButton = { TextButton(onClick = { showBackground = false }) { Text("Tamam") } })
+        }
+        editing?.let { id ->
+            val item = items.firstOrNull { it.id == id }
+            if (item != null) AlertDialog(onDismissRequest = { editing = null }, title = { Text("Bileşeni düzenle") },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(draftTitle, { draftTitle = it }, label = { Text("Başlık / görünen yazı") }, singleLine = true)
+                    OutlinedTextField(draftAction, { draftAction = it }, label = { Text("Görev / bağlantı / paket adı") }, singleLine = true)
+                    Text("Görev örnekleri: url:https://…  •  page:apps  •  app:paket.adı", fontSize = 10.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w-.03f).coerceAtLeast(.08f), h=(items[i].h-.02f).coerceAtLeast(.06f)); BlankCanvasStore.save(context, items) }) { Text("− Boyut") }
+                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w+.03f).coerceAtMost(.8f), h=(items[i].h+.02f).coerceAtMost(.6f)); BlankCanvasStore.save(context, items) }) { Text("+ Boyut") }
+                    }
+                    TextButton(onClick = { items.removeAll { it.id == id }; BlankCanvasStore.save(context, items); editing = null }) { Text("Bileşeni sil") }
+                } }, confirmButton = { TextButton(onClick = {
+                    val i = items.indexOfFirst { it.id == id }
+                    if (i >= 0) items[i] = items[i].copy(title = draftTitle, action = draftAction)
+                    BlankCanvasStore.save(context, items); editing = null
+                }) { Text("Kaydet") } }, dismissButton = { TextButton(onClick = { editing = null }) { Text("Vazgeç") } })
+        }
+    }
+}
+
+private fun runBlankAction(context: android.content.Context, ui: UiCtx, item: BlankCanvasItem) {
+    val action = item.action.trim()
+    when {
+        action.startsWith("url:", true) -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(action.substringAfter(":")))) }
+        action.startsWith("page:", true) -> ui.go(action.substringAfter(":"))
+        action.startsWith("app:", true) -> ui.apps.firstOrNull { it.pkg == action.substringAfter(":") }?.let { ui.open(it) }
+        item.type == "app" -> ui.apps.firstOrNull { it.pkg == action || it.label.equals(item.title, true) }?.let { ui.open(it) }
+        item.type == "link" && action.startsWith("http", true) -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(action))) }
+    }
+}
