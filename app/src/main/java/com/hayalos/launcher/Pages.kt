@@ -1079,6 +1079,7 @@ fun exportBackup(ctx: Context): String? = try {
 /** Yeni tam yedek biçimini kullanır; eski v3 yedeklerini de içe aktarabilir. */
 fun restoreBackupJson(ctx: Context, json: String): Boolean {
     return try {
+        require(json.isNotBlank() && json.length <= 5 * 1024 * 1024) { "Yedek dosyası boş veya 5 MB sınırını aşıyor." }
         val root = JSONObject(json)
         if (root.optString("application") == "com.hayalos.launcher") {
             HayalBackup.restore(ctx, root.toString())
