@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: HayalOS açık yol haritası
+    url: https://github.com/yataypak/HayalOSLauncher/blob/main/docs/ROADMAP_MASTER.md
+    about: Yeni görev açmadan önce açık işleri ve öncelikleri kontrol et.
