@@ -118,6 +118,9 @@ internal object HayTvPhoneRemote {
         <button disabled></button><button data-a="up">▲</button><button disabled></button>
         <button data-a="left">◀</button><button data-a="ok">OK</button><button data-a="right">▶</button>
         <button data-a="back" class="wide">Geri</button><button data-a="down">▼</button><button data-a="menu" class="wide">Menü</button>
+        <div class="pad">
+        <button data-a="y">Y</button><button data-a="x">X</button><button data-a="b">B</button>
+        <button data-a="a">A</button><button data-a="select" class="wide">SELECT</button><button data-a="start" class="wide">START</button>
         </div><div class="pad">
         <button data-a="vol_down" class="wide">Ses −</button><button data-a="play_pause" class="wide">Oynat / Duraklat</button><button data-a="vol_up" class="wide">Ses +</button>
         </div><div id="status" class="status">Bağlantı hazır</div></main>
@@ -128,5 +131,5 @@ internal object HayTvPhoneRemote {
         </script></body></html>
     """.trimIndent()
 
-    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "vol_up", "vol_down", "play_pause")
+    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause")
 }
