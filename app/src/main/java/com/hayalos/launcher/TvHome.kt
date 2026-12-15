@@ -285,8 +285,11 @@ private fun WeatherAppearanceDialog(onDismiss: () -> Unit) {
  */
 @Composable
 fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
-    // Tema seçimi yalnızca renk paletini değiştirir; ana ekran yapısı sabit kalır.
-    MosaicTvHome(ui, theme)
+    when (theme.id) {
+        "orbit" -> OrbitThemeHome(ui)
+        "minimal-white" -> MinimalWhiteThemeHome(ui)
+        else -> MosaicTvHome(ui, theme)
+    }
 }
 
 /** Beş farklı raf düzeninde de ortak, kumandayla kullanılabilen üst gezinme. */
