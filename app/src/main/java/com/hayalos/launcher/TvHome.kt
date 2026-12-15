@@ -2679,7 +2679,7 @@ private fun MosaicContentShelf(
                                 Box(Modifier.size(if (compact) 4.dp else 5.dp).clip(RoundedCornerShape(50))
                                     .background(if (selected || focused) Color.White else categoryColor))
                             }
-                            Text(categoryLabel, color = Color.White,
+                            Text(categoryLabel, color = titleTextPalette[shelfAppearance.categoryTextColor],
                                 fontSize = (if (compact) 9.5.sp else 11.sp) * categoryTextScale,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
                                 letterSpacing = if (glassTheme) .15.sp else .05.sp,
@@ -2718,7 +2718,7 @@ private fun MosaicContentShelf(
             LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds().focusRestorer(),
                 horizontalArrangement = Arrangement.spacedBy(listOf(2.dp, 5.dp, 9.dp, 13.dp, 18.dp)[shelfAppearance.cardGap])) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
-                    val cardAccent = if (glassTheme) {
+                    val cardAccent = if (shelfAppearance.cardColor >= 0) titleTextPalette[shelfAppearance.cardColor] else if (glassTheme) {
                         HayalDockAccentPalette[index % HayalDockAccentPalette.size]
                     } else {
                         HayalMainDockPalette[index % HayalMainDockPalette.size]
@@ -2788,13 +2788,13 @@ private fun MosaicContentShelf(
                                     }
                                 }
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.72f).padding(6.dp)) {
-                                    Text(item.title, color = Color.White, fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
+                                    Text(item.title, color = titleTextPalette[shelfAppearance.cardTextColor], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             } else {
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, color = Color.White, fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
+                                    Text(item.title, color = titleTextPalette[shelfAppearance.cardTextColor], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (cardLabel.isNotBlank()) {
                                         Box(
