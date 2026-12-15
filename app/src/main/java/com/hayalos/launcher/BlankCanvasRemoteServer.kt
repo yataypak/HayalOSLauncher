@@ -340,6 +340,7 @@ internal object BlankCanvasRemoteServer {
 <label>JavaScript<textarea id="jsCode" rows="4" placeholder="document.querySelector('div')?.addEventListener('click',()=>{});"></textarea></label>
 <p class="muted">Kod bileşeni izole önizlemede çalışır. Dosya erişimi ve dış ağ erişimi kapalıdır.</p></div>
 <div class="panel"><h3>Arka plan medyası</h3><label>Yükleme hedefi<select id="mediaTarget"><option value="background">Arka plan medyası</option><option value="component">Seçili bileşen</option></select></label><label>Telefondan görsel / video yükle<input id="mediaUpload" type="file" accept="image/*,video/mp4,video/webm"></label><p class="muted">En fazla 20 MB. Arka plana veya seçili görsel/video bileşenine aktarılır.</p></div>
+<div class="panel"><h3>Dosya aktarımı</h3><label>Telefondan TV'ye dosya gönder<input id="fileTransferInput" type="file" accept=".pdf,.txt,.csv,.json,.zip,.docx,.xlsx,.pptx,.mp3,.m4a,.mp4,.png,.jpg,.webp"></label><div class="actions"><button id="sendTransferFile" type="button">TV'ye gönder</button><button id="refreshTransferFiles" type="button" style="background:#29445f">Listeyi yenile</button></div><p class="muted">PDF, metin, tablo, sunum, ZIP, ses, video ve görsel dosyaları. Dosya başına 50 MB sınırı. Gönderilen dosyalar TV'den tekrar telefona indirilebilir.</p><div id="fileTransferStatus" class="status"></div><div id="fileTransferList" class="muted"></div></div>
 <div class="panel"><h3>Arka plan</h3><div class="grid"><label>Renk<input id="bgColor" type="color"></label><label>Ölçü<select id="preset"><option value="full">Tam ekran</option><option value="wide">Dar alan</option><option value="half">Yarım alan</option></select></label><label>Genişlik<input id="bgW" type="range" min=".12" max="1" step=".01"></label><label>Yükseklik<input id="bgH" type="range" min=".12" max="1" step=".01"></label><label>Sol<input id="bgX" type="range" min="0" max=".88" step=".01"></label><label>Üst<input id="bgY" type="range" min="0" max=".88" step=".01"></label></div></div>
 <p class="muted">Telefon ve TV aynı Wi‑Fi ağına bağlı olmalı. Değişiklikler TV ekranına otomatik aktarılır.</p></section></main>
 <script>
@@ -512,10 +513,37 @@ function buildIconGallery(){iconChoices.forEach(glyph=>{const b=document.createE
 
 async function loadApps(){try{const apps=await (await fetch('/apps?key='+encodeURIComponent(key))).json();apps.sort((a,b)=>a.label.localeCompare(b.label,'tr'));apps.forEach(a=>{const o=document.createElement('option');o.value=a.package;o.textContent=a.label;$('appPicker').appendChild(o)})}catch(e){}}
 $('mediaUpload').onchange=async()=>{const file=$('mediaUpload').files[0];if(!file)return;if(file.size>20*1024*1024){alert('Dosya 20 MB sınırını aşamaz.');return}try{const form=new FormData();form.append('media',file);form.append('media_type',file.type);const response=await fetch('/upload?key='+encodeURIComponent(key),{method:'POST',body:form});if(!response.ok)throw Error('Yükleme başarısız');const result=await response.json();if($('mediaTarget').value==='component'){const it=state.items.find(x=>x.id===selected);if(!it)throw Error('Önce bir bileşen seç');it.mediaUri=result.uri;it.type=file.type.startsWith('video/')?'video':'image';if(!it.title||it.title.startsWith('＋'))it.title=it.type==='video'?'Video':'Görsel';fill();draw();schedule();$('status').textContent='Medya bileşene aktarıldı'}else{state.backgroundUri=result.uri;state.bgX=0;state.bgY=0;state.bgW=1;state.bgH=1;draw();schedule();$('status').textContent='Arka plan TV’ye aktarıldı'}}catch(e){$('status').textContent='Medya yüklenemedi'}};
+async function refreshTransferredFiles(){
+ try{
+  const response=await fetch('/files?key='+encodeURIComponent(key));
+  if(!response.ok)throw Error('Liste alınamadı');
+  const files=await response.json(),list=$('fileTransferList');list.replaceChildren();
+  if(!files.length){list.textContent='Henüz aktarılmış dosya yok.';return}
+  files.forEach(file=>{
+   const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #293a53';
+   const label=document.createElement('span');label.textContent=file.name+' · '+(file.size/1024/1024).toFixed(1)+' MB';label.style.cssText='overflow-wrap:anywhere;flex:1';
+   const link=document.createElement('a');link.href='/file?key='+encodeURIComponent(key)+'&name='+encodeURIComponent(file.name);link.textContent='İndir';link.style.cssText='color:#8bd5ff;font-weight:700';link.download=file.name;
+   row.append(label,link);list.appendChild(row);
+  });
+ }catch(e){$('fileTransferList').textContent='Dosya listesi alınamadı.'}
+}
+$('sendTransferFile').onclick=async()=>{
+ const file=$('fileTransferInput').files[0];if(!file){$('fileTransferStatus').textContent='Önce bir dosya seç.';return}
+ if(file.size>50*1024*1024){$('fileTransferStatus').textContent='Dosya 50 MB sınırını aşıyor.';return}
+ try{
+  $('fileTransferStatus').textContent='Dosya TV’ye gönderiliyor…';
+  const form=new FormData();form.append('file',file);form.append('file_type',file.type);
+  const response=await fetch('/file-upload?key='+encodeURIComponent(key),{method:'POST',body:form});
+  const result=await response.json();if(!response.ok)throw Error(result.error||'Yükleme başarısız');
+  $('fileTransferStatus').textContent='Dosya TV’ye aktarıldı: '+result.name;
+  $('fileTransferInput').value='';await refreshTransferredFiles();
+ }catch(e){$('fileTransferStatus').textContent=e.message||'Dosya aktarımı başarısız.'}
+};
+$('refreshTransferFiles').onclick=refreshTransferredFiles;
 $('bgColor').oninput=()=>{state.background=parseInt($('bgColor').value.slice(1),16)|0xff000000;draw();schedule()};
 $('preset').onchange=()=>{const v=$('preset').value;Object.assign(state,v==='full'?{bgX:0,bgY:0,bgW:1,bgH:1}:v==='wide'?{bgX:.08,bgY:.12,bgW:.84,bgH:.76}:{bgX:.25,bgY:.25,bgW:.5,bgH:.5});fill();schedule()};
 ['bgX','bgY','bgW','bgH'].forEach(id=>$(id).oninput=()=>{state[id]=num(id);schedule()});
-(async()=>{initStudioTabs();renderTemplates();buildIconGallery();await loadApps();await refresh();setInterval(refresh,1200)})();
+(async()=>{initStudioTabs();renderTemplates();buildIconGallery();await loadApps();await refresh();await refreshTransferredFiles();setInterval(refresh,1200);setInterval(refreshTransferredFiles,10000)})();
 </script></body></html>
 """.trimIndent()
 }
