@@ -2935,16 +2935,16 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 .clip(frameShape)
                 .background(if (frameAppearance.background) when (theme.id) {
                     "midnight" -> Brush.linearGradient(listOf(
-                        HayalMainDockPalette[2].copy(alpha = .22f), Color(0xE816202C),
-                        HayalMainDockPalette[6].copy(alpha = .18f), HayalMainDockPalette[4].copy(alpha = .10f)
+                        HayalMainDockPalette[2].copy(alpha = frameOpacity), Color(0xE816202C).copy(alpha = frameOpacity),
+                        HayalMainDockPalette[6].copy(alpha = frameOpacity), HayalMainDockPalette[4].copy(alpha = frameOpacity)
                     ))
-                    "glass-label" -> Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .22f), Color(0xE816202C), theme.hues.b.copy(alpha = .17f)))
+                    "glass-label" -> Brush.linearGradient(listOf(theme.hues.a.copy(alpha = frameOpacity), Color(0xE816202C).copy(alpha = frameOpacity), theme.hues.b.copy(alpha = frameOpacity)))
                     else -> Brush.linearGradient(listOf(themeColor(Color(0xD91D201D).copy(alpha = frameOpacity), theme), themeColor(Color(0xD91D201D).copy(alpha = frameOpacity), theme)))
                 } else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                 .border(if (frameAppearance.outline) (frameAppearance.outlineWidth + 1).dp else 0.dp, when (theme.id) {
-                    "midnight" -> Brush.horizontalGradient(listOf(HayalMainDockPalette[0].copy(alpha = .78f), HayalMainDockPalette[2].copy(alpha = .72f), HayalMainDockPalette[6].copy(alpha = .72f), HayalMainDockPalette[4].copy(alpha = .78f)))
-                    "glass-label" -> Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = .8f), theme.hues.b.copy(alpha = .55f), theme.hues.c.copy(alpha = .8f)))
-                    else -> Brush.horizontalGradient(listOf(Color.White.copy(alpha = .19f), Color.White.copy(alpha = .19f)))
+                    "midnight" -> Brush.horizontalGradient(listOf(HayalMainDockPalette[0].copy(alpha = if (frameAppearance.outline) .78f else 0f), HayalMainDockPalette[2].copy(alpha = if (frameAppearance.outline) .72f else 0f), HayalMainDockPalette[6].copy(alpha = if (frameAppearance.outline) .72f else 0f), HayalMainDockPalette[4].copy(alpha = if (frameAppearance.outline) .78f else 0f)))
+                    "glass-label" -> Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = if (frameAppearance.outline) .8f else 0f), theme.hues.b.copy(alpha = if (frameAppearance.outline) .55f else 0f), theme.hues.c.copy(alpha = if (frameAppearance.outline) .8f else 0f)))
+                    else -> Brush.horizontalGradient(listOf(Color.White.copy(alpha = if (frameAppearance.outline) .19f else 0f), Color.White.copy(alpha = if (frameAppearance.outline) .19f else 0f)))
                 }, frameShape)
                 .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusRestorer().focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
