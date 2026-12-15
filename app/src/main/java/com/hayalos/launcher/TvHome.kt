@@ -3373,6 +3373,8 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     var showTopMenuAppearance by remember { mutableStateOf(false) }
     var showTopMenuActions by remember { mutableStateOf(false) }
     var showHomeIconAppearance by remember { mutableStateOf(false) }
+    var showBackgroundAppearance by remember { mutableStateOf(false) }
+    val backgroundAppearance = ThemeElementAppearancePrefs.get(homeContext, theme.id, "background.main")
     val frameAppearance = TopMenuFramePrefs.get(homeContext)
     val frameRadii = listOf(0.dp, 8.dp, 16.dp, 30.dp, 40.dp)
     val frameShape = when (frameAppearance.shape) {
@@ -3406,8 +3408,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         }
     }
     val searchScale = TopIconAppearancePrefs.scale(homeContext, "search")
-    BoxWithConstraints(Modifier.fillMaxSize().background(
-        when (theme.id) {
+    val defaultHomeBackground =         when (theme.id) {
             "midnight" -> Brush.linearGradient(listOf(
                 Color(0xFF101725), HayalMainDockPalette[2].copy(alpha = .15f),
                 Color(0xFF080F19), HayalMainDockPalette[6].copy(alpha = .12f),
@@ -3422,7 +3423,13 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 themeColor(Color(0xFF260F16), theme)
             ))
         }
-    )) {
+    val homeBackground = when {
+        backgroundAppearance.backgroundPack > 0 -> themeElementBackgroundBrush(backgroundAppearance, Color(backgroundAppearance.background), theme.hues.a)
+        backgroundAppearance.background != 0x332A3548 -> Brush.linearGradient(listOf(Color(backgroundAppearance.background), Color(backgroundAppearance.background)))
+        else -> defaultHomeBackground
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(homeBackground)
+        .pointerInput(theme.id) { detectTapGestures(onLongPress = { showBackgroundAppearance = true }) }) {{
         val narrow = maxWidth < 900.dp
         val ultraTiny = maxWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
@@ -3520,5 +3527,11 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 }
             }
         }
+        if (showBackgroundAppearance) ThemeElementAppearanceDialog(
+            themeId = theme.id,
+            elementId = "background.main",
+            title = "Ana sayfa arka planı",
+            onDismiss = { showBackgroundAppearance = false }
+        )
     }
 }
