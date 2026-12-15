@@ -338,7 +338,11 @@ class RetroLibraryActivity : ComponentActivity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val filtered = games.toMutableList()
+        val coverViews = mutableMapOf<String, android.widget.ImageView>()
+        var coverLoadJob: kotlinx.coroutines.Job? = null
         fun drawCards(query: String) {
+            coverLoadJob?.cancel()
+            coverViews.clear()
             content.removeAllViews()
             filtered.clear()
             filtered.addAll(games.filter {
@@ -376,10 +380,19 @@ class RetroLibraryActivity : ComponentActivity() {
                         }
                         setOnClickListener { showHomebrewGameDetails(game) }
                     }
+                    val cover = android.widget.ImageView(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(-1, dp(70))
+                        scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                        setBackgroundColor(0xFF0A1728.toInt())
+                        contentDescription = game.title
+                    }
+                    if (game.coverUrl.isNotBlank()) coverViews[game.coverUrl] = cover
+                    card.addView(cover)
                     card.addView(TextView(this).apply {
-                        text = "🎮"
-                        textSize = 25f
-                        setPadding(0, 0, 0, dp(5))
+                        text = if (game.coverUrl.isBlank()) "🎮  HOME BREW" else " "
+                        textSize = 10f
+                        setTextColor(0xFFFFD27A.toInt())
+                        setPadding(0, dp(4), 0, dp(4))
                     })
                     card.addView(TextView(this).apply {
                         text = game.title
@@ -425,6 +438,29 @@ class RetroLibraryActivity : ComponentActivity() {
             }
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
+        coverLoadJob = lifecycleScope.launch {
+            // Kart listesinde ilk ekrandaki kapaklar sınırlı ve sırayla yüklenir;
+            // arama değişince eski yükleme iptal edilerek bellek/ağ kullanımı korunur.
+            filtered.filter { it.coverUrl.isNotBlank() }.take(24).forEach { game ->
+                val bitmap = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val connection = (URL(game.coverUrl).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 7000
+                            readTimeout = 9000
+                            instanceFollowRedirects = true
+                            setRequestProperty("User-Agent", "HayalOS-Launcher")
+                        }
+                        try {
+                            if (connection.responseCode != HttpURLConnection.HTTP_OK) null
+                            else connection.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }
+                }.getOrNull()
+                if (bitmap != null) coverViews[game.coverUrl]?.setImageBitmap(bitmap)
+            }
+        }
         root.addView(Button(this).apply {
             text = "‹  OYUN KÜTÜPHANESİNE DÖN"
             setOnClickListener { finish() }
@@ -485,7 +521,14 @@ class RetroLibraryActivity : ComponentActivity() {
     }
 
     private fun downloadHomebrewAndPlay(game: RetroHomebrewGame) {
-        Toast.makeText(this, "${game.title} indiriliyor…", Toast.LENGTH_SHORT).show()
+        val progress = android.app.ProgressDialog(this).apply {
+            setTitle(game.title)
+            setMessage("Oyun indiriliyor…")
+            setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL)
+            setCancelable(false)
+            isIndeterminate = true
+            show()
+        }
         lifecycleScope.launch {
             runCatching {
                 val target = withContext(Dispatchers.IO) {
@@ -502,16 +545,35 @@ class RetroLibraryActivity : ComponentActivity() {
                     }
                     try {
                         if (connection.responseCode != HttpURLConnection.HTTP_OK) error("HTTP ${connection.responseCode}")
+                        val expected = connection.contentLengthLong
+                        withContext(Dispatchers.Main) {
+                            if (expected > 0L && expected <= Int.MAX_VALUE) {
+                                progress.isIndeterminate = false
+                                progress.max = expected.toInt()
+                            }
+                        }
                         connection.inputStream.use { input ->
                             partial.outputStream().use { output ->
                                 val buffer = ByteArray(32 * 1024)
                                 var total = 0L
+                                var lastUiUpdate = 0L
                                 while (true) {
                                     val count = input.read(buffer)
                                     if (count < 0) break
                                     total += count
                                     if (total > 64L * 1024L * 1024L) error("Oyun dosyası 64 MB sınırını aşıyor.")
                                     output.write(buffer, 0, count)
+                                    if (total - lastUiUpdate >= 256L * 1024L) {
+                                        lastUiUpdate = total
+                                        withContext(Dispatchers.Main) {
+                                            if (expected > 0L && expected <= Int.MAX_VALUE) progress.progress = total.coerceAtMost(expected).toInt()
+                                            else progress.setMessage("İndirilen: ${total / 1024} KB")
+                                        }
+                                    }
+                                }
+                                withContext(Dispatchers.Main) {
+                                    if (expected > 0L && expected <= Int.MAX_VALUE) progress.progress = total.toInt()
+                                    else progress.setMessage("İndirme tamamlandı, dosya doğrulanıyor…")
                                 }
                             }
                         }
@@ -528,10 +590,12 @@ class RetroLibraryActivity : ComponentActivity() {
                 getSharedPreferences("hayalos_retro_library", MODE_PRIVATE).edit()
                     .putStringSet("rom_paths", paths.toSet()).apply()
                 refresh()
+                progress.dismiss()
                 startActivity(Intent(this@RetroLibraryActivity, RetroGameActivity::class.java)
                     .putExtra("rom_path", target.absolutePath)
                     .putExtra("core_file", game.coreFile))
             }.onFailure {
+                progress.dismiss()
                 Toast.makeText(this@RetroLibraryActivity, "Oyun indirilemedi: ${it.message}", Toast.LENGTH_LONG).show()
             }
         }
