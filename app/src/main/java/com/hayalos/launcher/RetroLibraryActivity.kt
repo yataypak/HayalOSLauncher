@@ -760,6 +760,29 @@ class RetroGameActivity : ComponentActivity() {
         }
         setContentView(root)
 
+        lifecycleScope.launch {
+            HayalGameRemoteInput.actions.collect { action ->
+                if (action == "retro_back") {
+                    finish()
+                } else {
+                    val keyCode = when (action) {
+                        "up" -> KeyEvent.KEYCODE_DPAD_UP
+                        "down" -> KeyEvent.KEYCODE_DPAD_DOWN
+                        "left" -> KeyEvent.KEYCODE_DPAD_LEFT
+                        "right" -> KeyEvent.KEYCODE_DPAD_RIGHT
+                        "ok" -> KeyEvent.KEYCODE_BUTTON_B
+                        "menu" -> KeyEvent.KEYCODE_BUTTON_START
+                        "play_pause" -> KeyEvent.KEYCODE_BUTTON_SELECT
+                        else -> null
+                    }
+                    if (keyCode != null) {
+                        retroView.sendKeyEvent(KeyEvent.ACTION_DOWN, keyCode, 0)
+                        retroView.sendKeyEvent(KeyEvent.ACTION_UP, keyCode, 0)
+                    }
+                }
+            }
+        }
+
         if (stateFile.exists()) {
             lifecycleScope.launch {
                 runCatching {
