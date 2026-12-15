@@ -35,7 +35,10 @@ import kotlinx.coroutines.withContext
 private object RetroCoreCatalog {
     private val cores = mapOf(
         "nes" to ("libfceumm_libretro_android.so" to "Nintendo NES"),
+        "fds" to ("libfceumm_libretro_android.so" to "Nintendo Famicom Disk System"),
+        "unf" to ("libfceumm_libretro_android.so" to "Nintendo NES"),
         "sfc" to ("libsnes9x_libretro_android.so" to "Super Nintendo"),
+        "smc" to ("libsnes9x_libretro_android.so" to "Super Nintendo"),
         "smc" to ("libsnes9x_libretro_android.so" to "Super Nintendo"),
         "gb" to ("libgambatte_libretro_android.so" to "Game Boy"),
         "gbc" to ("libgambatte_libretro_android.so" to "Game Boy Color"),
