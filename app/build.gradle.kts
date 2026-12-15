@@ -85,6 +85,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    // Verify APK signer certificates directly; Android TV vendor PackageManager APIs can omit archive signatures.
+    implementation("com.android.tools.build:apksig:8.7.3")
     // Nuvio-compatible JS plugin engine and its HTML/network bridge.
     implementation("io.github.dokar3:quickjs-kt-android:1.0.0-alpha13")
     implementation("com.google.code.gson:gson:2.10.1")
