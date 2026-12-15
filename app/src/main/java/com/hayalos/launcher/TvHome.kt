@@ -3429,7 +3429,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         else -> defaultHomeBackground
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackground)
-        .pointerInput(theme.id) { detectTapGestures(onLongPress = { showBackgroundAppearance = true }) }) {{
+        .pointerInput(theme.id) { detectTapGestures(onLongPress = { showBackgroundAppearance = true }) }) {
         val narrow = maxWidth < 900.dp
         val ultraTiny = maxWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
