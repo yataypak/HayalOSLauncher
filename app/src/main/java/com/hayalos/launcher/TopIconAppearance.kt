@@ -263,7 +263,8 @@ data class ShelfTitleAppearance(
     val cardOverlay: Boolean = true,
     val cardOutline: Boolean = true,
     val cardTextSize: Int = 2,
-    val cardGap: Int = 2
+    val cardGap: Int = 2,
+    val titleOverride: String = ""
 )
 
 object ShelfTitleAppearancePrefs {
@@ -299,7 +300,8 @@ object ShelfTitleAppearancePrefs {
                 p.getBoolean("${key}_cardOverlay", true),
                 p.getBoolean("${key}_cardOutline", true),
                 p.getInt("${key}_cardTextSize", 2).coerceIn(0, 4),
-                p.getInt("${key}_cardGap", 2).coerceIn(0, 4)
+                p.getInt("${key}_cardGap", 2).coerceIn(0, 4),
+                p.getString("${key}_titleOverride", "") ?: ""
             )
         }
         return cache[key] ?: ShelfTitleAppearance()
@@ -332,7 +334,8 @@ object ShelfTitleAppearancePrefs {
             .putBoolean("${key}_cardOverlay", a.cardOverlay)
             .putBoolean("${key}_cardOutline", a.cardOutline)
             .putInt("${key}_cardTextSize", a.cardTextSize)
-            .putInt("${key}_cardGap", a.cardGap).apply()
+            .putInt("${key}_cardGap", a.cardGap)
+            .putString("${key}_titleOverride", a.titleOverride).apply()
     }
     fun reset(context: Context, key: String) {
         set(context, key, ShelfTitleAppearance())
@@ -360,7 +363,13 @@ fun ShelfTitleAppearanceDialog(
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
             .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp))
             .padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("$title RAF BAŞLIK AYARLARI", color = Color.White)
+            Text("RAF BAŞLIK AYARLARI", color = Color.White)
+            OutlinedTextField(
+                value = a.titleOverride,
+                onValueChange = { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(titleOverride = it.take(28))) },
+                singleLine = true,
+                label = { Text("Raf başlığını yeniden adlandır") }
+            )
             FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(8.dp),
                 selected = a.background, onClick = {
                     ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(background = !a.background))
