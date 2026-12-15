@@ -180,7 +180,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     val navAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, elementId)
                     val navShape = RoundedCornerShape((navAppearance.radius.coerceIn(0, 5) * 4).dp)
                     FocusBox(
-                        Modifier.fillMaxWidth().weight(1f, fill = false).then(themeElementMotion(navAppearance)),
+                        Modifier.fillMaxWidth().weight(1f, fill = false).then(themeElementMotion(navAppearance)).then(themeElementSizeScale(navAppearance)),
                         navShape,
                         selected = index == selectedNav,
                         showFocusBorder = false,
@@ -246,7 +246,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
             }
             Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
                 Row(Modifier.fillMaxWidth().height(if (portrait) 32.dp else if (compact) 38.dp else 48.dp).focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (portrait) 4.dp else 10.dp)) {
-                    FocusBox(Modifier.weight(1f).fillMaxHeight().then(themeElementMotion(searchElementAppearance)), searchShape,
+                    FocusBox(Modifier.weight(1f).fillMaxHeight().then(themeElementMotion(searchElementAppearance)).then(themeElementSizeScale(searchElementAppearance)), searchShape,
                         onLongClick = { appearanceTarget = "top.search" to "Arama" },
                         onClick = { ui.go("search") }) { focused ->
                         val searchBase = if (searchElementAppearance.background != 0x332A3548) Color(searchElementAppearance.background) else panel
@@ -275,7 +275,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         val clockAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "top.clock")
                         val clockShape = RoundedCornerShape((clockAppearance.radius.coerceIn(0, 5) * 4).dp)
                         FocusBox(
-                            Modifier.fillMaxHeight().then(themeElementMotion(clockAppearance)),
+                            Modifier.fillMaxHeight().then(themeElementMotion(clockAppearance)).then(themeElementSizeScale(clockAppearance)),
                             clockShape,
                             showFocusBorder = false,
                             onLongClick = { appearanceTarget = "top.clock" to "Saat ve tarih" },
@@ -294,7 +294,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             }
                         }
                     }
-                    FocusBox(Modifier.size(if (portrait) 28.dp else if (compact) 32.dp else 40.dp).then(themeElementMotion(quickElementAppearance)), quickShape,
+                    FocusBox(Modifier.size(if (portrait) 28.dp else if (compact) 32.dp else 40.dp).then(themeElementMotion(quickElementAppearance)).then(themeElementSizeScale(quickElementAppearance)), quickShape,
                         onLongClick = { appearanceTarget = "top.quick-settings" to "Hızlı ayarlar" },
                         onClick = { showQuickSettings = true }) { focused ->
                         val quickBase = if (quickElementAppearance.background != 0x332A3548) Color(quickElementAppearance.background) else panel
@@ -334,7 +334,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             else -> Brush.linearGradient(if (noir) listOf(Color(0xEE38260F), Color(0xBB1A1209), Color(0xEE080706))
                                 else listOf(Color(0xCC17649A), Color(0x8836A5E8), Color(0xEE03142D)))
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth().then(themeElementMotion(heroAppearance))
+                        Box(Modifier.weight(1f).fillMaxWidth().then(themeElementMotion(heroAppearance)).then(themeElementSizeScale(heroAppearance))
                             .clip(heroShape)
                             .pointerInput(themeId) { detectTapGestures(onLongPress = { appearanceTarget = "hero.banner" to "Karşılama bannerı" }) }
                             .background(heroBrush, heroShape)
@@ -477,7 +477,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         if (c.wWeather.value) {
                             val weatherAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "panel.weather")
                             val weatherShape = RoundedCornerShape((weatherAppearance.radius.coerceIn(0, 5) * 4).dp)
-                            FocusBox(Modifier.weight(if (portrait) 0.82f else 0.92f).fillMaxWidth().then(themeElementMotion(weatherAppearance)),
+                            FocusBox(Modifier.weight(if (portrait) 0.82f else 0.92f).fillMaxWidth().then(themeElementMotion(weatherAppearance)).then(themeElementSizeScale(weatherAppearance)),
                                 weatherShape, showFocusBorder = false,
                                 onLongClick = { appearanceTarget = "panel.weather" to "Hava durumu paneli" }, onClick = {}) { focused ->
                                 val weatherBase = if (weatherAppearance.background != 0x332A3548) Color(weatherAppearance.background) else panel
@@ -494,7 +494,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         if (c.wPrayer.value) {
                             val prayerAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "panel.prayer")
                             val prayerShape = RoundedCornerShape((prayerAppearance.radius.coerceIn(0, 5) * 4).dp)
-                            FocusBox(Modifier.weight(if (portrait) 1.08f else 1.08f).fillMaxWidth().then(themeElementMotion(prayerAppearance)),
+                            FocusBox(Modifier.weight(if (portrait) 1.08f else 1.08f).fillMaxWidth().then(themeElementMotion(prayerAppearance)).then(themeElementSizeScale(prayerAppearance)),
                                 prayerShape, showFocusBorder = false,
                                 onLongClick = { appearanceTarget = "panel.prayer" to "Namaz vakitleri paneli" }, onClick = {}) { focused ->
                                 val prayerBase = if (prayerAppearance.background != 0x332A3548) Color(prayerAppearance.background) else panel
@@ -511,7 +511,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         if (c.wMedia.value) {
                             val mediaAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "panel.media")
                             val mediaShape = RoundedCornerShape((mediaAppearance.radius.coerceIn(0, 5) * 4).dp)
-                            FocusBox(Modifier.weight(if (portrait) 0.72f else if (compact) 0.78f else 0.82f).fillMaxWidth().then(themeElementMotion(mediaAppearance)),
+                            FocusBox(Modifier.weight(if (portrait) 0.72f else if (compact) 0.78f else 0.82f).fillMaxWidth().then(themeElementMotion(mediaAppearance)).then(themeElementSizeScale(mediaAppearance)),
                                 mediaShape, showFocusBorder = false,
                                 onLongClick = { appearanceTarget = "panel.media" to "Medya paneli" }, onClick = {}) { focused ->
                                 val mediaBase = if (mediaAppearance.background != 0x332A3548) Color(mediaAppearance.background) else panel
@@ -535,7 +535,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         val categoryAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, elementId)
                         val categoryShape = RoundedCornerShape((categoryAppearance.radius.coerceIn(0, 5) * 4).dp)
                         FocusBox(
-                            Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.dp).then(themeElementMotion(categoryAppearance)),
+                            Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.dp).then(themeElementMotion(categoryAppearance)).then(themeElementSizeScale(categoryAppearance)),
                             categoryShape,
                             selected = index == selectedCategory,
                             showFocusBorder = false,
