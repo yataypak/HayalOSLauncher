@@ -98,6 +98,7 @@ private data class RetroHomebrewGame(
     val developer: String,
     val year: String,
     val players: String,
+    val systemId: String,
     val systemName: String,
     val coreFile: String,
     val downloadUrl: String,
@@ -170,6 +171,7 @@ private object RetroHomebrewCatalog {
                                     developer = fields["developer"].orEmpty().trim(),
                                     year = date.take(4).takeIf { it.length == 4 && it.all(Char::isDigit) }.orEmpty(),
                                     players = fields["players"].orEmpty().trim(),
+                                    systemId = system.id,
                                     systemName = system.display,
                                     coreFile = system.core,
                                     downloadUrl = "https://raw.githubusercontent.com/retrobrews/${system.repository}/master/$encoded",
@@ -301,12 +303,45 @@ class RetroLibraryActivity : ComponentActivity() {
             append("\\n\\nKaynak: Retrobrews / ").append(game.repository)
             append("\\nPaylaşım izni: Kaynak kataloğunun homebrew paylaşım onayı.")
         }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 8, 18, 8)
+            setBackgroundColor(0xFF101A2B.toInt())
+        }
+        val cover = android.widget.ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dp(190))
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(0xFF080D18.toInt())
+        }
+        content.addView(cover)
+        content.addView(TextView(this).apply {
+            text = details
+            textSize = 14f
+            setTextColor(0xFFE4ECF7.toInt())
+            setPadding(0, dp(12), 0, dp(4))
+        })
         AlertDialog.Builder(this)
             .setTitle(game.title)
-            .setMessage(details)
+            .setView(content)
             .setPositiveButton("İndir ve oyna") { _, _ -> downloadHomebrewAndPlay(game) }
             .setNegativeButton("Geri", null)
             .show()
+        if (game.coverUrl.isNotBlank()) {
+            lifecycleScope.launch {
+                val bitmap = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val connection = (URL(game.coverUrl).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 10000
+                            readTimeout = 15000
+                            instanceFollowRedirects = true
+                        }
+                        try { connection.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) } }
+                        finally { connection.disconnect() }
+                    }
+                }.getOrNull()
+                if (bitmap != null && !isFinishing) cover.setImageBitmap(bitmap)
+            }
+        }
     }
 
     private fun downloadHomebrewAndPlay(game: RetroHomebrewGame) {
@@ -314,7 +349,7 @@ class RetroLibraryActivity : ComponentActivity() {
         lifecycleScope.launch {
             runCatching {
                 val target = withContext(Dispatchers.IO) {
-                    val dir = File(filesDir, "retro/roms").apply { mkdirs() }
+                    val dir = File(filesDir, "retro/roms/${game.systemId}").apply { mkdirs() }
                     val safeName = game.fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
                     val file = File(dir, safeName)
                     val partial = File(dir, safeName + ".part")
