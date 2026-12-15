@@ -147,7 +147,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
 }
 
 @Composable
-fun AetherGlassHome(ui: UiCtx) = ReferenceLuxuryHome(ui, noir = false)
+fun AetherGlassReferenceHome(ui: UiCtx) = ReferenceLuxuryHome(ui, noir = false)
 
 @Composable
-fun NoirLuxeHome(ui: UiCtx) = ReferenceLuxuryHome(ui, noir = true)
+fun NoirLuxeReferenceHome(ui: UiCtx) = ReferenceLuxuryHome(ui, noir = true)
