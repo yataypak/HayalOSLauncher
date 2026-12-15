@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.Gravity
 import android.widget.ArrayAdapter
@@ -30,14 +31,12 @@ private object RetroCoreCatalog {
         "gen" to ("libgenesis_plus_gx_libretro_android.so" to "Sega"),
         "md" to ("libgenesis_plus_gx_libretro_android.so" to "Sega"),
         "a26" to ("libstella_libretro_android.so" to "Atari 2600"),
-        "iso" to ("libpcsx_rearmed_libretro_android.so" to "PlayStation"),
-        "cue" to ("libpcsx_rearmed_libretro_android.so" to "PlayStation"),
+                "cue" to ("libpcsx_rearmed_libretro_android.so" to "PlayStation"),
         "chd" to ("libpcsx_rearmed_libretro_android.so" to "PlayStation"),
-        "n64" to ("libmupen64plus_next_libretro_android.so" to "Nintendo 64"),
-        "z64" to ("libmupen64plus_next_libretro_android.so" to "Nintendo 64"),
+        "n64" to ("libmupen64plus_next_gles2_libretro_android.so" to "Nintendo 64"),
+        "z64" to ("libmupen64plus_next_gles2_libretro_android.so" to "Nintendo 64"),
         "nds" to ("libdesmume_libretro_android.so" to "Nintendo DS"),
         "cso" to ("libppsspp_libretro_android.so" to "PSP"),
-        "zip" to ("libfceumm_libretro_android.so" to "NES / Arcade")
     )
     fun find(file: File): Pair<String, String>? = cores[file.extension.lowercase()]
 }
@@ -168,7 +167,7 @@ class RetroGameActivity : ComponentActivity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (::retroView.isInitialized && (event.source and (MotionEvent.SOURCE_JOYSTICK or MotionEvent.SOURCE_GAMEPAD)) != 0) {
+        if (::retroView.isInitialized && (event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.isFromSource(InputDevice.SOURCE_GAMEPAD))) {
             val port = ((event.device?.controllerNumber ?: 1) - 1).coerceIn(0, 3)
             retroView.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD,
                 event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y), port)
