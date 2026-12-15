@@ -2443,6 +2443,7 @@ private fun MosaicContentShelf(
     val themeHues = LocalTheme.current.hues
     val shelfContext = androidx.compose.ui.platform.LocalContext.current
     val shelfAppearance = ShelfTitleAppearancePrefs.get(shelfContext, categoryType)
+    val shelfDisplayTitle = shelfAppearance.titleOverride.ifBlank { title }
     var showShelfAppearance by remember(categoryType) { mutableStateOf(false) }
     var categoryToRename by remember(categoryType) { mutableStateOf<String?>(null) }
     val shelfAccentBase = when (LocalTheme.current.id) {
@@ -2585,14 +2586,14 @@ private fun MosaicContentShelf(
                 ) {
                     Icon(
                         shelfIcon,
-                        contentDescription = title,
+                        contentDescription = shelfDisplayTitle,
                         tint = if (shelfAppearance.iconBackground) Color(0xFF101722) else shelfIconColor,
                         modifier = Modifier.size((if (compact) 13.dp else 18.dp) * dimensionScale[shelfAppearance.iconSize])
                     )
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
-                        title,
+                        shelfDisplayTitle,
                         modifier = Modifier.requiredSize(
                             width = if (compact) 56.dp else 88.dp,
                             height = if (compact) 15.dp else 19.dp
@@ -2644,7 +2645,8 @@ private fun MosaicContentShelf(
                 }
                 // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
                 val categoryTextScale = dimensionScale[shelfAppearance.categoryTextSize]
-                val categoryWidth = (category.length * (if (compact) 6.3f else 8.0f) * categoryTextScale +
+                val categoryLabel = ShelfCategoryLabelPrefs.get(shelfContext, categoryType, category)
+                val categoryWidth = (categoryLabel.length * (if (compact) 6.3f else 8.0f) * categoryTextScale +
                     (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
@@ -2677,7 +2679,7 @@ private fun MosaicContentShelf(
                                 Box(Modifier.size(if (compact) 4.dp else 5.dp).clip(RoundedCornerShape(50))
                                     .background(if (selected || focused) Color.White else categoryColor))
                             }
-                            Text(ShelfCategoryLabelPrefs.get(shelfContext, categoryType, category), color = Color.White,
+                            Text(categoryLabel, color = Color.White,
                                 fontSize = (if (compact) 9.5.sp else 11.sp) * categoryTextScale,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
                                 letterSpacing = if (glassTheme) .15.sp else .05.sp,
@@ -2821,7 +2823,7 @@ private fun MosaicContentShelf(
     if (showShelfAppearance) {
         ShelfTitleAppearanceDialog(
             shelfKey = categoryType,
-            title = title,
+            title = shelfDisplayTitle,
             onDismiss = { showShelfAppearance = false }
         )
     }
