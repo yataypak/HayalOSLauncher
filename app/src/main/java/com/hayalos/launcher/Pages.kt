@@ -1268,7 +1268,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Oyunlar", "Ağ ve gizlilik")
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Oyunlar", "Ağ ve gizlilik", "Telefondan Düzenle")
     val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
     val settingsGroups = listOf(
@@ -1277,11 +1277,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         "Kumanda ve medya" to listOf(8, 9),
         "Güvenlik ve gizlilik" to listOf(7, 10, 17),
         "Oyunlar ve eğlence" to listOf(16),
-        "Sistem ve bakım" to listOf(12, 13, 14)
+        "Sistem ve bakım" to listOf(12, 13, 14),
+        "Cihaz bağlantısı" to listOf(18)
     )
     var mainGroup by rememberSaveable { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(1) }
-    var groupTabMemory by rememberSaveable { mutableStateOf(listOf(1, 4, 8, 7, 16, 12)) }
+    var groupTabMemory by rememberSaveable { mutableStateOf(listOf(1, 4, 8, 7, 16, 12, 18)) }
     fun openSettingsGroup(index: Int) {
         mainGroup = index
         val ids = settingsGroups.getOrNull(index)?.second.orEmpty()
@@ -1797,6 +1798,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             }
         )
         else -> emptyList()
+        18 -> listOf(
+            SRow("Telefondan Düzenle", "QR kodla telefon veya tableti HayalOS'a bağla; tema ve launcher düzenleme merkezini aç.", "Bağlan") { ui.go("phone_edit") },
+            SRow("Bağlantı güvenliği", "Eşleştirme yalnızca kullanıcı başlattığında açılır; erişim anahtarı QR kodun içindedir. İşin bitince bağlantıyı kapat.", "Bilgi")
+        )
+
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
