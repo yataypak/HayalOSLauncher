@@ -82,25 +82,7 @@ jobs:
             echo "::notice::Kalıcı imza anahtarı tanımlı değil; yalnızca debug APK üretilecek, güncelleme Release'i yayımlanmayacak."
           fi
 
-      - name: Download Libretro emulator cores
-        run: |
-          set -euo pipefail
-          CORES="fceumm snes9x gambatte mgba genesis_plus_gx stella pcsx_rearmed mupen64plus_next_gles2 ppsspp desmume fbneo"
-          for ABI in arm64-v8a armeabi-v7a; do
-            mkdir -p "app/src/main/jniLibs/$ABI"
-            for CORE in $CORES; do
-              URL="https://buildbot.libretro.com/nightly/android/latest/$ABI/${CORE}_libretro_android.so.zip"
-              TMP="$(mktemp -d)"
-              echo "Downloading $CORE for $ABI"
-              curl --fail --location --retry 3 "$URL" -o "$TMP/core.zip"
-              unzip -q "$TMP/core.zip" -d "$TMP/unpacked"
-              SO="$(find "$TMP/unpacked" -type f -name "*.so" | head -n1)"
-              test -n "$SO"
-              cp "$SO" "app/src/main/jniLibs/$ABI/lib${CORE}_libretro_android.so"
-              rm -rf "$TMP"
-            done
-          done
-
+      # Emulator cores are downloaded on demand after installation, only when a game is launched.
       - name: Build debug APK
         run: |
           set -o pipefail
