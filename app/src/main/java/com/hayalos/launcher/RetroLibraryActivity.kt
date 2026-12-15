@@ -418,7 +418,7 @@ class RetroLibraryActivity : ComponentActivity() {
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                         setTextColor(0xFFFFD27A.toInt())
                     })
-                    row.addView(card, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
+                    row.addView(card, LinearLayout.LayoutParams(0, dp(224), 1f).apply {
                         setMargins(dp(4), dp(4), dp(4), dp(8))
                     })
                 }
