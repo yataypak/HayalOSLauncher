@@ -623,12 +623,12 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     fontWeight = FontWeight.Bold, modifier = Modifier.rotate(prayerAppearance.rotation.toFloat()))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     val prayerNames = prayerTimesToday.filter { it.name != "Güneş" }
-                    val firstLine = "NAMAZ • " + prayerNames.take(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
+                    val firstLine = prayerAppearance.customLabel.ifBlank { "NAMAZ" } + " • " + prayerNames.take(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
                     val secondLine = prayerNames.drop(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
                     Text(firstLine.ifBlank { "Namaz vakitleri yükleniyor" }, color = Color(prayerAdvanced.foreground), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
                         fontWeight = FontWeight.SemiBold, fontFamily = themeElementFontFamily(prayerAdvanced), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                     Text(secondLine, color = Color(prayerAdvanced.foreground).copy(alpha = .72f), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                        fontWeight = FontWeight.SemiBold, fontFamily = themeElementFontFamily(prayerAdvanced), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                 }
                 FocusBox(
                     Modifier.width(if (prayerAlert != null || adhanPlaying) if (ultraCompact) 40.dp else 57.dp else if (ultraCompact) 17.dp else 21.dp)
