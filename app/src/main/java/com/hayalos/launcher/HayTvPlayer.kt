@@ -599,6 +599,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .getOrDefault(emptyList())
                     .map { it.copy(sourceId = radioSource.id) }
                 if (directory.isNotEmpty()) {
+                    IptvHomeContentRepository.save(context, radioSource, directory)
                     val merged = (allEntries.filterNot {
                         it.sourceId == "radio-browser" || it.sourceId == radioSource.id
                     } + directory).distinctBy { it.sourceId + "|" + it.id }
@@ -607,7 +608,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     programs = emptyList()
                     sourceError = ""
                     channels = merged.filter { it.sourceId == radioSource.id && it.kind == "live" && hayIsRadioEntry(it) }
-                    if (channels.isNotEmpty()) channelIndex = 0
+                    if (channels.isNotEmpty()) {
+                        val requestedRadioId = pendingHomeOpen?.takeIf { it.first == radioSource.id }?.second
+                        channelIndex = channels.indexOfFirst { it.id == requestedRadioId }.takeIf { it >= 0 } ?: 0
+                    }
                 } else {
                     sourceError = "Türkiye radyo kataloğu şu anda alınamadı. İnternet bağlantısını kontrol edip yeniden deneyin."
                 }
@@ -940,7 +944,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     allEntries.any { it.kind == "movie" } -> "movie"
                     else -> "series"
                 }
-                if (requestedEntry != null) openEntry(requestedEntry)
+                val radioSourceId = allSources.firstOrNull { it.type == "radio-browser" }?.id
+                if (pendingHomeOpen?.first == radioSourceId) {
+                    setMediaMode("radio")
+                    category = "Favori Radyo"
+                } else if (requestedEntry != null) openEntry(requestedEntry)
                 else if (startWithFavorites && initialMode == "live" && allEntries.any { it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId) }) {
                     setMediaMode("live")
                 } else if (lastEntry != null) {
