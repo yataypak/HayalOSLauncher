@@ -1100,6 +1100,24 @@ fun ControlRoomHome(ui: UiCtx) {
 }
 
 
+/* Orbit'in çevresindeki kayan içerik kartları; yüklü uygulamaların gerçek ikonlarını kullanır. */
+@Composable
+private fun OrbitFloatingAppCard(app: TvApp, ui: UiCtx, accent: Color, compact: Boolean) {
+    Row(Modifier.fillMaxWidth().height(if (compact) 54.dp else 72.dp)
+        .clip(RoundedCornerShape(14.dp))
+        .background(Brush.linearGradient(listOf(accent.copy(alpha = .36f), Color(0xCC172032), accent.copy(alpha = .18f))))
+        .border(1.dp, accent.copy(alpha = .48f), RoundedCornerShape(14.dp))
+        .clickable { ui.open(app) }
+        .padding(if (compact) 5.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Image(rememberAppIcon(app), app.label, Modifier.size(if (compact) 30.dp else 42.dp).clip(RoundedCornerShape(9.dp)))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Text(app.label, color = Color.White, fontSize = if (compact) 8.sp else 10.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+            Text("Uygulamayı aç", color = Color(0xFFB8C4D5), fontSize = 7.sp)
+        }
+    }
+}
+
 /* Orbit ve Minimal Beyaz: diğer temalardan bağımsız, tema kimliğine özel ana ekranlar. */
 @Composable
 fun OrbitThemeHome(ui: UiCtx) {
@@ -1178,19 +1196,17 @@ fun OrbitThemeHome(ui: UiCtx) {
                             }
                         }
                         if (!narrow) {
-                            Column(Modifier.align(Alignment.CenterStart).width(orbitContentWidth * .22f).height(orbitContentHeight * .36f).clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xAA17283A)).border(1.dp, Color(0x5576B7C6), RoundedCornerShape(16.dp)).padding(9.dp),
-                                verticalArrangement = Arrangement.Center) {
-                                Text("KEŞFET", color = Color(0xFF9DDAD4), fontSize = 8.sp)
-                                Text("İçeriklerin", color = Color.White, fontSize = 13.sp)
-                                Text("Film • Dizi • TV", color = Color(0xFFB5C5D5), fontSize = 8.sp)
+                            Column(Modifier.align(Alignment.CenterStart).width(orbitContentWidth * .23f),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("KEŞFET", color = Color(0xFF9DDAD4), fontSize = 8.sp, letterSpacing = 1.sp)
+                                videoApps.take(2).forEach { app -> OrbitFloatingAppCard(app, ui, Color(0xFF69C9C5), narrow) }
+                                if (videoApps.isEmpty()) Text("Film • Dizi • TV", color = Color(0xFFB5C5D5), fontSize = 9.sp)
                             }
-                            Column(Modifier.align(Alignment.CenterEnd).width(orbitContentWidth * .22f).height(orbitContentHeight * .36f).clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xAA30243C)).border(1.dp, Color(0x55C7A4E8), RoundedCornerShape(16.dp)).padding(9.dp),
-                                verticalArrangement = Arrangement.Center) {
-                                Text("KÜTÜPHANE", color = Color(0xFFD5B8F3), fontSize = 8.sp)
-                                Text("Son eklenenler", color = Color.White, fontSize = 13.sp)
-                                Text("Favori içeriklerin", color = Color(0xFFC8BFD4), fontSize = 8.sp)
+                            Column(Modifier.align(Alignment.CenterEnd).width(orbitContentWidth * .23f),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("KÜTÜPHANE", color = Color(0xFFD5B8F3), fontSize = 8.sp, letterSpacing = 1.sp)
+                                videoApps.drop(2).take(2).forEach { app -> OrbitFloatingAppCard(app, ui, Color(0xFFC69BEA), narrow) }
+                                if (videoApps.size <= 2) Text("Favori içeriklerin", color = Color(0xFFC8BFD4), fontSize = 9.sp)
                             }
                         }
                     }
