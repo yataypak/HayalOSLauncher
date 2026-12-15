@@ -1268,7 +1268,6 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
                             }
                         }
                         Text("• Bugün: $today", color = Color(0xFF606A74), fontSize = 8.sp)
-                        Text("• Bugün: $today", color = Color(0xFF606A74), fontSize = 8.sp)
                     }
                 }
             }
