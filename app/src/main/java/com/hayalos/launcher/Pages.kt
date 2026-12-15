@@ -1358,21 +1358,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         backupOptions.edit().putBoolean(key, !current).apply()
         backupSettingsRevision++
     }
-    var gameSettingsRevision by remember { mutableIntStateOf(0) }
-    val gameCardSize = remember(gameSettingsRevision) { HayalGamePrefs.cardSize(ctx) }
-    val gameShowDescriptions = remember(gameSettingsRevision) { HayalGamePrefs.showDescriptions(ctx) }
-    val gameShowCategories = remember(gameSettingsRevision) { HayalGamePrefs.showCategories(ctx) }
-    val gameShowPlayerCount = remember(gameSettingsRevision) { HayalGamePrefs.showPlayerCount(ctx) }
-    val gameMemoryPairs = remember(gameSettingsRevision) { HayalGamePrefs.memoryPairs(ctx) }
-    val gameFourTileChance = remember(gameSettingsRevision) { HayalGamePrefs.fourTileChance(ctx) }
-    val gameShowInstalledGames = remember(gameSettingsRevision) { HayalGamePrefs.showInstalledGames(ctx) }
-    val gameFavoritesFirst = remember(gameSettingsRevision) { HayalGamePrefs.favoritesFirst(ctx) }
-    val gameShowSearch = remember(gameSettingsRevision) { HayalGamePrefs.showSearch(ctx) }
-    val gameShowLastPlayed = remember(gameSettingsRevision) { HayalGamePrefs.showLastPlayed(ctx) }
-    val gameShowControlTags = remember(gameSettingsRevision) { HayalGamePrefs.showControlTags(ctx) }
-    val gameShowHeroBanner = remember(gameSettingsRevision) { HayalGamePrefs.showHeroBanner(ctx) }
-    val gameAlphabeticalSort = remember(gameSettingsRevision) { HayalGamePrefs.alphabeticalSort(ctx) }
-    val gameDefaultCategory = remember(gameSettingsRevision) { HayalGamePrefs.defaultCategory(ctx) }
     var soundSettingsRevision by remember { mutableIntStateOf(0) }
     val soundStandardLevel = remember(soundSettingsRevision) { advanced.soundLevel("standard") }
     val soundCinemaLevel = remember(soundSettingsRevision) { advanced.soundLevel("cinema") }
@@ -1773,66 +1758,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
         15 -> emptyList()
         16 -> listOf(
-            SRow("Oyun Merkezi", "Kumanda ve dokunmatik destekli tekli ve iki kişilik oyunları açar", "Başlat") { ui.go("games") },
-            SRow("Oyun kartı boyutu", "Oyun seçim ekranındaki kartların genişliğini ve ekrana sığan oyun sayısını ayarlar", when {
-                gameCardSize <= 130 -> "Küçük"
-                gameCardSize <= 160 -> "Orta"
-                gameCardSize <= 190 -> "Büyük"
-                else -> "Geniş"
-            }) {
-                val sizes = listOf(120, 140, 155, 180, 200, 220)
-                val index = sizes.indexOf(gameCardSize).coerceAtLeast(0)
-                HayalGamePrefs.setCardSize(ctx, sizes[(index + 1) % sizes.size])
-                gameSettingsRevision++
-            },
-            SRow("Oyun açıklamalarını göster", "Oyun kartlarındaki kısa oynanış açıklamasını görüntüler", onOff(gameShowDescriptions)) {
-                HayalGamePrefs.setShowDescriptions(ctx, !gameShowDescriptions); gameSettingsRevision++
-            },
-            SRow("Oyun kategorilerini göster", "Bulmaca, strateji ve zihin gibi oyun türlerini kartlarda gösterir", onOff(gameShowCategories)) {
-                HayalGamePrefs.setShowCategories(ctx, !gameShowCategories); gameSettingsRevision++
-            },
-            SRow("Oyuncu sayısını göster", "Tek veya iki oyunculu bilgisini oyun kartlarında gösterir", onOff(gameShowPlayerCount)) {
-                HayalGamePrefs.setShowPlayerCount(ctx, !gameShowPlayerCount); gameSettingsRevision++
-            },
-            SRow("Hafıza Kartları eş sayısı", "Bir oyunda bulunacak sembol çiftlerini ayarlar", "$gameMemoryPairs çift") {
-                val options = listOf(4, 6, 8)
-                val index = options.indexOf(gameMemoryPairs).coerceAtLeast(0)
-                HayalGamePrefs.setMemoryPairs(ctx, options[(index + 1) % options.size])
-                gameSettingsRevision++
-            },
-            SRow("2048 dört taşı çıkma olasılığı", "Yeni taş üretiminde 4 değerli taşın çıkma oranını ayarlar", "%$gameFourTileChance") {
-                val options = listOf(0, 10, 20, 30, 40, 50)
-                val index = options.indexOf(gameFourTileChance).coerceAtLeast(0)
-                HayalGamePrefs.setFourTileChance(ctx, options[(index + 1) % options.size])
-                gameSettingsRevision++
-            },
-            SRow("Yüklü oyunları göster", "Cihaza yüklenmiş ve oyun olarak tanınan uygulamaları ayrı satırda listeler", onOff(gameShowInstalledGames)) {
-                HayalGamePrefs.setShowInstalledGames(ctx, !gameShowInstalledGames); gameSettingsRevision++
-            },
-            SRow("Favori oyunları öne al", "Oyun kartlarını listelerken favori oyunları önce gösterir", onOff(gameFavoritesFirst)) {
-                HayalGamePrefs.setFavoritesFirst(ctx, !gameFavoritesFirst); gameSettingsRevision++
-            },
-            SRow("Oyun arama alanı", "Oyun adı ve kategorisine göre arama alanını gösterir veya gizler", onOff(gameShowSearch)) {
-                HayalGamePrefs.setShowSearch(ctx, !gameShowSearch); gameSettingsRevision++
-            },
-            SRow("Son oynanan oyunu göster", "Oyun merkezinde son açtığın oyuna hızlı devam kartını gösterir", onOff(gameShowLastPlayed)) {
-                HayalGamePrefs.setShowLastPlayed(ctx, !gameShowLastPlayed); gameSettingsRevision++
-            },
-            SRow("Kumanda ve gamepad etiketleri", "Oyun merkezinde desteklenen kontrol türü rozetlerini gösterir", onOff(gameShowControlTags)) {
-                HayalGamePrefs.setShowControlTags(ctx, !gameShowControlTags); gameSettingsRevision++
-            },
-            SRow("Oyunları alfabetik sırala", "Oyun kütüphanesini oyun adına göre A–Z düzeninde sıralar", onOff(gameAlphabeticalSort)) {
-                HayalGamePrefs.setAlphabeticalSort(ctx, !gameAlphabeticalSort); gameSettingsRevision++
-            },
-            SRow("Oyun merkezi tanıtım afişi", "Oyun listesinin üstündeki geniş tanıtım alanını gösterir veya gizler", onOff(gameShowHeroBanner)) {
-                HayalGamePrefs.setShowHeroBanner(ctx, !gameShowHeroBanner); gameSettingsRevision++
-            },
-            SRow("Açılışta seçili oyun kategorisi", "Oyun Merkezi açıldığında doğrudan seçilecek kategoriyi belirler", gameDefaultCategory) {
-                val categories = listOf("Tümü", "Favoriler", "Bulmaca", "Masa oyunu", "Strateji", "Zihin")
-                val index = categories.indexOf(gameDefaultCategory).coerceAtLeast(0)
-                HayalGamePrefs.setDefaultCategory(ctx, categories[(index + 1) % categories.size])
-                gameSettingsRevision++
-            },
+            SRow("Oyun Merkezi", "Yeni HayalOS Arcade arayüzünü açar. Oyunlar kumanda, gamepad ve dokunmatik kontrolle kullanılabilir.", "Aç") { ui.go("games") },
         )
         14 -> listOf(
             SRow(
