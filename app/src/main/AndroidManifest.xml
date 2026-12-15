@@ -61,7 +61,7 @@
         <package android:name="com.birth1mark.picoplay.full" />
     </queries>
     <application
-        android:extractNativeLibs="true"
+        android:extractNativeLibs="false"
         android:allowBackup="false"
         android:banner="@drawable/banner_hayalos"
         android:label="HayalOS"
