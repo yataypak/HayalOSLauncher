@@ -144,10 +144,8 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     val mediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
-    val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         refresh++
-        ctx.getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE)
-            .edit().putBoolean("voice_allowed", granted).apply()
     }
     val isTvDevice = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
         ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
@@ -224,10 +222,10 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 GlassButton("Merkezi aç", Icons.Rounded.Notifications) { ui.go("notif") }
             }
         }
-        Panel(Modifier.fillMaxWidth(), "Sesli asistan mikrofonu") {
-            Text(if (microphone) "Mikrofon izni verildi" else "SU sesli komutları için mikrofon izni bekleniyor",
+        Panel(Modifier.fillMaxWidth(), "HayTv canlı altyazı mikrofonu") {
+            Text(if (microphone) "Mikrofon izni verildi" else "Canlı altyazıyı kullanmak için mikrofon izni bekleniyor",
                 color = if (microphone) h.a else Ink.muted, fontSize = 11.sp)
-            Text("Mikrofon yalnızca SU sesli komut özelliği kullanıldığında dinleme için kullanılabilir. İzin vermek tek başına dinlemeyi başlatmaz.",
+            Text("Mikrofon yalnızca HayTv Player içinde canlı altyazı özelliğini sen etkinleştirdiğinde kullanılır. İzin vermek tek başına dinlemeyi başlatmaz.",
                 color = Ink.muted, fontSize = 10.sp)
             GlassButton(if (microphone) "Uygulama izinlerini yönet" else "Mikrofon izni iste", Icons.Rounded.MusicNote) {
                 if (!microphone) microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
