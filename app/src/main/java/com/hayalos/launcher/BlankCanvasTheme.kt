@@ -9,6 +9,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -376,7 +377,20 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     "calendar" -> CalendarPanel(Modifier.fillMaxSize())
                     "menu" -> Text("☷  ${item.title}", color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "widget" -> Text("▣  ${item.title}", color = Color.White, fontSize = 14.sp)
-                    "app" -> Text("▣  ${item.title}", color = Color(item.textColor), fontSize = item.fontSize.sp)
+                    "app" -> {
+                        val linkedApp = ui.apps.firstOrNull { it.pkg == item.action }
+                        if (linkedApp != null) {
+                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                Image(rememberAppIcon(linkedApp), linkedApp.label,
+                                    Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)))
+                                Text(linkedApp.label, color = Color(item.textColor), fontSize = item.fontSize.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
+                                    textAlign = TextAlign.Center)
+                            }
+                        } else Text("＋ Uygulama seç", color = Color(item.textColor), fontSize = item.fontSize.sp,
+                            textAlign = TextAlign.Center)
+                    }
                     "button", "link" -> Text("●  ${item.title}", color = Color.White, fontSize = 14.sp)
                     "shelf" -> Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
