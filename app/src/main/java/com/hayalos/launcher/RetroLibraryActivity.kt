@@ -58,7 +58,9 @@ private data class RetroReadyGame(
     val title: String,
     val fileName: String,
     val description: String,
-    val downloadUrl: String
+    val downloadUrl: String,
+    val coreFile: String = "libgenesis_plus_gx_libretro_android.so",
+    val systemName: String = "Sega Mega Drive"
 )
 
 private object RetroReadyCatalog {
@@ -70,7 +72,15 @@ private object RetroReadyCatalog {
         RetroReadyGame("Pong", "pong.bin", "1–2 oyuncu • Klasik masa tenisi", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/pong.bin"),
         RetroReadyGame("Snake Arena", "snake.bin", "1–2 oyuncu • Yılan arenası", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/snake.bin"),
         RetroReadyGame("Space Shooter", "space-shooter.bin", "1–2 oyuncu • Uzay çatışması", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/space-shooter.bin"),
-        RetroReadyGame("Breakout", "breakout.bin", "1 oyuncu • Tuğla kırma", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/breakout.bin")
+        RetroReadyGame("Breakout", "breakout.bin", "1 oyuncu • Tuğla kırma", "https://github.com/monteslu/retro-homebrew-games/releases/download/build-26/breakout.bin"),
+        RetroReadyGame(
+            "@rkanoid Modern",
+            "rkanoid-modern.gba",
+            "Game Boy Advance • 10 bölüm • MIT lisanslı modern sürüm",
+            "https://raw.githubusercontent.com/benoror/gbadev/master/public/roms/%40rkanoid%20MODERN%20-%20RECOMPILED.gba",
+            "libmgba_libretro_android.so",
+            "Game Boy Advance"
+        )
     )
 }
 
@@ -104,11 +114,11 @@ class RetroLibraryActivity : ComponentActivity() {
             setOnClickListener { picker.launch(arrayOf("*/*")) }
         })
         root.addView(Button(this).apply {
-            text = "🎮  Hazır ücretsiz retro oyunlar  •  6 oyun"
+            text = "🎮  Hazır ücretsiz retro oyunlar  •  ${RetroReadyCatalog.games.size} oyun"
             setOnClickListener { showReadyCatalog() }
         })
         root.addView(TextView(this).apply {
-            text = "Hazır katalog: Sega Mega Drive • MIT lisanslı • tek dokunuşla indir ve oyna"
+            text = "Hazır katalog: Sega Mega Drive + Game Boy Advance • lisansı doğrulanmış homebrew oyunlar"
             textSize = 12f
             setTextColor(0xFF9DB5D2.toInt())
             setPadding(0, 0, 0, 10)
@@ -138,7 +148,7 @@ class RetroLibraryActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle("Ücretsiz Retro Oyun Kataloğu")
             .setItems(labels) { _, index -> downloadAndPlay(RetroReadyCatalog.games[index]) }
-            .setPositiveButton("Tüm 6 oyunu içe aktar", null)
+            .setPositiveButton("Tüm ${RetroReadyCatalog.games.size} oyunu içe aktar", null)
             .setNegativeButton("Kapat", null)
             .create().apply {
                 setOnShowListener {
@@ -214,7 +224,7 @@ class RetroLibraryActivity : ComponentActivity() {
                 refresh()
                 startActivity(Intent(this@RetroLibraryActivity, RetroGameActivity::class.java)
                     .putExtra("rom_path", target.absolutePath)
-                    .putExtra("core_file", "libgenesis_plus_gx_libretro_android.so"))
+                    .putExtra("core_file", game.coreFile))
             }.onFailure {
                 Toast.makeText(this@RetroLibraryActivity, "Oyun indirilemedi: ${it.message ?: "Bağlantıyı kontrol et."}", Toast.LENGTH_LONG).show()
             }
