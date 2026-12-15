@@ -3386,6 +3386,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     var showTopMenuActions by remember { mutableStateOf(false) }
     var showHomeIconAppearance by remember { mutableStateOf(false) }
     var showBackgroundAppearance by remember { mutableStateOf(false) }
+    var showDockAppearance by remember { mutableStateOf(false) }
     val backgroundAppearance = ThemeElementAppearancePrefs.get(homeContext, theme.id, "background.main")
     val frameAppearance = TopMenuFramePrefs.get(homeContext)
     val frameRadii = listOf(0.dp, 8.dp, 16.dp, 30.dp, 40.dp)
@@ -3533,11 +3534,14 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     ))
                 if (showDock && !verticalDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth(.94f).height(58.dp), 36.dp, angledTiles = true)
+                        .fillMaxWidth(.94f).height(58.dp)
+                        .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockAppearance = true }) },
+                        36.dp, angledTiles = true)
                 }
                 if (verticalDock) {
                     DockRail(ui, Modifier.align(Alignment.CenterStart)
-                        .width(58.dp).fillMaxHeight().padding(vertical = 10.dp), 38.dp)
+                        .width(58.dp).fillMaxHeight().padding(vertical = 10.dp)
+                        .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockAppearance = true }) }, 38.dp)
                 }
             }
         }
@@ -3546,6 +3550,12 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
             elementId = "background.main",
             title = "Ana sayfa arka planı",
             onDismiss = { showBackgroundAppearance = false }
+        )
+        if (showDockAppearance) ThemeElementAppearanceDialog(
+            themeId = theme.id,
+            elementId = "dock.main",
+            title = "Dock menüsü",
+            onDismiss = { showDockAppearance = false }
         )
     }
 }
