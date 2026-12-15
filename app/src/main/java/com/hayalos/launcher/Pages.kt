@@ -1205,7 +1205,7 @@ private fun isHayalOsDefaultHome(context: Context): Boolean {
     return resolved?.activityInfo?.packageName == context.packageName
 }
 
-private fun requestHayalOsHomeRole(context: Context) {
+fun requestHayalOsHomeRole(context: Context) {
     try {
         if (Build.VERSION.SDK_INT >= 29) {
             val manager = context.getSystemService(android.app.role.RoleManager::class.java)
