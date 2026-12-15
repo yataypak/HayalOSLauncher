@@ -11,6 +11,7 @@ import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.BatteryManager
+import android.util.Log
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Cloud
@@ -256,23 +257,54 @@ fun fetchWeather(city: City): Weather? {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}" +
             "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7&temperature_unit=celsius&wind_speed_unit=kmh"
-        conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 18000; instanceFollowRedirects = true; setRequestProperty("Accept", "application/json"); setRequestProperty("User-Agent", "HayalOS-Launcher/4.2") }
-        if (conn.responseCode != 200) return null
+        conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12000
+            readTimeout = 15000
+            instanceFollowRedirects = true
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "HayalOS-Launcher/4.4")
+        }
+        val status = conn.responseCode
+        if (status != HttpURLConnection.HTTP_OK) {
+            Log.w("HayalOS-Weather", "Open-Meteo HTTP $status for ${city.name}")
+            return null
+        }
         val j = JSONObject(readBoundedResponse(conn, 1024 * 1024))
         val cur = j.getJSONObject("current")
         val d = j.getJSONObject("daily")
-        val dates = d.getJSONArray("time"); val mx = d.getJSONArray("temperature_2m_max")
-        val mn = d.getJSONArray("temperature_2m_min"); val cd = d.getJSONArray("weather_code")
+        val dates = d.getJSONArray("time")
+        val mx = d.getJSONArray("temperature_2m_max")
+        val mn = d.getJSONArray("temperature_2m_min")
+        val cd = d.getJSONArray("weather_code")
+        require(dates.length() > 0 && mx.length() == dates.length() &&
+            mn.length() == dates.length() && cd.length() == dates.length()) {
+            "Open-Meteo daily arrays are inconsistent"
+        }
         val parse = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val out = SimpleDateFormat("EEE", Locale("tr"))
         val days = (0 until dates.length()).map { i ->
-            WxDay(parse.apply { isLenient = false; timeZone = TimeZone.getTimeZone("UTC") }.parse(dates.getString(i))?.let { out.format(it) } ?: "", Math.round(mx.getDouble(i)).toInt(), Math.round(mn.getDouble(i)).toInt(), cd.getInt(i))
+            WxDay(
+                parse.apply { isLenient = false; timeZone = TimeZone.getTimeZone("UTC") }
+                    .parse(dates.getString(i))?.let { out.format(it) } ?: "",
+                Math.round(mx.getDouble(i)).toInt(),
+                Math.round(mn.getDouble(i)).toInt(),
+                cd.getInt(i)
+            )
         }
         Weather(
-            Math.round(cur.getDouble("temperature_2m")).toInt(), cur.getInt("weather_code"),
-            cur.getInt("relative_humidity_2m"), Math.round(cur.getDouble("wind_speed_10m")).toInt(), days, System.currentTimeMillis()
+            Math.round(cur.getDouble("temperature_2m")).toInt(),
+            cur.getInt("weather_code"),
+            cur.getInt("relative_humidity_2m"),
+            Math.round(cur.getDouble("wind_speed_10m")).toInt(),
+            days,
+            System.currentTimeMillis()
         )
-    } catch (_: Exception) { null } finally { conn?.disconnect() }
+    } catch (e: Exception) {
+        Log.w("HayalOS-Weather", "Open-Meteo fetch failed for ${city.name}: ${e.javaClass.simpleName}: ${e.message}")
+        null
+    } finally {
+        conn?.disconnect()
+    }
 }
 
 // ───────────────────────── Medya oturumu ─────────────────────────

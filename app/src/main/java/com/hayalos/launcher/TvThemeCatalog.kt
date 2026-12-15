@@ -13,6 +13,8 @@ val TvThemeBackgrounds = listOf(
     TvThemeBackground("mosaic-ruby", Color(0xFF160F25), listOf(TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF6544A5)), TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF352653)))),
     TvThemeBackground("mosaic-violet", Color(0xFF071A10), listOf(TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF176B55)), TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF103D32)))),
     TvThemeBackground("horizon", Color(0xFF1B0810), listOf(TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF8E2744)), TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF4B192B)))),
-    TvThemeBackground("atlas", Color(0xFF06191B), listOf(TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF187C80)), TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF12484D))))
+    TvThemeBackground("atlas", Color(0xFF06191B), listOf(TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF187C80)), TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF12484D)))),
+    TvThemeBackground("orbit", Color(0xFF05050B), listOf(TvThemeGlow(0.50f, 0.46f, 0.72f, Color(0xFF8052C8)), TvThemeGlow(0.20f, 0.72f, 0.46f, Color(0xFF168F91)), TvThemeGlow(0.82f, 0.72f, 0.44f, Color(0xFFB57A52)))),
+    TvThemeBackground("minimal-white", Color(0xFFF8F9FB), listOf(TvThemeGlow(0.15f, 0.12f, 0.40f, Color(0xFFE8EDF2)), TvThemeGlow(0.84f, 0.20f, 0.38f, Color(0xFFE7EBF0))))
 )
 fun tvThemeBackground(id: String): TvThemeBackground = TvThemeBackgrounds.firstOrNull { it.id == id } ?: TvThemeBackgrounds.first()

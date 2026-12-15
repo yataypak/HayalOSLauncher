@@ -626,7 +626,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }
     val configuredRemoteKeys = (remoteKeys + advanced.customRemoteKeys()).distinctBy { it.first }
     val rows = buildList {
-        add(SRow("Aktif profil", "Ana kullanıcı / çocuk / misafir", advanced.profile.title) {})
         HayalProfile.values().forEach { mode ->
             add(SRow(mode.title, when (mode) {
                 HayalProfile.MAIN -> "Tüm uygulamalara erişim"
@@ -644,7 +643,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 }
             })
         }
-        add(SRow("Misafir gizlilik koruması", "Misafir profili etkin olduğunda uygulama açılış sayaçları ve son kullanım zamanları kaydedilmez", if (advanced.profile == HayalProfile.GUEST) "Etkin" else "Profil seçilince etkinleşir") {})
         add(SRow("Ebeveyn PIN'i", "4–8 haneli PIN; PBKDF2 ile özetlenerek saklanır", if (advanced.hasPin) "Değiştir" else "Oluştur") { pinDialog = true })
         add(SRow("PIN hatalı deneme sınırı", "Kilitlenmeden önce izin verilen hatalı PIN sayısı", "${advanced.pinMaxAttempts()} deneme") {
             val options = listOf(3, 5, 7, 10)
@@ -656,7 +654,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             val current = advanced.pinLockSeconds()
             advanced.changePinPolicy(lockSeconds = options[(options.indexOf(current).coerceAtLeast(0) + 1) % options.size])
         })
-        add(SRow("Çocuk profili izin listesi", "İzin verilen uygulamalar: ${advanced.allowedPackages().size}", "Aşağıda") {})
         all.forEach { app ->
             val allowed = app.pkg in advanced.allowedPackages()
             add(SRow(app.label, app.pkg, if (allowed) "İzinli" else "Engelli") {
@@ -674,7 +671,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         })
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
-        add(SRow("Tuş eşleştirme", "Her tuşa kısa, uzun, çift veya üç kez basma işlemi ata", "Aşağıda") {})
         add(SRow("Eşlemeleri varsayılana döndür", "Özel komutları ve kombinasyonları temizler; seçili kumandanın varsayılanlarını yükler", "Sıfırla") { resetRemoteMappingsDialog = true })
         configuredRemoteKeys.forEach { (key, label) ->
             listOf("short", "long", "double", "triple").forEach { pressType ->
@@ -727,11 +723,11 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val profileNames = HayalProfile.values().map { it.title }.toSet()
     val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
         advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet() +
-        setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür")
+        setOf("Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         val inSection = when (section) {
-            0 -> row.title in profileNames || row.title in setOf("Aktif profil", "Ebeveyn PIN'i", "PIN hatalı deneme sınırı", "PIN bekleme süresi", "Çocuk profili izin listesi", "Misafir gizlilik koruması") || all.any { it.label == row.title }
+            0 -> row.title in profileNames || row.title in setOf("Ebeveyn PIN'i", "PIN hatalı deneme sınırı", "PIN bekleme süresi") || all.any { it.label == row.title }
             1 -> row.title in remoteNames
             else -> row.title in securityNames || row.title.contains("HDMI")
         }

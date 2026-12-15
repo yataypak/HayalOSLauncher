@@ -2,8 +2,10 @@ package com.hayalos.launcher
 
 import android.Manifest
 import android.content.Intent
+import android.app.AppOpsManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.content.Context
@@ -144,10 +146,8 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     val mediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
-    val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         refresh++
-        ctx.getSharedPreferences("hayalos_su_assistant", Context.MODE_PRIVATE)
-            .edit().putBoolean("voice_allowed", granted).apply()
     }
     val isTvDevice = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
         ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
@@ -175,6 +175,16 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val notificationChannelCount = if (Build.VERSION.SDK_INT >= 26) runCatching {
         (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notificationChannels.size
     }.getOrDefault(0) else 0
+    val dndAllowed = Build.VERSION.SDK_INT < 23 || runCatching {
+        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).isNotificationPolicyAccessGranted
+    }.getOrDefault(false)
+    val batteryExempt = Build.VERSION.SDK_INT < 23 || runCatching {
+        (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
+    }.getOrDefault(false)
+    val usageAccessAllowed = runCatching {
+        val appOps = ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, ctx.applicationInfo.uid, ctx.packageName) == AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(false)
     val microphone = granted(ctx, Manifest.permission.RECORD_AUDIO)
     val overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx)
     val writeSettingsAllowed = Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(ctx)
@@ -200,6 +210,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Text("Android bildirim izni: " + if (postNotif) "Verildi" else "Gerekli", color = if (postNotif) h.a else Ink.muted, fontSize = 11.sp)
             Text("HayalOS uygulama bildirimleri: " + if (appNotificationsEnabled) "Açık" else "Kapalı", color = if (appNotificationsEnabled) h.a else Ink.muted, fontSize = 11.sp)
             Text("Tanımlı bildirim kategorisi: $notificationChannelCount", color = Ink.muted, fontSize = 10.sp)
+            Text("Rahatsız Etmeyin erişimi: " + if (dndAllowed) "Açık" else "Kapalı", color = if (dndAllowed) h.a else Ink.muted, fontSize = 11.sp)
             Text("Bildirim dinleme izni: " + if (listener) "Açık" else "Kapalı", color = if (listener) h.a else Ink.muted, fontSize = 11.sp)
             Text("Canlı servis bağlantısı: " + if (listenerConnected) "Bağlı" else if (listener) "Yeniden bağlanması bekleniyor" else "İzin bekleniyor", color = if (listenerConnected) h.a else Ink.muted, fontSize = 11.sp)
             Text("Bildirim merkezi ve medya oturumları için Android'in özel Bildirim Erişimi izni gerekir. TV üreticisine göre ayar ekranının adı değişebilir.", color = Ink.muted, fontSize = 10.sp)
@@ -221,13 +232,17 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     }
                 }
                 if (Build.VERSION.SDK_INT >= restrictionSdk() && !listener) GlassButton("Kısıtlı ayar adımları", Icons.Rounded.Settings) { showRestrictedHelp = true }
+                GlassButton("Rahatsız Etmeyin erişimini yönet", Icons.Rounded.Settings) {
+                    runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+                        .onFailure { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                }
                 GlassButton("Merkezi aç", Icons.Rounded.Notifications) { ui.go("notif") }
             }
         }
-        Panel(Modifier.fillMaxWidth(), "Sesli asistan mikrofonu") {
-            Text(if (microphone) "Mikrofon izni verildi" else "SU sesli komutları için mikrofon izni bekleniyor",
+        Panel(Modifier.fillMaxWidth(), "HayTv canlı altyazı mikrofonu") {
+            Text(if (microphone) "Mikrofon izni verildi" else "Canlı altyazıyı kullanmak için mikrofon izni bekleniyor",
                 color = if (microphone) h.a else Ink.muted, fontSize = 11.sp)
-            Text("Mikrofon yalnızca SU sesli komut özelliği kullanıldığında dinleme için kullanılabilir. İzin vermek tek başına dinlemeyi başlatmaz.",
+            Text("Mikrofon yalnızca HayTv Player içinde canlı altyazı özelliğini sen etkinleştirdiğinde kullanılır. İzin vermek tek başına dinlemeyi başlatmaz.",
                 color = Ink.muted, fontSize = 10.sp)
             GlassButton(if (microphone) "Uygulama izinlerini yönet" else "Mikrofon izni iste", Icons.Rounded.MusicNote) {
                 if (!microphone) microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -270,6 +285,20 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
                 }
                 GlassButton("Durumu yenile", Icons.Rounded.Settings) { refresh++ }
+            }
+        }
+        Panel(Modifier.fillMaxWidth(), "Arka plan ve kullanım erişimi") {
+            Text("Pil optimizasyonu istisnası: " + if (batteryExempt) "Etkin" else "Standart pil yönetimi", color = if (batteryExempt) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Android, arka plan işlemlerini pil tasarrufu için kısıtlayabilir. Bu ekran yalnızca sistem ayarını açar; istisnayı sen seçersin.", color = Ink.muted, fontSize = 10.sp)
+            GlassButton("Pil optimizasyonu ayarlarını aç", Icons.Rounded.Settings) {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                    .onFailure { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
+            }
+            Text("Uygulama kullanım erişimi: " + if (usageAccessAllowed) "Açık" else "Kapalı", color = if (usageAccessAllowed) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Son kullanılan uygulamalar ve kullanım istatistikleri için Android'in ayrı iznidir.", color = Ink.muted, fontSize = 10.sp)
+            GlassButton("Kullanım erişimini yönet", Icons.Rounded.Settings) {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+                    .onFailure { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
             }
         }
         Panel(Modifier.fillMaxWidth(), "Konum erişimi") {

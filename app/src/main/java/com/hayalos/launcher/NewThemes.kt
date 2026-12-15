@@ -18,6 +18,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.geometry.Offset
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -1089,6 +1094,382 @@ fun ControlRoomHome(ui: UiCtx) {
             }
             Row(Modifier.fillMaxWidth().height(58.dp)) {
                 if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().fillMaxHeight(), 38.dp)
+            }
+        }
+    }
+}
+
+
+/* Orbit'in yörüngesindeki kartlar gerçek film/dizi kataloğundan beslenir. */
+@Composable
+private fun ReferenceThemeSidebar(ui: UiCtx, accent: Color, compact: Boolean, minimal: Boolean) {
+    val labels = listOf("Ana Ekran", "Uygulamalar", "Ayarlar", "Profil")
+    val icons = listOf("⌂", "▦", "⚙", "♙")
+    val shape = RoundedCornerShape(18.dp)
+    if (compact) {
+        Row(Modifier.fillMaxWidth().height(46.dp).clip(shape)
+            .background(Color(0xAA090D18)).border(1.dp, accent.copy(alpha = .35f), shape).padding(horizontal = 5.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            labels.forEachIndexed { i, label ->
+                FocusBox(Modifier.weight(1f).height(38.dp).padding(horizontal = 2.dp), RoundedCornerShape(12.dp), onClick = {
+                    when (i) { 0 -> ui.go("home"); 1 -> ui.go("apps"); 2 -> ui.go("settings"); else -> ui.go("profile") }
+                }) { focused ->
+                    Column(Modifier.fillMaxSize().background(if (focused || i == 0) accent.copy(alpha = .24f) else Color.Transparent, RoundedCornerShape(12.dp)),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Text(icons[i], color = accent, fontSize = 16.sp)
+                        Text(label, color = Color(0xFFE5E5E5), fontSize = 7.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    } else {
+        Column(Modifier.width(116.dp).fillMaxHeight().clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xCC111827), Color(0xCC080A12))))
+            .border(1.dp, accent.copy(alpha = .38f), shape).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp), horizontalAlignment = Alignment.Start) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(accent.copy(alpha = .18f)), contentAlignment = Alignment.Center) {
+                Text("H", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Light)
+            }
+            Text("HayalOS", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Hayallerinizin Ötesinde...", color = Color(0xFFBFC3CC), fontSize = 7.sp, maxLines = 2)
+            Spacer(Modifier.height(4.dp))
+            labels.forEachIndexed { i, label ->
+                FocusBox(Modifier.fillMaxWidth().height(39.dp), RoundedCornerShape(12.dp), onClick = {
+                    when (i) { 0 -> ui.go("home"); 1 -> ui.go("apps"); 2 -> ui.go("settings"); else -> ui.go("profile") }
+                }) { focused ->
+                    Row(Modifier.fillMaxSize().background(if (focused || i == 0) accent.copy(alpha = .22f) else Color.Transparent, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text(icons[i], color = accent, fontSize = 17.sp)
+                        Text(label, color = Color(0xFFE8E8E8), fontSize = 9.sp, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text(if (minimal) "4. Minimalist" else "5. Uzay Teması", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun ReferenceThemeBrandAndClock(ui: UiCtx, accent: Color, compact: Boolean, tagline: String) {
+    Row(Modifier.fillMaxWidth().height(if (compact) 58.dp else 74.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("HayalOS", color = Color.White, fontSize = if (compact) 16.sp else 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(tagline, color = Color(0xFFCDD2DC), fontSize = 8.sp, maxLines = 1)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("⌁ ᛒ  ⚙  ♧", color = accent.copy(alpha = .9f), fontSize = if (compact) 10.sp else 13.sp)
+            if (ui.cfg.wClock.value) ClockBlock(ui, if (compact) 23.sp else 34.sp, dateSize = if (compact) 8.sp else 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun ReferenceThemeInfoColumn(ui: UiCtx, accent: Color, compact: Boolean) {
+    Column(Modifier.width(if (compact) 112.dp else 168.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (ui.cfg.wWeather.value) {
+            Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(17.dp))
+                .background(Color(0xAA101722)).border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(17.dp)).padding(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("HAVA DURUMU", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    val weather = ui.live.weather
+                    if (weather != null) {
+                        Text("☀  ${weather.temp}°", color = Color.White, fontSize = if (compact) 20.sp else 27.sp, fontWeight = FontWeight.Light)
+                        Text(wxText(weather.code), color = Color(0xFFE2E5EC), fontSize = 8.sp, maxLines = 1)
+                        Text(ui.city.name, color = Color(0xFFB8C1D0), fontSize = 8.sp)
+                    } else Text(if (ui.live.weatherFailed) "Veri alınamadı" else "Yükleniyor…", color = Color.White, fontSize = 9.sp)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(17.dp))
+            .background(Color(0xAA101722)).border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(17.dp)).padding(3.dp)) {
+            PrayerMiniPanel(ui, Modifier.fillMaxSize(), accent)
+        }
+    }
+}
+
+@Composable
+private fun ReferenceThemeAppShelf(ui: UiCtx, apps: List<TvApp>, accent: Color, compact: Boolean) {
+    Column(Modifier.fillMaxWidth().height(if (compact) 82.dp else 112.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text("UYGULAMALAR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        if (apps.isEmpty()) {
+            Text("Yüklü uygulamalar burada gösterilir.", color = Color(0xFFB9C1D0), fontSize = 8.sp)
+        } else {
+            LazyRow(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(apps, key = { it.pkg }) { app ->
+                    Column(Modifier.width(if (compact) 66.dp else 90.dp).fillMaxHeight().clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xAA111722)).border(1.dp, accent.copy(alpha = .30f), RoundedCornerShape(13.dp))
+                        .clickable { ui.open(app) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center) {
+                        Image(rememberAppIcon(app), app.label, Modifier.size(if (compact) 30.dp else 42.dp).clip(RoundedCornerShape(9.dp)))
+                        Text(app.label, color = Color.White, fontSize = if (compact) 7.sp else 9.sp, maxLines = 1)
+                    }
+                }
+                item {
+                    Column(Modifier.width(if (compact) 66.dp else 90.dp).fillMaxHeight().clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xAA111722)).border(1.dp, accent.copy(alpha = .55f), RoundedCornerShape(13.dp))
+                        .clickable { ui.go("apps") }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center) {
+                        Icon(Icons.Rounded.Apps, null, tint = accent, modifier = Modifier.size(if (compact) 30.dp else 42.dp))
+                        Text("Tüm Uygulamalar", color = Color.White, fontSize = if (compact) 7.sp else 9.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrbitBrand(accent: Color, compact: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(if (compact) 30.dp else 38.dp).clip(RoundedCornerShape(9.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF167DFF), Color(0xFF5B35CE))))
+            .border(1.dp, Color(0xFF73CFFF), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+            Text("H", color = Color.White, fontSize = if (compact) 19.sp else 23.sp, fontWeight = FontWeight.Bold)
+        }
+        Column {
+            Text("HayalOS", color = Color.White, fontSize = if (compact) 13.sp else 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("Hayallerinizin Ötesinde...", color = Color(0xFFCCD9EF), fontSize = if (compact) 6.sp else 7.sp)
+        }
+    }
+}
+
+@Composable
+private fun OrbitSidebar(ui: UiCtx, accent: Color, compact: Boolean) {
+    val labels = listOf("Ana Ekran", "Uygulamalar", "Ayarlar", "Profil")
+    val icons = listOf("⌂", "▦", "⚙", "♙")
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+        .background(Color(0x99040D20)).border(1.dp, Color(0x335C9DFF), RoundedCornerShape(13.dp))
+        .padding(if (compact) 4.dp else 7.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)) {
+        labels.forEachIndexed { i, label ->
+            FocusBox(Modifier.fillMaxWidth().height(if (compact) 33.dp else 40.dp), RoundedCornerShape(10.dp), onClick = {
+                when(i) { 0 -> ui.go("home"); 1 -> ui.go("apps"); 2 -> ui.go("settings"); else -> ui.go("profile") }
+            }) { focused ->
+                Row(Modifier.fillMaxSize().background(if (focused || i == 0) Brush.horizontalGradient(listOf(Color(0xFF7133DB), Color(0xFF251A61))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)), RoundedCornerShape(10.dp))
+                    .border(if (focused || i == 0) 1.dp else 0.dp, if (focused || i == 0) accent else Color.Transparent, RoundedCornerShape(10.dp))
+                    .padding(horizontal = if (compact) 5.dp else 9.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 9.dp)) {
+                    Text(icons[i], color = Color.White, fontSize = if (compact) 15.sp else 18.sp)
+                    Text(label, color = Color.White, fontSize = if (compact) 7.sp else 10.sp, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrbitInfoCards(ui: UiCtx, accent: Color, compact: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(13.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xCC14243A), Color(0xCC070F20))))
+            .border(1.dp, Color(0x557CAFFF), RoundedCornerShape(13.dp)).padding(if (compact) 7.dp else 10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val weather = ui.live.weather
+                if (weather != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("☀", color = Color(0xFFFFD34E), fontSize = if (compact) 25.sp else 32.sp)
+                        Spacer(Modifier.width(5.dp))
+                        Text("${weather.temp}°", color = Color.White, fontSize = if (compact) 22.sp else 28.sp, fontWeight = FontWeight.Light)
+                    }
+                    Text(ui.city.name, color = Color.White, fontSize = if (compact) 8.sp else 10.sp)
+                    Text(wxText(weather.code), color = Color(0xFFDCE5F5), fontSize = 8.sp)
+                } else {
+                    Text("☀", color = Color(0xFFFFD34E), fontSize = 27.sp)
+                    Text(if (ui.live.weatherFailed) "Hava verisi yok" else "Yükleniyor…", color = Color.White, fontSize = 8.sp)
+                    Text(ui.city.name, color = Color(0xFFDCE5F5), fontSize = 8.sp)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(13.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xCC14243A), Color(0xCC070F20))))
+            .border(1.dp, Color(0x557CAFFF), RoundedCornerShape(13.dp)).padding(3.dp)) {
+            PrayerMiniPanel(ui, Modifier.fillMaxSize(), accent)
+        }
+    }
+}
+
+@Composable
+private fun OrbitAppsShelf(ui: UiCtx, apps: List<TvApp>, accent: Color, compact: Boolean) {
+    Column(Modifier.fillMaxWidth().height(if (compact) 82.dp else 94.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        LazyRow(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
+            items(apps, key = { it.pkg }) { app ->
+                var focused by remember(app.pkg) { mutableStateOf(false) }
+                val firstCard = apps.firstOrNull()?.pkg == app.pkg
+                Column(Modifier.width(if (compact) 57.dp else 74.dp).fillMaxHeight()
+                    .onFocusChanged { focused = it.isFocused }
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xF0142038), Color(0xF0020817))))
+                    .border(if (focused || firstCard) 1.8.dp else 1.dp,
+                        if (focused) Color.White else if (firstCard) accent else Color(0x5575AFFF),
+                        RoundedCornerShape(11.dp))
+                    .clickable { ui.open(app) }.focusable().padding(5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Image(rememberAppIcon(app), app.label, Modifier.size(if (compact) 30.dp else 38.dp).clip(RoundedCornerShape(8.dp)))
+                    Text(app.label, color = Color.White, fontSize = if (compact) 6.sp else 8.sp, maxLines = 1)
+                }
+            }
+            item {
+                Column(Modifier.width(if (compact) 57.dp else 74.dp).fillMaxHeight().clip(RoundedCornerShape(11.dp))
+                    .background(Color(0xEE080F1D)).border(1.dp, accent.copy(alpha=.7f), RoundedCornerShape(11.dp))
+                    .clickable { ui.go("apps") }.padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(if (compact) 27.dp else 34.dp))
+                    Text("Uygulamalar", color = Color.White, fontSize = if (compact) 6.sp else 8.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OrbitFloatingMediaCard(item: IptvHomeItem, ui: UiCtx, accent: Color, compact: Boolean) {
+    val context = LocalContext.current
+    Box(Modifier.fillMaxWidth().height(if (compact) 58.dp else 78.dp)
+        .clip(RoundedCornerShape(14.dp))
+        .background(Brush.linearGradient(listOf(accent.copy(alpha = .38f), Color(0xDD111827), accent.copy(alpha = .24f))))
+        .border(1.dp, accent.copy(alpha = .62f), RoundedCornerShape(14.dp))
+        .clickable {
+            IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
+            ui.go("iptv")
+        }) {
+        if (item.logo.startsWith("https://") || item.logo.startsWith("http://")) {
+            AsyncImage(model = item.logo, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xAA070A12), Color(0x22101420), Color(0xCC070A12)))))
+        }
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.title, color = Color.White, fontSize = if (compact) 8.sp else 10.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 2)
+            Text(listOf(item.kind.uppercase(), item.releaseYear, item.genre).filter { it.isNotBlank() }.joinToString(" • "),
+                color = Color(0xFFD4D9E4), fontSize = 7.sp, maxLines = 1)
+        }
+    }
+}
+
+/* Orbit ve Minimal Beyaz: diğer temalardan bağımsız, tema kimliğine özel ana ekranlar. */
+@Composable
+fun OrbitThemeHome(ui: UiCtx) {
+    val allApps = (ui.favorites + ui.recents + ui.apps).distinctBy { it.pkg }
+    val featured = listOf("youtube", "netflix", "disney", "prime", "bein", "apple", "tabii", "exxen", "blutv")
+        .mapNotNull { key -> allApps.firstOrNull { (it.label + " " + it.pkg).contains(key, true) } }
+        .distinctBy { it.pkg }.take(5)
+    val apps = (featured + allApps.filterNot { app -> featured.any { it.pkg == app.pkg } }).take(5)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF020817))) {
+        val portrait = maxHeight > maxWidth
+        val compact = maxWidth < 850.dp || maxHeight < 500.dp
+        val accent = Color(0xFFB927FF)
+        Box(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF020713), Color(0xFF04152E), Color(0xFF020817))))
+                val nebula = Offset(w * .68f, h * .40f)
+                drawCircle(Brush.radialGradient(listOf(Color(0x664A42C9), Color(0x333A64B7), Color.Transparent), nebula, w * .65f), w * .65f, nebula)
+                val earth = Offset(w * .70f, h * 1.17f)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF173E7C), Color(0xFF0A2452), Color(0xFF020817)), earth, h * 1.04f), h * 1.04f, earth)
+                drawCircle(Color(0xAA64C9FF), h * 1.015f, earth, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.4.dp.toPx()))
+                drawCircle(Color(0x4467AFFF), h * 1.04f, earth, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 10.dp.toPx()))
+                val stars = listOf(.025f to .10f,.09f to .28f,.16f to .08f,.23f to .35f,.31f to .13f,.39f to .25f,.46f to .06f,.53f to .34f,.61f to .12f,.71f to .07f,.82f to .17f,.91f to .09f,.97f to .31f,.12f to .64f,.38f to .54f,.82f to .58f,.93f to .71f)
+                stars.forEachIndexed { i,p -> drawCircle(Color.White.copy(alpha=if(i%4==0).92f else .55f), (if(i%3==0) 1.6f else 1f).dp.toPx(), Offset(w*p.first,h*p.second)) }
+            }
+            if (portrait) {
+                Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OrbitBrand(accent, true)
+                        Spacer(Modifier.weight(1f))
+                        Text("⌁   ◉   ⚙   ◌", color = Color(0xFFDCE8FF), fontSize = 12.sp)
+                    }
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            OrbitSidebar(ui, accent, true)
+                            Column(Modifier.fillMaxWidth().weight(1f).padding(start = 5.dp), verticalArrangement = Arrangement.Center) {
+                                ClockBlock(ui, 38.sp, dateSize = 10.sp, shadow = true)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Sınırsız eğlence\nsonsuz keşif...", color = Color.White, fontSize = 15.sp, lineHeight = 18.sp)
+                            }
+                            OrbitAppsShelf(ui, apps, accent, true)
+                        }
+                        OrbitInfoCards(ui, accent, true, Modifier.width(112.dp).fillMaxHeight())
+                    }
+                    Text("5. Uzay Teması", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Row(Modifier.fillMaxSize().padding(if (compact) 10.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.width(if (compact) 130.dp else 158.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OrbitBrand(accent, false)
+                        OrbitSidebar(ui, accent, false)
+                        Spacer(Modifier.weight(1f))
+                        Text("5. Uzay Teması", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(Modifier.fillMaxWidth().height(if (compact) 94.dp else 112.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                ClockBlock(ui, if (compact) 42.sp else 54.sp, dateSize = if (compact) 10.sp else 12.sp, shadow = true)
+                            }
+                            Text("⌁   ◉   ⚙   ◌", color = Color(0xFFDCE8FF), fontSize = 14.sp)
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(start = 3.dp), contentAlignment = Alignment.CenterStart) {
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Sınırsız eğlence", color = Color.White, fontSize = if (compact) 19.sp else 24.sp, fontWeight = FontWeight.Light)
+                                Text("sonsuz keşif...", color = Color(0xFFE4D5FF), fontSize = if (compact) 13.sp else 16.sp)
+                            }
+                        }
+                        OrbitAppsShelf(ui, apps, accent, compact)
+                    }
+                    OrbitInfoCards(ui, accent, compact, Modifier.width(if (compact) 142.dp else 174.dp).fillMaxHeight())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MinimalWhiteThemeHome(ui: UiCtx) {
+    val allApps = (ui.favorites + ui.recents + ui.apps).distinctBy { it.pkg }
+    val apps = allApps.filter { app ->
+        val key = (app.label + " " + app.pkg).lowercase()
+        listOf("youtube", "netflix", "disney", "prime", "amazon", "tabii").any(key::contains)
+    }.take(7).ifEmpty { allApps.take(7) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF080808))) {
+        val portrait = maxHeight > maxWidth
+        val compact = maxWidth < 900.dp || maxHeight < 520.dp
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val w = size.width; val h = size.height
+            drawRect(Color(0xFF070707))
+            drawRect(Brush.radialGradient(listOf(Color(0xFF292018), Color(0xFF101010), Color(0xFF070707)), Offset(w * .72f, h * .52f), w * .8f))
+            repeat(3) { i ->
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * (-.08f), h * (.30f + i * .17f))
+                    cubicTo(w * .24f, h * (.02f + i * .20f), w * .48f, h * (.88f - i * .10f), w * 1.10f, h * (.34f + i * .12f))
+                }
+                drawPath(path, Brush.horizontalGradient(listOf(Color(0x00101010), Color(0xFFE0A64D).copy(alpha = .85f - i * .18f), Color(0x00999999))), style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.2f - i * .45f).dp.toPx()))
+            }
+            drawCircle(Color(0x22F4B75D), h * .26f, Offset(w * .78f, h * .53f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+        }
+        if (portrait) {
+            Column(Modifier.fillMaxSize().padding(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                ReferenceThemeSidebar(ui, Color(0xFFE0A64D), true, true)
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ReferenceThemeBrandAndClock(ui, Color(0xFFE0A64D), true, "Sade, Şık, Modern...")
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                            Text("Sade, Şık, Modern...", color = Color(0xFFF0E6D8), fontSize = 18.sp, fontWeight = FontWeight.Light)
+                        }
+                        ReferenceThemeAppShelf(ui, apps, Color(0xFFE0A64D), true)
+                    }
+                    ReferenceThemeInfoColumn(ui, Color(0xFFE0A64D), true)
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxSize().padding(if (compact) 10.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                ReferenceThemeSidebar(ui, Color(0xFFE0A64D), false, true)
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ReferenceThemeBrandAndClock(ui, Color(0xFFE0A64D), false, "Sade, Şık, Modern...")
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        Text("Sade, Şık, Modern...", Modifier.padding(start = if (compact) 16.dp else 42.dp), color = Color(0xFFF0E6D8), fontSize = if (compact) 22.sp else 30.sp, fontWeight = FontWeight.Light)
+                    }
+                    ReferenceThemeAppShelf(ui, apps, Color(0xFFE0A64D), false)
+                }
+                ReferenceThemeInfoColumn(ui, Color(0xFFE0A64D), false)
             }
         }
     }

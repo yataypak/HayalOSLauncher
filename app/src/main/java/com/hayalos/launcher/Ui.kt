@@ -130,6 +130,8 @@ object FocusAppearanceState {
         private set
     var speed by mutableStateOf(1)
         private set
+    var surface by mutableStateOf(0)
+        private set
     private var initialized = false
 
     fun initialize(context: Context) {
@@ -139,6 +141,7 @@ object FocusAppearanceState {
         intensity = prefs.getInt("intensity", 1).coerceIn(0, 2)
         scale = prefs.getInt("scale", 1).coerceIn(0, 2)
         speed = prefs.getInt("speed", 1).coerceIn(0, 2)
+        surface = prefs.getInt("surface", 0).coerceIn(0, 2)
         initialized = true
     }
 
@@ -151,17 +154,19 @@ object FocusAppearanceState {
             "intensity" -> intensity = safeValue
             "scale" -> scale = safeValue
             "speed" -> speed = safeValue
+            "surface" -> surface = safeValue
         }
         initialized = true
     }
 
     fun reset(context: Context) {
         val prefs = context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
-        prefs.edit().putInt("style", 0).putInt("intensity", 0).putInt("scale", 0).putInt("speed", 1).apply()
+        prefs.edit().putInt("style", 0).putInt("intensity", 0).putInt("scale", 0).putInt("speed", 1).putInt("surface", 0).apply()
         style = 0
         intensity = 0
         scale = 0
         speed = 1
+        surface = 0
         initialized = true
     }
 }
@@ -219,13 +224,20 @@ fun FocusBox(
         selected -> androidx.compose.ui.graphics.Brush.linearGradient(
             listOf(h.a.copy(alpha = .30f), Color(0xAA34465F), Color(0x883D5270))
         )
-        else -> androidx.compose.ui.graphics.Brush.linearGradient(
-            listOf(
-                themeColor(Color(0xAA34465F), LocalTheme.current),
-                themeColor(Color(0x66202B3D), LocalTheme.current),
-                themeColor(Color(0x553D5270), LocalTheme.current)
+        else -> when (FocusAppearanceState.surface) {
+            1 -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+            2 -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+                themeColor(Color(0xEE26364B), LocalTheme.current),
+                themeColor(Color(0xEE182638), LocalTheme.current)
+            ))
+            else -> androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(
+                    themeColor(Color(0xAA34465F), LocalTheme.current),
+                    themeColor(Color(0x66202B3D), LocalTheme.current),
+                    themeColor(Color(0x553D5270), LocalTheme.current)
+                )
             )
-        )
+        }
     }
     Box(
         modifier

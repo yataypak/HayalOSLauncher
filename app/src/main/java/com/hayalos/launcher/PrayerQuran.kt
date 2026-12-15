@@ -353,9 +353,10 @@ object QuranAudio {
 }
 
 @Composable
-fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier, accentOverride: Color? = null) {
     val context = LocalContext.current
     val city = Cities[PrayerPrefs.city(context)]
+    val prayerAccent = accentOverride ?: LocalTheme.current.hues.a
     val now = rememberNow(1000L)
     val today = Calendar.getInstance().apply { timeInMillis = now }
     val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run {
@@ -380,15 +381,15 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(todayLabel, color = Ink.muted, fontSize = 8.sp)
             Spacer(Modifier.weight(1f))
-            Text("${remainingToday} vakit kaldı", color = LocalTheme.current.hues.b, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+            Text("${remainingToday} vakit kaldı", color = prayerAccent.copy(alpha = .92f), fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
         }
         if (next != null) {
             Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(next.name, color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.weight(1f))
-                Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.width(7.dp))
-                Text(Prayer.remaining(next.millis, now), color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                Text(next.name, color = prayerAccent, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(3.dp))
+                Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.width(3.dp))
+                Text(Prayer.remaining(next.millis, now), color = Ink.muted, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else Text("Bugünün vakitleri tamamlandı", color = Ink.muted, fontSize = 8.sp)
         if (warningMinute > 0) {

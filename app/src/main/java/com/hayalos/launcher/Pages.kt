@@ -11,6 +11,8 @@ import android.os.Build
 import android.provider.Settings
 import android.view.KeyEvent as AndroidKeyEvent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -57,6 +59,7 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
@@ -71,6 +74,8 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -310,7 +315,7 @@ fun onOff(b: Boolean) = if (b) "Açık" else "Kapalı"
 @Composable
 fun AppSheet(
     app: TvApp, store: Store, onDismiss: () -> Unit, onOpen: () -> Unit, onRename: () -> Unit,
-    onInfo: () -> Unit, onRemove: () -> Unit
+    onInfo: () -> Unit, onRemove: () -> Unit, onAppearance: () -> Unit
 ) {
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); try { fr.requestFocus() } catch (_: Exception) {} }
@@ -335,6 +340,7 @@ fun AppSheet(
                 GlassButton("← Sola taşı", Icons.Rounded.Apps, Modifier.weight(1f)) { store.moveDock(app.pkg, -1) }
                 GlassButton("Sağa taşı →", Icons.Rounded.Apps, Modifier.weight(1f)) { store.moveDock(app.pkg, 1) }
             }
+            GlassButton("Görünümü özelleştir", Icons.Rounded.Edit, Modifier.fillMaxWidth(), onClick = onAppearance)
             GlassButton("Yeniden adlandır", Icons.Rounded.Edit, Modifier.fillMaxWidth(), onClick = onRename)
             GlassButton(if (hidden) "Göster" else "Gizle", if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, Modifier.fillMaxWidth()) { store.toggleHidden(app.pkg); onDismiss() }
             GlassButton("Uygulama bilgisi", Icons.Rounded.Info, Modifier.fillMaxWidth(), onClick = onInfo)
@@ -1050,34 +1056,33 @@ private fun MarketQuoteTile(quote: MarketQuote, accent: Color, modifier: Modifie
 
 
 // ───────────────────────── Yedekleme ─────────────────────────
-private fun backupFile(ctx: Context): File = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
+private fun backupJson(ctx: Context): String {
+    val options = ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE)
+    return HayalBackup.create(
+        ctx,
+        includeWidgets = options.getBoolean("include_widgets", true),
+        includePrayer = options.getBoolean("include_prayer", true),
+        includeFeedSources = options.getBoolean("include_feeds", true),
+        includeUpdates = options.getBoolean("include_updates", true),
+        includeDockAppearance = options.getBoolean("include_dock", true),
+        includeIcons = options.getBoolean("include_icons", true),
+        includeContinueMedia = options.getBoolean("include_continue", true),
+        includeContentUpdates = options.getBoolean("include_content_updates", true)
+    )
+}
 
 fun exportBackup(ctx: Context): String? = try {
-    val options = ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE)
-    val file = backupFile(ctx)
-    file.writeText(
-        HayalBackup.create(
-            ctx,
-            includeWidgets = options.getBoolean("include_widgets", true),
-            includePrayer = options.getBoolean("include_prayer", true),
-            includeFeedSources = options.getBoolean("include_feeds", true),
-            includeUpdates = options.getBoolean("include_updates", true),
-            includeDockAppearance = options.getBoolean("include_dock", true),
-            includeIcons = options.getBoolean("include_icons", true),
-            includeContinueMedia = options.getBoolean("include_continue", true),
-            includeContentUpdates = options.getBoolean("include_content_updates", true)
-        )
-    )
+    val file = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
+    file.writeText(backupJson(ctx))
     file.absolutePath
 } catch (_: Exception) { null }
 
 /** Yeni tam yedek biçimini kullanır; eski v3 yedeklerini de içe aktarabilir. */
-fun importBackup(ctx: Context): Boolean {
+fun restoreBackupJson(ctx: Context, json: String): Boolean {
     return try {
-        val file = backupFile(ctx)
-        if (!file.exists()) return false
-        val root = JSONObject(file.readText())
-        if (root.optString("application") == "com.hayalos.launcher") {
+        require(json.isNotBlank() && json.length <= 5 * 1024 * 1024) { "Yedek dosyası boş veya 5 MB sınırını aşıyor." }
+        val root = JSONObject(json)
+        val restored = if (root.optString("application") == "com.hayalos.launcher") {
             HayalBackup.restore(ctx, root.toString())
         } else {
             if (root.optString("app") != "HayalOS") return false
@@ -1113,7 +1118,21 @@ fun importBackup(ctx: Context): Boolean {
                 }
             }.isSuccess
         }
+        if (restored) {
+            TopIconAppearancePrefs.clearCache()
+            TopMenuFramePrefs.clearCache()
+            ShelfTitleAppearancePrefs.clearCache()
+            ThemeElementAppearancePrefs.clearCache()
+        }
+        restored
     } catch (_: Exception) { false }
+}
+
+fun importBackup(ctx: Context): Boolean {
+    return runCatching {
+        val file = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
+        if (!file.exists()) false else restoreBackupJson(ctx, file.readText())
+    }.getOrDefault(false)
 }
 
 private fun Context.findActivity(): Activity? {
@@ -1207,6 +1226,7 @@ private fun SettingsCategoryItem(
         "Kumanda", "Kumanda ve medya" -> Icons.Rounded.Tune
         "Ses ve medya" -> Icons.Rounded.PlayArrow
         "Bildirim ve izin merkezi" -> Icons.Rounded.Notifications
+        "Ağ ve gizlilik" -> Icons.Rounded.Dns
         "Güncellemeler" -> Icons.Rounded.Refresh
         "Yedekleme" -> Icons.Rounded.Storage
         "Sistem", "Sistem ve bakım" -> Icons.Rounded.Settings
@@ -1247,37 +1267,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val store = ui.store
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
-    val networkPrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_network_privacy", Context.MODE_PRIVATE) }
-    var networkSettingsRevision by remember { mutableIntStateOf(0) }
-    val selectedDnsId = remember(networkSettingsRevision) { networkPrefs.getString("dns_provider", "cloudflare") ?: "cloudflare" }
-    fun chooseDnsProvider(id: String, hostname: String) {
-        networkPrefs.edit().putString("dns_provider", id).putString("dns_hostname", hostname).apply()
-        networkSettingsRevision++
-        Toast.makeText(ctx, "DNS seçildi: $hostname • Android Özel DNS ekranında sağlayıcı ana makine adını kaydet.", Toast.LENGTH_LONG).show()
-        val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
-        runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { ui.system(Settings.ACTION_SETTINGS) }
-    }
-    fun openFreeVpnProvider(packageName: String, storeId: String) {
-        val launch = runCatching { ctx.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
-        if (launch != null) {
-            runCatching { ctx.startActivity(launch) }
-        } else {
-            val market = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=$storeId"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { ctx.startActivity(market) }
-                .onFailure { Toast.makeText(ctx, "VPN sağlayıcı sayfası açılamadı.", Toast.LENGTH_LONG).show() }
-        }
-    }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Kullanılmıyor", "Oyunlar", "Ağ ve gizlilik")
-    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" && it.first != 15 }
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Oyunlar", "Ağ ve gizlilik")
+    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
     val settingsGroups = listOf(
         "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
         "Uygulama yönetimi" to listOf(4),
-        "Kumanda ve medya" to listOf(8, 9, 10),
-        "Güvenlik ve gizlilik" to listOf(7, 17),
+        "Kumanda ve medya" to listOf(8, 9),
+        "Güvenlik ve gizlilik" to listOf(7, 10, 17),
         "Oyunlar ve eğlence" to listOf(16),
         "Sistem ve bakım" to listOf(12, 13, 14)
     )
@@ -1346,6 +1344,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val notificationCardPosition = remember(notificationSettingsRevision) { notificationPrefs.getString("card_position", "top_end") ?: "top_end" }
     val backupOptions = remember(ctx) { ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE) }
     var backupSettingsRevision by remember { mutableIntStateOf(0) }
+    var pendingBackupRestore by remember { mutableStateOf<String?>(null) }
+    var showSettingsResetConfirm by rememberSaveable { mutableStateOf(false) }
     val backupWidgets = remember(backupSettingsRevision) { backupOptions.getBoolean("include_widgets", true) }
     val backupPrayer = remember(backupSettingsRevision) { backupOptions.getBoolean("include_prayer", true) }
     val backupFeeds = remember(backupSettingsRevision) { backupOptions.getBoolean("include_feeds", true) }
@@ -1357,6 +1357,25 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     fun toggleBackupOption(key: String, current: Boolean) {
         backupOptions.edit().putBoolean(key, !current).apply()
         backupSettingsRevision++
+    }
+    val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val saved = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backupJson(ctx)) }
+                    ?: error("Dosya oluşturulamadı")
+            }.isSuccess
+            Toast.makeText(ctx, if (saved) "HayalOS yedeği seçtiğin konuma kaydedildi." else "Yedek dosyası kaydedilemedi.", Toast.LENGTH_LONG).show()
+        }
+    }
+    val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            pendingBackupRestore = runCatching {
+                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            if (pendingBackupRestore == null) {
+                Toast.makeText(ctx, "Yedek dosyası okunamadı.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
     var soundSettingsRevision by remember { mutableIntStateOf(0) }
     val soundStandardLevel = remember(soundSettingsRevision) { advanced.soundLevel("standard") }
@@ -1370,10 +1389,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val focusIntensity = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("intensity", 1).coerceIn(0, 2) }
     val focusScale = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("scale", 1).coerceIn(0, 2) }
     val focusSpeed = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("speed", 1).coerceIn(0, 2) }
+    val focusSurface = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("surface", 0).coerceIn(0, 2) }
     val focusStyleNames = listOf("İnce çerçeve", "Yumuşak dolgu", "Alt vurgu")
     val focusIntensityNames = listOf("Hafif", "Dengeli", "Belirgin")
     val focusScaleNames = listOf("Büyüme yok", "Çok hafif", "Hafif")
     val focusSpeedNames = listOf("Hızlı", "Dengeli", "Yumuşak")
+    val focusSurfaceNames = listOf("Tema camı", "Şeffaf", "Dolu kart")
     fun cycleFocusPreference(key: String, current: Int) {
         FocusAppearanceState.set(ctx, key, (current + 1) % 3)
         focusSettingsRevision++
@@ -1393,7 +1414,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val rows = when (tab) {
         0 -> emptyList()
         1 -> listOf(
-            SRow("Tema", activeTheme.tagline, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
+            SRow("Tema", activeTheme.tagline + " • " + activeTheme.title, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
             SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) { c.cycle("interfaceScale", c.interfaceScale, 3) },
             SRow("Kompakt ayar kartları", "Ayar satırlarının yüksekliğini ve aralıklarını azaltır", onOff(compactSettingCards)) { toggleSettingsUi("compact_cards", compactSettingCards) },
@@ -1598,6 +1619,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
             SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüleyerek kumanda tuşlarını sınar", "Test et") { ui.go("keytest") },
             SRow("Odak görünümü", "Launcher genelinde kumanda ile seçilen öğenin vurgulama biçimi", focusStyleNames[focusStyle]) { cycleFocusPreference("style", focusStyle) },
+            SRow("Buton arka planı", "Ana ekran ve menü butonlarının normal durumdaki zemin stilini belirler", focusSurfaceNames[focusSurface]) { cycleFocusPreference("surface", focusSurface) },
             SRow("Odak belirginliği", "Odak rengi ve dolgu yoğunluğunu tüm ekranlarda ayarlar", focusIntensityNames[focusIntensity]) { cycleFocusPreference("intensity", focusIntensity) },
             SRow("Odak büyümesi", "Seçilen öğenin odaklandığında ne kadar büyüyeceğini belirler", focusScaleNames[focusScale]) { cycleFocusPreference("scale", focusScale) },
             SRow("Odak geçiş hızı", "Kumanda odağının yeni öğeye geçerken ne kadar hızlı yumuşayacağını ayarlar", focusSpeedNames[focusSpeed]) { cycleFocusPreference("speed", focusSpeed) },
@@ -1627,27 +1649,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Açılış animasyonu", "İsteğe bağlı kısa HayalOS animasyonu; kapalıyken ana ekran gecikmeden açılır", onOff(advanced.bootAnimation)) { advanced.changeBootAnimation(!advanced.bootAnimation) },
         )
         10 -> listOf(
-            SRow("İzin ve erişim merkezi", "Mikrofon, bildirim, konum, medya ve özel sistem erişimlerini tek ekrandan yönet", "Yönet") { ui.go("permissions") },
-            SRow("Mikrofon izni", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Canlı altyazı için mikrofon izni verildi" else "Canlı altyazı için mikrofon izni gerekiyor", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
-                val activity = ctx.findActivity()
-                if (activity != null) activity.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4311)
-                else ui.go("permissions")
-            },
+            SRow("İzin ve erişim merkezi", "Mikrofon, bildirim, konum, medya ve özel sistem izinlerini tek yerden görüntüle ve yönet", "Yönet") { ui.go("permissions") },
             SRow("Bildirim merkezi", "${ui.live.notifCount} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
-            SRow("Bildirim köprüsü erişimi", if (HayalNotificationListener.connected) "Bildirim dinleme erişimi etkin" else "Android'de HayalOS Bildirim Köprüsü izni bekleniyor", if (HayalNotificationListener.connected) "Etkin" else "İzin ver") {
-                ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            },
-            SRow("Android bildirim izni", if (Build.VERSION.SDK_INT < 33) "Bu Android sürümünde ayrı bildirim izni gerekmiyor" else if (ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Bildirim izni verildi" else "Yeni bildirimleri göstermek için izin gerekiyor", if (Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
-                val activity = ctx.findActivity()
-                if (Build.VERSION.SDK_INT >= 33 && activity != null) activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4302)
-                else ui.system(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            },
-            SRow("Rahatsız Etmeyin erişimi", "Sessiz mod ve öncelikli bildirim izinlerini yönetir", "Ayarlar") { ui.system(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
-            SRow("Uygulama bildirim kanalları", "HayalOS bildirim kategorilerini ve uygulama bildirim iznini açar", "Yönet") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Cihazın tüm bildirim ayarları", "TV'deki diğer uygulamaların bildirim davranışlarını Android üzerinden yönetir", "Android ayarları") { ui.system("android.settings.NOTIFICATION_SETTINGS") },
             SRow("Ekran üstü bildirim kartı", "Yeni bildirim geldiğinde TV ve mobil ekranda kısa önizleme gösterir", onOff(headsUpEnabled)) {
                 notificationPrefs.edit().putBoolean("heads_up_enabled", !headsUpEnabled).apply()
                 notificationSettingsRevision++
@@ -1688,35 +1691,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 notificationPrefs.edit().putInt("body_max_lines", next).apply()
                 notificationSettingsRevision++
             },
-            SRow("TV içerik ve poster erişimi", if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "Destekleyen TV uygulamalarının yayınladığı kartları okur", if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
-                val activity = ctx.findActivity()
-                if (activity != null) activity.requestPermissions(arrayOf("android.permission.READ_TV_LISTINGS"), 4310)
-                else Toast.makeText(ctx, "İzin isteği açılamadı. TV ayarlarından HayalOS izinlerini kontrol et.", Toast.LENGTH_LONG).show()
+            SRow("Uygulama bildirim kanalları", "HayalOS bildirim kategorilerini ve uygulama bildirim iznini Android üzerinden yönet", "Yönet") {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                    .onFailure { ui.go("permissions") }
             },
-            SRow("Erişilebilirlik erişimi", "Sistem uygulama değiştirici ve desteklenen TV kısayollarını yönetir", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-            SRow("Konum erişimi", "Hava durumu ve konum kullanan hizmetleri yönetir", "Aç") { ui.system(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
-            SRow("Pil optimizasyonu", "Android'in arka plan kısıtlamalarını ve pil optimizasyonu istisnalarını görüntüler", "Aç") { ui.system(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
-            SRow("Kesin alarm erişimi", "Namaz vakti ve zamanlanmış bildirimlerin kesin zamanlamasını yönetir", "İzinleri aç") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + ctx.packageName))) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Dosya erişimi", "Yedek ve yerel dosya işlemleri için Android özel dosya erişimini yönetir", "İzinleri aç") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Diğer uygulamaların üzerinde gösterme", "Desteklenen kayan paneller ve ekran üstü bildirimler için erişimi yönetir", if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(ctx)) "Açık" else "İzinleri aç") {
-                if (Build.VERSION.SDK_INT >= 23) runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${ctx.packageName}"))) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Sistem ayarlarını değiştirme", "Desteklenen cihazlarda parlaklık ve sistem tercihlerini değiştirme erişimini yönetir", if (Build.VERSION.SDK_INT >= 23 && Settings.System.canWrite(ctx)) "Açık" else "İzinleri aç") {
-                if (Build.VERSION.SDK_INT >= 23) runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Uygulama kullanım erişimi", "Son kullanılan uygulamalar ve kullanım istatistikleri için erişimi yönetir", "Ayarları aç") { ui.system(Settings.ACTION_USAGE_ACCESS_SETTINGS) },
-            SRow("HayalOS uygulama bilgisi", "Android uygulama izinleri, depolama ve bildirim ayarlarını açar", "Uygulama bilgisi") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }
-                    .onFailure { ui.system(Settings.ACTION_SETTINGS) }
-            }
+            SRow("Cihazın tüm bildirim ayarları", "TV'deki diğer uygulamaların bildirim davranışlarını Android üzerinden yönetir", "Android ayarları") { ui.system("android.settings.NOTIFICATION_SETTINGS") }
         )
         11 -> emptyList()
         12 -> listOf(
@@ -1745,16 +1724,16 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             },
         )
         13 -> listOf(
-            SRow("Ayarları dışa aktar", "Aşağıda seçtiğin kategorileri JSON yedeğine kaydeder", "Dışa aktar") { val path = exportBackup(ctx); Toast.makeText(ctx, if (path != null) "Seçilen ayarlarla yedek yazıldı: $path" else "Yedek alınamadı", Toast.LENGTH_LONG).show() },
+            SRow("Ayarları dışa aktar", "Seçtiğin kategorileri JSON dosyası olarak cihazında istediğin konuma kaydet", "Dosya oluştur") { backupExportLauncher.launch("HayalOS-Yedek.json") },
             SRow("Widget yerleşimini yedekle", "Widget boyutu, sırası, görünürlüğü ve tema yerleşimini yedeğe ekler", onOff(backupWidgets)) { toggleBackupOption("include_widgets", backupWidgets) },
             SRow("Namaz ve Kur'an ayarlarını yedekle", "Şehir, vakit ve ilgili tercihleri yedeğe ekler", onOff(backupPrayer)) { toggleBackupOption("include_prayer", backupPrayer) },
             SRow("Haber ve RSS kaynaklarını yedekle", "Kullanıcının eklediği haber akışı kaynaklarını yedeğe ekler", onOff(backupFeeds)) { toggleBackupOption("include_feeds", backupFeeds) },
             SRow("Güncelleme tercihlerini yedekle", "Otomatik kontrol ve güncelleme tercihlerini yedeğe ekler", onOff(backupUpdates)) { toggleBackupOption("include_updates", backupUpdates) },
-            SRow("Dock görünümünü yedekle", "Dock stili, logo ve kısayol tercihlerini yedeğe ekler", onOff(backupDock)) { toggleBackupOption("include_dock", backupDock) },
+            SRow("Ana ekran ve kişiselleştirme ayarlarını yedekle", "Dock, raflar, üst menü, simge halkaları, kumanda odağı, bildirim görünümü ve HayTv Player tercihlerini yedeğe ekler", onOff(backupDock)) { toggleBackupOption("include_dock", backupDock) },
             SRow("Özel simgeleri yedekle", "Icon Studio ile kaydedilen simge görsellerini ve eşleştirmelerini yedeğe ekler", onOff(backupIcons)) { toggleBackupOption("include_icons", backupIcons) },
             SRow("Devam et medya tercihlerini yedekle", "Kaldığın yerden devam et kartının desteklenen kayıtlarını yedeğe ekler", onOff(backupContinue)) { toggleBackupOption("include_continue", backupContinue) },
             SRow("İçerik güncelleme tercihlerini yedekle", "Akış kataloglarının yerel kontrol tercihlerini yedeğe ekler; indirilen medya dosyaları eklenmez", onOff(backupContentUpdates)) { toggleBackupOption("include_content_updates", backupContentUpdates) },
-            SRow("Yedekten geri yükle", "Doğrulanmış JSON yedeğindeki mevcut kategorileri geri yükler; yedekte bulunmayan kategorilere dokunmaz", "İçe aktar") { if (importBackup(ctx)) { Toast.makeText(ctx, "Yedek geri yüklendi; uygulama yenileniyor.", Toast.LENGTH_SHORT).show(); ctx.findActivity()?.recreate() } else Toast.makeText(ctx, "Yedek bulunamadı veya bozuk.", Toast.LENGTH_LONG).show() },
+            SRow("Yedekten geri yükle", "Dosyalar, USB bellek veya bulut depolamadan HayalOS JSON yedeğini seç", "Dosya seç") { backupImportLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
         )
         15 -> emptyList()
         16 -> listOf(
@@ -1781,7 +1760,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Güvenlik ve ekran kilidi", "Cihaz güvenliği, kilit ve güvenilirlik ayarlarını Android'de açar", "Aç") { ui.system(Settings.ACTION_SECURITY_SETTINGS) },
             SRow("Depolama yönetimi", "Dahili depolama alanı ve kullanılan alan ayrıntılarını gösterir", "Aç") { ui.system(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) },
             SRow("Geliştirici seçenekleri", "Yalnızca geliştirici araçlarını destekleyen cihazlarda açılır", "Aç") { ui.system(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) },
-            SRow("VPN ve özel ağ bağlantıları", "Cihazdaki VPN profillerini ve özel ağ bağlantılarını yönet", "Ağ ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) },
             SRow("Cihaz hakkında", "Android sürümü, model ve cihaz yazılımı bilgilerini açar", "Aç") { ui.system(Settings.ACTION_DEVICE_INFO_SETTINGS) },
             SRow("Varsayılan uygulamalar", "Varsayılan açıcı, tarayıcı ve desteklenen sistem uygulamalarını yönetir", "Aç") { ui.system(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) },
             SRow("Hesap eşitleme", "Cihazda kayıtlı hesapların senkronizasyon ayarlarını açar", "Aç") { ui.system(Settings.ACTION_SYNC_SETTINGS) },
@@ -1810,53 +1788,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
             SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
-            SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
+            SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "Ayrıntılar") { ui.go("about") },
+            SRow("Görünüm ve launcher ayarlarını sıfırla", "Tema, widget görünümü, Dock görünümü, raf, üst menü, odak ve ayar ekranı tercihlerini varsayılana döndürür. Favoriler, uygulama sırası, kişisel kaynaklar ve PIN korunur.", "Sıfırla") { showSettingsResetConfirm = true }
         )
         17 -> listOf(
-            SRow("DNS kullanımı", "Ücretsiz DNS sağlayıcısını seç. Seçimden sonra Android Özel DNS ekranında ana makine adını kaydetmen gerekir.", if (selectedDnsId == "cloudflare") "Cloudflare" else if (selectedDnsId == "cloudflare_security") "Cloudflare Güvenlik" else if (selectedDnsId == "cloudflare_family") "Cloudflare Aile" else if (selectedDnsId == "quad9") "Quad9" else "AdGuard") {
-                val choice = when (selectedDnsId) {
-                    "cloudflare_security" -> "security.cloudflare-dns.com"
-                    "cloudflare_family" -> "family.cloudflare-dns.com"
-                    "quad9" -> "dns.quad9.net"
-                    "adguard" -> "dns.adguard-dns.com"
-                    else -> "one.one.one.one"
-                }
-                chooseDnsProvider(selectedDnsId, choice)
-            },
-            SRow("Cloudflare • Standart", "Ücretsiz, filtresiz DNS • IPv4: 1.1.1.1 / 1.0.0.1 • Şifreli DNS: one.one.one.one", if (selectedDnsId == "cloudflare") "Seçili" else "Seç") { chooseDnsProvider("cloudflare", "one.one.one.one") },
-            SRow("Cloudflare • Zararlı yazılım filtresi", "Zararlı yazılım ve kimlik avı alan adlarını engeller • 1.1.1.2 / 1.0.0.2", if (selectedDnsId == "cloudflare_security") "Seçili" else "Seç") { chooseDnsProvider("cloudflare_security", "security.cloudflare-dns.com") },
-            SRow("Cloudflare • Aile filtresi", "Zararlı yazılım ve yetişkin içerik alan adlarını filtreler • 1.1.1.3 / 1.0.0.3", if (selectedDnsId == "cloudflare_family") "Seçili" else "Seç") { chooseDnsProvider("cloudflare_family", "family.cloudflare-dns.com") },
-            SRow("Quad9 • Güvenlik", "Kimlik avı ve zararlı yazılım alan adlarına karşı koruma • 9.9.9.9 / 149.112.112.112 • dns.quad9.net", if (selectedDnsId == "quad9") "Seçili" else "Seç") { chooseDnsProvider("quad9", "dns.quad9.net") },
-            SRow("AdGuard DNS • Reklam filtresi", "Reklam ve izleyici alan adlarını filtreleyen ücretsiz genel DNS • dns.adguard-dns.com", if (selectedDnsId == "adguard") "Seçili" else "Seç") { chooseDnsProvider("adguard", "dns.adguard-dns.com") },
-            SRow("Özel DNS / Gelişmiş DNS", "Kendi DNS-over-TLS ana makine adını Android ağ ayarlarında gir. HayalOS cihazın sistem DNS ayarını izinsiz değiştirmez.", "Android ayarları") {
-                val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
-                runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { ui.system(Settings.ACTION_SETTINGS) }
-            },
-            SRow("DNS'i otomatiğe döndür", "Özel DNS tercihini Android ağ ayarlarında otomatik olarak seç; HayalOS kayıtlı seçimini temizler.", "Sıfırla") {
-                networkPrefs.edit().remove("dns_provider").remove("dns_hostname").apply()
-                networkSettingsRevision++
-                val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
-                runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { ui.system(Settings.ACTION_SETTINGS) }
-            },
-            SRow("HayalOS VPN • Ücretsiz sunucular", "VPN Gate canlı sunucu kataloğu ve HayalOS içine entegre OpenVPN motoru. Ülke seç, ping/hız bilgisine bak ve sistem VPN iznini vererek bağlan.", "VPN'i aç") {
-                runCatching { ctx.startActivity(Intent(ctx, HayalVpnActivity::class.java)) }
-                    .onFailure { Toast.makeText(ctx, "VPN ekranı açılamadı.", Toast.LENGTH_LONG).show() }
-            },
-            SRow("Android VPN profilleri", "Kurulu VPN uygulamalarını, etkin bağlantıyı ve sistem VPN profillerini yönet.", "VPN ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) },
-            SRow("VPN güvenliği ve gelişmiş seçenekler", "VPN sağlayıcısında Kill Switch, otomatik bağlanma ve uygulama bazlı tünelleme seçeneklerini kontrol et. Bu özellikler sağlayıcı uygulamasına bağlıdır.", "VPN ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) }
+            SRow("Ağ ve gizlilik merkezi", "Ücretsiz DNS profillerini, HayalOS VPN kataloğunu ve Android ağ bağlantılarını tek ekrandan yönet.", "Aç") {
+                ui.go("network_privacy")
+            }
         )
-        else -> listOf(
-            SRow("Tüm Android ayarları", "Cihazın sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
-            SRow("HayalOS ayarlarını sıfırla", "Launcher ve ayar ekranı tercihlerini varsayılana döndür", "Sıfırla") {
-                c.reset()
-                store.resetAll()
-                SettingsPresentationPrefs.reset(ctx)
-                settingsUiRevision++
-            },
-            SRow("Sürüm ve cihaz", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
-        )
+        else -> emptyList()
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1964,6 +1904,49 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
             }
         }
+    }
+    if (showSettingsResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showSettingsResetConfirm = false },
+            title = { Text("Launcher ayarları sıfırlansın mı?") },
+            text = { Text("Tema, widget görünümü, Dock görünümü, raf, üst menü, odak ve ayar ekranı tercihleri varsayılana döner. Favoriler, uygulama sırası, kişisel IPTV kaynakları ve ebeveyn PIN'i korunur.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    c.reset()
+                    SettingsPresentationPrefs.reset(ctx)
+                    FocusAppearanceState.reset(ctx)
+                    ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE).edit().clear().apply()
+                    ctx.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE).edit().clear().apply()
+                    ctx.getSharedPreferences("hayalos_top_menu_frame", Context.MODE_PRIVATE).edit().clear().apply()
+                    ctx.getSharedPreferences("hayalos_shelf_title_appearance", Context.MODE_PRIVATE).edit().clear().apply()
+                    ctx.getSharedPreferences("hayalos_shelf_category_labels", Context.MODE_PRIVATE).edit().clear().apply()
+                    showSettingsResetConfirm = false
+                    Toast.makeText(ctx, "Görünüm ayarları sıfırlandı. HayalOS yenileniyor.", Toast.LENGTH_LONG).show()
+                    ctx.findActivity()?.recreate()
+                }) { Text("Sıfırla") }
+            },
+            dismissButton = { TextButton(onClick = { showSettingsResetConfirm = false }) { Text("Vazgeç") } }
+        )
+    }
+    pendingBackupRestore?.let { backupJsonText ->
+        AlertDialog(
+            onDismissRequest = { pendingBackupRestore = null },
+            title = { Text("Yedek geri yüklensin mi?") },
+            text = { Text("Seçilen dosyadaki HayalOS ayarları ve yedek kapsamındaki tercihler mevcut ayarların üzerine uygulanacak. Bu işlemden sonra ana ekran yenilenecek.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val restored = restoreBackupJson(ctx, backupJsonText)
+                    pendingBackupRestore = null
+                    if (restored) {
+                        Toast.makeText(ctx, "Yedek geri yüklendi. HayalOS yeniden açılıyor.", Toast.LENGTH_LONG).show()
+                        ctx.findActivity()?.recreate()
+                    } else {
+                        Toast.makeText(ctx, "Yedek dosyası geçersiz veya geri yüklenemedi.", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Geri yükle") }
+            },
+            dismissButton = { TextButton(onClick = { pendingBackupRestore = null }) { Text("Vazgeç") } }
+        )
     }
     if (showCustomShelfDialog) {
         Dialog(onDismissRequest = { showCustomShelfDialog = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

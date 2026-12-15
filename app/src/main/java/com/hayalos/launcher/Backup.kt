@@ -11,6 +11,22 @@ import kotlinx.coroutines.flow.first
 object HayalBackup {
     private const val FORMAT = 1
     private val protectedKeys = setOf("pin_hash", "pin_salt")
+    private val appearancePreferenceFiles = listOf(
+        "hayalos_top_icon_appearance",
+        "hayalos_theme_element_appearance",
+        "hayalos_top_menu_frame",
+        "hayalos_shelf_title_appearance",
+        "hayalos_shelf_category_labels",
+        "hayalos_weather_appearance",
+        "hayalos_side_dock",
+        "hayalos_news_ticker",
+        "hayalos_remote_focus",
+        "hayalos_notifications",
+        "hayalos_settings_ui",
+        "hayalos_network_privacy",
+        "haytv_player",
+        "haytv_multiview"
+    )
 
     fun create(
         context: Context,
@@ -44,6 +60,14 @@ object HayalBackup {
         if (includeFeedSources) root.put("feedSources", encode(feeds.all))
         if (includeUpdates) root.put("updates", encode(updates.all))
         if (includeDockAppearance) root.put("dockAppearance", encode(dockAppearance.all))
+        if (includeDockAppearance) {
+            val appearance = JSONObject()
+            appearancePreferenceFiles.forEach { name ->
+                val values = context.getSharedPreferences(name, Context.MODE_PRIVATE).all
+                if (values.isNotEmpty()) appearance.put(name, encode(values))
+            }
+            root.put("appearance", appearance)
+        }
         if (includeIcons) root.put("icons", encode(icons.all))
         if (includeContinueMedia) root.put("continueMedia", encode(continueMedia.all))
         if (includeContentUpdates) root.put("contentUpdates", encode(contentUpdates.all.filterKeys { it != "last_check" }))
@@ -70,6 +94,7 @@ object HayalBackup {
             val feeds = root.optJSONObject("feedSources")?.let(::decode).orEmpty()
             val updates = root.optJSONObject("updates")?.let(::decode).orEmpty()
             val dockAppearance = root.optJSONObject("dockAppearance")?.let(::decode).orEmpty()
+            val appearance = root.optJSONObject("appearance")
             val icons = root.optJSONObject("icons")?.let(::decode).orEmpty()
             val continueMedia = root.optJSONObject("continueMedia")?.let(::decode).orEmpty()
             val contentUpdates = root.optJSONObject("contentUpdates")?.let(::decode).orEmpty()
@@ -99,6 +124,10 @@ object HayalBackup {
             applyValues(updateEditor, updates)
             val dockAppearanceEditor = if (root.has("dockAppearance")) dockAppearancePrefs.edit().clear() else dockAppearancePrefs.edit()
             applyValues(dockAppearanceEditor, dockAppearance)
+            val appearanceEditors = appearancePreferenceFiles.mapNotNull { name ->
+                val values = appearance?.optJSONObject(name)?.let(::decode) ?: return@mapNotNull null
+                name to context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().also { applyValues(it, values) }
+            }
             val iconEditor = if (root.has("icons")) iconPrefs.edit().clear() else iconPrefs.edit()
             applyValues(iconEditor, icons)
             val continueEditor = if (root.has("continueMedia")) continuePrefs.edit().clear() else continuePrefs.edit()
@@ -110,7 +139,8 @@ object HayalBackup {
             require(
                 mainEditor.commit() && advancedEditor.commit() && widgetEditor.commit() &&
                     prayerEditor.commit() && feedEditor.commit() && updateEditor.commit() &&
-                    dockAppearanceEditor.commit() && iconEditor.commit() && continueEditor.commit() && contentUpdateEditor.commit()
+                    dockAppearanceEditor.commit() && iconEditor.commit() && continueEditor.commit() && contentUpdateEditor.commit() &&
+                    appearanceEditors.all { (_, editor) -> editor.commit() }
             )
             runBlocking(Dispatchers.IO) {
                 HayalSettingsRepository(context).restoreConfigValues(
