@@ -3,6 +3,10 @@ package com.hayalos.launcher
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -81,9 +85,11 @@ fun GamesPage(onBack: () -> Unit) {
         HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik satranç, kumanda ve gamepad kontrolü.", "♟"),
         HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakibini mat et.", "◉"),
         HayalGameInfo("backgammon", "Tavla", "Strateji", "2 oyuncu", "Zarını at, pullarını topla.", "🎲"),
+        HayalGameInfo("pong_tv", "Pong TV", "TV", "1 oyuncu + CPU", "Kumandayla rakete yön ver, bilgisayara karşı sayı kazan.", "🏓"),
+        HayalGameInfo("snake_tv", "Yılan TV", "TV", "1 oyuncu", "D-pad ile yön değiştir, duvarlara çarpmadan rekor kır.", "🐍"),
         HayalGameInfo("retro_library", "Retro Oyunlar", "Retro", "1–4 oyuncu", "NES, SNES, Game Boy, Sega, PlayStation ve daha fazlası tek kütüphanede.", "🕹")
     )
-    val categories = listOf("Hepsi", "Arcade", "Strateji", "Retro")
+    val categories = listOf("Hepsi", "TV", "Arcade", "Strateji", "Retro")
     val visible = games.filter { category == "Hepsi" || it.category == category }
     val horizontalPadding = if (screenWidth >= 1200) 34.dp else if (screenWidth >= 700) 24.dp else 14.dp
     val minCardWidth = if (screenWidth >= 1200) 250.dp else if (screenWidth >= 700) 205.dp else 148.dp
@@ -98,6 +104,8 @@ fun GamesPage(onBack: () -> Unit) {
                 "chess" -> GameChess { selected = "" }
                 "checkers" -> GameCheckers { selected = "" }
                 "backgammon" -> GameBackgammon { selected = "" }
+                "pong_tv" -> GamePongTv { selected = "" }
+                "snake_tv" -> GameSnakeTv { selected = "" }
             }
         }
         return
@@ -179,6 +187,7 @@ fun GamesPage(onBack: () -> Unit) {
                     val accent = when (game.category) {
                         "Arcade" -> Color(0xFF52D6C7)
                         "Strateji" -> Color(0xFFFFC66D)
+                        "TV" -> Color(0xFF63B8FF)
                         else -> Color(0xFFB99AFF)
                     }
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))
@@ -990,3 +999,160 @@ private fun GameMemory(onExit: () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun GamePongTv(onExit: () -> Unit) {
+    var ballX by remember { mutableStateOf(.5f) }
+    var ballY by remember { mutableStateOf(.5f) }
+    var velocityX by remember { mutableStateOf(.009f) }
+    var velocityY by remember { mutableStateOf(.006f) }
+    var playerY by remember { mutableStateOf(.5f) }
+    var cpuY by remember { mutableStateOf(.5f) }
+    var score by remember { mutableIntStateOf(0) }
+    var misses by remember { mutableIntStateOf(0) }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(16)
+            var x = ballX + velocityX
+            var y = ballY + velocityY
+            var vx = velocityX
+            var vy = velocityY
+            if (y < .025f || y > .975f) vy = -vy
+            if (x < .075f && kotlin.math.abs(y - playerY) < .17f) {
+                vx = kotlin.math.abs(vx) * 1.035f
+                vy += (y - playerY) * .012f
+            } else if (x < .025f) {
+                misses++
+                x = .5f; y = .5f; vx = .009f
+            }
+            if (x > .925f && kotlin.math.abs(y - cpuY) < .17f) vx = -kotlin.math.abs(vx)
+            else if (x > .975f) {
+                score++
+                x = .5f; y = .5f; vx = -.009f
+            }
+            cpuY += (y - cpuY).coerceIn(-.0045f, .0045f)
+            ballX = x.coerceIn(.02f, .98f)
+            ballY = y.coerceIn(.02f, .98f)
+            velocityX = vx.coerceIn(-.018f, .018f)
+            velocityY = vy.coerceIn(-.014f, .014f)
+        }
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("Pong TV", "Sayı: $score  •  Kaçan: $misses  •  Kumanda ↑ ↓", onExit)
+        FocusBox(Modifier.fillMaxWidth().weight(1f), RoundedCornerShape(18.dp), onClick = {}) { focused ->
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF071521))
+                .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFF63B8FF) else Color.White.copy(alpha=.12f), RoundedCornerShape(18.dp))
+                .onPreviewKeyEvent { e ->
+                    if (e.type != KeyEventType.KeyDown) false else when (e.key) {
+                        Key.DirectionUp -> { playerY = (playerY - .075f).coerceIn(.14f, .86f); true }
+                        Key.DirectionDown -> { playerY = (playerY + .075f).coerceIn(.14f, .86f); true }
+                        else -> false
+                    }
+                }) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    for (i in 0..12) drawRect(Color.White.copy(alpha=.10f), Offset(w*.5f-1f, h*i/13f), Size(2f, h/26f))
+                    drawRoundRect(Color(0xFF63B8FF), Offset(w*.055f, h*(playerY-.14f)), Size(w*.025f, h*.28f), cornerRadius=androidx.compose.ui.geometry.CornerRadius(12f))
+                    drawRoundRect(Color(0xFFFFC66D), Offset(w*.92f, h*(cpuY-.14f)), Size(w*.025f, h*.28f), cornerRadius=androidx.compose.ui.geometry.CornerRadius(12f))
+                    drawCircle(Color.White, radius=size.minDimension*.022f, center=Offset(w*ballX, h*ballY))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassButton("↑ Yukarı", Icons.Rounded.ArrowBack) { playerY = (playerY - .09f).coerceIn(.14f, .86f) }
+            GlassButton("↓ Aşağı", Icons.Rounded.ArrowBack) { playerY = (playerY + .09f).coerceIn(.14f, .86f) }
+            GlassButton("Yeniden başlat", Icons.Rounded.Refresh) {
+                ballX=.5f; ballY=.5f; velocityX=.009f; velocityY=.006f
+                playerY=.5f; cpuY=.5f; score=0; misses=0
+            }
+        }
+        Text("Mavi raket senin • Altın raket rakip • Topu kaçırmadan karşıya gönder.",
+            color = Ink.muted, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun GameSnakeTv(onExit: () -> Unit) {
+    val cols = 20
+    val rows = 12
+    var snake by remember { mutableStateOf(listOf(105, 104, 103)) }
+    var direction by remember { mutableIntStateOf(1) }
+    var food by remember { mutableIntStateOf(147) }
+    var score by remember { mutableIntStateOf(0) }
+    var gameOver by remember { mutableStateOf(false) }
+
+    fun turn(next: Int) {
+        if (next != -direction) direction = next
+    }
+    fun restart() {
+        snake = listOf(105, 104, 103); direction = 1; food = 147; score = 0; gameOver = false
+    }
+    androidx.compose.runtime.LaunchedEffect(gameOver) {
+        while (!gameOver) {
+            kotlinx.coroutines.delay(170)
+            val head = snake.first()
+            val x = head % cols
+            val y = head / cols
+            val nx = x + if (direction == 1) 1 else if (direction == 3) -1 else 0
+            val ny = y + if (direction == 2) 1 else if (direction == 0) -1 else 0
+            val next = ny * cols + nx
+            val growing = next == food
+            val body = if (growing) snake else snake.dropLast(1)
+            if (nx !in 0 until cols || ny !in 0 until rows || next in body) {
+                gameOver = true
+            } else {
+                snake = listOf(next) + body
+                if (growing) {
+                    score += 10
+                    food = (0 until cols*rows).filter { it !in snake }.randomOrNull() ?: food
+                }
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameBoardHeader("Yılan TV", if (gameOver) "Oyun bitti • Puan: $score" else "Puan: $score  •  D-pad ile yön ver", onExit)
+        FocusBox(Modifier.fillMaxWidth().weight(1f), RoundedCornerShape(16.dp), onClick = {}) { focused ->
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF071521))
+                .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFF63B8FF) else Color.White.copy(alpha=.12f), RoundedCornerShape(16.dp))
+                .onPreviewKeyEvent { e ->
+                    if (e.type != KeyEventType.KeyDown || gameOver) false else when (e.key) {
+                        Key.DirectionUp -> { turn(0); true }
+                        Key.DirectionRight -> { turn(1); true }
+                        Key.DirectionDown -> { turn(2); true }
+                        Key.DirectionLeft -> { turn(3); true }
+                        else -> false
+                    }
+                }) {
+                Canvas(Modifier.fillMaxSize().padding(8.dp)) {
+                    val cw = size.width / cols
+                    val ch = size.height / rows
+                    drawRect(Color(0xFF0D2230))
+                    for (i in 0 until cols*rows) {
+                        val x = (i % cols) * cw
+                        val y = (i / cols) * ch
+                        if (i == food) drawRoundRect(Color(0xFFFF6B6B), Offset(x+cw*.18f,y+ch*.18f), Size(cw*.64f,ch*.64f), cornerRadius=androidx.compose.ui.geometry.CornerRadius(cw*.25f))
+                        if (i in snake) drawRoundRect(if (i == snake.firstOrNull()) Color(0xFF9EF07A) else Color(0xFF39B77A),
+                            Offset(x+cw*.08f,y+ch*.08f), Size(cw*.84f,ch*.84f), cornerRadius=androidx.compose.ui.geometry.CornerRadius(cw*.2f))
+                    }
+                }
+                if (gameOver) Text("OYUN BİTTİ", Modifier.align(Alignment.Center)
+                    .background(Color(0xDD071521), RoundedCornerShape(12.dp)).padding(14.dp),
+                    color=Color.White, fontWeight=FontWeight.Black, fontSize=24.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassButton("Yeniden başlat", Icons.Rounded.Refresh) { restart() }
+            GlassButton("↑", Icons.Rounded.ArrowBack) { turn(0) }
+            GlassButton("←", Icons.Rounded.ArrowBack) { turn(3) }
+            GlassButton("↓", Icons.Rounded.ArrowBack) { turn(2) }
+            GlassButton("→", Icons.Rounded.ArrowBack) { turn(1) }
+        }
+        Text("Yemleri topla • Kendine ve duvarlara çarpma • Her yem 10 puan.",
+            color = Ink.muted, fontSize = 9.sp)
+    }
+}
+
