@@ -47,6 +47,8 @@ private fun ReferenceLuxuryBackdrop(noir: Boolean) {
             drawRect(Brush.verticalGradient(listOf(Color(0xFF050505), Color(0xFF211608), Color(0xFF070605))))
             val glow = Offset(size.width * .73f, size.height * .46f)
             drawCircle(Brush.radialGradient(listOf(Color(0x55FFD477), Color(0x1AFFB52E), Color.Transparent), center = glow, radius = size.width * .55f), size.width * .55f, glow)
+            drawCircle(Color(0xFFFFE5A8).copy(alpha = .78f), size.height * .075f, Offset(size.width * .82f, size.height * .20f))
+            drawCircle(Color(0xFF211608), size.height * .071f, Offset(size.width * .845f, size.height * .18f))
             val cityBase = size.height * .86f
             val widths = listOf(.035f,.045f,.028f,.06f,.04f,.032f,.055f,.03f,.05f,.04f,.03f,.06f,.035f)
             var x = 0f
@@ -58,6 +60,11 @@ private fun ReferenceLuxuryBackdrop(noir: Boolean) {
                 }
                 x += size.width*w
             }
+            val mosque = Path().apply { moveTo(size.width*.30f, cityBase); lineTo(size.width*.30f, cityBase-size.height*.10f); quadraticTo(size.width*.39f, cityBase-size.height*.22f, size.width*.48f, cityBase-size.height*.10f); lineTo(size.width*.48f, cityBase); close() }
+            drawPath(mosque, Color(0xFF080706))
+            drawOval(Color(0xFF080706), topLeft = Offset(size.width*.34f, cityBase-size.height*.22f), size = androidx.compose.ui.geometry.Size(size.width*.10f, size.height*.08f))
+            drawOval(Color(0xFF080706), topLeft = Offset(size.width*.39f, cityBase-size.height*.26f), size = androidx.compose.ui.geometry.Size(size.width*.08f, size.height*.09f))
+            for (mx in listOf(.285f,.495f,.365f,.455f)) { val top = if (mx == .365f || mx == .455f) cityBase-size.height*.34f else cityBase-size.height*.27f; drawLine(Color(0xFF090806), Offset(size.width*mx, cityBase), Offset(size.width*mx, top), strokeWidth = size.width*.004f); drawLine(Color(0xFFFFD477).copy(alpha=.55f), Offset(size.width*mx, top), Offset(size.width*mx, top-size.height*.035f), strokeWidth = size.width*.0018f) }
             val arc = Path().apply { moveTo(size.width*.08f,size.height*.94f); cubicTo(size.width*.3f,size.height*.38f,size.width*.72f,size.height*.34f,size.width*.98f,size.height*.84f) }
             drawPath(arc, Color(0xFFFFD477).copy(alpha=.4f), style=Stroke(width=2.4f))
             val arc2 = Path().apply { moveTo(size.width*.2f,size.height); cubicTo(size.width*.4f,size.height*.58f,size.width*.8f,size.height*.5f,size.width,size.height*.91f) }
