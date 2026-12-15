@@ -1195,29 +1195,36 @@ fun OrbitThemeHome(ui: UiCtx) {
                                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.2f + i * .8f).dp.toPx()))
                             }
                         }
-                        Column(Modifier.width(cardWidth).fillMaxHeight(.64f).clip(RoundedCornerShape(22.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xDD202338), Color(0xDD101421), Color(0xDD28203A))))
-                            .border(1.dp, Color(0x88B9A0E5), RoundedCornerShape(22.dp)).padding(12.dp),
-                            verticalArrangement = Arrangement.SpaceBetween) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("İZLEMEYE DEVAM ET", color = Color(0xFFB9A7D5), fontSize = 8.sp, letterSpacing = 1.1.sp)
-                                Text(media?.title ?: ui.live.lastMedia?.title ?: orbitItems.getOrNull(4)?.title ?: "Orbit", color = Color.White, fontSize = if (narrow) 17.sp else 25.sp, fontWeight = FontWeight.Medium, maxLines = 2)
-                                Text(media?.artist ?: media?.app ?: orbitItems.getOrNull(4)?.let { listOf(it.releaseYear, it.genre).filter(String::isNotBlank).joinToString(" • ") }.orEmpty().ifBlank { "Kaldığın yerden devam et" }, color = Color(0xFFBEC3D3), fontSize = 8.sp)
-                            }
-                            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 7.dp).clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF171C30)), contentAlignment = Alignment.Center) {
-                                if (media?.art != null) Image(media.art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                else if (posterUrl != null) AsyncImage(model = posterUrl, contentDescription = posterTitle, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                else if (orbitItems.getOrNull(4)?.logo?.startsWith("http") == true) AsyncImage(model = orbitItems[4].logo, contentDescription = orbitItems[4].title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                else Text("✦", color = Color(0xFFD4B9FF), fontSize = 46.sp)
-                            }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                GlassButton("▶  Oynat", Icons.Rounded.PlayArrow) {
-                                    if (media != null) runCatching { media.controller.transportControls.play() }
-                                    else ui.live.lastMedia?.let { last -> ui.apps.firstOrNull { it.pkg == last.packageName }?.let(ui.open) }
+                        Box(Modifier.width(cardWidth).fillMaxHeight(.64f).clip(RoundedCornerShape(22.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF24223A), Color(0xFF111827), Color(0xFF332442))))
+                            .border(1.dp, Color(0x88B9A0E5), RoundedCornerShape(22.dp))) {
+                            if (media?.art != null) Image(media.art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else if (posterUrl != null) AsyncImage(model = posterUrl, contentDescription = posterTitle, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else if (orbitItems.getOrNull(4)?.logo?.startsWith("http") == true) AsyncImage(model = orbitItems[4].logo, contentDescription = orbitItems[4].title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xCC080B16), Color(0x22202B46), Color(0xDD080B16)))))
+                            Column(Modifier.fillMaxSize().padding(if (narrow) 9.dp else 15.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("İZLEMEYE DEVAM ET", color = Color(0xFFD1C0E8), fontSize = 8.sp, letterSpacing = 1.1.sp)
+                                    Text(media?.title ?: ui.live.lastMedia?.title ?: orbitItems.getOrNull(4)?.title ?: "Orbit", color = Color.White, fontSize = if (narrow) 17.sp else 25.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+                                    Text(media?.artist ?: media?.app ?: orbitItems.getOrNull(4)?.let { listOf(it.releaseYear, it.genre).filter(String::isNotBlank).joinToString(" • ") }.orEmpty().ifBlank { "Kaldığın yerden devam et" }, color = Color(0xFFD0D3E0), fontSize = 8.sp)
                                 }
-                                Spacer(Modifier.weight(1f))
-                                Text(if (media != null) "ŞİMDİ" else "DEVAM ET", color = Color(0xFFE4B8EF), fontSize = 8.sp)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    FocusBox(Modifier.size(if (narrow) 29.dp else 36.dp).clip(RoundedCornerShape(50)).background(Color(0xFFECEAF3)),
+                                        RoundedCornerShape(50), onClick = {
+                                            if (media != null) runCatching { media.controller.transportControls.play() }
+                                            else orbitItems.getOrNull(4)?.let { IptvHomeContentRepository.requestOpen(context, it.sourceId, it.id); ui.go("iptv") }
+                                        }) {
+                                        Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFF202033), modifier = Modifier.size(19.dp))
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(orbitItems.getOrNull(4)?.title ?: "Devam et", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Text(media?.app ?: orbitItems.getOrNull(4)?.releaseYear ?: "Film • Dizi", color = Color(0xFFD0D3E0), fontSize = 7.sp)
+                                    }
+                                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x553D3653)).padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                        Text(if (media != null) "ŞİMDİ" else "▶", color = Color(0xFFF2EAFB), fontSize = 8.sp)
+                                    }
+                                }
                             }
                         }
                         if (!narrow) {
