@@ -658,9 +658,14 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), TopIconAppearancePrefs.shape(context, "notifications"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = { editingTopIcon = "notifications" }, onClick = { showNotifications = true }) { focused ->
                 Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "notifications"))
                     .then(if (TopIconAppearancePrefs.ring(context, "notifications")) Modifier.background(TopIconAppearancePrefs.tint(context, "notifications", if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F)).copy(alpha = .13f)) else Modifier), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Notifications, null,
+                    val notificationAppearance = TopIconAppearancePrefs.get(context, "notifications")
+                    if (notificationAppearance.customGlyph.isNotBlank()) Text(notificationAppearance.customGlyph,
+                        color = TopIconAppearancePrefs.tint(context, "notifications", if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F)),
+                        fontSize = (if (ultraCompact) 16 else 18).sp * TopIconAppearancePrefs.scale(context, "notifications"))
+                    else Icon(Icons.Rounded.Notifications, null,
                         tint = if (focused) Color.White else TopIconAppearancePrefs.tint(context, "notifications", if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F)),
-                        modifier = Modifier.size((if (ultraCompact) 16.dp else 18.dp) * TopIconAppearancePrefs.scale(context, "notifications")))
+                        modifier = Modifier.size((if (ultraCompact) 16.dp else 18.dp) * TopIconAppearancePrefs.scale(context, "notifications"))
+                            .rotate(notificationAppearance.rotation.toFloat()))
                     if (ui.live.notifCount > 0) {
                         Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[0] else themeColor(Color(0xFFFF5268), LocalTheme.current)))
                     }
@@ -3053,9 +3058,13 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                         .border(if (TopIconAppearancePrefs.ring(homeContext, "search") && theme.id == "midnight") 1.dp else 0.dp,
                             if (TopIconAppearancePrefs.ring(homeContext, "search") && theme.id == "midnight") HayalMainDockPalette[2].copy(alpha = .72f) else Color.Transparent,
                             TopIconAppearancePrefs.shape(homeContext, "search")), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Search, null,
+                        val searchAppearance = TopIconAppearancePrefs.get(homeContext, "search")
+                        if (searchAppearance.customGlyph.isNotBlank()) Text(searchAppearance.customGlyph,
+                            color = TopIconAppearancePrefs.tint(homeContext, "search", if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.c),
+                            fontSize = (if (ultraTiny) 17 else 21).sp * searchScale)
+                        else Icon(Icons.Rounded.Search, null,
                             tint = if (focused) Color.White else TopIconAppearancePrefs.tint(homeContext, "search", if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.c),
-                            modifier = Modifier.size((if (ultraTiny) 17.dp else 21.dp) * searchScale))
+                            modifier = Modifier.size((if (ultraTiny) 17.dp else 21.dp) * searchScale).rotate(searchAppearance.rotation.toFloat()))
                     }
                 }
                 if (showSearchAppearance) TopIconAppearanceDialog("search", "Arama", onDismiss = { showSearchAppearance = false })
