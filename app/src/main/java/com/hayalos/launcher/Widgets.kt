@@ -727,23 +727,24 @@ private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tin
 }
 
 @Composable
-fun StatusIcons(ui: UiCtx) {
+fun StatusIcons(ui: UiCtx, accentOverride: Color? = null) {
     val h = LocalTheme.current.hues
+    val statusAccent = accentOverride ?: h.a
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        StatusBtn(Icons.Rounded.Wifi, Color(0xFF55C9F5)) { ui.quick() }
+        StatusBtn(Icons.Rounded.Wifi, statusAccent) { ui.quick() }
         FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = { ui.quick() }) { focused ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Bluetooth, null,
-                    tint = if (focused) Color.White else Color(0xFF76CFFF),
+                    tint = if (focused) Color.White else statusAccent,
                     modifier = Modifier.size(18.dp))
                 if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
                     .clip(RoundedCornerShape(2.dp)).background(h.a))
             }
         }
-        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, Color(0xFF62DDA7)) { ui.quick() }
+        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, statusAccent) { ui.quick() }
         FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else Color(0xFFFFB45F), modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else statusAccent, modifier = Modifier.size(18.dp))
                 if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(5.dp).clip(CircleShape).background(themeColor(Color(0xFFFF4D5E), LocalTheme.current)))
                 if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
                     .clip(RoundedCornerShape(2.dp)).background(h.a))
