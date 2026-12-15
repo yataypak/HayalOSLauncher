@@ -80,19 +80,21 @@ internal object BlankCanvasRemoteServer {
     fun revision(context: Context): Long =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("remote_revision", 0L)
 
-    private fun localIpv4(): String? = try {
-        val interfaces = NetworkInterface.getNetworkInterfaces()
-        while (interfaces.hasMoreElements()) {
-            val addresses = interfaces.nextElement().inetAddresses
-            while (addresses.hasMoreElements()) {
-                val address = addresses.nextElement()
-                if (address is Inet4Address && !address.isLoopbackAddress && address.isSiteLocalAddress) {
-                    return address.hostAddress
+    private fun localIpv4(): String? {
+        return try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()
+            while (interfaces.hasMoreElements()) {
+                val addresses = interfaces.nextElement().inetAddresses
+                while (addresses.hasMoreElements()) {
+                    val address = addresses.nextElement()
+                    if (address is Inet4Address && !address.isLoopbackAddress && address.isSiteLocalAddress) {
+                        return address.hostAddress
+                    }
                 }
             }
-        }
-        null
-    } catch (_: Exception) { null }
+            null
+        } catch (_: Exception) { null }
+    }
 
     private fun readState(context: Context): JSONObject {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -177,7 +179,7 @@ const num=(id)=>Number($(id).value);
 async function api(method='GET'){const r=await fetch('/state?key='+encodeURIComponent(key),{method,headers:method==='POST'?{'Content-Type':'application/json'}:{},body:method==='POST'?JSON.stringify(state):undefined});if(!r.ok)throw Error('Bağlantı kesildi');return r.json()}
 function draw(){const stage=$('stage');stage.innerHTML='';stage.style.background=hex(state.background);state.items.forEach(it=>{const n=document.createElement('div');n.className='node'+(it.id===selected?' sel':'');n.style.left=(it.x*100)+'%';n.style.top=(it.y*100)+'%';n.style.width=(it.w*100)+'%';n.style.height=(it.h*100)+'%';n.style.background=hex(it.color);n.style.color=hex(it.textColor);n.style.opacity=it.opacity;n.style.fontSize=Math.max(8,it.fontSize*.65)+'px';n.textContent=it.title||it.type;n.onpointerdown=e=>{e.preventDefault();selected=it.id;fill();draw();const sx=e.clientX,sy=e.clientY,ox=it.x,oy=it.y;const move=ev=>{it.x=clamp(ox+(ev.clientX-sx)/stage.clientWidth,0,1-it.w);it.y=clamp(oy+(ev.clientY-sy)/stage.clientHeight,0,1-it.h);draw();schedule()};const up=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);schedule()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',up)};stage.appendChild(n)});list()}
 function list(){$('items').innerHTML='';state.items.forEach(it=>{const b=document.createElement('button');b.textContent=it.title||it.type;b.className=it.id===selected?'active':'';b.onclick=()=>{selected=it.id;fill();draw()};$('items').appendChild(b)})}
-function fill(){const it=state.items.find(x=>x.id===selected);['title','type','action','x','y','w','h','fontSize','opacity'].forEach(id=>$(id).disabled=!it);if(it){['title','type','action','x','y','w','h','fontSize','opacity'].forEach(id=>$(id).value=it[id]??'');$('color').value=hex(it.color);$('textColor').value=hex(it.textColor)}$('bgColor').value=hex(state.background);['bgX','bgY','bgW','bgH'].forEach(id=>$(id).value=state[id.slice(2).toLowerCase()]??(id==='bgW'||id==='bgH'?1:0))}
+function fill(){const it=state.items.find(x=>x.id===selected);['title','type','action','x','y','w','h','fontSize','opacity'].forEach(id=>$(id).disabled=!it);if(it){['title','type','action','x','y','w','h','fontSize','opacity'].forEach(id=>$(id).value=it[id]??'');$('color').value=hex(it.color);$('textColor').value=hex(it.textColor)}$('bgColor').value=hex(state.background);['bgX','bgY','bgW','bgH'].forEach(id=>$(id).value=state[id]??(id==='bgW'||id==='bgH'?1:0))}
 function read(){const it=state.items.find(x=>x.id===selected);if(!it)return;['title','type','action'].forEach(id=>it[id]=$(id).value);['x','y','w','h','fontSize','opacity'].forEach(id=>it[id]=num(id));it.color=parseInt($('color').value.slice(1),16)|0xff000000;it.textColor=parseInt($('textColor').value.slice(1),16)|0xff000000;draw();schedule()}
 function schedule(){clearTimeout(saveTimer);saveTimer=setTimeout(save,450)}
 async function save(){try{const r=await api('POST');state.revision=r.revision;$('status').textContent='TV ile eşitlendi';}catch(e){$('status').textContent='Bağlantı bekleniyor'}}
@@ -188,7 +190,7 @@ $('delete').onclick=()=>{state.items=state.items.filter(x=>x.id!==selected);sele
 $('save').onclick=save;
 $('bgColor').oninput=()=>{state.background=parseInt($('bgColor').value.slice(1),16)|0xff000000;draw();schedule()};
 $('preset').onchange=()=>{const v=$('preset').value;Object.assign(state,v==='full'?{bgX:0,bgY:0,bgW:1,bgH:1}:v==='wide'?{bgX:.08,bgY:.12,bgW:.84,bgH:.76}:{bgX:.25,bgY:.25,bgW:.5,bgH:.5});fill();schedule()};
-['bgX','bgY','bgW','bgH'].forEach(id=>$(id).oninput=()=>{const k=id.slice(2).toLowerCase();state[k]=num(id);schedule()});
+['bgX','bgY','bgW','bgH'].forEach(id=>$(id).oninput=()=>{state[id]=num(id);schedule()});
 (async()=>{await refresh();setInterval(refresh,1200)})();
 </script></body></html>
 """.trimIndent()
