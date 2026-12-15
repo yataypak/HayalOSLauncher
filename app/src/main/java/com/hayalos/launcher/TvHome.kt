@@ -2308,7 +2308,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         Column(Modifier.weight(.66f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                                             Text(item.title, color = Color.White, fontSize = 8.sp * continueTextScale, fontWeight = FontWeight.Bold,
                                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            Text(item.subtitle, color = Color(0xFFB8C5D5), fontSize = 6.sp,
+                                            Text(item.subtitle, color = Color(0xFFB8C5D5), fontSize = 6.sp * continueTextScale,
                                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             val progress = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
                                             Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .20f))) {
@@ -2324,14 +2324,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     // Altı hücreli devam alanı her zaman 3x2 görünür;
                                     // veri yoksa hücreyi gizlemek yerine boş durum kartı göster.
                                     FocusBox(
-                                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueInset / 2, vertical = continueInset / 2),
+                                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueWidthInset / 2, vertical = continueHeightInset / 2),
                                         RoundedCornerShape(continueRadius),
                                         onLongClick = { showContinueAppearance = true }, onClick = { ui.go("notif") }
                                     ) { focused ->
                                         Box(
                                             Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius))
                                                 .background(if (focused) accent.copy(alpha = .18f) else Color(0x771B2738))
-                                                .border(1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp)),
+                                                .border(1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(continueRadius)),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally,
@@ -2361,7 +2361,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             }
                                         }
                                     ) { focused ->
-                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))
+                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius))
                                             .background(if (focused) accent.copy(alpha = .22f) else Color(0xAA1B2738))
                                             .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))) {
                                             when (type) {
