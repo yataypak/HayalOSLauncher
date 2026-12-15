@@ -115,7 +115,7 @@ object ThemeElementAppearancePrefs {
             .putInt(prefix + "shadow", value.shadow.coerceIn(0, 3))
             .putInt(prefix + "glow", value.glow.coerceIn(0, 3))
             .putInt(prefix + "animation", value.animation.coerceIn(0, 4))
-            .putInt(prefix + "font", value.font.coerceIn(0, 5))
+            .putInt(prefix + "font", value.font.coerceIn(0, 4))
             .putInt(prefix + "iconPack", value.iconPack.coerceIn(0, 5))
             .putInt(prefix + "backgroundPack", value.backgroundPack.coerceIn(0, 5))
             .apply()
@@ -153,7 +153,7 @@ fun ThemeElementAppearanceDialog(
         0xFF36C98F.toInt(), 0xFFE45B83.toInt(), 0xFF9B6BFF.toInt(),
         0xFF5C7899.toInt(), 0xFF000000.toInt()
     )
-    val fonts = listOf("Tema varsayılanı", "Sans", "Serif", "Monospace", "Yuvarlak", "Kalın")
+    val fonts = listOf("Tema varsayılanı", "Sans", "Serif", "Monospace", "El yazısı")
     val icons = listOf("Tema varsayılanı", "Sade", "Vurgu rengi", "Tek renk", "Yumuşak renk", "Neon vurgu")
     val backgrounds = listOf("Tema varsayılanı", "Cam", "Degrade", "Mat", "Parlak", "Aurora")
     val animations = listOf("Kapalı", "Yumuşak", "Yakınlaşma", "Kayma", "Işıma")
@@ -200,11 +200,15 @@ fun ThemeElementAppearanceDialog(
             Text("Bu penceredeki değişiklikler yalnızca seçili öğeye uygulanır. Renk, boyut ve efektleri aşağıdaki önizlemeden takip edebilirsin.", color = Color(0xFFB9C8DA), fontSize = 10.sp)
             Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp)
             val previewShape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
+            val previewFont = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[appearance.font.coerceIn(0, 4)]
             Box(Modifier.fillMaxWidth().height(62.dp)
                 .background(themeElementBackgroundBrush(appearance, Color(appearance.background), Color(0xFF75D8FF)), previewShape)
                 .border(1.dp, Color(appearance.border), previewShape)
                 .padding(10.dp), contentAlignment = Alignment.Center) {
-                Text(title, color = Color(appearance.foreground), fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("✦", color = themeElementIconTint(appearance, Color(appearance.foreground), Color(0xFF75D8FF)), fontSize = 18.sp)
+                    Text(title, color = Color(appearance.foreground), fontSize = 14.sp, fontFamily = previewFont)
+                }
             }
             @Composable fun colorOptions(label: String, selected: Int, change: (Int) -> Unit) {
                 Text(label, color = Color(0xFFEAF1FA), fontSize = 11.sp)
