@@ -2797,19 +2797,24 @@ private fun MosaicContentShelf(
                 }
             }
             if (actionLabel != null) {
-                FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
-                    RoundedCornerShape(6.dp), onClick = onAction) { focused ->
+                val actionAppearanceKey = "shelf-action.$categoryType"
+                val actionAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, actionAppearanceKey)
+                val actionShape = RoundedCornerShape((4 + actionAppearance.radius * 4).dp)
+                FocusBox(Modifier.height(21.dp * (0.85f + actionAppearance.height * 0.075f)).widthIn(min = (58.dp * (0.85f + actionAppearance.width * 0.075f))),
+                    actionShape, onLongClick = { categoryAppearanceTarget = actionAppearanceKey to actionLabel }, onClick = onAction) { focused ->
                     val actionAccent = if (glassTheme) HayalDockAccentPalette[7] else HayalMainDockPalette[7]
                     Box(Modifier.fillMaxSize()
-                        .background(actionAccent.copy(alpha = if (glassTheme) .20f else .16f), RoundedCornerShape(6.dp))
-                        .border(1.dp, if (focused) actionAccent else actionAccent.copy(alpha = .42f), RoundedCornerShape(6.dp))
+                        .background(if (actionAppearance.background != 0x332A3548) Color(actionAppearance.background) else actionAccent.copy(alpha = if (glassTheme) .20f else .16f), actionShape)
+                        .border(1.dp, if (focused) actionAccent else if (actionAppearance.border != 0x667E9AB8) Color(actionAppearance.border) else actionAccent.copy(alpha = .42f), actionShape)
                         .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                        Text(actionLabel, color = if (focused) Color.White else actionAccent, fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                        Text(actionLabel, color = if (focused) Color.White else Color(actionAppearance.foreground), fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         if (filteredEntries.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
+            Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp)
+                .pointerInput(categoryType) { detectTapGestures(onLongPress = { showShelfAppearance = true }) }
+                .clip(RoundedCornerShape(9.dp))
                 .background((if (glassTheme) HayalDockAccentPalette[2] else HayalMainDockPalette[2]).copy(alpha = .10f)), contentAlignment = Alignment.CenterStart) {
                 Text(if (entries.isEmpty() && categoryType == "live") "Canlı TV kaynaklarında henüz kanal bulunamadı. Kaynaklarını kontrol edip yeniden yükleyebilirsin." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
