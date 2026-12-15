@@ -2494,16 +2494,33 @@ private fun MosaicContentShelf(
             }
         }
     }
-    val shelfCardHeight = if (compact) 66.dp else 100.dp
-    val shelfCategoryHeight = if (compact) 24.dp else 31.dp
+    val dimensionScale = listOf(.75f, .88f, 1f, 1.14f, 1.28f)
+    val shelfRailWidth = (if (compact) 44.dp else 52.dp) * dimensionScale[shelfAppearance.railWidth]
+    val shelfCardHeight = (if (compact) 66.dp else 100.dp) * dimensionScale[shelfAppearance.cardHeight]
+    val shelfCategoryHeight = (if (compact) 24.dp else 31.dp) * dimensionScale[shelfAppearance.categoryHeight]
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
-    val shelfRailWidth = if (compact) 44.dp else 52.dp
-    val shelfIcon = when (categoryType) {
-        "movie" -> Icons.Rounded.Movie
-        "series" -> Icons.Rounded.AutoAwesome
-        "live" -> Icons.Rounded.LiveTv
-        else -> Icons.Rounded.Movie
+    val shelfIcon = when (shelfAppearance.titleIcon) {
+        0 -> Icons.Rounded.Movie
+        1 -> Icons.Rounded.LiveTv
+        2 -> Icons.Rounded.AutoAwesome
+        3 -> Icons.Rounded.Star
+        4 -> Icons.Rounded.PlayArrow
+        5 -> Icons.Rounded.VideoLibrary
+        6 -> Icons.Rounded.Radio
+        else -> when (categoryType) {
+            "movie" -> Icons.Rounded.Movie
+            "series" -> Icons.Rounded.AutoAwesome
+            "live" -> Icons.Rounded.LiveTv
+            else -> Icons.Rounded.Movie
+        }
     }
+    val titleTextPalette = listOf(
+        Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA),
+        Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4),
+        Color(0xFFFFB86B), Color.White
+    )
+    val shelfTitleColor = titleTextPalette[shelfAppearance.titleTextColor]
+    val categoryColorOverride = if (shelfAppearance.categoryColor >= 0) titleTextPalette[shelfAppearance.categoryColor] else null
     val railRadius = listOf(4.dp, 8.dp, 12.dp, 18.dp, 24.dp)[shelfAppearance.radius]
     val railShape = RoundedCornerShape(topStart = railRadius, bottomStart = railRadius, topEnd = (railRadius - 4.dp).coerceAtLeast(0.dp), bottomEnd = (railRadius - 4.dp).coerceAtLeast(0.dp))
     val railOpacity = listOf(.08f, .14f, .20f, .28f, .38f)[shelfAppearance.opacity]
@@ -2551,7 +2568,7 @@ private fun MosaicContentShelf(
             ) {
                 Box(
                     Modifier.padding(top = 1.dp)
-                        .size(if (compact) 20.dp else 28.dp)
+                        .size((if (compact) 20.dp else 28.dp) * dimensionScale[shelfAppearance.iconSize])
                         .clip(HayalCategoryRibbonShape())
                         .background(
                             if (shelfAppearance.iconBackground) Brush.linearGradient(
@@ -2565,8 +2582,8 @@ private fun MosaicContentShelf(
                     Icon(
                         shelfIcon,
                         contentDescription = title,
-                        tint = Color(0xFF101722),
-                        modifier = Modifier.size(if (compact) 13.dp else 18.dp)
+                        tint = if (shelfAppearance.iconBackground) Color(0xFF101722) else shelfAccent,
+                        modifier = Modifier.size((if (compact) 13.dp else 18.dp) * dimensionScale[shelfAppearance.iconSize])
                     )
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -2576,8 +2593,8 @@ private fun MosaicContentShelf(
                             width = if (compact) 56.dp else 88.dp,
                             height = if (compact) 15.dp else 19.dp
                         ).graphicsLayer { rotationZ = -90f },
-                        color = Color.White,
-                        fontSize = if (compact) 9.5.sp else 12.sp,
+                        color = shelfTitleColor,
+                        fontSize = (if (compact) 9.5.sp else 12.sp) * dimensionScale[shelfAppearance.titleSize],
                         fontWeight = FontWeight.Black,
                         letterSpacing = if (compact) .75.sp else 1.15.sp,
                         maxLines = 1,
@@ -2616,18 +2633,19 @@ private fun MosaicContentShelf(
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
                 val glassTheme = LocalTheme.current.id == "glass-label"
-                val categoryColor = if (glassTheme) {
+                val categoryColor = categoryColorOverride ?: if (glassTheme) {
                     HayalDockAccentPalette[index % HayalDockAccentPalette.size]
                 } else {
                     HayalMainDockPalette[index % HayalMainDockPalette.size]
                 }
                 // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
-                val categoryWidth = (category.length * (if (compact) 6.3f else 8.0f) +
+                val categoryTextScale = dimensionScale[shelfAppearance.categoryTextSize]
+                val categoryWidth = (category.length * (if (compact) 6.3f else 8.0f) * categoryTextScale +
                     (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
                 val categoryShape = RoundedCornerShape(0.dp)
-                FocusBox(Modifier.height(if (compact) 24.dp else 31.dp).width(categoryWidth.dp),
+                FocusBox(Modifier.height(shelfCategoryHeight).width(categoryWidth.dp),
                     categoryShape,
                     onClick = { selectedCategory = category }) { focused ->
                     val activeGradient = if (selected || focused) {
@@ -2648,12 +2666,12 @@ private fun MosaicContentShelf(
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (glassTheme) {
+                            if (shelfAppearance.showCategoryDots) {
                                 Box(Modifier.size(if (compact) 4.dp else 5.dp).clip(RoundedCornerShape(50))
                                     .background(if (selected || focused) Color.White else categoryColor))
                             }
                             Text(category, color = Color.White,
-                                fontSize = if (compact) 9.5.sp else 11.sp,
+                                fontSize = (if (compact) 9.5.sp else 11.sp) * categoryTextScale,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
                                 letterSpacing = if (glassTheme) .15.sp else .05.sp,
                                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
@@ -2697,7 +2715,7 @@ private fun MosaicContentShelf(
                         HayalMainDockPalette[index % HayalMainDockPalette.size]
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(shelfCardHeight),
+                    FocusBox(Modifier.width((if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }) * dimensionScale[shelfAppearance.cardWidth]).height(shelfCardHeight),
                         RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
