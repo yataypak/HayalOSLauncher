@@ -3,10 +3,6 @@ package com.hayalos.launcher
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,16 +21,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,29 +34,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.focusGroup
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.foundation.layout.Spacer
-import kotlin.random.Random
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.widget.Toast
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.focusable
 import kotlinx.coroutines.flow.asSharedFlow
 
 internal object HayalGameRemoteInput {
@@ -77,17 +50,26 @@ internal object HayalGameRemoteInput {
     fun emit(action: String) { stream.tryEmit(action) }
 }
 
-private data class HayalGameInfo(val id: String, val title: String, val category: String, val players: String, val description: String, val symbol: String)
+private data class HayalGameInfo(
+    val id: String,
+    val title: String,
+    val category: String,
+    val players: String,
+    val description: String,
+    val symbol: String
+)
 
 @Composable
 fun GamesPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val screenWidth = LocalConfiguration.current.screenWidthDp
+    val isTvLayout = screenWidth >= 760
     var selected by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Hepsi") }
     var phoneRemoteUrl by rememberSaveable { mutableStateOf("") }
     var phoneRemoteQr by remember { mutableStateOf<Bitmap?>(null) }
     var phoneRemoteActive by rememberSaveable { mutableStateOf(false) }
+
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { HayTvPhoneRemote.stop() }
     }
@@ -95,9 +77,7 @@ fun GamesPage(onBack: () -> Unit) {
         if (phoneRemoteActive) {
             HayTvPhoneRemote.commands.collect { action ->
                 when {
-                    (action == "back" || action == "b") && selected.isNotBlank() && selected != "retro_library" -> selected = ""
-                    (action == "back" || action == "b") && selected == "retro_library" -> HayalGameRemoteInput.emit("retro_back")
-                    selected == "retro_library" -> HayalGameRemoteInput.emit(action)
+                    (action == "back" || action == "b") && selected.isNotBlank() -> selected = ""
                     action == "a" -> HayalGameRemoteInput.emit("ok")
                     else -> HayalGameRemoteInput.emit(action)
                 }
@@ -106,18 +86,20 @@ fun GamesPage(onBack: () -> Unit) {
     }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
 
-    val games = listOf(
-        HayalGameInfo("2048", "2048", "Arcade", "1 oyuncu", "Sayıları birleştir, rekorunu kır.", "2048"),
-        HayalGameInfo("tic", "XOX Arena", "Arcade", "2 oyuncu", "İki kişilik hızlı arena mücadelesi.", "✕"),
-        HayalGameInfo("connect", "Dört Sırada", "Arcade", "2 oyuncu", "Dört taşı aynı çizgide birleştir.", "●"),
-        HayalGameInfo("memory", "Hafıza Kartları", "Arcade", "1–2 oyuncu", "Eşleşen kartları bul ve hafızanı sına.", "◈"),
-        HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik satranç, kumanda ve gamepad kontrolü.", "♟"),
-        HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakibini mat et.", "◉"),
-        HayalGameInfo("backgammon", "Tavla", "Strateji", "2 oyuncu", "Zarını at, pullarını topla.", "🎲"),
-        HayalGameInfo("pong_tv", "Pong TV", "TV", "1 oyuncu + CPU", "Kumandayla rakete yön ver, bilgisayara karşı sayı kazan.", "🏓"),
-        HayalGameInfo("snake_tv", "Yılan TV", "TV", "1 oyuncu", "D-pad ile yön değiştir, duvarlara çarpmadan rekor kır.", "🐍"),
-        HayalGameInfo("retro_library", "Retro Oyunlar", "Retro", "1–4 oyuncu", "NES, SNES, Game Boy, Sega, PlayStation ve daha fazlası tek kütüphanede.", "🕹")
-    )
+    val games = remember {
+        listOf(
+            HayalGameInfo("retro_library", "Retro Oyun Arşivi", "Retro", "1–4 oyuncu", "NES, SNES, Game Boy, Sega, PlayStation ve daha fazlası.", "🕹"),
+            HayalGameInfo("pong_tv", "Pong Arena", "TV", "1 oyuncu + CPU", "Kumandayla raketi yönet, rekorunu geliştir.", "🏓"),
+            HayalGameInfo("snake_tv", "Snake Arena", "TV", "1 oyuncu", "D-pad ile yön ver, hızlanan arenada hayatta kal.", "🐍"),
+            HayalGameInfo("2048", "2048", "Arcade", "1 oyuncu", "Taşları birleştir, en yüksek skora ulaş.", "2048"),
+            HayalGameInfo("tic", "XOX Düellosu", "Arcade", "2 oyuncu", "Aynı ekranda hızlı iki kişilik mücadele.", "✕"),
+            HayalGameInfo("connect", "Dört Sırada", "Arcade", "2 oyuncu", "Dört taşı yatay, dikey veya çapraz sırala.", "●"),
+            HayalGameInfo("memory", "Hafıza Kartları", "Arcade", "1–2 oyuncu", "Kartları eşleştir ve hafızanı test et.", "◈"),
+            HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik satranç; taşları kumandayla seç ve taşı.", "♟"),
+            HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakibin taşlarını topla.", "◉"),
+            HayalGameInfo("backgammon", "Tavla", "Strateji", "2 oyuncu", "Zarını at, pullarını topla ve oyunu kazan.", "🎲")
+        )
+    }
     val categories = listOf("Hepsi", "TV", "Arcade", "Strateji", "Retro")
     val visible = games.filter { category == "Hepsi" || it.category == category }
     val horizontalPadding = if (screenWidth >= 1200) 34.dp else if (screenWidth >= 700) 24.dp else 14.dp
@@ -128,10 +110,12 @@ fun GamesPage(onBack: () -> Unit) {
             phoneRemoteUrl = ""
             phoneRemoteQr = null
         }) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF111C2D)).padding(18.dp),
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xFF111C2D)).padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text("TELEFONU OYUN KUMANDASI YAP", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
                 Text("Telefon ve TV aynı Wi-Fi ağına bağlı olsun. QR kodu okut ve açılan kumandayı kullan.",
                     color = Color(0xFFB9C9DC), fontSize = 12.sp)
@@ -141,15 +125,19 @@ fun GamesPage(onBack: () -> Unit) {
                 FocusBox(Modifier.fillMaxWidth().height(44.dp), RoundedCornerShape(12.dp), onClick = {
                     phoneRemoteUrl = ""
                     phoneRemoteQr = null
-                }) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("OYUNA DÖN", color = Color.White, fontWeight = FontWeight.Bold)
-                } }
+                }) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("OYUNA DÖN", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
 
     if (selected.isNotBlank()) {
-        Box(Modifier.fillMaxSize().background(themeColor(Color(0xFF080D18), LocalTheme.current)).padding(horizontal = horizontalPadding, vertical = 14.dp)) {
+        Box(Modifier.fillMaxSize()
+            .background(themeColor(Color(0xFF080D18), LocalTheme.current))
+            .padding(horizontal = horizontalPadding, vertical = 14.dp)) {
             when (selected) {
                 "2048" -> Game2048 { selected = "" }
                 "tic" -> GameTicTacToe { selected = "" }
@@ -165,142 +153,221 @@ fun GamesPage(onBack: () -> Unit) {
         return
     }
 
+    val accent = LocalTheme.current.hues.a
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF080D18), Color(0xFF101A2B), Color(0xFF080D18))))
-            .padding(horizontal = horizontalPadding, vertical = if (screenWidth >= 900) 22.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (screenWidth >= 900) 18.dp else 12.dp)
+            .background(Brush.verticalGradient(listOf(Color(0xFF070D18), Color(0xFF101D31), Color(0xFF080E19))))
+            .padding(horizontal = horizontalPadding, vertical = if (isTvLayout) 20.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isTvLayout) 16.dp else 10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("HAYALOS ARCADE", color = LocalTheme.current.hues.a,
-                    fontSize = if (screenWidth >= 900) 12.sp else 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                Text("Oyun Merkezi", color = Color.White,
-                    fontSize = if (screenWidth >= 1200) 32.sp else if (screenWidth >= 700) 27.sp else 22.sp,
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("HAYALOS  /  PLAY", color = accent, fontSize = 9.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
+                Text("Oyun Kütüphanesi", color = Color.White,
+                    fontSize = if (screenWidth >= 1200) 30.sp else if (isTvLayout) 25.sp else 21.sp,
                     fontWeight = FontWeight.Black)
-                Text("Kumanda • Gamepad • Dokunmatik", color = Color(0xFF9BAAC0), fontSize = 10.sp)
+                Text("Tek merkez. Yerel oyunlar, retro arşiv ve çok oyunculu eğlence.",
+                    color = Color(0xFF9EADC2), fontSize = 10.sp, maxLines = 1)
             }
-            FocusBox(Modifier.size(if (screenWidth >= 700) 48.dp else 40.dp), RoundedCornerShape(14.dp), selected = phoneRemoteActive, onClick = {
-                if (phoneRemoteActive) {
-                    HayTvPhoneRemote.stop()
-                    phoneRemoteActive = false
-                    phoneRemoteUrl = ""
-                    phoneRemoteQr = null
-                } else {
-                    runCatching {
-                        val (url, _) = HayTvPhoneRemote.start()
-                        phoneRemoteActive = true
-                        phoneRemoteUrl = url
-                        phoneRemoteQr = HayTvPhoneRemote.qrCode(url)
-                    }.onFailure { Toast.makeText(context, it.message ?: "Telefon bağlantısı başlatılamadı", Toast.LENGTH_LONG).show() }
-                }
-            }) { focused ->
-                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
-                    .background(if (focused || phoneRemoteActive) LocalTheme.current.hues.a.copy(alpha = .25f) else Color(0xFF1A2940)),
-                    contentAlignment = Alignment.Center) { Text(if (phoneRemoteActive) "📱✓" else "📱", fontSize = 19.sp) }
-            }
-            FocusBox(Modifier.size(if (screenWidth >= 700) 48.dp else 40.dp), RoundedCornerShape(14.dp), onClick = onBack) { focused ->
-                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
-                    .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .25f) else Color(0xFF1A2940))
-                    .border(1.dp, if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = .12f), RoundedCornerShape(14.dp)),
-                    contentAlignment = Alignment.Center) {
-                    Text("✕", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        Box(
-            Modifier.fillMaxWidth().height(if (screenWidth >= 1200) 205.dp else if (screenWidth >= 700) 174.dp else 136.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF243C63), Color(0xFF482C68), Color(0xFF142C43))))
-                .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .38f), RoundedCornerShape(22.dp))
-                .padding(if (screenWidth >= 700) 22.dp else 15.dp)
-        ) {
-            Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.78f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("OYUN MODU AÇIK", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-                Text("Eğlenceye\nhemen başla", color = Color.White,
-                    fontSize = if (screenWidth >= 1200) 34.sp else if (screenWidth >= 700) 28.sp else 21.sp,
-                    fontWeight = FontWeight.Black, lineHeight = if (screenWidth >= 700) 32.sp else 24.sp)
-                Text("TV ekranına göre tasarlandı. Kumandanla seç, oynamaya başla.", color = Color(0xFFD3DCEC),
-                    fontSize = if (screenWidth >= 700) 11.sp else 9.sp, maxLines = 2)
-            }
-            Text("🎮", Modifier.align(Alignment.CenterEnd), color = Color.White,
-                fontSize = if (screenWidth >= 1200) 76.sp else if (screenWidth >= 700) 62.sp else 45.sp)
-        }
-
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            categories.forEach { item ->
-                HayalCategoryChip(item, selected = category == item, onClick = { category = item })
-            }
-        }
-
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (category == "Hepsi") "TÜM OYUNLAR" else category.uppercase(),
-                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-            Spacer(Modifier.weight(1f))
-            Text("${visible.size} OYUN", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        }
-
-        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = minCardWidth),
-            modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(visible, key = { it.id }) { game ->
-                FocusBox(Modifier.fillMaxWidth().aspectRatio(if (screenWidth >= 900) 1.38f else 1.08f),
-                    RoundedCornerShape(20.dp), onClick = {
-                        when (game.id) {
-                            "retro_library" -> context.startActivity(android.content.Intent(context, RetroLibraryActivity::class.java))
-                            else -> selected = game.id
+            FocusBox(Modifier.size(if (isTvLayout) 48.dp else 40.dp), RoundedCornerShape(14.dp),
+                selected = phoneRemoteActive, onClick = {
+                    if (phoneRemoteActive) {
+                        HayTvPhoneRemote.stop()
+                        phoneRemoteActive = false
+                        phoneRemoteUrl = ""
+                        phoneRemoteQr = null
+                    } else {
+                        runCatching {
+                            val (url, _) = HayTvPhoneRemote.start()
+                            phoneRemoteActive = true
+                            phoneRemoteUrl = url
+                            phoneRemoteQr = HayTvPhoneRemote.qrCode(url)
+                        }.onFailure {
+                            Toast.makeText(context, it.message ?: "Telefon bağlantısı başlatılamadı", Toast.LENGTH_LONG).show()
                         }
-                    }) { focused ->
-                    val accent = when (game.category) {
-                        "Arcade" -> Color(0xFF52D6C7)
-                        "Strateji" -> Color(0xFFFFC66D)
-                        "TV" -> Color(0xFF63B8FF)
-                        else -> Color(0xFFB99AFF)
                     }
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))
-                        .background(Brush.linearGradient(listOf(
-                            if (focused) accent.copy(alpha = .34f) else Color(0xFF1D304B),
-                            Color(0xFF20233B), Color(0xFF101A2B)
-                        )))
-                        .border(if (focused) 2.5.dp else 1.dp,
-                            if (focused) accent else Color.White.copy(alpha = .11f), RoundedCornerShape(20.dp))
-                        .padding(if (screenWidth >= 700) 14.dp else 10.dp)
+                }) {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                    .background(if (phoneRemoteActive) accent.copy(alpha = .28f) else Color(0xFF1C2B42)),
+                    contentAlignment = Alignment.Center) {
+                    Text(if (phoneRemoteActive) "📱✓" else "📱", fontSize = 19.sp)
+                }
+            }
+            FocusBox(Modifier.padding(start = 8.dp).size(if (isTvLayout) 48.dp else 40.dp),
+                RoundedCornerShape(14.dp), onClick = onBack) { focused ->
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                    .background(if (focused) accent.copy(alpha = .24f) else Color(0xFF1C2B42))
+                    .border(1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center) {
+                    Text("✕", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().height(if (isTvLayout) 150.dp else 116.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFF163D4C), Color(0xFF26345A), Color(0xFF442C59))))
+                .border(1.dp, accent.copy(alpha = .36f), RoundedCornerShape(20.dp))
+                .padding(if (isTvLayout) 20.dp else 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("OYUN ZAMANI", color = Color(0xFF72E0D0), fontSize = 9.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+                Text("Kumandayı al.\nOyuna dal.", color = Color.White,
+                    fontSize = if (isTvLayout) 25.sp else 19.sp, fontWeight = FontWeight.Black,
+                    lineHeight = if (isTvLayout) 27.sp else 21.sp)
+                Text("TV kumandası • Gamepad • Telefon", color = Color(0xFFD2DDED), fontSize = 9.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("🎮", fontSize = if (isTvLayout) 49.sp else 36.sp)
+                FocusBox(Modifier.width(if (isTvLayout) 150.dp else 112.dp).height(34.dp),
+                    RoundedCornerShape(10.dp), onClick = {
+                        context.startActivity(android.content.Intent(context, RetroLibraryActivity::class.java))
+                    }) { focused ->
+                    Box(Modifier.fillMaxSize().background(
+                        if (focused) Color(0xFF65D9C9) else Color.White.copy(alpha = .13f),
+                        RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                        Text("RETRO ARŞİVİ", color = if (focused) Color(0xFF10212D) else Color.White,
+                            fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+        }
+
+        if (isTvLayout) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.width(158.dp).fillMaxHeight()
+                    .clip(RoundedCornerShape(18.dp)).background(Color(0xFF101C2D))
+                    .padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("KATEGORİLER", color = Color(0xFF8193AA), fontSize = 8.sp,
+                        fontWeight = FontWeight.Black, letterSpacing = 1.3.sp,
+                        modifier = Modifier.padding(start = 8.dp, top = 5.dp, bottom = 4.dp))
+                    categories.forEach { item ->
+                        FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(11.dp),
+                            selected = category == item, onClick = { category = item }) { focused ->
+                            Row(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+                                .background(if (category == item || focused) accent.copy(alpha = .20f) else Color.Transparent)
+                                .border(if (focused) 1.5.dp else 0.dp,
+                                    if (focused) accent else Color.Transparent, RoundedCornerShape(11.dp))
+                                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(when (item) {
+                                    "Hepsi" -> "▦"
+                                    "TV" -> "▣"
+                                    "Arcade" -> "✦"
+                                    "Strateji" -> "♟"
+                                    else -> "🕹"
+                                }, color = if (category == item || focused) accent else Color(0xFF9EADC2), fontSize = 14.sp)
+                                Text(item, Modifier.padding(start = 9.dp), color = Color.White,
+                                    fontSize = 11.sp, fontWeight = if (category == item) FontWeight.Bold else FontWeight.Medium)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("HAYALOS ARCADE", color = Color(0xFF63758D), fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(8.dp))
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (category == "Hepsi") "TÜM OYUNLAR" else category.uppercase(),
+                            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        Text(visible.size.toString() + " OYUN", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = minCardWidth),
+                        modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(Modifier.align(Alignment.TopEnd).size(if (screenWidth >= 900) 92.dp else 68.dp)
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(accent.copy(alpha = if (focused) .25f else .13f)),
-                            contentAlignment = Alignment.Center) {
-                            Text(game.symbol, color = accent,
-                                fontSize = if (screenWidth >= 900) 42.sp else 30.sp, fontWeight = FontWeight.Black)
-                        }
-                        Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(game.category.uppercase(), color = accent,
-                                fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                            Text(game.players, color = Color(0xFFB9C7D9), fontSize = 8.sp, maxLines = 1)
-                        }
-                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(if (screenWidth >= 700) 5.dp else 3.dp)) {
-                            Text(game.title, color = Color.White,
-                                fontSize = if (screenWidth >= 900) 18.sp else 13.sp,
-                                fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            Text(game.description, color = Color(0xFFB8C5D6),
-                                fontSize = if (screenWidth >= 700) 9.sp else 8.sp, maxLines = 2, lineHeight = 11.sp)
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("OYNA", color = if (focused) Color.White else accent,
-                                    fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                                Spacer(Modifier.weight(1f))
-                                Text("↗", color = if (focused) Color.White else accent,
-                                    fontSize = 15.sp, fontWeight = FontWeight.Black)
+                        items(visible, key = { it.id }) { game ->
+                            HayalArcadeCard(game, isTvLayout, accent) {
+                                if (game.id == "retro_library") {
+                                    context.startActivity(android.content.Intent(context, RetroLibraryActivity::class.java))
+                                } else selected = game.id
                             }
                         }
                     }
                 }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                categories.forEach { item ->
+                    HayalCategoryChip(item, selected = category == item, onClick = { category = item })
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (category == "Hepsi") "TÜM OYUNLAR" else category.uppercase(),
+                    color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                Text(visible.size.toString() + " OYUN", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = minCardWidth),
+                modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(visible, key = { it.id }) { game ->
+                    HayalArcadeCard(game, false, accent) {
+                        if (game.id == "retro_library") {
+                            context.startActivity(android.content.Intent(context, RetroLibraryActivity::class.java))
+                        } else selected = game.id
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HayalArcadeCard(
+    game: HayalGameInfo,
+    tv: Boolean,
+    themeAccent: Color,
+    onClick: () -> Unit
+) {
+    val accent = when (game.category) {
+        "TV" -> Color(0xFF59C9F5)
+        "Arcade" -> Color(0xFF62D8C7)
+        "Strateji" -> Color(0xFFFFC66D)
+        else -> Color(0xFFB99AFF)
+    }
+    FocusBox(Modifier.fillMaxWidth().aspectRatio(if (tv) 1.72f else 1.16f),
+        RoundedCornerShape(16.dp), onClick = onClick) { focused ->
+        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
+            .background(Brush.linearGradient(listOf(
+                if (focused) accent.copy(alpha = .34f) else Color(0xFF1C2D45),
+                Color(0xFF172338), Color(0xFF101827)
+            )))
+            .border(if (focused) 2.dp else 1.dp,
+                if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(16.dp))
+            .padding(if (tv) 13.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)
+        ) {
+            Box(Modifier.width(if (tv) 76.dp else 48.dp).fillMaxHeight()
+                .clip(RoundedCornerShape(13.dp))
+                .background(accent.copy(alpha = if (focused) .28f else .15f)),
+                contentAlignment = Alignment.Center) {
+                Text(game.symbol, color = accent,
+                    fontSize = if (tv) 30.sp else 22.sp, fontWeight = FontWeight.Black)
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(),
+                verticalArrangement = Arrangement.Center) {
+                Text(game.category.uppercase(), color = accent, fontSize = 7.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 1.1.sp, maxLines = 1)
+                Text(game.title, color = Color.White,
+                    fontSize = if (tv) 14.sp else 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text(game.description, color = Color(0xFFB5C3D5),
+                    fontSize = if (tv) 9.sp else 8.sp, maxLines = if (tv) 2 else 2, lineHeight = 10.sp)
+                Text(game.players + "  •  OYNA", color = if (focused) Color.White else accent,
+                    fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
             }
         }
     }
