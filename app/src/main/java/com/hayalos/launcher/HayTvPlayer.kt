@@ -98,16 +98,17 @@ private fun isDirectPlayableMediaUrl(value: String): Boolean {
 
 /** Resolve only openly exposed media URLs from page metadata/HTML; never bypass DRM or site access controls. */
 private fun resolvePublicPageMediaUrl(pageUrl: String): String? {
-    val page = runCatching {
+    val response = runCatching {
         Jsoup.connect(pageUrl)
             .userAgent("Mozilla/5.0 (Linux; Android 10; HayalOS TV) AppleWebKit/537.36 Chrome/120 Safari/537.36")
             .timeout(12_000)
             .maxBodySize(2 * 1024 * 1024)
             .followRedirects(true)
             .ignoreHttpErrors(true)
-            .get()
+            .execute()
     }.getOrNull() ?: return null
-    if (page.connection().response().statusCode() !in 200..299) return null
+    if (response.statusCode() !in 200..299) return null
+    val page = runCatching { response.parse() }.getOrNull() ?: return null
     val candidates = buildList {
         listOf(
             "meta[property=og:video]",
@@ -123,11 +124,11 @@ private fun resolvePublicPageMediaUrl(pageUrl: String): String? {
         }
         page.select("a[href]").forEach {
             val href = it.attr("href")
-            if (isDirectPlayableMediaUrl(runCatching { pageUrl.toHttpUrl().resolve(href)?.toString() }.getOrNull().orEmpty())) add(href)
+            if (isDirectPlayableMediaUrl(runCatching { java.net.URI(pageUrl).resolve(href).toString() }.getOrNull().orEmpty())) add(href)
         }
     }
     return candidates.asSequence()
-        .mapNotNull { raw -> runCatching { pageUrl.toHttpUrl().resolve(raw)?.toString() }.getOrNull() }
+        .mapNotNull { raw -> runCatching { java.net.URI(pageUrl).resolve(raw).toString() }.getOrNull() }
         .firstOrNull(::isDirectPlayableMediaUrl)
 }
 
