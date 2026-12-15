@@ -341,6 +341,13 @@ fun AppSheet(
                 GlassButton("Sağa taşı →", Icons.Rounded.Apps, Modifier.weight(1f)) { store.moveDock(app.pkg, 1) }
             }
             GlassButton("Görünümü özelleştir", Icons.Rounded.Edit, Modifier.fillMaxWidth(), onClick = onAppearance)
+            Text("UYGULAMA GRUBU", color = Ink.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            listOf("Sosyal", "Medya", "Oyunlar", "Araçlar", "Eğitim", "Diğer").chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { group -> GlassButton(if (store.appGroups[app.pkg] == group) "✓ $group" else group, Icons.Rounded.Folder, Modifier.weight(1f)) { store.assignAppGroup(app.pkg, group); onDismiss() } }
+                }
+            }
+            if (app.pkg in store.appGroups) GlassButton("Grubu kaldır", Icons.Rounded.FolderOff, Modifier.fillMaxWidth()) { store.assignAppGroup(app.pkg, ""); onDismiss() }
             GlassButton("Yeniden adlandır", Icons.Rounded.Edit, Modifier.fillMaxWidth(), onClick = onRename)
             GlassButton(if (hidden) "Göster" else "Gizle", if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, Modifier.fillMaxWidth()) { store.toggleHidden(app.pkg); onDismiss() }
             GlassButton("Uygulama bilgisi", Icons.Rounded.Info, Modifier.fillMaxWidth(), onClick = onInfo)
@@ -396,7 +403,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         "Son kullanılan" -> visible.filter { (store.last[it.pkg] ?: 0L) > 0L }.sortedByDescending { store.last[it.pkg] ?: 0L }
         "Son yüklenen" -> visible.sortedByDescending { it.installed }
         "Gizli" -> orderApps(all.filter { it.pkg in store.hidden }, cfg, store)
-        else -> orderApps(visible, cfg, store)
+        else -> if (tab.startsWith("Grup:")) orderApps(visible.filter { store.appGroups[it.pkg] == tab.removePrefix("Grup:") }, cfg, store) else orderApps(visible, cfg, store)
     }
     val h = LocalTheme.current.hues
     val firstAppFocusRequester = remember { FocusRequester() }
@@ -472,9 +479,23 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     }
                 }
             }
+            items(store.appGroups.values.distinct().sorted()) { group ->
+                val selectedGroup = tab == "Grup:$group"
+                FocusBox(Modifier.height(54.dp), RoundedCornerShape(15.dp), selected = selectedGroup, onClick = { tab = "Grup:$group" }) { focused ->
+                    val active = focused || selectedGroup
+                    Row(Modifier.clip(RoundedCornerShape(15.dp))
+                        .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
+                        .border(1.dp, if (active) h.a.copy(alpha=.8f) else Color.White.copy(alpha=.075f), RoundedCornerShape(15.dp))
+                        .padding(horizontal=15.dp, vertical=9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Folder, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(18.dp))
+                        Text(group, color=if(active) Color.White else Ink.muted, fontSize=10.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
+                        Text(store.appGroups.count { it.value == group }.toString(), color=if(active) Color.White else Ink.muted, fontSize=8.sp)
+                    }
+                }
+            }
         }
         if (list.isEmpty()) Text(
-            when (tab) { "Favoriler" -> "Henüz favori yok."; "Son kullanılan" -> "Henüz uygulama açılmadı."; "Gizli" -> "Gizli uygulama yok."; else -> "Bu kategoride uygulama yok." },
+            when { tab == "Favoriler" -> "Henüz favori yok."; tab == "Son kullanılan" -> "Henüz uygulama açılmadı."; tab == "Gizli" -> "Gizli uygulama yok."; tab.startsWith("Grup:") -> "Bu grupta henüz uygulama yok."; else -> "Bu kategoride uygulama yok." },
             color = Ink.muted, fontSize = 12.sp
         )
         LazyVerticalGrid(
