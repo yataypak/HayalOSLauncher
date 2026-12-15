@@ -67,7 +67,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.widget.Toast
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusable
+import androidx.compose.foundation.focusable
 import kotlinx.coroutines.flow.asSharedFlow
 
 internal object HayalGameRemoteInput {
@@ -1195,6 +1195,8 @@ private fun GameSnakeTv(onExit: () -> Unit) {
     var food by remember { mutableIntStateOf(147) }
     var score by remember { mutableIntStateOf(0) }
     var gameOver by remember { mutableStateOf(false) }
+    val boardFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { boardFocusRequester.requestFocus() }
 
     fun turn(next: Int) {
         if (next != -direction) direction = next
