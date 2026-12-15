@@ -2442,6 +2442,7 @@ private fun MosaicContentShelf(
     val shelfContext = androidx.compose.ui.platform.LocalContext.current
     val shelfAppearance = ShelfTitleAppearancePrefs.get(shelfContext, categoryType)
     var showShelfAppearance by remember(categoryType) { mutableStateOf(false) }
+    var categoryToRename by remember(categoryType) { mutableStateOf<String?>(null) }
     val shelfAccentBase = when (LocalTheme.current.id) {
         "glass-label" -> when (categoryType) {
             "movie" -> HayalDockAccentPalette[7]
@@ -2645,7 +2646,10 @@ private fun MosaicContentShelf(
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
                 val categoryShape = RoundedCornerShape(0.dp)
-                FocusBox(Modifier.height(shelfCategoryHeight).width(categoryWidth.dp),
+                FocusBox(Modifier.height(shelfCategoryHeight).width(categoryWidth.dp)
+                    .pointerInput(categoryType, category) {
+                        detectTapGestures(onLongPress = { categoryToRename = category })
+                    },
                     categoryShape,
                     onClick = { selectedCategory = category }) { focused ->
                     val activeGradient = if (selected || focused) {
@@ -2670,7 +2674,7 @@ private fun MosaicContentShelf(
                                 Box(Modifier.size(if (compact) 4.dp else 5.dp).clip(RoundedCornerShape(50))
                                     .background(if (selected || focused) Color.White else categoryColor))
                             }
-                            Text(category, color = Color.White,
+                            Text(ShelfCategoryLabelPrefs.get(shelfContext, categoryType, category), color = Color.White,
                                 fontSize = (if (compact) 9.5.sp else 11.sp) * categoryTextScale,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
                                 letterSpacing = if (glassTheme) .15.sp else .05.sp,
@@ -2815,6 +2819,13 @@ private fun MosaicContentShelf(
             shelfKey = categoryType,
             title = title,
             onDismiss = { showShelfAppearance = false }
+        )
+    }
+    categoryToRename?.let { original ->
+        ShelfCategoryRenameDialog(
+            shelfKey = categoryType,
+            originalName = original,
+            onDismiss = { categoryToRename = null }
         )
     }
 }
