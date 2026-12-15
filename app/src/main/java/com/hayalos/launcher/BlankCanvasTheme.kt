@@ -258,6 +258,27 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w-.03f).coerceAtLeast(.08f), h=(items[i].h-.02f).coerceAtLeast(.06f)); BlankCanvasStore.save(context, items) }) { Text("− Boyut") }
                         TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w+.03f).coerceAtMost(.8f), h=(items[i].h+.02f).coerceAtMost(.6f)); BlankCanvasStore.save(context, items) }) { Text("+ Boyut") }
                     }
+                    Text("Kumandayla konumlandır", fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("←" to (-.02f to 0f), "↑" to (0f to -.02f), "↓" to (0f to .02f), "→" to (.02f to 0f)).forEach { (label, delta) ->
+                            TextButton(onClick = {
+                                val i = items.indexOfFirst { it.id == id }
+                                if (i >= 0) items[i] = items[i].copy(x = (items[i].x + delta.first).coerceIn(0f, .94f), y = (items[i].y + delta.second).coerceIn(0f, .90f))
+                                BlankCanvasStore.save(context, items)
+                            }) { Text(label) }
+                        }
+                    }
+                    Text("Kart rengi", fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf(0xFF17243A, 0xFF49327D, 0xFF075E68, 0xFF813D4C, 0xFF7A5A20, 0xFF303943).forEach { c ->
+                            Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Color(c)).border(1.dp, Color.White, RoundedCornerShape(7.dp))
+                                .combinedClickable(onClick = {
+                                    val i = items.indexOfFirst { it.id == id }
+                                    if (i >= 0) items[i] = items[i].copy(color = c)
+                                    BlankCanvasStore.save(context, items)
+                                }, onLongClick = { }))
+                        }
+                    }
                     TextButton(onClick = { items.removeAll { it.id == id }; BlankCanvasStore.save(context, items); editing = null }) { Text("Bileşeni sil") }
                 } }, confirmButton = { TextButton(onClick = {
                     val i = items.indexOfFirst { it.id == id }
