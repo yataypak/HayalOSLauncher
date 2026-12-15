@@ -1442,16 +1442,19 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                         Spacer(Modifier.height(6.dp))
                         LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)) {
                             items(apps.take(8), key = { it.pkg }) { app ->
+                                val elementAppearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "app.${app.pkg}")
+                                val elementShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[elementAppearance.radius.coerceIn(0, 5)].dp)
                                 FocusBox(
-                                    Modifier.width(if (compact) 88.dp else 112.dp).height(if (compact) 62.dp else 82.dp),
-                                    RoundedCornerShape(14.dp),
+                                    Modifier.width((if (compact) 88.dp else 112.dp) * (0.85f + elementAppearance.width * 0.075f))
+                                        .height((if (compact) 62.dp else 82.dp) * (0.85f + elementAppearance.height * 0.075f)),
+                                    elementShape,
                                     onLongClick = { ui.sheet(app) },
                                     onClick = { ui.open(app) }
                                 ) { isFocused ->
                                     Box(
-                                        Modifier.fillMaxSize()
-                                            .background(if (isFocused) themeColor(Color(0xFFF4F6FC), LocalTheme.current) else themeColor(Color(0xD916263C), LocalTheme.current), RoundedCornerShape(14.dp))
-                                            .border(if (isFocused) 2.dp else 1.dp, if (isFocused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current), RoundedCornerShape(14.dp)),
+                                        Modifier.fillMaxSize().clip(elementShape)
+                                            .background(if (isFocused) themeColor(Color(0xFFF4F6FC), LocalTheme.current) else Color(elementAppearance.background))
+                                            .border(if (isFocused) 2.dp else (0.5f + elementAppearance.width * 0.25f).dp, if (isFocused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else Color(elementAppearance.border), elementShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Image(app.icon, app.label, Modifier.size(if (compact) 34.dp else 46.dp))
@@ -1474,13 +1477,15 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                 Text("Netflix, Prime Video, YouTube, Disney+, Exxen, Hulu, Stremio, TiviMate ve diğer yüklü video uygulamaları burada görünür.", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 10.sp, modifier = Modifier.width(300.dp).padding(10.dp))
                             }
                             items(videoApps, key = { it.pkg }) { app ->
+                                val elementAppearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "app.${app.pkg}")
+                                val elementShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[elementAppearance.radius.coerceIn(0, 5)].dp)
                                 val latest = providerNotices.firstOrNull { it.packageName == app.pkg && (it.title.isNotBlank() || it.body.isNotBlank()) }
                                 val currentMedia = media?.takeIf { it.packageName == app.pkg }
-                                FocusBox(Modifier.width(if (compact) 124.dp else 160.dp).fillMaxHeight(), RoundedCornerShape(12.dp),
-                                    onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
-                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                                        .background(if (focused) themeColor(Color(0xFFF4F6FC), LocalTheme.current) else themeColor(Color(0xD916263C), LocalTheme.current))
-                                        .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current), RoundedCornerShape(12.dp))) {
+                                FocusBox(Modifier.width((if (compact) 124.dp else 160.dp) * (0.85f + elementAppearance.width * 0.075f)).fillMaxHeight(),
+                                    elementShape, onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+                                    Box(Modifier.fillMaxSize().clip(elementShape)
+                                        .background(if (focused) themeColor(Color(0xFFF4F6FC), LocalTheme.current) else Color(elementAppearance.background))
+                                        .border(if (focused) 2.dp else (0.5f + elementAppearance.width * 0.25f).dp, if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else Color(elementAppearance.border), elementShape)) {
                                         when {
                                             currentMedia?.art != null -> Image(currentMedia.art, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                             latest?.image != null -> Image(latest.image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -1488,7 +1493,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                         }
                                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xE9000000), LocalTheme.current)))))
                                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(8.dp)) {
-                                            Text(app.label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(app.label, color = Color(elementAppearance.foreground), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             val info = currentMedia?.title?.takeIf { it.isNotBlank() } ?: latest?.title?.takeIf { it.isNotBlank() }
                                             if (info != null) Text(info, color = themeColor(Color(0xFFE1E8F5), LocalTheme.current), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                             else Text("Uygulamayı aç", color = themeColor(Color(0xFFB8C8FF), LocalTheme.current), fontSize = 7.sp)
