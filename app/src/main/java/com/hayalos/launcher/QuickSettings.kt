@@ -5,6 +5,7 @@ import com.hayalos.launcher.service.HayalNotificationListener
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -174,7 +175,18 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                             }
                             IconBtn(Icons.Rounded.Close) { expandedQuickTile = null }
                         }
-                        GlassButton(if (wifi) "Ağları yönet" else "Bluetooth cihazlarını yönet", Icons.Rounded.Settings, Modifier.fillMaxWidth()) { go { ui.system(if (wifi) Settings.ACTION_WIFI_SETTINGS else Settings.ACTION_BLUETOOTH_SETTINGS) } }
+                        GlassButton(if (wifi) "Wi-Fi ağ panelini aç" else "Bluetooth cihazlarını yönet", Icons.Rounded.Settings, Modifier.fillMaxWidth()) {
+                            go {
+                                val action = if (wifi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    Settings.Panel.ACTION_WIFI
+                                } else if (wifi) {
+                                    Settings.ACTION_WIFI_SETTINGS
+                                } else {
+                                    Settings.ACTION_BLUETOOTH_SETTINGS
+                                }
+                                ui.system(action)
+                            }
+                        }
                     }
                 }
                 if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(62.dp), forecast = true, editable = false)
