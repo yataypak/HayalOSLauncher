@@ -1756,7 +1756,8 @@ private data class MosaicMediaEntry(
     val sourceId: String = "",
     val sourceItemId: String = "",
     val genres: String = "",
-    val artworkBitmap: android.graphics.Bitmap? = null
+    val artworkBitmap: android.graphics.Bitmap? = null,
+    val streamUrl: String = ""
 )
 
 private object ContinueShelfPrefs {
@@ -1983,7 +1984,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         intentUri = stremioDeepLink,
                                         sourceId = item.sourceId.takeUnless { builtinStremio }.orEmpty(),
                                         sourceItemId = item.id.takeUnless { builtinStremio }.orEmpty(),
-                                        genres = item.genre
+                                        genres = item.genre,
+                                        streamUrl = item.streamUrl
                                     ))
                                 }
                             }
@@ -2031,7 +2033,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 favoriteTvItems = allLive.filter { IptvVault.isFavorite(favoriteIds, it.id, it.sourceId) }
                     .map { item -> MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
-                        sourceId = item.sourceId, sourceItemId = item.id) }
+                        sourceId = item.sourceId, sourceItemId = item.id, streamUrl = item.streamUrl) }
                 favoriteRadioItems = allRadio.filter { IptvVault.isFavorite(favoriteIds, it.id, it.sourceId) }
                     .map { item -> MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
@@ -2055,12 +2057,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 availableLiveItems = allLive.map { item ->
                     MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
-                        sourceId = item.sourceId, sourceItemId = item.id)
+                        sourceId = item.sourceId, sourceItemId = item.id, streamUrl = item.streamUrl)
                 }
                 liveItems = shownLive.map { item ->
                     MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
-                        sourceId = item.sourceId, sourceItemId = item.id)
+                        sourceId = item.sourceId, sourceItemId = item.id, streamUrl = item.streamUrl)
                 } + customCards.filter { it.kind == "live" }
 
                 val missing = (recent + movies.take(3) + series.take(3))
@@ -3059,6 +3061,9 @@ private fun MosaicContentShelf(
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
+                            if (focused && item.kind == "live" && item.streamUrl.isNotBlank()) {
+                                SilentLiveCardPreview(item.streamUrl, Modifier.fillMaxSize())
+                            }
                             if (shelfAppearance.cardOverlay) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
                             if (LocalTheme.current.id == "glass-label" && cardLabel.isNotBlank()) {
