@@ -50,6 +50,7 @@ private object RetroCoreCatalog {
         "nds" to ("libdesmume_libretro_android.so" to "Nintendo DS"),
         "cso" to ("libppsspp_libretro_android.so" to "PSP"),
         "bin" to ("libgenesis_plus_gx_libretro_android.so" to "Sega Mega Drive"),
+        "sms" to ("libgenesis_plus_gx_libretro_android.so" to "Sega Master System"),
     )
     fun find(file: File): Pair<String, String>? = cores[file.extension.lowercase()]
 }
@@ -86,6 +87,99 @@ private object RetroReadyCatalog {
     )
 }
 
+
+private data class RetroHomebrewGame(
+    val title: String,
+    val fileName: String,
+    val description: String,
+    val developer: String,
+    val year: String,
+    val players: String,
+    val systemName: String,
+    val coreFile: String,
+    val downloadUrl: String,
+    val coverUrl: String,
+    val repository: String
+)
+
+private object RetroHomebrewCatalog {
+    data class System(val id: String, val label: String, val repository: String, val core: String, val display: String)
+    val systems = listOf(
+        System("nes", "Nintendo Entertainment System", "nes-games", "libfceumm_libretro_android.so", "Nintendo NES"),
+        System("snes", "Super Nintendo", "snes-games", "libsnes9x_libretro_android.so", "Super Nintendo"),
+        System("gbc", "Game Boy / Game Boy Color", "gbc-games", "libgambatte_libretro_android.so", "Game Boy / Color"),
+        System("gba", "Game Boy Advance", "gba-games", "libmgba_libretro_android.so", "Game Boy Advance"),
+        System("md", "Sega Mega Drive", "md-games", "libgenesis_plus_gx_libretro_android.so", "Sega Mega Drive"),
+        System("sms", "Sega Master System", "sms-games", "libgenesis_plus_gx_libretro_android.so", "Sega Master System"),
+        System("a26", "Atari 2600", "atari2600-games", "libstella_libretro_android.so", "Atari 2600")
+    )
+
+    fun load(system: System): List<RetroHomebrewGame> {
+        val xmlUrl = URL("https://raw.githubusercontent.com/retrobrews/${system.repository}/master/gamelist.xml")
+        val connection = (xmlUrl.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 25000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "HayalOS-Launcher")
+        }
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) error("Katalog HTTP ${connection.responseCode}")
+            val parser = android.util.Xml.newPullParser()
+            connection.inputStream.use { parser.setInput(it, "UTF-8") }
+            val games = mutableListOf<RetroHomebrewGame>()
+            var event = parser.eventType
+            var inGame = false
+            val fields = mutableMapOf<String, String>()
+            while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                when (event) {
+                    org.xmlpull.v1.XmlPullParser.START_TAG -> {
+                        when (parser.name) {
+                            "game" -> { inGame = true; fields.clear() }
+                            else -> if (inGame && parser.name in setOf("path", "name", "desc", "developer", "releasedate", "players", "image")) {
+                                val key = parser.name
+                                fields[key] = runCatching { parser.nextText() }.getOrDefault("")
+                            }
+                        }
+                    }
+                    org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name == "game" && inGame) {
+                        val path = fields["path"].orEmpty().trim().removePrefix("./")
+                        val ext = path.substringAfterLast('.', "").lowercase()
+                        val accepted = when (system.id) {
+                            "gbc" -> ext == "gb" || ext == "gbc"
+                            "md" -> ext in setOf("bin", "gen", "md", "smd")
+                            else -> ext == mapOf("nes" to "nes", "snes" to "sfc", "gba" to "gba", "sms" to "sms", "a26" to "a26")[system.id]
+                        }
+                        if (path.isNotBlank() && !path.contains("..") && accepted) {
+                            val encoded = path.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                            val image = fields["image"].orEmpty().trim().removePrefix("./")
+                            val imageEncoded = image.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                            val date = fields["releasedate"].orEmpty()
+                            games.add(RetroHomebrewGame(
+                                title = fields["name"]?.trim().takeUnless { it.isNullOrBlank() } ?: File(path).nameWithoutExtension,
+                                fileName = File(path).name,
+                                description = fields["desc"].orEmpty().trim(),
+                                developer = fields["developer"].orEmpty().trim(),
+                                year = date.take(4).takeIf { it.length == 4 && it.all(Char::isDigit) }.orEmpty(),
+                                players = fields["players"].orEmpty().trim(),
+                                systemName = system.display,
+                                coreFile = system.core,
+                                downloadUrl = "https://raw.githubusercontent.com/retrobrews/${system.repository}/master/$encoded",
+                                coverUrl = if (image.isBlank()) "" else "https://raw.githubusercontent.com/retrobrews/${system.repository}/master/$imageEncoded",
+                                repository = system.repository
+                            ))
+                        }
+                        inGame = false
+                    }
+                }
+                event = parser.next()
+            }
+            return games.distinctBy { it.fileName }.sortedBy { it.title.lowercase() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
+
 class RetroLibraryActivity : ComponentActivity() {
     private val paths = mutableListOf<String>()
     private lateinit var list: ListView
@@ -116,7 +210,11 @@ class RetroLibraryActivity : ComponentActivity() {
             setOnClickListener { picker.launch(arrayOf("*/*")) }
         })
         root.addView(Button(this).apply {
-            text = "🎮  Hazır ücretsiz retro oyunlar  •  ${RetroReadyCatalog.games.size} oyun"
+            text = "✨  Ücretsiz oyun mağazası  •  7 konsol kataloğu"
+            setOnClickListener { showHomebrewSystemPicker() }
+        })
+        root.addView(Button(this).apply {
+            text = "🎮  Hazır hızlı oyun paketi  •  ${RetroReadyCatalog.games.size} oyun"
             setOnClickListener { showReadyCatalog() }
         })
         root.addView(TextView(this).apply {
@@ -143,6 +241,115 @@ class RetroLibraryActivity : ComponentActivity() {
         root.addView(Button(this).apply { text = "Kapat"; setOnClickListener { finish() } })
         setContentView(root)
         refresh()
+    }
+
+
+    private fun showHomebrewSystemPicker() {
+        val systems = RetroHomebrewCatalog.systems
+        AlertDialog.Builder(this)
+            .setTitle("Ücretsiz Homebrew Mağazası")
+            .setItems(systems.map { it.label }.toTypedArray()) { _, index ->
+                loadHomebrewSystem(systems[index])
+            }
+            .setNegativeButton("Kapat", null)
+            .show()
+    }
+
+    private fun loadHomebrewSystem(system: RetroHomebrewCatalog.System) {
+        Toast.makeText(this, "${system.label} oyun kataloğu yükleniyor…", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val games = runCatching { withContext(Dispatchers.IO) { RetroHomebrewCatalog.load(system) } }
+                .onFailure { Toast.makeText(this@RetroLibraryActivity, "Katalog açılamadı: ${it.message}", Toast.LENGTH_LONG).show() }
+                .getOrDefault(emptyList())
+            if (games.isEmpty()) {
+                Toast.makeText(this@RetroLibraryActivity, "Bu sistem için şu anda oyun bulunamadı.", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val labels = games.map { game ->
+                buildString {
+                    append(game.title)
+                    if (game.players.isNotBlank()) append("  •  ${game.players} oyuncu")
+                    if (game.year.isNotBlank()) append("  •  ${game.year}")
+                    if (game.developer.isNotBlank()) append("\\n").append(game.developer)
+                }
+            }.toTypedArray()
+            AlertDialog.Builder(this@RetroLibraryActivity)
+                .setTitle("${system.label} • ${games.size} ücretsiz oyun")
+                .setItems(labels) { _, index -> showHomebrewGameDetails(games[index]) }
+                .setNegativeButton("Geri", null)
+                .show()
+        }
+    }
+
+    private fun showHomebrewGameDetails(game: RetroHomebrewGame) {
+        val details = buildString {
+            append(game.systemName)
+            if (game.developer.isNotBlank()) append("\\nGeliştirici: ").append(game.developer)
+            if (game.year.isNotBlank()) append("\\nYıl: ").append(game.year)
+            if (game.players.isNotBlank()) append("\\nOyuncu: ").append(game.players)
+            if (game.description.isNotBlank()) append("\\n\\n").append(game.description)
+            append("\\n\\nKaynak: Retrobrews / ").append(game.repository)
+            append("\\nPaylaşım izni: Kaynak kataloğunun homebrew paylaşım onayı.")
+        }
+        AlertDialog.Builder(this)
+            .setTitle(game.title)
+            .setMessage(details)
+            .setPositiveButton("İndir ve oyna") { _, _ -> downloadHomebrewAndPlay(game) }
+            .setNegativeButton("Geri", null)
+            .show()
+    }
+
+    private fun downloadHomebrewAndPlay(game: RetroHomebrewGame) {
+        Toast.makeText(this, "${game.title} indiriliyor…", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            runCatching {
+                val target = withContext(Dispatchers.IO) {
+                    val dir = File(filesDir, "retro/roms").apply { mkdirs() }
+                    val safeName = game.fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    val file = File(dir, safeName)
+                    val partial = File(dir, safeName + ".part")
+                    partial.delete()
+                    val connection = (URL(game.downloadUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 20000
+                        readTimeout = 45000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "HayalOS-Launcher")
+                    }
+                    try {
+                        if (connection.responseCode != HttpURLConnection.HTTP_OK) error("HTTP ${connection.responseCode}")
+                        connection.inputStream.use { input ->
+                            partial.outputStream().use { output ->
+                                val buffer = ByteArray(32 * 1024)
+                                var total = 0L
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    if (total > 64L * 1024L * 1024L) error("Oyun dosyası 64 MB sınırını aşıyor.")
+                                    output.write(buffer, 0, count)
+                                }
+                            }
+                        }
+                        if (partial.length() < 1024L) error("İndirilen dosya geçersiz veya eksik.")
+                        if (file.exists()) file.delete()
+                        if (!partial.renameTo(file)) error("Dosya oyun kütüphanesine taşınamadı.")
+                    } finally {
+                        connection.disconnect()
+                        partial.delete()
+                    }
+                    file
+                }
+                saveReadyGame(target)
+                getSharedPreferences("hayalos_retro_library", MODE_PRIVATE).edit()
+                    .putStringSet("rom_paths", paths.toSet()).apply()
+                refresh()
+                startActivity(Intent(this@RetroLibraryActivity, RetroGameActivity::class.java)
+                    .putExtra("rom_path", target.absolutePath)
+                    .putExtra("core_file", game.coreFile))
+            }.onFailure {
+                Toast.makeText(this@RetroLibraryActivity, "Oyun indirilemedi: ${it.message}", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun showReadyCatalog() {
