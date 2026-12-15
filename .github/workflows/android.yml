@@ -263,7 +263,7 @@ jobs:
           retention-days: 30
 
       - name: Publish signed build for optional in-app update
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/blank-studio-template-library') && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -311,7 +311,7 @@ jobs:
           exit 0
 
       - name: Update permanent latest signed APK link
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/blank-studio-template-library') && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
