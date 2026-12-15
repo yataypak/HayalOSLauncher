@@ -133,7 +133,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         }
                     }
                     if (c.wClock.value) ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
-                    Text(if (compact) "⌁  ◖  ♧" else "Wi-Fi   Bluetooth   ⚙   ♧", color = accentSoft, fontSize = if (compact) 12.sp else 10.sp)
+                    StatusIcons(ui)
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
