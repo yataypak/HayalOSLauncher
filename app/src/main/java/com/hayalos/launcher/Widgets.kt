@@ -25,6 +25,8 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +46,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -92,6 +96,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -1284,6 +1289,9 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val context = LocalContext.current
     val advanced = remember(context) { AdvancedPrefs(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    var showDockAppearance by remember { mutableStateOf(false) }
+    var dockAppearanceRevision by remember { mutableIntStateOf(0) }
+    val appearanceRevision = dockAppearanceRevision
     val iconShapeKind = if (angledTiles) 2 else dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
     val showIconRing = if (themedGlass) false else dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
@@ -1316,7 +1324,8 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         }
     }
     val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))
-    val borderBrush = if (themedGlass) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else if (angledTiles) Brush.horizontalGradient(listOf(themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0xFF8D681A), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current))) else when (visualStyle) {
+    val customBorderIndex = dockPrefs.getInt("customBorderColor", -1)
+    val borderBrush = if (customBorderIndex in dockPalette.indices) Brush.horizontalGradient(listOf(dockPalette[customBorderIndex], dockPalette[customBorderIndex].copy(alpha = .55f))) else if (themedGlass) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else if (angledTiles) Brush.horizontalGradient(listOf(themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0xFF8D681A), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current))) else when (visualStyle) {
         1 -> Brush.verticalGradient(listOf(Color.White.copy(alpha = .55f), t.border1.copy(alpha = .35f)))
         2 -> Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c))
         4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDF7FAFF), LocalTheme.current), themeColor(Color(0x88AAB8CC), LocalTheme.current)))
@@ -1328,7 +1337,9 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         10 -> Brush.horizontalGradient(listOf(themeColor(Color(0xFFB7C6D8), LocalTheme.current), themeColor(Color(0xFF64748B), LocalTheme.current)))
         else -> Brush.horizontalGradient(listOf(t.border1, t.border2))
     }
-    val dockBackground = if (themedGlass) Brush.linearGradient(listOf(t.hues.a.copy(alpha = .22f), Color(0xF51B2939), t.hues.b.copy(alpha = .19f), Color(0xF50A1422), t.hues.c.copy(alpha = .13f))) else if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
+    val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
+    val customBackgroundIndex = dockPrefs.getInt("customBackgroundColor", -1)
+    val dockBackground = if (customBackgroundIndex in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[customBackgroundIndex].copy(alpha = backgroundAlpha), dockPalette[customBackgroundIndex].copy(alpha = backgroundAlpha * .72f))) else if (themedGlass) Brush.linearGradient(listOf(t.hues.a.copy(alpha = .22f), Color(0xF51B2939), t.hues.b.copy(alpha = .19f), Color(0xF50A1422), t.hues.c.copy(alpha = .13f))) else if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
         2 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .28f), t.hues.b.copy(alpha = backgroundAlpha * .38f), t.hues.c.copy(alpha = backgroundAlpha * .28f)))
         4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE9EDF5), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xB8AAB6C9), LocalTheme.current).copy(alpha = backgroundAlpha)))
         5 -> Brush.linearGradient(listOf(themeColor(Color(0xDD173B38), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD1B2C59), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD40265C), LocalTheme.current).copy(alpha = backgroundAlpha)))
@@ -1342,7 +1353,8 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     }
     BoxWithConstraints(
         modifier = if (angledTiles && !themedGlass) modifier else modifier.clip(shape).background(dockBackground)
-            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && (themedGlass || !angledTiles)) Modifier.border(if (themedGlass || visualStyle == 2 || macStyle) 1.5.dp else 1.dp, if (themedGlass) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else borderBrush, shape) else Modifier)
+            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && (themedGlass || !angledTiles) && dockPrefs.getInt("borderWidth", 2) > 0) Modifier.border((dockPrefs.getInt("borderWidth", 2).coerceIn(0, 4) * .5f).dp, if (customBorderIndex in dockPalette.indices) borderBrush else if (themedGlass) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else borderBrush, shape) else Modifier)
+            .pointerInput(Unit) { detectTapGestures(onLongPress = { showDockAppearance = true }) }
             .padding(
                 horizontal = if (angledTiles) 2.dp else if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
                 vertical = if (angledTiles) 1.dp else if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
@@ -1394,6 +1406,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             }
         }
     }
+    if (showDockAppearance) DockAppearanceDialog(onDismiss = { showDockAppearance = false }, onChanged = { dockAppearanceRevision++ })
 }
 
 /** Dikey dock (Midnight Ocean). */
@@ -1427,7 +1440,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         10 -> RoundedCornerShape(6.dp)
         else -> RoundedCornerShape(30.dp)
     }
-    val railBackground = when (visualStyle) {
+    val railBackground = if (dockPrefs.getInt("customBackgroundColor", -1) in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[dockPrefs.getInt("customBackgroundColor", -1)].copy(alpha = backgroundAlpha), dockPalette[dockPrefs.getInt("customBackgroundColor", -1)].copy(alpha = backgroundAlpha * .72f))) else when (visualStyle) {
         2 -> Brush.verticalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .3f), t.hues.b.copy(alpha = backgroundAlpha * .4f), t.hues.c.copy(alpha = backgroundAlpha * .3f)))
         4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE9EDF5), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xB8AAB6C9), LocalTheme.current).copy(alpha = backgroundAlpha)))
         8 -> Brush.verticalGradient(listOf(themeColor(Color(0x3323CFFF), LocalTheme.current), themeColor(Color(0x443D2BFF), LocalTheme.current), themeColor(Color(0x33FF4D9D), LocalTheme.current)))
@@ -1438,7 +1451,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     }
     Column(
         modifier.clip(shape).background(railBackground)
-            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3) Modifier.border(if (visualStyle == 2 || visualStyle == 4 || visualStyle == 5) 1.5.dp else 1.dp, Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
+            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && dockPrefs.getInt("borderWidth", 2) > 0) Modifier.border((dockPrefs.getInt("borderWidth", 2).coerceIn(0, 4) * .5f).dp, if (customBorderIndex in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[customBorderIndex], dockPalette[customBorderIndex].copy(alpha = .55f))) else Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
             .padding(vertical = railPadding.dp, horizontal = (railPadding / 2).dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
