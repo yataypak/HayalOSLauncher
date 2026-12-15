@@ -1335,7 +1335,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val notificationCardPosition = remember(notificationSettingsRevision) { notificationPrefs.getString("card_position", "top_end") ?: "top_end" }
     val backupOptions = remember(ctx) { ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE) }
     var backupSettingsRevision by remember { mutableIntStateOf(0) }
-    var pendingBackupRestore by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingBackupRestore by remember { mutableStateOf<String?>(null) }
     val backupWidgets = remember(backupSettingsRevision) { backupOptions.getBoolean("include_widgets", true) }
     val backupPrayer = remember(backupSettingsRevision) { backupOptions.getBoolean("include_prayer", true) }
     val backupFeeds = remember(backupSettingsRevision) { backupOptions.getBoolean("include_feeds", true) }
