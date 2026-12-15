@@ -1086,9 +1086,7 @@ private fun IptvCatalogRail(
                                 contentScale = if (poster) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit
                             )
                         }
-                        if (focused && kind == "live" && entry.streamUrl.isNotBlank()) {
-                            SilentLiveCardPreview(entry.streamUrl, Modifier.fillMaxSize())
-                        } else if (focused && trailerVideoId != null) {
+                        if (focused && trailerVideoId != null) {
                             SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                         }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
@@ -1770,8 +1768,7 @@ private data class MosaicMediaEntry(
     val sourceId: String = "",
     val sourceItemId: String = "",
     val genres: String = "",
-    val artworkBitmap: android.graphics.Bitmap? = null,
-    val streamUrl: String = ""
+    val artworkBitmap: android.graphics.Bitmap? = null
 )
 
 private object ContinueShelfPrefs {
@@ -1998,8 +1995,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         intentUri = stremioDeepLink,
                                         sourceId = item.sourceId.takeUnless { builtinStremio }.orEmpty(),
                                         sourceItemId = item.id.takeUnless { builtinStremio }.orEmpty(),
-                                        genres = item.genre,
-                                        streamUrl = item.streamUrl
+                                        genres = item.genre
                                     ))
                                 }
                             }
@@ -2047,7 +2043,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 favoriteTvItems = allLive.filter { IptvVault.isFavorite(favoriteIds, it.id, it.sourceId) }
                     .map { item -> MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
-                        sourceId = item.sourceId, sourceItemId = item.id, streamUrl = item.streamUrl) }
+                        sourceId = item.sourceId, sourceItemId = item.id) }
                 favoriteRadioItems = allRadio.filter { IptvVault.isFavorite(favoriteIds, it.id, it.sourceId) }
                     .map { item -> MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
@@ -2071,7 +2067,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 availableLiveItems = allLive.map { item ->
                     MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
-                        sourceId = item.sourceId, sourceItemId = item.id, streamUrl = item.streamUrl)
+                        sourceId = item.sourceId, sourceItemId = item.id)
                 }
                 liveItems = shownLive.map { item ->
                     MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
@@ -3089,9 +3085,7 @@ private fun MosaicContentShelf(
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
-                            if (focused && item.kind == "live" && item.streamUrl.isNotBlank()) {
-                                SilentLiveCardPreview(item.streamUrl, Modifier.fillMaxSize())
-                            } else if (focused && trailerVideoId != null) {
+                            if (focused && trailerVideoId != null) {
                                 SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                             }
                             if (shelfAppearance.cardOverlay) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
