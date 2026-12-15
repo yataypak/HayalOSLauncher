@@ -199,6 +199,17 @@ fun TopIconAppearanceDialog(
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("$title • AYRINTILI İKON STÜDYOSU", color = Color.White)
             Text("Bu ayarlar yalnızca seçtiğin üst menü ikonuna uygulanır.", color = Color(0xFF9FB2C8))
+            Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            val iconPreviewShape = TopIconAppearancePrefs.shape(context, iconKey)
+            val iconPreviewColor = if (a.backgroundColor == 0) Color(0xFF34465F) else TopIconAppearancePrefs.palette[(a.backgroundColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)]
+            Box(Modifier.fillMaxWidth().height(48.dp).clip(iconPreviewShape)
+                .background(if (a.iconBackground) iconPreviewColor.copy(alpha = listOf(.04f, .08f, .14f, .22f, .32f, .46f)[a.backgroundOpacity.coerceIn(0, 5)]) else Color.Transparent)
+                .border(if (a.outline) (a.outlineWidth + 1).dp else 0.dp, if (a.outline) TopIconAppearancePrefs.palette[(a.outlineColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)] else Color.Transparent, iconPreviewShape), contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(a.customGlyph.ifBlank { "✦" }, color = TopIconAppearancePrefs.tint(a.color, Color.White), fontSize = 18.sp)
+                    if (!a.iconOnly && a.labelVisible) Text(a.customLabel.ifBlank { title }, color = Color.White, fontSize = 11.sp)
+                }
+            }
             Text("HAZIR İKON TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             listOf(
                 "Cam" to a.copy(shape = 1, ring = true, iconBackground = true, backgroundColor = 3, backgroundOpacity = 3, outline = true, outlineColor = 2, outlineWidth = 1, shadow = true),
@@ -362,6 +373,15 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit 
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("ÜST MENÜ • ÇERÇEVE VE ARKA PLAN STÜDYOSU", color = Color.White, fontWeight = FontWeight.Black)
             Text("Dış halka, menü zemini ve çerçeve birbirinden bağımsız ayarlanır.", color = Color(0xFF9FB2C8), fontSize = 9.sp)
+            Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            val framePreviewShape = when (a.shape) { 0 -> RoundedCornerShape(0.dp); 1 -> RoundedCornerShape(listOf(0, 8, 16, 30, 40)[a.radius].dp); 2 -> RoundedCornerShape(22.dp); 3 -> RoundedCornerShape(50.dp); 4 -> CutCornerShape(12.dp); else -> CircleShape }
+            val framePreviewColor = if (a.backgroundColor == 0) Color(0xFF34465F) else colors[(a.backgroundColor - 1).coerceIn(0, colors.lastIndex)]
+            val framePreviewBorder = if (a.outlineColor == 0) Color(0xFF75D8FF) else colors[(a.outlineColor - 1).coerceIn(0, colors.lastIndex)]
+            Box(Modifier.fillMaxWidth().height(48.dp).clip(framePreviewShape)
+                .background(if (a.background) Brush.horizontalGradient(listOf(framePreviewColor.copy(alpha = opacity[a.opacity]), framePreviewBorder.copy(alpha = opacity[a.opacity]))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                .border(if (a.outline) (a.outlineWidth + 1).dp else 0.dp, if (a.outline) framePreviewBorder else Color.Transparent, framePreviewShape), contentAlignment = Alignment.Center) {
+                Text("ÜST MENÜ  •  SAAT  •  HAVA  •  KISAYOLLAR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
             Text("HAZIR GÖRÜNÜMLER", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             listOf(
                 "Aurora cam" to a.copy(background = true, outline = true, shape = 1, radius = 3, opacity = 3, gradientStyle = 3, shadow = true, glow = true, backgroundColor = 3, outlineColor = 2),
@@ -552,7 +572,15 @@ fun ShelfTitleAppearanceDialog(
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
             .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp))
             .padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("RAF BAŞLIK AYARLARI", color = Color.White)
+            Text("RAF VE KART GÖRÜNÜM STÜDYOSU", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Önizleme, kategori etiketini ve içerik kartlarını birlikte gösterir. Ayarlar yalnızca bu raf türüne uygulanır.", color = Color(0xFF9FB2C8), fontSize = 9.sp)
+            Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            val shelfPreviewRadius = listOf(0, 4, 7, 12, 18)[a.cardRadius.coerceIn(0, 4)]
+            val categoryPreviewRadius = listOf(0, 4, 8, 12, 18)[a.categoryRadius.coerceIn(0, 4)]
+            Row(Modifier.fillMaxWidth().height(62.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(categoryPreviewRadius.dp)).background(swatches[(a.categoryColor.coerceAtLeast(0)).coerceIn(0, swatches.lastIndex)].copy(alpha = .8f)), contentAlignment = Alignment.Center) { Text("KATEGORİ", color = Color.White, fontSize = 9.sp) }
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(shelfPreviewRadius.dp)).background(swatches[(a.cardColor.coerceAtLeast(0)).coerceIn(0, swatches.lastIndex)].copy(alpha = .65f)), contentAlignment = Alignment.Center) { Text("İÇERİK KARTI", color = Color.White, fontSize = 9.sp) }
+            }
             Text("HAZIR RAF TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             listOf(
                 "Cam / Aurora" to a.copy(background = true, outline = true, iconBackground = true, radius = 3, opacity = 3, accent = 2, categoryBackground = true, categoryOutline = true, cardOverlay = true, cardOutline = true, cardRadius = 3, categoryRadius = 3, cardColor = 2, categoryColor = 3, fontFamily = 0),
