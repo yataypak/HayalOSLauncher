@@ -142,6 +142,31 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val items = remember { mutableStateListOf<BlankCanvasItem>().apply { addAll(BlankCanvasStore.load(context)) } }
+    val undoStack = remember { mutableStateListOf<List<BlankCanvasItem>>() }
+    val redoStack = remember { mutableStateListOf<List<BlankCanvasItem>>() }
+    val recordUndo = {
+        undoStack.add(items.toList())
+        if (undoStack.size > 25) undoStack.removeAt(0)
+        redoStack.clear()
+    }
+    val undo = {
+        if (undoStack.isNotEmpty()) {
+            redoStack.add(items.toList())
+            val previous = undoStack.removeAt(undoStack.lastIndex)
+            items.clear()
+            items.addAll(previous)
+            BlankCanvasStore.save(context, items)
+        }
+    }
+    val redo = {
+        if (redoStack.isNotEmpty()) {
+            undoStack.add(items.toList())
+            val next = redoStack.removeAt(redoStack.lastIndex)
+            items.clear()
+            items.addAll(next)
+            BlankCanvasStore.save(context, items)
+        }
+    }
     var background by remember { mutableStateOf(BlankCanvasStore.background(context)) }
     var backgroundUri by remember { mutableStateOf(BlankCanvasStore.backgroundUri(context)) }
     var showAdd by remember { mutableStateOf(false) }
@@ -304,18 +329,25 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         editing?.let { id ->
             val item = items.firstOrNull { it.id == id }
             if (item != null) AlertDialog(onDismissRequest = { editing = null }, title = { Text("Bileşeni düzenle") },
-                text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                text = { Column(Modifier.fillMaxWidth().height(480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { undo() }, enabled = undoStack.isNotEmpty()) { Text("Geri al") }
+                        TextButton(onClick = { redo() }, enabled = redoStack.isNotEmpty()) { Text("Yinele") }
+                    }
                     OutlinedTextField(draftTitle, { draftTitle = it }, label = { Text("Başlık / görünen yazı") }, singleLine = true)
                     OutlinedTextField(draftAction, { draftAction = it }, label = { Text("Görev / bağlantı / paket adı") }, singleLine = true)
                     Text("Görev örnekleri: url:https://…  •  page:apps  •  app:paket.adı", fontSize = 10.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w-.03f).coerceAtLeast(.08f), h=(items[i].h-.02f).coerceAtLeast(.06f)); BlankCanvasStore.save(context, items) }) { Text("− Boyut") }
-                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w+.03f).coerceAtMost(.8f), h=(items[i].h+.02f).coerceAtMost(.6f)); BlankCanvasStore.save(context, items) }) { Text("+ Boyut") }
+                        TextButton(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w-.03f).coerceAtLeast(.08f), h=(items[i].h-.02f).coerceAtLeast(.06f)); BlankCanvasStore.save(context, items) }) { Text("− Boyut") }
+                        TextButton(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w+.03f).coerceAtMost(.8f), h=(items[i].h+.02f).coerceAtMost(.6f)); BlankCanvasStore.save(context, items) }) { Text("+ Boyut") }
                     }
                     Text("Kumandayla konumlandır", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("←" to (-.02f to 0f), "↑" to (0f to -.02f), "↓" to (0f to .02f), "→" to (.02f to 0f)).forEach { (label, delta) ->
                             TextButton(onClick = {
+                                recordUndo()
                                 val i = items.indexOfFirst { it.id == id }
                                 if (i >= 0) items[i] = items[i].copy(x = (items[i].x + delta.first).coerceIn(0f, .94f), y = (items[i].y + delta.second).coerceIn(0f, .90f))
                                 BlankCanvasStore.save(context, items)
@@ -324,25 +356,31 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     }
                     Text("Yazı boyutu: ${item.fontSize.toInt()} sp", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(fontSize = (items[i].fontSize - 2f).coerceAtLeast(8f)); BlankCanvasStore.save(context, items) }) { Text("A−") }
-                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(fontSize = (items[i].fontSize + 2f).coerceAtMost(48f)); BlankCanvasStore.save(context, items) }) { Text("A+") }
+                        TextButton(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(fontSize = (items[i].fontSize - 2f).coerceAtLeast(8f)); BlankCanvasStore.save(context, items) }) { Text("A−") }
+                        TextButton(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(fontSize = (items[i].fontSize + 2f).coerceAtMost(48f)); BlankCanvasStore.save(context, items) }) { Text("A+") }
                     }
                     Text("Saydamlık: ${(item.opacity * 100).toInt()}%", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf(.35f, .55f, .75f, .88f, 1f).forEach { value ->
-                            TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(opacity = value); BlankCanvasStore.save(context, items) }) { Text("${(value * 100).toInt()}") }
+                            TextButton(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(opacity = value); BlankCanvasStore.save(context, items) }) { Text("${(value * 100).toInt()}") }
                         }
                     }
                     Text("Köşe yuvarlaklığı: ${item.corner.toInt()} dp", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(corner = (items[i].corner - 4f).coerceAtLeast(0f)); BlankCanvasStore.save(context, items) }) { Text("−") }
-                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(corner = (items[i].corner + 4f).coerceAtMost(36f)); BlankCanvasStore.save(context, items) }) { Text("+") }
+                        TextButton(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(corner = (items[i].corner - 4f).coerceAtLeast(0f)); BlankCanvasStore.save(context, items) }) { Text("−") }
+                        TextButton(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(corner = (items[i].corner + 4f).coerceAtMost(36f)); BlankCanvasStore.save(context, items) }) { Text("+") }
                     }
                     Text("Yazı rengi", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf(0xFFFFFFFF, 0xFFFFD166, 0xFF70D8FF, 0xFFFF8A80, 0xFFB9F6CA, 0xFF20242A).forEach { c ->
                             Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Color(c)).border(1.dp, Color.Gray, RoundedCornerShape(7.dp))
-                                .combinedClickable(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(textColor = c); BlankCanvasStore.save(context, items) }, onLongClick = { }))
+                                .combinedClickable(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(textColor = c); BlankCanvasStore.save(context, items) }, onLongClick = { }))
                         }
                     }
                     Text("Kart rengi", fontSize = 11.sp)
@@ -350,7 +388,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         listOf(0xFF17243A, 0xFF49327D, 0xFF075E68, 0xFF813D4C, 0xFF7A5A20, 0xFF303943).forEach { c ->
                             Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Color(c)).border(1.dp, Color.White, RoundedCornerShape(7.dp))
                                 .combinedClickable(onClick = {
-                                    val i = items.indexOfFirst { it.id == id }
+                                    recordUndo()
+                                val i = items.indexOfFirst { it.id == id }
                                     if (i >= 0) items[i] = items[i].copy(color = c)
                                     BlankCanvasStore.save(context, items)
                                 }, onLongClick = { }))
@@ -359,26 +398,30 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     Text("Çerçeve kalınlığı: ${item.frameWidth.toInt()} dp", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf(0f, 1f, 2f, 3f, 5f).forEach { value ->
-                            TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(frameWidth = value); BlankCanvasStore.save(context, items) }) { Text(value.toInt().toString()) }
+                            TextButton(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(frameWidth = value); BlankCanvasStore.save(context, items) }) { Text(value.toInt().toString()) }
                         }
                     }
                     Text("Çerçeve rengi", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf(0x558CB9E8, 0xFF70D8FF, 0xFFFFD166, 0xFFFF8A80, 0xFFB9F6CA, 0xFFFFFFFF).forEach { c ->
                             Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Color(c)).border(1.dp, Color.Gray, RoundedCornerShape(7.dp))
-                                .combinedClickable(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(frameColor = c); BlankCanvasStore.save(context, items) }, onLongClick = { }))
+                                .combinedClickable(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(frameColor = c); BlankCanvasStore.save(context, items) }, onLongClick = { }))
                         }
                     }
                     Text("Gölge: ${item.shadow.toInt()} dp", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf(0f, 4f, 8f, 12f, 18f, 24f).forEach { value ->
-                            TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(shadow = value); BlankCanvasStore.save(context, items) }) { Text(value.toInt().toString()) }
+                            TextButton(onClick = { recordUndo()
+                                val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(shadow = value); BlankCanvasStore.save(context, items) }) { Text(value.toInt().toString()) }
                         }
                     }
                     Text("Katman sırası", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = {
-                            val i = items.indexOfFirst { it.id == id }
+                            recordUndo()
+                                val i = items.indexOfFirst { it.id == id }
                             if (i > 0) {
                                 val value = items.removeAt(i)
                                 items.add(i - 1, value)
@@ -386,7 +429,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             }
                         }) { Text("Bir katman arkaya") }
                         TextButton(onClick = {
-                            val i = items.indexOfFirst { it.id == id }
+                            recordUndo()
+                                val i = items.indexOfFirst { it.id == id }
                             if (i >= 0 && i < items.lastIndex) {
                                 val value = items.removeAt(i)
                                 items.add(i + 1, value)
@@ -396,7 +440,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = {
-                            val i = items.indexOfFirst { it.id == id }
+                            recordUndo()
+                                val i = items.indexOfFirst { it.id == id }
                             if (i > 0) {
                                 val value = items.removeAt(i)
                                 items.add(0, value)
@@ -404,7 +449,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             }
                         }) { Text("En arkaya") }
                         TextButton(onClick = {
-                            val i = items.indexOfFirst { it.id == id }
+                            recordUndo()
+                                val i = items.indexOfFirst { it.id == id }
                             if (i >= 0 && i < items.lastIndex) {
                                 val value = items.removeAt(i)
                                 items.add(value)
@@ -416,6 +462,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         TextButton(onClick = {
                             val source = items.firstOrNull { it.id == id }
                             if (source != null) {
+                                recordUndo()
                                 val duplicate = source.copy(id = UUID.randomUUID().toString(),
                                     x = (source.x + .035f).coerceAtMost((1f - source.w).coerceAtLeast(0f)),
                                     y = (source.y + .035f).coerceAtMost((1f - source.h).coerceAtLeast(0f)))
@@ -424,10 +471,11 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                                 editing = duplicate.id
                             }
                         }) { Text("Çoğalt") }
-                        TextButton(onClick = { items.removeAll { it.id == id }; BlankCanvasStore.save(context, items); editing = null }) { Text("Bileşeni sil") }
+                        TextButton(onClick = { recordUndo(); items.removeAll { it.id == id }; BlankCanvasStore.save(context, items); editing = null }) { Text("Bileşeni sil") }
                     }
                 } }, confirmButton = { TextButton(onClick = {
-                    val i = items.indexOfFirst { it.id == id }
+                    recordUndo()
+                                val i = items.indexOfFirst { it.id == id }
                     if (i >= 0) items[i] = items[i].copy(title = draftTitle, action = draftAction)
                     BlankCanvasStore.save(context, items); editing = null
                 }) { Text("Kaydet") } }, dismissButton = { TextButton(onClick = { editing = null }) { Text("Vazgeç") } })
