@@ -754,11 +754,13 @@ private fun StatusBtn(
     val context = LocalContext.current
     val appearance = if (appearanceKey != null) ThemeElementAppearancePrefs.get(context, theme.id, "top.$appearanceKey") else ThemeElementAppearance()
     val shape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
-    val size = (if (compact) 19.dp else 24.dp) * (0.85f + appearance.width * 0.075f)
+    val baseSize = if (compact) 19.dp else 24.dp
+    val width = baseSize * (0.85f + appearance.width * 0.075f)
+    val height = baseSize * (0.85f + appearance.height * 0.075f)
     val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
     var showAppearance by remember(theme.id, appearanceKey) { mutableStateOf(false) }
     FocusBox(
-        Modifier.size(size).then(if (appearanceKey != null) themeElementMotion(appearance) else Modifier),
+        Modifier.size(width, height).then(if (appearanceKey != null) themeElementMotion(appearance) else Modifier),
         shape,
         showFocusBorder = !customSurface,
         bareSurface = customSurface,
@@ -775,7 +777,7 @@ private fun StatusBtn(
         ) {
             Icon(icon, null,
                 tint = if (focused) Color.White else themeElementIconTint(appearance, if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else tint, tint),
-                modifier = Modifier.size(if (compact) 13.dp else 16.dp))
+                modifier = Modifier.size(if (compact) minOf(width, height) * .68f else minOf(width, height) * .70f))
             if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
                 .clip(RoundedCornerShape(2.dp)).background(tint))
         }
