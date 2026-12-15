@@ -314,7 +314,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
     val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else RoundedCornerShape(if (mobile) 11.dp else 14.dp)
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
     val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 ||
-        appearance.backgroundPack > 0 || appearance.radius != 3
+        appearance.backgroundPack > 0
     FocusBox(
         modifier.then(themeElementMotion(appearance)),
         shape,
@@ -370,7 +370,7 @@ fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
     val shape = if (appearance.radius != 5) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else CircleShape
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
     val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 ||
-        appearance.backgroundPack > 0 || appearance.radius != 5
+        appearance.backgroundPack > 0
     FocusBox(Modifier.size(if (mobile) 34.dp else 40.dp).then(themeElementMotion(appearance)), shape,
         showFocusBorder = !customSurface, bareSurface = customSurface,
         onLongClick = { showAppearance = true }, onClick = onClick) { focused ->
