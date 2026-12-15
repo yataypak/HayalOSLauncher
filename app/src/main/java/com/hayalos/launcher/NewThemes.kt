@@ -1221,7 +1221,6 @@ private fun ReferenceThemeAppShelf(ui: UiCtx, apps: List<TvApp>, accent: Color, 
 }
 
 @Composable
-@Composable
 private fun OrbitBrand(accent: Color, compact: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(if (compact) 30.dp else 38.dp).clip(RoundedCornerShape(9.dp))
@@ -1300,7 +1299,7 @@ private fun OrbitAppsShelf(ui: UiCtx, apps: List<TvApp>, accent: Color, compact:
                     .border(1.dp, Color(0x5575AFFF), RoundedCornerShape(11.dp))
                     .clickable { ui.open(app) }.padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
-                    Image(app.icon, app.label, Modifier.size(if (compact) 30.dp else 38.dp).clip(RoundedCornerShape(8.dp)))
+                    Image(rememberAppIcon(app), app.label, Modifier.size(if (compact) 30.dp else 38.dp).clip(RoundedCornerShape(8.dp)))
                     Text(app.label, color = Color.White, fontSize = if (compact) 6.sp else 8.sp, maxLines = 1)
                 }
             }
@@ -1317,6 +1316,7 @@ private fun OrbitAppsShelf(ui: UiCtx, apps: List<TvApp>, accent: Color, compact:
     }
 }
 
+@Composable
 fun OrbitFloatingMediaCard(item: IptvHomeItem, ui: UiCtx, accent: Color, compact: Boolean) {
     val context = LocalContext.current
     Box(Modifier.fillMaxWidth().height(if (compact) 58.dp else 78.dp)
