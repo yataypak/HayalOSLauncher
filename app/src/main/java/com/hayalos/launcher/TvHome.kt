@@ -2785,7 +2785,11 @@ private fun HayalTopNavItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), RoundedCornerShape(9.dp), showFocusBorder = LocalTheme.current.id != "glass-label", bareSurface = LocalTheme.current.id == "glass-label", onClick = onClick) { focused ->
+    val context = LocalContext.current
+    val iconKey = "nav_" + label.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_")
+    var showIconAppearance by remember { mutableStateOf(false) }
+    val iconScale = TopIconAppearancePrefs.scale(context, iconKey)
+    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = LocalTheme.current.id != "glass-label", bareSurface = LocalTheme.current.id == "glass-label", onLongClick = { showIconAppearance = true }, onClick = onClick) { focused ->
         val active = selected || focused
         val glassTheme = LocalTheme.current.id == "glass-label"
         val oceanTheme = LocalTheme.current.id == "ember"
@@ -2825,10 +2829,13 @@ private fun HayalTopNavItem(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp)
+                .clip(TopIconAppearancePrefs.shape(context, iconKey))
+                .background(TopIconAppearancePrefs.tint(context, iconKey, iconAccent).copy(alpha = .14f)),
+                contentAlignment = Alignment.Center) {
                 Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (glassTheme) iconAccent else if (active) Color.White else iconAccent,
-                    modifier = Modifier.size(if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp))
+                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) Color.White else TopIconAppearancePrefs.tint(context, iconKey, iconAccent),
+                    modifier = Modifier.size((if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp) * iconScale))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
             }
@@ -2850,6 +2857,9 @@ private fun HayalTopNavItem(
                     else -> Brush.horizontalGradient(listOf(if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent, if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.Transparent))
                 }))
         }
+    }
+    if (showIconAppearance) {
+        TopIconAppearanceDialog(iconKey, label, onDismiss = { showIconAppearance = false })
     }
 }
 
@@ -2888,6 +2898,8 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
 private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     val c = ui.cfg
     val homeContext = LocalContext.current
+    var showSearchAppearance by remember { mutableStateOf(false) }
+    val searchScale = TopIconAppearancePrefs.scale(homeContext, "search")
     BoxWithConstraints(Modifier.fillMaxSize().background(
         when (theme.id) {
             "midnight" -> Brush.linearGradient(listOf(
@@ -2931,18 +2943,19 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
-                FocusBox(Modifier.size(if (ultraTiny) 25.dp else 32.dp), RoundedCornerShape(50), showFocusBorder = !glassTheme, onClick = { ui.go("search") }) { focused ->
+                FocusBox(Modifier.size(if (ultraTiny) 25.dp else 32.dp), TopIconAppearancePrefs.shape(homeContext, "search"), showFocusBorder = !glassTheme, onLongClick = { showSearchAppearance = true }, onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize()
-                        .clip(RoundedCornerShape(50))
+                        .clip(TopIconAppearancePrefs.shape(homeContext, "search"))
                         .background(if (theme.id == "midnight") HayalMainDockPalette[2].copy(alpha = if (focused) .38f else .16f) else Color.Transparent)
                         .border(if (theme.id == "midnight") 1.dp else 0.dp,
                             if (theme.id == "midnight") HayalMainDockPalette[2].copy(alpha = .72f) else Color.Transparent,
                             RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Search, null,
-                            tint = if (focused) Color.White else if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.c,
-                            modifier = Modifier.size(if (ultraTiny) 17.dp else 21.dp))
+                            tint = if (focused) Color.White else TopIconAppearancePrefs.tint(homeContext, "search", if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.c),
+                            modifier = Modifier.size((if (ultraTiny) 17.dp else 21.dp) * searchScale))
                     }
                 }
+                if (showSearchAppearance) TopIconAppearanceDialog("search", "Arama", onDismiss = { showSearchAppearance = false })
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
