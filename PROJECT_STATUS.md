@@ -28,7 +28,6 @@ Kullanıcı "HayalOS Launcher projesine kaldığımız yerden devam et" dediğin
 - [ ] TV kumandası/D-pad, gamepad, fare ve telefon dokunmatiğiyle tüm oyunları kontrol edilebilir hale getir.
 - [ ] Hazır, lisansı uygun Android/Android TV oyun projelerini kaynak kodlarıyla incele ve launcher içine doğrudan entegre edilebilecekleri seç.
 - [ ] Telefonla katılım ve çok oyunculu oda/koltuk sistemi için teknik uygulamayı tamamla.
-- [ ] Okey'in 2/3/4 kişilik TV + telefon oyuncu görünümünü ve yer seçimini uygula.
 
 ## Modül bazında açık durum
 
@@ -58,12 +57,16 @@ Detaylı maddeler ve öncelik sırası `docs/ROADMAP_MASTER.md` dosyasındadır.
 - Gerçek cihazda kurulum ve görsel/oynanış testi: henüz yapılmadı.
 - Sonraki kod değişikliğinden önce güncel `main` HEAD'i ve Actions durumu tekrar kontrol edilmelidir.
 
-## Otomatik takip
+## GitHub merkezli geliştirme altyapısı
 
-- Otomasyon: **HayalOS Proje Takibi**
-- Durum: etkin, haftalık Pazartesi sabahı (Europe/Istanbul).
-- Görevi: ana yol haritası ve bu devam kaydını okuyup main commit/Actions/artifact durumunu izlemek; açık işler ve sıradaki görevi raporlamak.
-- Otomasyon kaynak kodunu kendiliğinden değiştirmez, PR birleştirmez ve geri alınması zor işlemler yapmaz. Geliştirme ve kod değişiklikleri ayrıca yürütülür.
+- Copilot talimatları: `.github/copilot-instructions.md`
+- Standart görev şablonu: `.github/ISSUE_TEMPLATE/development-task.yml`
+- PR kontrol listesi: `.github/pull_request_template.md`
+- Issue şablonu yönlendirmesi: `.github/ISSUE_TEMPLATE/config.yml`
+- Android CI artık `main` hedefli Pull Request açıldığında da derleme başlatır.
+- PR derlemelerinde release imza anahtarını yapılandırma adımı devre dışıdır; PR koduna imza sırları verilmez.
+- Kod yazan Copilot ajanı için depo talimatları hazırlandı. Ajanın gerçekten çalışması, GitHub hesabında Copilot Coding Agent erişiminin ve repo ayarlarında etkinleştirilmesinin ardından mümkün.
+- PR'lar otomatik birleştirilmez; `main` dalı insan incelemesi ve onayıyla korunur.
 
 ## Güncelleme kuralları
 
