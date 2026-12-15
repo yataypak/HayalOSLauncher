@@ -353,7 +353,7 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
     FocusBox(Modifier.width(width).height(38.dp), TopIconAppearancePrefs.shape(context, "weather"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Row(
             Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "weather"))
-                 .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))))
+                 .then(if (glassTheme || !TopIconAppearancePrefs.ring(context, "clock")) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))))
                 .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -576,7 +576,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         )
         FocusBox(Modifier.width(if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp).height(if (ultraCompact) 36.dp else 38.dp), TopIconAppearancePrefs.shape(context, "prayer"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = { editingTopIcon = "prayer" }, onClick = { ui.go("prayer_settings") }) { focused ->
             Row(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "prayer"))
-                .then(if (glassTheme) Modifier else Modifier.background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A)))
+                .then(if (glassTheme || !TopIconAppearancePrefs.ring(context, "prayer")) Modifier else Modifier.background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A)))
                 .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("☪", color = TopIconAppearancePrefs.tint(context, "prayer", hues.a), fontSize = (if (ultraCompact) 12.sp else 16.sp) * TopIconAppearancePrefs.scale(context, "prayer"), fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -652,7 +652,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true, onLongClick = { editingTopIcon = "sound" }) { showQuickSettings = true }
             }
             FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), TopIconAppearancePrefs.shape(context, "notifications"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = { editingTopIcon = "notifications" }, onClick = { showNotifications = true }) { focused ->
-                Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "notifications")), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "notifications"))
+                    .then(if (TopIconAppearancePrefs.ring(context, "notifications")) Modifier.background(TopIconAppearancePrefs.tint(context, "notifications", if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F)).copy(alpha = .13f)) else Modifier), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Notifications, null,
                         tint = if (focused) Color.White else TopIconAppearancePrefs.tint(context, "notifications", if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F)),
                         modifier = Modifier.size((if (ultraCompact) 16.dp else 18.dp) * TopIconAppearancePrefs.scale(context, "notifications")))
@@ -687,7 +688,8 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
         else -> hues.a
     }
     FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
+            .then(if (TopIconAppearancePrefs.ring(context, iconKey)) Modifier.background(TopIconAppearancePrefs.tint(context, iconKey, iconTint).copy(alpha = .14f)) else Modifier), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label,
                 tint = if (focused) Color.White else TopIconAppearancePrefs.tint(context, iconKey, iconTint),
                 modifier = Modifier.size((if (tiny) 16.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey)))
@@ -2832,7 +2834,7 @@ private fun HayalTopNavItem(
         ) {
             Box(Modifier.size(if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp)
                 .clip(TopIconAppearancePrefs.shape(context, iconKey))
-                .background(TopIconAppearancePrefs.tint(context, iconKey, iconAccent).copy(alpha = .14f)),
+                .then(if (TopIconAppearancePrefs.ring(context, iconKey)) Modifier.background(TopIconAppearancePrefs.tint(context, iconKey, iconAccent).copy(alpha = .14f)) else Modifier),
                 contentAlignment = Alignment.Center) {
                 Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
                     tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) Color.White else TopIconAppearancePrefs.tint(context, iconKey, iconAccent),
