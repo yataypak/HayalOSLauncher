@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -166,25 +167,25 @@ data class TopMenuFrameAppearance(
 )
 object TopMenuFramePrefs {
     private const val FILE = "hayalos_top_menu_frame"
-    private var cached: TopMenuFrameAppearance? = null
+    private val cached = mutableStateOf<TopMenuFrameAppearance?>(null)
     fun get(context: Context): TopMenuFrameAppearance {
-        cached?.let { return it }
+        cached.value?.let { return it }
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         return TopMenuFrameAppearance(
             p.getBoolean("background", true), p.getBoolean("outline", true),
             p.getInt("radius", 2).coerceIn(0, 4), p.getInt("opacity", 2).coerceIn(0, 4),
             p.getInt("outlineWidth", 1).coerceIn(0, 3)
-        ).also { cached = it }
+        ).also { cached.value = it }
     }
     fun set(context: Context, value: TopMenuFrameAppearance) {
-        cached = value
+        cached.value = value
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putBoolean("background", value.background).putBoolean("outline", value.outline)
             .putInt("radius", value.radius).putInt("opacity", value.opacity)
             .putInt("outlineWidth", value.outlineWidth).apply()
     }
     fun reset(context: Context) {
-        cached = TopMenuFrameAppearance()
+        cached.value = TopMenuFrameAppearance()
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().apply()
     }
 }
