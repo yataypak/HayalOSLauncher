@@ -469,10 +469,13 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     Modifier.fillMaxWidth().aspectRatio(1.05f).then(
                         if (app.pkg == list.firstOrNull()?.pkg) Modifier.focusRequester(firstAppFocusRequester) else Modifier
                     ),
-                    androidx.compose.foundation.shape.CutCornerShape(13.dp),
+                    RoundedCornerShape(18.dp),
                     onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }
                 ) { f ->
-                    Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                        .background(if (f) h.a.copy(alpha = .16f) else Color.White.copy(alpha = .045f))
+                        .border(1.dp, if (f) h.a.copy(alpha = .72f) else Color.White.copy(alpha = .07f), RoundedCornerShape(18.dp))
+                        .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Image(app.icon, null, Modifier.size(appIconDp))
                         if (cfg.appShowLabels.value) {
                             Spacer(Modifier.height(6.dp))
@@ -504,10 +507,17 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     val timeFormat = remember { SimpleDateFormat("dd MMM • HH:mm", TrLocale) }
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Açık / son uygulamalar", if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir" else "${recent.size} son kullanılan uygulama", onBack) {
-            if (recent.isNotEmpty()) GlassButton("Geçmişi temizle", Icons.Rounded.Delete) { store.clearUsage() }
+            if (recent.isNotEmpty()) {
+                GlassButton("Tüm arka plan uygulamalarını kapat", Icons.Rounded.Close) {
+                    val manager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                    recent.forEach { app -> if (app.pkg != ctx.packageName) runCatching { manager.killBackgroundProcesses(app.pkg) } }
+                    store.clearUsage()
+                    Toast.makeText(ctx, "Arka plan uygulamaları için kapatma isteği gönderildi.", Toast.LENGTH_LONG).show()
+                }
+            }
         }
         Panel(Modifier.fillMaxWidth()) {
-            Text("Bu liste HayalOS üzerinden açılan son uygulamaları gösterir. Android TV güvenlik kuralları diğer uygulamaları arka plandan zorla kapatmaya izin vermez; Durdur düğmesi ilgili uygulamanın sistem bilgi ekranını açar. Buradan 'Zorla durdur' seçebilirsin.", color = Ink.muted, fontSize = 10.sp)
+            Text("Bu liste HayalOS üzerinden açılan son uygulamaları gösterir. Android, launcher uygulamalarına başka bir uygulamayı sistem düzeyinde zorla durdurma yetkisi vermez. Kapat düğmesi yalnızca arka plandaki işlemi sonlandırmayı dener; ön plandaki uygulamayı kapatmak için cihazın kendi Son Uygulamalar ekranını kullan.", color = Ink.muted, fontSize = 10.sp)
         }
         if (recent.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -535,14 +545,11 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                                 Icon(Icons.Rounded.PlayArrow, null, tint = if (focused) LocalTheme.current.hues.a else Ink.muted)
                             }
                         }
-                        GlassButton("Durdur", Icons.Rounded.Settings) {
-                            runCatching {
-                                ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                    .setData(android.net.Uri.parse("package:${app.pkg}"))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }.onFailure {
-                                Toast.makeText(ctx, "Uygulama bilgi ekranı açılamadı.", Toast.LENGTH_SHORT).show()
-                            }
+                        GlassButton("Kapat", Icons.Rounded.Close) {
+                            val manager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                            val result = runCatching { manager.killBackgroundProcesses(app.pkg) }
+                            store.clearAppUsage(app.pkg)
+                            Toast.makeText(ctx, if (result.isSuccess) "${app.label}: arka plan kapatma isteği gönderildi." else "Uygulama kapatılamadı.", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
