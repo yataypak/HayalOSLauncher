@@ -39,7 +39,7 @@ internal object BlankCanvasRemoteServer {
                 val supplied = session.parameters["key"]?.firstOrNull()
                     ?: session.headers["x-hayalos-key"].orEmpty()
                 if (supplied != activeToken || activeToken.isBlank()) {
-                    return newFixedLengthResponse(Response.Status.UNAUTHORIZED, "text/plain", "Eşleştirme kodu geçersiz.")
+                    return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.UNAUTHORIZED, "text/plain", "Eşleştirme kodu geçersiz.")
                 }
                 return try {
                     when {
@@ -105,7 +105,7 @@ internal object BlankCanvasRemoteServer {
         } catch (_: Exception) { null }
     }
 
-    private fun uploadMedia(session: IHTTPSession, context: Context): Response {
+    private fun uploadMedia(session: IHTTPSession, context: Context): NanoHTTPD.Response {
         val contentType = session.headers["content-type"].orEmpty().lowercase()
         if (!contentType.startsWith("multipart/form-data")) {
             return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya biçimi desteklenmiyor.")
@@ -135,7 +135,7 @@ internal object BlankCanvasRemoteServer {
             JSONObject().put("uri", uri).put("name", name).toString())
     }
 
-    private fun serveMedia(session: IHTTPSession, context: Context): Response {
+    private fun serveMedia(session: IHTTPSession, context: Context): NanoHTTPD.Response {
         val name = session.parameters["name"]?.firstOrNull().orEmpty()
         if (!name.matches(Regex("media-[0-9]+\\.(png|jpg|webp|gif|mp4|webm|mov)"))) {
             return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya adı geçersiz.")
