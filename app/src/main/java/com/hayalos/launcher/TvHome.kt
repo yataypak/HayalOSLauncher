@@ -718,6 +718,8 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
     val appearance = TopIconAppearancePrefs.get(context, iconKey)
+    val elementAppearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.$iconKey")
+    val quickChipScale = 0.85f + elementAppearance.width * 0.075f
     val iconTint = when (LocalTheme.current.id) {
         "midnight" -> when (label) {
             "Wi-Fi" -> HayalMainDockPalette[2]
@@ -731,17 +733,17 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
         }
         else -> hues.a
     }
-    FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
+    FocusBox(Modifier.size((if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp) * quickChipScale), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
-            .then(if (appearance.shadow) Modifier.shadow(6.dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
-            .then(if (appearance.iconBackground || appearance.ring) Modifier.background(TopIconAppearancePrefs.background(context, iconKey, iconTint, focused)) else Modifier)
+            .then(if (appearance.shadow || elementAppearance.shadow > 1 || elementAppearance.glow > 0) Modifier.shadow((if (appearance.shadow) 6 else elementAppearance.shadow * 3 + elementAppearance.glow * 2).dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
+            .then(if (elementAppearance.background != 0x332A3548) Modifier.background(Color(elementAppearance.background)) else if (appearance.iconBackground || appearance.ring) Modifier.background(TopIconAppearancePrefs.background(context, iconKey, iconTint, focused)) else Modifier)
             .then(if (appearance.outline && appearance.outlineWidth > 0) Modifier.border((appearance.outlineWidth * .6f).dp,
                 TopIconAppearancePrefs.outlineColor(context, iconKey, iconTint), TopIconAppearancePrefs.shape(context, iconKey)) else Modifier),
             contentAlignment = Alignment.Center) {
             if (appearance.customGlyph.isNotBlank()) Text(appearance.customGlyph, color = TopIconAppearancePrefs.tint(context, iconKey, iconTint),
                 fontSize = (if (tiny) 16 else if (ultraCompact) 17 else if (compact) 19 else 21).sp * TopIconAppearancePrefs.scale(context, iconKey))
             else Icon(icon, contentDescription = label,
-                tint = if (focused) Color.White else TopIconAppearancePrefs.tint(context, iconKey, iconTint),
+                tint = if (focused) Color.White else if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, iconTint),
                 modifier = Modifier.size((if (tiny) 16.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey))
                     .rotate(appearance.rotation.toFloat()))
             if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
