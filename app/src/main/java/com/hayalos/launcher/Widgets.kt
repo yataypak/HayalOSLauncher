@@ -346,6 +346,9 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
 
 @Composable
 fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modifier: Modifier = Modifier, size: Dp = 40.dp, action: String? = null, onAction: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    val theme = LocalTheme.current
+    var appearanceTarget by remember(title, theme.id) { mutableStateOf<TvApp?>(null) }
     Panel(modifier, title, action, onAction) {
         if (list.isEmpty()) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -357,8 +360,16 @@ fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modi
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.focusGroup(),
                 contentPadding = PaddingValues(horizontal = 2.dp)
-            ) { items(list.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, size) } }
+            ) {
+                items(list.distinctBy { it.pkg }, key = { it.pkg }) { app ->
+                    AppTile(app, ui, size, onLongClick = { appearanceTarget = app })
+                }
+            }
         }
+    }
+    appearanceTarget?.let { app ->
+        ThemeElementAppearanceDialog(themeId = theme.id, elementId = "app.${app.pkg}",
+            title = app.label, onDismiss = { appearanceTarget = null }, defaultRadius = 4)
     }
 }
 
