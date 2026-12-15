@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 package com.hayalos.launcher
 
+import com.hayalos.launcher.service.HayalNotificationListener
+
 import android.content.Context
 import android.media.AudioManager
 import android.provider.Settings
@@ -208,7 +210,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     QTile("Ekran", "Görüntü ayarları", Icons.Rounded.Tune, false, Modifier.weight(1f).fillMaxSize()) { go { ui.system(Settings.ACTION_DISPLAY_SETTINGS) } }
-                    QTile("Bildirimler", ui.live.notifCount.toString() + " bildirim", Icons.Rounded.Notifications, ui.live.notifCount > 0, Modifier.weight(1f).fillMaxSize()) { go { ui.go("notif") } }
+                    QTile("Bildirimler", HayalNotificationListener.items.size.toString() + " bildirim", Icons.Rounded.Notifications, ui.live.notifCount > 0, Modifier.weight(1f).fillMaxSize()) { go { ui.go("notif") } }
                 }
                 Row(Modifier.fillMaxWidth().height(48.dp)) {
                     QTile("Ayarlar", "Tüm HayalOS ayarları", Icons.Rounded.Settings, false, Modifier.fillMaxSize()) { go { ui.go("settings") } }
