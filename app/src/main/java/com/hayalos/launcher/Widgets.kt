@@ -253,8 +253,8 @@ fun HayalCategoryChip(
 
 /** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
-fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 11.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null) {
-    FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 11.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null, onLongClick: (() -> Unit)? = null) {
+    FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
             targetValue = if (focused) focusScaleFactor.coerceIn(1f, 1.3f) else 1f,
             animationSpec = tween(durationMillis = 190),
