@@ -974,8 +974,19 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 initialStreamUrl.startsWith("http://", true) || initialStreamUrl.startsWith("https://", true)
             ) {
                 withContext(Dispatchers.IO) { HayCastMediaResolver.resolve(initialStreamUrl) }
-                    ?: initialStreamUrl.also { sourceError = "Bu sayfada açık bir video akışı bulunamadı. DRM korumalı veya oturum gerektiren içerikler desteklenmez." }
             } else initialStreamUrl
+            if (directSharedUrl.isNullOrBlank()) {
+                val message = "Bu sayfada açık bir video veya ses akışı bulunamadı. DRM korumalı, oturum gerektiren ya da yalnızca uygulama içinde çalışan içerikler desteklenmez."
+                sourceError = message
+                playbackError = message
+                channels = emptyList()
+                channelIndex = 0
+                allEntries = allEntries.filterNot { it.sourceId == "external-share" }
+                sourceCenterVisible = true
+                loading = false
+                controlsVisible = true
+                return@LaunchedEffect
+            }
             val externalEntry = IptvEntry(
                 id = "shared-" + directSharedUrl.hashCode().toUInt().toString(16),
                 name = android.net.Uri.parse(directSharedUrl).lastPathSegment
