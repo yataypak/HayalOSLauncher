@@ -382,7 +382,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         if (c.wPrayer.value) {
                             Box(Modifier.weight(1.08f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
                                 .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(3.dp)) {
-                                PrayerPanel(ui, Modifier.fillMaxSize())
+                                PrayerPanel(ui, Modifier.fillMaxSize(), accentOverride = accent)
                                 Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
                                     .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
                             }
