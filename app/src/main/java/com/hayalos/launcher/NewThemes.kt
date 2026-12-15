@@ -1195,16 +1195,42 @@ fun OrbitThemeHome(ui: UiCtx) {
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().height(if (narrow) 42.dp else 50.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    listOf("☾  Bu Gece", "♧  Aile", "◎  Odak", "⌁  Spor").forEachIndexed { i, label ->
-                        FocusBox(Modifier.padding(horizontal = 3.dp).clip(RoundedCornerShape(22.dp)).background(if (i == 0) Color(0xFFE4D4F6) else Color(0x332C2940)).border(1.dp, Color(0x447F7197), RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 8.dp), RoundedCornerShape(22.dp), onClick = {}) {
-                            Text(label, color = if (i == 0) Color(0xFF302342) else Color(0xFFD9D2E7), fontSize = 9.sp)
+                var selectedMood by remember { mutableIntStateOf(0) }
+                Row(Modifier.fillMaxWidth().height(if (narrow) 46.dp else 54.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    val moods = listOf("☾  Bu Gece", "♧  Aile", "◎  Odak", "⌁  Spor")
+                    moods.forEachIndexed { i, label ->
+                        FocusBox(Modifier.padding(horizontal = 3.dp).clip(RoundedCornerShape(22.dp))
+                            .background(if (selectedMood == i) Color(0xFFE4D4F6) else Color(0x332C2940))
+                            .border(1.dp, Color(0x447F7197), RoundedCornerShape(22.dp))
+                            .padding(horizontal = if (narrow) 8.dp else 14.dp, vertical = 8.dp),
+                            RoundedCornerShape(22.dp), onClick = { selectedMood = i }) {
+                            Text(label, color = if (selectedMood == i) Color(0xFF302342) else Color(0xFFD9D2E7), fontSize = if (narrow) 8.sp else 9.sp)
                         }
                     }
                 }
+                Row(Modifier.fillMaxWidth().height(if (narrow) 22.dp else 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x553D3457))) {
+                        Box(Modifier.fillMaxWidth((selectedMood + 1) / 4f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF9A7CCB), Color(0xFFE4B6F4)))))
+                    }
+                    Text("✦  Ruh hâli: ${listOf("Rahat Gece", "Aile Zamanı", "Odak", "Enerji")[selectedMood]}", color = Color(0xFFB9A7D5), fontSize = if (narrow) 7.sp else 9.sp)
+                    Box(Modifier.size(if (narrow) 28.dp else 38.dp).clip(RoundedCornerShape(50))
+                        .background(Brush.radialGradient(listOf(Color(0xFFE9D8FF), Color(0xFF73559B), Color(0x332B2142))))
+                        .border(1.dp, Color(0x99C6A5EA), RoundedCornerShape(50))
+                        .clickable { ui.go("search") }, contentAlignment = Alignment.Center) {
+                        Text("♫", color = Color(0xFFF5E8FF), fontSize = if (narrow) 14.sp else 19.sp)
+                    }
+                }
                 if (videoApps.isNotEmpty()) {
-                    LazyRow(Modifier.fillMaxWidth().height(if (narrow) 60.dp else 76.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(videoApps, key = { it.pkg }) { app -> AppTile(app, ui, size = if (narrow) 34.dp else 42.dp) }
+                    LazyRow(Modifier.fillMaxWidth().height(if (narrow) 48.dp else 58.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(videoApps, key = { it.pkg }) { app ->
+                            Column(Modifier.width(if (narrow) 62.dp else 82.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x332E2940)).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                AppTile(app, ui, size = if (narrow) 25.dp else 30.dp, label = true, showIconRing = false,
+                                    labelSize = 7.sp, labelColorOverride = Color(0xFFD7D0E2))
+                            }
+                        }
                     }
                 }
             }
@@ -1297,6 +1323,7 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
                 LazyRow(Modifier.fillMaxWidth().height(if (narrow) 62.dp else 86.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(suggestions, key = { it.pkg }) { app ->
                         Column(Modifier.width(if (narrow) 92.dp else 148.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF0F1F3)).clickable { ui.open(app) }.padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Image(rememberAppIcon(app), app.label, Modifier.size(if (narrow) 28.dp else 38.dp).clip(RoundedCornerShape(8.dp)))
                             Text(app.label, color = Color(0xFF20262D), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                         }
                     }
