@@ -66,10 +66,6 @@ class MainActivity : ComponentActivity() {
     private val updateSignal = mutableIntStateOf(0)
     private val incomingMediaSignal = mutableIntStateOf(0)
     private val incomingMediaUrl = mutableStateOf("")
-    private val firstRunNotificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
-            .edit().putBoolean("notification_prompt_completed", true).apply()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,21 +91,7 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
         handleIncomingMediaIntent(intent)
         setContent { HayalApp(homeSignal.intValue, updateSignal.intValue, incomingMediaSignal.intValue, incomingMediaUrl.value) }
-        // İlk kurulumda yalnızca gerçekten kullanılan çalışma zamanı izinlerini sırayla iste.
-        // Özel erişimler (bildirim köprüsü, erişilebilirlik vb.) kullanıcı onayıyla İzin Merkezi'nden açılır.
-        val permissionPrefs = getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
-        if (!permissionPrefs.getBoolean("first_run_prompts_started", false)) {
-            permissionPrefs.edit().putBoolean("first_run_prompts_started", true).apply()
-            lifecycleScope.launch {
-                delay(900L)
-                if (isFinishing) return@launch
-                if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    // Mikrofon izni yalnızca canlı altyazı kullanıcı tarafından açıldığında istenir.
-                    runCatching { firstRunNotificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
-                }
-            }
-        }
+        // İlk kurulum izinleri, otomatik sistem pencereleriyle kesilmez; açıklamalı sihirbazdan kullanıcı seçer.
     }
 
     override fun onDestroy() {
@@ -342,9 +324,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         ctx.getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
     }
     val firstRunPermissionCenter = remember {
-        val alreadySeen = permissionOnboardingPrefs.getBoolean("permission_center_seen", false)
-        if (!alreadySeen) permissionOnboardingPrefs.edit().putBoolean("permission_center_seen", true).apply()
-        !alreadySeen
+        !permissionOnboardingPrefs.getBoolean("permission_setup_completed", false)
     }
     var permissionReturnPage by remember { mutableStateOf(if (firstRunPermissionCenter) "home" else "settings") }
     // Gezinme durumu
@@ -663,7 +643,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "notif" -> NotifPage(ui) { page = "home" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "haytv" -> HayTvPlayerPage(onBack = { pendingSharedMedia = ""; page = "home" }, initialStreamUrl = pendingSharedMedia)
-                "permissions" -> PermissionCenterPage(ui) { page = permissionReturnPage }
+                "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage }, firstRun = firstRunPermissionCenter)
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "quran" -> QuranPage(ui) { page = "home" }
                 "prayer_settings" -> PrayerSettingsPage { page = "settings" }
