@@ -174,12 +174,7 @@ fun GamesPage(onBack: () -> Unit) {
                 FocusBox(Modifier.fillMaxWidth().aspectRatio(if (screenWidth >= 900) 1.38f else 1.08f),
                     RoundedCornerShape(20.dp), onClick = {
                         when (game.id) {
-                            "retro_redox" -> launchRetroCompanion(context, "io.github.byredoxxx.redoxgaming",
-                                "https://github.com/ByReDoxXx/redox-gaming/releases")
-                            "retro_lemuroid" -> launchRetroCompanion(context, "com.swordfish.lemuroid",
-                                "https://f-droid.org/packages/com.swordfish.lemuroid/")
-                            "retro_picoplay" -> launchRetroCompanion(context, "com.birth1mark.picoplay.full",
-                                "https://github.com/birth1mark/picoplay-android/releases")
+                            "retro_redox", "retro_lemuroid", "retro_picoplay" -> context.startActivity(android.content.Intent(context, RetroLibraryActivity::class.java))
                             else -> selected = game.id
                         }
                     }) { focused ->
@@ -228,22 +223,6 @@ fun GamesPage(onBack: () -> Unit) {
                 }
             }
         }
-    }
-}
-
-private fun launchRetroCompanion(context: android.content.Context, packageName: String, fallbackUrl: String) {
-    runCatching {
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
-        if (launchIntent != null) {
-            launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(launchIntent)
-        } else {
-            val webIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(fallbackUrl))
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(webIntent)
-        }
-    }.onFailure {
-        android.widget.Toast.makeText(context, "Retro uygulaması açılamadı.", android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 
