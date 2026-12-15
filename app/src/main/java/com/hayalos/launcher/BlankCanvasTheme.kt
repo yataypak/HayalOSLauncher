@@ -99,7 +99,8 @@ internal data class BlankCanvasItem(
     val shadow: Float = 0f,
     val htmlCode: String = "",
     val cssCode: String = "",
-    val jsCode: String = ""
+    val jsCode: String = "",
+    val cardTitles: List<String> = listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet")
 )
 
 internal object BlankCanvasStore {
@@ -129,19 +130,22 @@ internal object BlankCanvasStore {
                 shadow = o.optDouble("shadow", 0.0).toFloat().coerceIn(0f, 24f),
                 htmlCode = o.optString("htmlCode", "").take(24000),
                 cssCode = o.optString("cssCode", "").take(24000),
-                jsCode = o.optString("jsCode", "").take(24000)
+                jsCode = o.optString("jsCode", "").take(24000),
+                cardTitles = o.optJSONArray("cardTitles")?.let { cards -> (0 until cards.length()).map { cards.optString(it) }.filter { it.isNotBlank() }.take(8) }
+                    ?.takeIf { it.isNotEmpty() } ?: listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet")
             )
         }
     }.getOrDefault(emptyList())
     fun save(context: android.content.Context, items: List<BlankCanvasItem>) {
         val a = JSONArray()
         items.forEach { item ->
+            val cardTitles = JSONArray().apply { item.cardTitles.forEach { put(it) } }
             a.put(JSONObject().put("id", item.id).put("type", item.type).put("title", item.title)
                 .put("action", item.action).put("mediaUri", item.mediaUri)
                 .put("x", item.x).put("y", item.y).put("w", item.w).put("h", item.h).put("color", item.color)
                 .put("textColor", item.textColor).put("fontSize", item.fontSize).put("opacity", item.opacity).put("corner", item.corner)
                 .put("frameColor", item.frameColor).put("frameWidth", item.frameWidth).put("shadow", item.shadow)
-                .put("htmlCode", item.htmlCode).put("cssCode", item.cssCode).put("jsCode", item.jsCode))
+                .put("htmlCode", item.htmlCode).put("cssCode", item.cssCode).put("jsCode", item.jsCode).put("cardTitles", cardTitles))
         }
         val p = context.getSharedPreferences(PREFS, 0)
         p.edit().putString(ITEMS, a.toString()).putLong("remote_revision", p.getLong("remote_revision", 0L) + 1L).apply()
@@ -212,6 +216,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     var draftHtml by remember { mutableStateOf("<div class=\"widget\">Merhaba HayalOS!</div>") }
     var draftCss by remember { mutableStateOf("body{margin:0;background:transparent;color:white;font-family:sans-serif}.widget{padding:12px;border-radius:12px;background:#17243a;text-align:center}") }
     var draftJs by remember { mutableStateOf("") }
+    var draftCardTitles by remember { mutableStateOf("Öne çıkan\nYeni içerik\nFavoriler\nKeşfet") }
     val addFocus = remember { FocusRequester() }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -371,7 +376,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             (ui.apps.take(4).ifEmpty { listOf(null, null, null, null) }).forEachIndexed { index, app ->
                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364B)).padding(5.dp), verticalArrangement = Arrangement.Center) {
                                     Text(if (app != null) "▣" else "▶", color = Color(0xFF8FCBFF), fontSize = 14.sp)
-                                    Text(app?.label ?: listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet")[index], color = Color.White, fontSize = 8.sp, maxLines = 1)
+                                    Text(app?.label ?: item.cardTitles.getOrElse(index) { "Kart ${index + 1}" }, color = Color.White, fontSize = 8.sp, maxLines = 1)
                                 }
                             }
                         }
@@ -584,6 +589,10 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     }
                     OutlinedTextField(draftTitle, { draftTitle = it }, label = { Text("Başlık / görünen yazı") }, singleLine = true)
                     OutlinedTextField(draftAction, { draftAction = it }, label = { Text("Görev / bağlantı / paket adı") }, singleLine = true)
+                    if (draftType == "shelf") {
+                        OutlinedTextField(draftCardTitles, { draftCardTitles = it }, label = { Text("Raf kart başlıkları") }, minLines = 3, maxLines = 8)
+                        Text("Her satır bir karttır. En fazla 8 kart başlığı yazabilirsin; kart adları raf önizlemesinde ayrı ayrı görünür.", fontSize = 10.sp)
+                    }
                     if (draftType == "custom") {
                         OutlinedTextField(draftHtml, { draftHtml = it }, label = { Text("HTML") }, minLines = 3, maxLines = 6)
                         OutlinedTextField(draftCss, { draftCss = it }, label = { Text("CSS") }, minLines = 3, maxLines = 6)
@@ -734,7 +743,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 } }, confirmButton = { TextButton(onClick = {
                     recordUndo()
                                 val i = items.indexOfFirst { it.id == id }
-                    if (i >= 0) items[i] = items[i].copy(title = draftTitle, action = draftAction, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
+                    if (i >= 0) items[i] = items[i].copy(title = draftTitle, action = draftAction, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs,
+                        cardTitles = draftCardTitles.lines().map { it.trim() }.filter { it.isNotBlank() }.take(8).ifEmpty { listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet") })
                     BlankCanvasStore.save(context, items); editing = null
                 }) { Text("Kaydet") } }, dismissButton = { TextButton(onClick = { editing = null }) { Text("Vazgeç") } })
         }
