@@ -268,7 +268,7 @@ state.items.forEach(it=>{const n=document.createElement('div');n.className='node
 if(it.id===selected){[['nw',0,0],['ne',1,0],['sw',0,1],['se',1,1]].forEach(([corner,cx,cy])=>{const h=document.createElement('button');h.className='resizeHandle';h.textContent='';h.style.left=cx?'calc(100% - 9px)':'-9px';h.style.top=cy?'calc(100% - 9px)':'-9px';h.onpointerdown=e=>{e.preventDefault();e.stopPropagation();editing=true;const sx=e.clientX,sy=e.clientY,ox=it.x,oy=it.y,ow=it.w,oh=it.h;const move=ev=>{const dx=(ev.clientX-sx)/stage.clientWidth,dy=(ev.clientY-sy)/stage.clientHeight;let left=ox,top=oy,width=ow,height=oh;if(cx){width=clamp(ow+dx,.08,Math.min(.8,1-ox))}else{width=clamp(ow-dx,.08,Math.min(.8,ox+ow));left=ox+ow-width}if(cy){height=clamp(oh+dy,.06,Math.min(.6,1-oy))}else{height=clamp(oh-dy,.06,Math.min(.6,oy+oh));top=oy+oh-height}it.x=left;it.y=top;it.w=width;it.h=height;draw();schedule()};const up=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);schedule()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',up)};n.appendChild(h)})}
 stage.appendChild(n)});list()}
 function list(){$('items').innerHTML='';state.items.forEach(it=>{const b=document.createElement('button');b.textContent=it.title||it.type;b.className=it.id===selected?'active':'';b.onclick=()=>{selected=it.id;fill();draw()};$('items').appendChild(b)})}
-function fill(){const it=state.items.find(x=>x.id===selected);['title','type','action','x','y','w','h','fontSize','opacity'].forEach(id=>$(id).disabled=!it);if(it){['title','type','action','x','y','w','h','fontSize','opacity'].forEach(id=>$(id).value=it[id]??'');$('color').value=hex(it.color);$('textColor').value=hex(it.textColor);['htmlCode','cssCode','jsCode'].forEach(id=>$(id).value=it[id]||'')}$('bgColor').value=hex(state.background);['bgX','bgY','bgW','bgH'].forEach(id=>$(id).value=state[id]??(id==='bgW'||id==='bgH'?1:0))}
+function fill(){const it=state.items.find(x=>x.id===selected);['title','type','action','x','y','w','h','fontSize','opacity'].forEach(id=>$(id).disabled=!it);if(it){['title','type','action','x','y','w','h','fontSize','opacity'].forEach(id=>$(id).value=it[id]??'');$('color').value=hex(it.color);$('textColor').value=hex(it.textColor);['htmlCode','cssCode','jsCode'].forEach(id=>$(id).value=it[id]||'');if(it.type==='image'||it.type==='video')$('mediaTarget').value='component'}$('bgColor').value=hex(state.background);['bgX','bgY','bgW','bgH'].forEach(id=>$(id).value=state[id]??(id==='bgW'||id==='bgH'?1:0))}
 function read(){const it=state.items.find(x=>x.id===selected);if(!it)return;editing=true;['title','type','action'].forEach(id=>it[id]=$(id).value);['x','y','w','h','fontSize','opacity'].forEach(id=>it[id]=num(id));it.color=parseInt($('color').value.slice(1),16)|0xff000000;it.textColor=parseInt($('textColor').value.slice(1),16)|0xff000000;draw();schedule()}
 function schedule(){clearTimeout(saveTimer);saveTimer=setTimeout(save,450)}
 async function save(){try{const r=await api('POST');state.revision=r.revision;editing=false;$('status').textContent='TV ile eşitlendi';}catch(e){$('status').textContent='Bağlantı bekleniyor'}}
@@ -297,44 +297,27 @@ const templateGroups=[
 {category:'Premium',names:['Aurora Premium','Lüks Lounge','Kristal Panel','Gece Modu Pro','Signature Studio'],labels:['Premium başlık','Büyük vitrin','Özel koleksiyon','Durum kartı','Alt kontrol']}
 ];
 const makeSlot=(n,x,y,w,h,type)=>({n:n,x:clamp(x,0,.92),y:clamp(y,0,.92),w:clamp(w,.08,.96),h:clamp(h,.06,.92),type:type||'widget'});
+const layoutFamilies=[
+ l=>[makeSlot(l[0],.035,.035,.93,.105,'text'),makeSlot(l[1],.035,.18,.565,.56,'image'),makeSlot(l[2],.635,.18,.33,.265,'shelf'),makeSlot(l[3],.635,.485,.33,.255,'widget'),makeSlot(l[4],.035,.79,.93,.17,'shelf')],
+ l=>[makeSlot(l[0],.03,.05,.42,.68,'image'),makeSlot(l[1],.50,.07,.46,.14,'text'),makeSlot(l[2],.50,.25,.46,.20,'widget'),makeSlot(l[3],.50,.49,.46,.22,'menu'),makeSlot(l[4],.03,.79,.93,.16,'shelf')],
+ l=>[makeSlot(l[0],.08,.08,.84,.08,'text'),makeSlot(l[1],.22,.23,.56,.50,'widget'),makeSlot(l[2],.04,.32,.14,.20,'clock'),makeSlot(l[3],.82,.32,.14,.20,'weather'),makeSlot(l[4],.10,.82,.80,.10,'menu')],
+ l=>[makeSlot(l[0],.04,.04,.92,.12,'text'),makeSlot(l[1],.04,.21,.285,.22,'widget'),makeSlot(l[2]+' 2',.357,.21,.285,.22,'widget'),makeSlot(l[3],.674,.21,.286,.22,'widget'),makeSlot(l[4],.04,.49,.59,.45,'widget'),makeSlot('Etkinlik akışı',.67,.49,.29,.45,'shelf')],
+ l=>[makeSlot(l[0],.03,.04,.65,.42,'image'),makeSlot(l[1],.72,.04,.25,.20,'widget'),makeSlot(l[2],.72,.29,.25,.17,'widget'),makeSlot(l[3],.03,.52,.30,.42,'shelf'),makeSlot(l[4],.35,.52,.30,.42,'shelf'),makeSlot('Başarımlar',.67,.52,.30,.42,'shelf')],
+ l=>[makeSlot(l[0],.04,.05,.42,.28,'clock'),makeSlot(l[1],.52,.05,.44,.28,'weather'),makeSlot(l[2],.04,.39,.44,.25,'prayer'),makeSlot(l[3],.52,.39,.44,.25,'calendar'),makeSlot(l[4],.04,.72,.92,.22,'shelf')],
+ l=>[makeSlot(l[0],.03,.03,.62,.62,'image'),makeSlot(l[1],.69,.03,.28,.28,'image'),makeSlot(l[2],.69,.36,.28,.29,'image'),makeSlot(l[3],.03,.69,.29,.28,'image'),makeSlot(l[4],.36,.69,.29,.28,'image'),makeSlot('Koleksiyon 3',.69,.69,.28,.28,'image')],
+ l=>[makeSlot(l[0],.04,.03,.92,.10,'text'),makeSlot(l[1],.04,.18,.56,.42,'text'),makeSlot(l[2],.64,.18,.32,.42,'image'),makeSlot(l[3],.04,.66,.29,.29,'shelf'),makeSlot(l[4],.355,.66,.29,.29,'shelf'),makeSlot('Son yazılar',.67,.66,.29,.29,'shelf')],
+ l=>[makeSlot(l[0],.25,.04,.50,.24,'text'),makeSlot(l[1],.04,.36,.28,.42,'button'),makeSlot(l[2],.36,.36,.28,.42,'image'),makeSlot(l[3],.68,.36,.28,.42,'button'),makeSlot(l[4],.04,.83,.92,.12,'shelf')],
+ l=>[makeSlot(l[0],.04,.03,.92,.08,'text'),makeSlot(l[1],.04,.17,.25,.56,'menu'),makeSlot(l[2],.33,.17,.42,.56,'image'),makeSlot(l[3],.79,.17,.17,.56,'widget'),makeSlot(l[4],.04,.78,.92,.18,'shelf')]
+];
 function buildLayout(groupIndex,variant){
- const g=groupIndex,labels=templateGroups[g].labels,d=(g-4.5)*.004,L=[];
- if(variant===0){
-  L.push(makeSlot(labels[0],.035,.035,.93,.105,'text'));
-  L.push(makeSlot(labels[1],.035,.18,.565+d,.56,'image'));
-  L.push(makeSlot(labels[2],.635+d,.18,.33-d,.265,'shelf'));
-  L.push(makeSlot(labels[3],.635+d,.485,.33-d,.255,'widget'));
-  L.push(makeSlot(labels[4],.035,.79,.93,.17,'shelf'));
- }else if(variant===1){
-  L.push(makeSlot(labels[0],.025,.025,.95,.075,'text'));
-  L.push(makeSlot(labels[1],.025,.13,.95,.47+(d*.4),'video'));
-  L.push(makeSlot(labels[2],.025,.66,.295,.29,'shelf'));
-  L.push(makeSlot(labels[3],.352,.66,.295,.29,'shelf'));
-  L.push(makeSlot(labels[4],.679,.66,.296,.29,'widget'));
- }else if(variant===2){
-  L.push(makeSlot(labels[0],.02,.02,.145,.96,'menu'));
-  L.push(makeSlot(labels[1],.195,.02,.785,.135,'widget'));
-  L.push(makeSlot(labels[2],.195,.205,.49+d,.47,'widget'));
-  L.push(makeSlot(labels[3],.725+d,.205,.255-d,.47,'menu'));
-  L.push(makeSlot(labels[4],.195,.725,.785,.245,'shelf'));
- }else if(variant===3){
-  L.push(makeSlot(labels[0],.025,.025,.61+d,.61,'image'));
-  L.push(makeSlot(labels[1],.685+d,.025,.29-d,.285,'widget'));
-  L.push(makeSlot(labels[2],.685+d,.36,.29-d,.275,'shelf'));
-  L.push(makeSlot(labels[3],.025,.685,.295,.29,'shelf'));
-  L.push(makeSlot(labels[4],.352,.685,.623,.29,'text'));
- }else{
-  L.push(makeSlot(labels[0],.025,.025,.95,.105,'text'));
-  L.push(makeSlot(labels[1],.025,.17,.19,.70,'menu'));
-  L.push(makeSlot(labels[2],.245,.17,.49+d,.70,'shelf'));
-  L.push(makeSlot(labels[3],.785+d,.17,.19-d,.32,'widget'));
-  L.push(makeSlot(labels[4],.785+d,.55,.19-d,.32,'menu'));
-  L.push(makeSlot('Alt durum şeridi',.025,.91,.95,.065,'widget'));
- }
- const scale=1+(g-4.5)*.009;
- return L.map(p=>{
-  const cx=p.x+p.w/2,cy=p.y+p.h/2,w=clamp(p.w*scale,.08,.96),h=clamp(p.h*(2-scale),.06,.92);
-  return makeSlot(p.n,clamp(cx-w/2,0,1-w),clamp(cy-h/2,0,1-h),w,h,p.type);
+ const base=layoutFamilies[groupIndex](templateGroups[groupIndex].labels);
+ return base.map((p,i)=>{
+  let x=p.x,y=p.y,w=p.w,h=p.h;
+  if(variant===1){x=1-x-w}
+  else if(variant===2){y=1-y-h}
+  else if(variant===3){w*=.86;h*=.86;x+=(p.w-w)/2;y+=(p.h-h)/2}
+  else if(variant===4){w*=i%2?.94:1.035;h*=i%2?1.04:.93;x=clamp(x+(i%2?.025:-.012),0,1-w);y=clamp(y+(i%2?-.012:.018),0,1-h)}
+  return makeSlot(p.n,clamp(x,0,1-w),clamp(y,0,1-h),w,h,p.type);
  });
 }
 const templates=templateGroups.flatMap((group,g)=>group.names.map((name,v)=>({id:'layout-'+g+'-'+v,name:name,category:group.category,slots:buildLayout(g,v)})));
@@ -363,7 +346,7 @@ $('applyTemplate').onclick=()=>{
 $('slotApply').onclick=()=>{
  const it=state.items.find(x=>x.id===selected);if(!it)return;
  const type=$('newType').value;it.type=type;it.title='Yeni '+({app:'Uygulama',button:'Buton',link:'Bağlantı',icon:'İkon',shelf:'Raf',menu:'Menü',widget:'Widget',image:'Görsel',video:'Video',custom:'Kod bileşeni',text:'Metin',clock:'Saat',weather:'Hava durumu',prayer:'Namaz',calendar:'Takvim'}[type]||type);
- it.action='';editing=true;fill();draw();schedule();$('templateHint').textContent='Yuva '+it.title+' olarak ayarlandı. Başlık, hedef ve görünümü düzenleyebilirsin.';
+ it.action='';if(type==='image'||type==='video')$('mediaTarget').value='component';editing=true;fill();draw();schedule();$('templateHint').textContent='Yuva '+it.title+' olarak ayarlandı. Başlık, hedef ve görünümü düzenleyebilirsin.';
 };
 const iconChoices=['🏠','📺','🎬','📡','🎵','🎮','⚙️','🔍','🔔','🌤️','🕌','📅','🕒','⭐','❤️','📁','🌐','🔗','📷','🎨','💡','🔋','📶','🌙','☀️','💬','📊','🗓️'];
 function buildIconGallery(){iconChoices.forEach(glyph=>{const b=document.createElement('button');b.textContent=glyph;b.style.cssText='font-size:22px;padding:8px;background:#25364e';b.onclick=()=>{let it=state.items.find(x=>x.id===selected);if(!it){it={id:'phone-icon-'+Date.now(),type:'icon',title:glyph,action:'',mediaUri:'',x:.4,y:.4,w:.12,h:.12,color:0xff17243a,textColor:0xffffffff,fontSize:28,opacity:1,corner:12,frameColor:0,frameWidth:0,shadow:0};state.items.push(it);selected=it.id}else{it.type='icon';it.title=glyph;it.fontSize=28}fill();draw();schedule()};$('iconGallery').appendChild(b)})}

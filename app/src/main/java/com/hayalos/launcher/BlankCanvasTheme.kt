@@ -294,8 +294,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode
                 }).focusable(), contentAlignment = Alignment.Center) {
                 when (item.type) {
-                    "image" -> if (item.mediaUri.isNotBlank()) AsyncImage(model = Uri.parse(item.mediaUri), contentDescription = item.title, modifier = Modifier.fillMaxSize())
-                    "video" -> if (item.mediaUri.isNotBlank()) AndroidView(factory = { ctx -> VideoView(ctx).apply { setVideoURI(Uri.parse(item.mediaUri)); setOnPreparedListener { it.isLooping = true; start() } } }, modifier = Modifier.fillMaxSize())
+                    "image" -> if (item.mediaUri.isNotBlank()) AsyncImage(model = Uri.parse(item.mediaUri), contentDescription = item.title, modifier = Modifier.fillMaxSize()) else Text("＋ Görsel ekle", color = Color(item.textColor), fontSize = item.fontSize.sp)
+                    "video" -> if (item.mediaUri.isNotBlank()) AndroidView(factory = { ctx -> VideoView(ctx).apply { setVideoURI(Uri.parse(item.mediaUri)); setOnPreparedListener { it.isLooping = true; start() } } }, modifier = Modifier.fillMaxSize()) else Text("＋ Video ekle", color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "custom" -> {
                         val document = remember(item.htmlCode, item.cssCode, item.jsCode) {
                             "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>${item.cssCode}</style></head><body>${item.htmlCode}<script>${item.jsCode.replace("</script", "<\\/script", ignoreCase = true)}</script></body></html>"
