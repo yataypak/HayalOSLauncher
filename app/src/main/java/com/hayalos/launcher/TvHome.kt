@@ -58,6 +58,8 @@ import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
@@ -336,7 +338,7 @@ private fun CompactStatusChip(
         ) {
             leading(focused)
             if (!iconOnly) Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                Text(label, color = if (focused) hues.a else themeColor(Color(0xFF90A2B9), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(label, color = if (focused) hues.a else themeColor(Color(0xFF90A2B9), LocalTheme.current), fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(value, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -958,7 +960,7 @@ private fun IptvCatalogRail(
                         }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(entry.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(entry.title, color = Color.White, fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(entry.group.ifBlank { entry.sourceName }, color = themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -2521,6 +2523,7 @@ private fun MosaicContentShelf(
         Color(0xFFFFB86B), Color.White
     )
     val shelfTitleColor = titleTextPalette[shelfAppearance.titleTextColor]
+    val shelfIconColor = titleTextPalette[shelfAppearance.iconColor]
     val categoryColorOverride = if (shelfAppearance.categoryColor >= 0) titleTextPalette[shelfAppearance.categoryColor] else null
     val railRadius = listOf(4.dp, 8.dp, 12.dp, 18.dp, 24.dp)[shelfAppearance.radius]
     val railShape = RoundedCornerShape(topStart = railRadius, bottomStart = railRadius, topEnd = (railRadius - 4.dp).coerceAtLeast(0.dp), bottomEnd = (railRadius - 4.dp).coerceAtLeast(0.dp))
@@ -2583,7 +2586,7 @@ private fun MosaicContentShelf(
                     Icon(
                         shelfIcon,
                         contentDescription = title,
-                        tint = if (shelfAppearance.iconBackground) Color(0xFF101722) else shelfAccent,
+                        tint = if (shelfAppearance.iconBackground) Color(0xFF101722) else shelfIconColor,
                         modifier = Modifier.size((if (compact) 13.dp else 18.dp) * dimensionScale[shelfAppearance.iconSize])
                     )
                 }
@@ -2645,7 +2648,7 @@ private fun MosaicContentShelf(
                     (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
-                val categoryShape = RoundedCornerShape(0.dp)
+                val categoryShape = RoundedCornerShape(listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp)[shelfAppearance.categoryRadius])
                 FocusBox(Modifier.height(shelfCategoryHeight).width(categoryWidth.dp)
                     .pointerInput(categoryType, category) {
                         detectTapGestures(onLongPress = { categoryToRename = category })
@@ -2660,10 +2663,10 @@ private fun MosaicContentShelf(
                     ))
                     Box(
                         Modifier.fillMaxSize().clip(categoryShape)
-                            .background(activeGradient)
+                            .background(if (shelfAppearance.categoryBackground) activeGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                             .border(
-                                if (focused) 1.7.dp else if (selected) 1.2.dp else .7.dp,
-                                if (focused) Color.White else if (glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else dockHues.a.copy(alpha = if (selected) .72f else .32f),
+                                if (!shelfAppearance.categoryOutline) 0.dp else if (focused) 1.7.dp else if (selected) 1.2.dp else .7.dp,
+                                if (shelfAppearance.categoryOutline && focused) Color.White else if (shelfAppearance.categoryOutline && glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else if (shelfAppearance.categoryOutline) dockHues.a.copy(alpha = if (selected) .72f else .32f) else Color.Transparent,
                                 categoryShape
                             )
                             .padding(horizontal = if (compact) 7.dp else 9.dp),
@@ -2711,18 +2714,19 @@ private fun MosaicContentShelf(
             }
         } else {
             LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds().focusRestorer(),
-                horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(listOf(2.dp, 5.dp, 9.dp, 13.dp, 18.dp)[shelfAppearance.cardGap])) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
                     val cardAccent = if (glassTheme) {
                         HayalDockAccentPalette[index % HayalDockAccentPalette.size]
                     } else {
                         HayalMainDockPalette[index % HayalMainDockPalette.size]
                     }
+                    val cardShape = RoundedCornerShape(listOf(0.dp, 4.dp, 7.dp, 12.dp, 18.dp)[shelfAppearance.cardRadius])
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FocusBox(Modifier.width((if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }) * dimensionScale[shelfAppearance.cardWidth]).height(shelfCardHeight),
-                        RoundedCornerShape(7.dp), onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
+                        cardShape, onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                        Box(Modifier.fillMaxSize().clip(cardShape)
                             .background(
                                 Brush.linearGradient(listOf(
                                     cardAccent.copy(alpha = if (glassTheme) .22f else .16f),
@@ -2731,16 +2735,16 @@ private fun MosaicContentShelf(
                                 ))
                             )
                             .border(
-                                if (focused) 1.5.dp else 1.dp,
-                                if (focused) Color.White.copy(alpha = .94f)
+                                if (!shelfAppearance.cardOutline) 0.dp else if (focused) 1.5.dp else 1.dp,
+                                if (!shelfAppearance.cardOutline) Color.Transparent else if (focused) Color.White.copy(alpha = .94f)
                                 else cardAccent.copy(alpha = if (glassTheme) .98f else .82f),
-                                RoundedCornerShape(7.dp)
+                                cardShape
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
+                            if (shelfAppearance.cardOverlay) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
                             if (LocalTheme.current.id == "glass-label" && cardLabel.isNotBlank()) {
                                 val badgePalette = if (glassTheme) HayalDockAccentPalette else HayalMainDockPalette
