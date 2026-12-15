@@ -171,8 +171,8 @@ fun GamesPage(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(visible, key = { it.id }) { game ->
-                FocusBox(Modifier.fillMaxWidth().aspectRatio(if (screenWidth >= 900) 1.48f else 1.22f),
-                    RoundedCornerShape(18.dp), onClick = {
+                FocusBox(Modifier.fillMaxWidth().aspectRatio(if (screenWidth >= 900) 1.38f else 1.08f),
+                    RoundedCornerShape(20.dp), onClick = {
                         when (game.id) {
                             "retro_redox" -> launchRetroCompanion(context, "io.github.byredoxxx.redoxgaming",
                                 "https://github.com/ByReDoxXx/redox-gaming/releases")
@@ -183,25 +183,46 @@ fun GamesPage(onBack: () -> Unit) {
                             else -> selected = game.id
                         }
                     }) { focused ->
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                    val accent = when (game.category) {
+                        "Arcade" -> Color(0xFF52D6C7)
+                        "Strateji" -> Color(0xFFFFC66D)
+                        else -> Color(0xFFB99AFF)
+                    }
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))
                         .background(Brush.linearGradient(listOf(
-                            if (focused) LocalTheme.current.hues.a.copy(alpha = .34f) else Color(0xFF192B43),
-                            Color(0xFF20233B), Color(0xFF111C2D)
+                            if (focused) accent.copy(alpha = .34f) else Color(0xFF1D304B),
+                            Color(0xFF20233B), Color(0xFF101A2B)
                         )))
-                        .border(if (focused) 2.dp else 1.dp,
-                            if (focused) LocalTheme.current.hues.a else Color.White.copy(alpha = .10f), RoundedCornerShape(18.dp))
-                        .padding(if (screenWidth >= 700) 16.dp else 11.dp)
+                        .border(if (focused) 2.5.dp else 1.dp,
+                            if (focused) accent else Color.White.copy(alpha = .11f), RoundedCornerShape(20.dp))
+                        .padding(if (screenWidth >= 700) 14.dp else 10.dp)
                     ) {
-                        Text(game.symbol, Modifier.align(Alignment.TopEnd), color = LocalTheme.current.hues.a,
-                            fontSize = if (screenWidth >= 900) 43.sp else 32.sp, fontWeight = FontWeight.Black)
-                        Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(game.category.uppercase(), color = LocalTheme.current.hues.a,
-                                fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Box(Modifier.align(Alignment.TopEnd).size(if (screenWidth >= 900) 92.dp else 68.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(accent.copy(alpha = if (focused) .25f else .13f)),
+                            contentAlignment = Alignment.Center) {
+                            Text(game.symbol, color = accent,
+                                fontSize = if (screenWidth >= 900) 42.sp else 30.sp, fontWeight = FontWeight.Black)
+                        }
+                        Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(game.category.uppercase(), color = accent,
+                                fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                            Text(game.players, color = Color(0xFFB9C7D9), fontSize = 8.sp, maxLines = 1)
+                        }
+                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(if (screenWidth >= 700) 5.dp else 3.dp)) {
                             Text(game.title, color = Color.White,
-                                fontSize = if (screenWidth >= 900) 18.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(game.players, color = Color(0xFFB5C2D3), fontSize = 9.sp)
-                            Text("BAŞLAT  →", color = if (focused) Color.White else LocalTheme.current.hues.a,
-                                fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                fontSize = if (screenWidth >= 900) 18.sp else 13.sp,
+                                fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                            Text(game.description, color = Color(0xFFB8C5D6),
+                                fontSize = if (screenWidth >= 700) 9.sp else 8.sp, maxLines = 2, lineHeight = 11.sp)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("OYNA", color = if (focused) Color.White else accent,
+                                    fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                Spacer(Modifier.weight(1f))
+                                Text("↗", color = if (focused) Color.White else accent,
+                                    fontSize = 15.sp, fontWeight = FontWeight.Black)
+                            }
                         }
                     }
                 }
