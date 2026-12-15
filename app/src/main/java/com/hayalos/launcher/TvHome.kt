@@ -2073,7 +2073,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 liveItems = shownLive.map { item ->
                     MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
-                        sourceId = item.sourceId, sourceItemId = item.id, streamUrl = item.streamUrl)
+                        sourceId = item.sourceId, sourceItemId = item.id)
                 } + customCards.filter { it.kind == "live" }
 
                 val missing = (recent + movies.take(3) + series.take(3))
