@@ -254,7 +254,15 @@ fun HayalCategoryChip(
 /** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
 fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 11.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null, onLongClick: (() -> Unit)? = null) {
-    FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+    val activeTheme = LocalTheme.current
+    val context = LocalContext.current
+    val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
+    val defaultTileShape = tileShape(shapeKind, 20.dp)
+    val appShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else defaultTileShape
+    val widthScale = 0.85f + appearance.width * 0.075f
+    val heightScale = 0.85f + appearance.height * 0.075f
+    FocusBox(Modifier.then(themeElementMotion(appearance)), appShape,
+        onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
             targetValue = if (focused) focusScaleFactor.coerceIn(1f, 1.3f) else 1f,
             animationSpec = tween(durationMillis = 190),
@@ -265,11 +273,8 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-lift"
         )
-        val tileShape = tileShape(shapeKind, 20.dp)
         val angledDockTile = shapeKind == 2
-        val activeTheme = LocalTheme.current
-        // Ana Mosaic görünümü korunur; diğer temalarda ikonun çevresindeki kartın içi de
-        // seçili temanın ana/ikincil renginden türetilir.
+        // Ana Mosaic görünümü korunur; tema ve kullanıcı seçimi yalnızca bu uygulama kartına uygulanır.
         val tileFill = if (tileAccentOverride != null) Brush.linearGradient(listOf(tileAccentOverride.copy(alpha = if (focused) .98f else .48f), tileAccentOverride.copy(alpha = if (focused) .84f else .26f), Color.White.copy(alpha = if (focused) .12f else .035f))) else if (activeTheme.id == "midnight") {
             if (focused) Brush.linearGradient(
                 if (angledDockTile) listOf(Color(0xFFFFD978), Color(0xFF8E6414))
@@ -281,30 +286,34 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         } else {
             val primary = activeTheme.hues.a
             val secondary = activeTheme.hues.b
-            if (focused) Brush.linearGradient(
-                listOf(primary.copy(alpha = .98f), secondary.copy(alpha = .92f), primary.copy(alpha = .88f))
-            ) else Brush.linearGradient(
-                listOf(primary.copy(alpha = if (angledDockTile) .94f else .74f), secondary.copy(alpha = if (angledDockTile) .88f else .62f), primary.copy(alpha = if (angledDockTile) .90f else .68f))
-            )
+            if (focused) Brush.linearGradient(listOf(primary.copy(alpha = .98f), secondary.copy(alpha = .92f), primary.copy(alpha = .88f)))
+            else Brush.linearGradient(listOf(primary.copy(alpha = if (angledDockTile) .94f else .74f), secondary.copy(alpha = if (angledDockTile) .88f else .62f), primary.copy(alpha = if (angledDockTile) .90f else .68f)))
         }
         val tileBorder = if (focused) activeTheme.hues.a.copy(alpha = 1f)
             else if (tileAccentOverride != null) tileAccentOverride.copy(alpha = .78f)
             else activeTheme.hues.a.copy(alpha = if (activeTheme.id == "midnight") .18f else if (angledDockTile) .92f else .72f)
+        val customBase = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
+        val effectiveFill = when {
+            appearance.backgroundPack > 0 -> themeElementBackgroundBrush(appearance, customBase, activeTheme.hues.a)
+            appearance.background != 0x332A3548 -> Brush.linearGradient(listOf(customBase, customBase.copy(alpha = .82f)))
+            else -> tileFill
+        }
+        val effectiveBorder = if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileBorder
         Column(
-            Modifier.width(if (angledDockTile) size + 14.dp else size + 26.dp)
+            Modifier.width((if (angledDockTile) size + 14.dp else size + 26.dp) * widthScale)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
                     translationY = focusLift * density
                 }
+                .then(if (appearance.shadow > 1 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, appShape) else Modifier)
+                .then(themeElementMotion(appearance))
                 .then(
-                    if (showIconRing) {
-                        Modifier.clip(tileShape)
-                            .background(tileFill)
-                            .border(if (angledDockTile) 1.2.dp else 1.dp, tileBorder, tileShape)
+                    if (showIconRing || appearance.backgroundPack > 0 || appearance.background != 0x332A3548) {
+                        Modifier.clip(appShape).background(effectiveFill, appShape)
+                            .border(if (appearance.border != 0x667E9AB8) 1.dp else if (angledDockTile) 1.2.dp else 1.dp, effectiveBorder, appShape)
                             .padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
                     } else {
-                        // Halka kapalıyken ikonun arkasındaki kart zemini ve çerçeve de kaldırılır.
                         Modifier.padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
                     }
                 ),
@@ -313,18 +322,19 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             Image(
                 rememberAppIcon(app),
                 app.label,
-                Modifier.size(size)
-                    .clip(tileShape(shapeKind, 14.dp))
+                Modifier.size(size * heightScale)
+                    .clip(if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp))
                     .border(
-                        if (tileAccentOverride != null) 1.dp else 0.dp,
-                        tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
-                        tileShape(shapeKind, 14.dp)
+                        if (appearance.border != 0x667E9AB8 || tileAccentOverride != null) 1.dp else 0.dp,
+                        if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
+                        if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp)
                     )
             )
             if (label) Text(
                 app.label,
-                color = if (focused) Color.White else (labelColorOverride ?: Ink.muted),
+                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
                 fontSize = if (angledDockTile) 7.sp else labelSize,
+                fontFamily = themeElementFontFamily(appearance),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
