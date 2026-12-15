@@ -236,7 +236,18 @@ data class ShelfTitleAppearance(
     val iconBackground: Boolean = true,
     val radius: Int = 2,
     val opacity: Int = 2,
-    val accent: Int = -1
+    val accent: Int = -1,
+    val railWidth: Int = 2,
+    val cardWidth: Int = 2,
+    val cardHeight: Int = 2,
+    val categoryHeight: Int = 2,
+    val titleSize: Int = 2,
+    val iconSize: Int = 2,
+    val categoryTextSize: Int = 2,
+    val titleTextColor: Int = 9,
+    val categoryColor: Int = -1,
+    val titleIcon: Int = -1,
+    val showCategoryDots: Boolean = true
 )
 
 object ShelfTitleAppearancePrefs {
@@ -252,7 +263,18 @@ object ShelfTitleAppearancePrefs {
                 p.getBoolean("${key}_iconBackground", true),
                 p.getInt("${key}_radius", 2).coerceIn(0, 4),
                 p.getInt("${key}_opacity", 2).coerceIn(0, 4),
-                p.getInt("${key}_accent", -1).coerceIn(-1, 9)
+                p.getInt("${key}_accent", -1).coerceIn(-1, 9),
+                p.getInt("${key}_railWidth", 2).coerceIn(0, 4),
+                p.getInt("${key}_cardWidth", 2).coerceIn(0, 4),
+                p.getInt("${key}_cardHeight", 2).coerceIn(0, 4),
+                p.getInt("${key}_categoryHeight", 2).coerceIn(0, 4),
+                p.getInt("${key}_titleSize", 2).coerceIn(0, 4),
+                p.getInt("${key}_iconSize", 2).coerceIn(0, 4),
+                p.getInt("${key}_categoryTextSize", 2).coerceIn(0, 4),
+                p.getInt("${key}_titleTextColor", 9).coerceIn(0, 9),
+                p.getInt("${key}_categoryColor", -1).coerceIn(-1, 9),
+                p.getInt("${key}_titleIcon", -1).coerceIn(-1, 7),
+                p.getBoolean("${key}_showCategoryDots", true)
             )
         }
         return cache[key] ?: ShelfTitleAppearance()
@@ -265,7 +287,18 @@ object ShelfTitleAppearancePrefs {
             .putBoolean("${key}_iconBackground", a.iconBackground)
             .putInt("${key}_radius", a.radius)
             .putInt("${key}_opacity", a.opacity)
-            .putInt("${key}_accent", a.accent).apply()
+            .putInt("${key}_accent", a.accent)
+            .putInt("${key}_railWidth", a.railWidth)
+            .putInt("${key}_cardWidth", a.cardWidth)
+            .putInt("${key}_cardHeight", a.cardHeight)
+            .putInt("${key}_categoryHeight", a.categoryHeight)
+            .putInt("${key}_titleSize", a.titleSize)
+            .putInt("${key}_iconSize", a.iconSize)
+            .putInt("${key}_categoryTextSize", a.categoryTextSize)
+            .putInt("${key}_titleTextColor", a.titleTextColor)
+            .putInt("${key}_categoryColor", a.categoryColor)
+            .putInt("${key}_titleIcon", a.titleIcon)
+            .putBoolean("${key}_showCategoryDots", a.showCategoryDots).apply()
     }
     fun reset(context: Context, key: String) {
         set(context, key, ShelfTitleAppearance())
@@ -323,6 +356,24 @@ fun ShelfTitleAppearanceDialog(
                     ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(opacity = (a.opacity + 1).coerceAtMost(4)))
                 }) { Text("+", color = Color.White) }
             }
+            val dimensions = listOf(0.75f, 0.88f, 1f, 1.14f, 1.28f)
+            @Composable fun adjustRow(label: String, value: Int, update: (Int) -> Unit) {
+                Text("$label: ${listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")[value]}", color = Color(0xFFB8C7D9))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FocusBox(Modifier.weight(1f).size(30.dp), RoundedCornerShape(7.dp), onClick = { update((value - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                    FocusBox(Modifier.weight(1f).size(30.dp), RoundedCornerShape(7.dp), onClick = { update((value + 1).coerceAtMost(4)) }) { Text("+", color = Color.White) }
+                }
+            }
+            adjustRow("Raf genişliği", a.railWidth) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(railWidth = it)) }
+            adjustRow("Kart genişliği", a.cardWidth) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardWidth = it)) }
+            adjustRow("Kart yüksekliği", a.cardHeight) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardHeight = it)) }
+            adjustRow("Kategori şeridi yüksekliği", a.categoryHeight) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryHeight = it)) }
+            adjustRow("Başlık yazı boyutu", a.titleSize) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(titleSize = it)) }
+            adjustRow("Raf ikonu boyutu", a.iconSize) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(iconSize = it)) }
+            adjustRow("Kategori yazı boyutu", a.categoryTextSize) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryTextSize = it)) }
+            FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.showCategoryDots, onClick = {
+                ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(showCategoryDots = !a.showCategoryDots))
+            }) { Text(if (a.showCategoryDots) "Kategori renk işaretleri: AÇIK" else "Kategori renk işaretleri: KAPALI", color = Color.White) }
             Text("Başlık rengi", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 FocusBox(Modifier.weight(1f).size(26.dp), CircleShape, selected = a.accent == -1, onClick = {
