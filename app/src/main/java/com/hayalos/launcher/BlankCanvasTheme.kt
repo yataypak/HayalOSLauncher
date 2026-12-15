@@ -206,6 +206,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     var phonePairUrl by remember { mutableStateOf("") }
     var phonePairError by remember { mutableStateOf("") }
     var showAdd by remember { mutableStateOf(false) }
+    var showTemplatePicker by remember { mutableStateOf(false) }
     var showBackground by remember { mutableStateOf(false) }
     var showAppPicker by remember { mutableStateOf(false) }
     var showTargetPicker by remember { mutableStateOf(false) }
@@ -482,6 +483,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         if (showAdd) {
             AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Bileşen ekle") },
                 text = { Column(Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Button(onClick = { showAdd = false; showTemplatePicker = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF355A80), contentColor = Color.White)) { Text("✦  Hazır şablon seç") }
                     val addOptions = listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri", "calendar" to "Takvim", "app" to "Uygulama", "shortcut" to "Kısayol", "icon" to "İkon", "menu" to "Menü", "shelf" to "Raf / kartlar", "widget" to "Widget", "image" to "Görsel", "video" to "Video", "custom" to "Kod bileşeni")
                     addOptions.chunked(2).forEach { optionRow ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -504,6 +506,39 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         }
                     }
                 } }, confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Kapat") } })
+        }
+        if (showTemplatePicker) {
+            val readyTemplates = listOf("shelf" to "Film & dizi rafı", "shelf" to "TV kanalları rafı", "shelf" to "Favori uygulamalar", "shelf" to "İzlemeye devam", "clock" to "Saat kartı", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri", "calendar" to "Takvim kartı", "menu" to "Üst menü", "button" to "Kısayol butonu", "widget" to "Bilgi widget’ı", "text" to "Bölüm başlığı", "image" to "Görsel vitrin", "custom" to "Özel bileşen")
+            AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("Hazır bileşen şablonları") },
+                text = { Column(Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Bir hazır düzen seç. Eklendikten sonra başlığını, boyutunu, rengini ve konumunu değiştirebilirsin.", color = Color(0xFFB8C7D9), fontSize = 11.sp)
+                    readyTemplates.chunked(2).forEach { templateRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            templateRow.forEach { (type, label) ->
+                                Button(onClick = {
+                                    val item = when (type) {
+                                        "shelf" -> BlankCanvasItem(type = type, title = label, w = .82f, h = .34f, color = 0xFF18283E, frameColor = 0xFF70D8FF, frameWidth = 1.5f, corner = 18f, cardTitles = listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet"))
+                                        "clock" -> BlankCanvasItem(type = type, title = label, w = .28f, h = .20f, color = 0xFF202F4B, frameColor = 0xFF70D8FF, corner = 18f, fontSize = 24f)
+                                        "weather" -> BlankCanvasItem(type = type, title = label, w = .32f, h = .22f, color = 0xFF183A50, frameColor = 0xFF70D8FF, corner = 18f)
+                                        "prayer" -> BlankCanvasItem(type = type, title = label, w = .36f, h = .24f, color = 0xFF3D2E4D, frameColor = 0xFFFFD166, corner = 18f)
+                                        "calendar" -> BlankCanvasItem(type = type, title = label, w = .30f, h = .24f, color = 0xFF253A43, frameColor = 0xFF9ADBC5, corner = 18f)
+                                        "menu" -> BlankCanvasItem(type = type, title = label, w = .78f, h = .12f, color = 0xFF202B40, frameColor = 0xFF70D8FF, corner = 14f)
+                                        "button" -> BlankCanvasItem(type = type, title = label, w = .30f, h = .14f, color = 0xFF355A80, frameColor = 0xFF8FCBFF, corner = 16f)
+                                        "widget" -> BlankCanvasItem(type = type, title = label, w = .34f, h = .22f, color = 0xFF29364A, frameColor = 0xFF8FCBFF, corner = 18f)
+                                        "image" -> BlankCanvasItem(type = type, title = label, w = .70f, h = .40f, color = 0xFF1C2B40, frameColor = 0xFF70D8FF, corner = 18f)
+                                        "custom" -> BlankCanvasItem(type = type, title = label, w = .42f, h = .24f, color = 0xFF2D294A, frameColor = 0xFFB9A4FF, corner = 18f, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
+                                        else -> BlankCanvasItem(type = type, title = label, w = .42f, h = .16f, color = 0xFF26364B, frameColor = 0xFF70D8FF, corner = 14f)
+                                    }
+                                    recordUndo(); items.add(item); BlankCanvasStore.save(context, items)
+                                    selectedItemId = item.id; editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
+                                    draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode; draftCardTitles = item.cardTitles.joinToString("\n")
+                                    showTemplatePicker = false
+                                }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF20334B), contentColor = Color.White)) { Text(label, maxLines = 2) }
+                            }
+                            if (templateRow.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } }, confirmButton = { TextButton(onClick = { showTemplatePicker = false }) { Text("Kapat") } })
         }
         if (showTargetPicker) {
             val targets = listOf(
