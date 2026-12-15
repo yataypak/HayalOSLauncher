@@ -270,7 +270,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         val activeTheme = LocalTheme.current
         // Ana Mosaic görünümü korunur; diğer temalarda ikonun çevresindeki kartın içi de
         // seçili temanın ana/ikincil renginden türetilir.
-        val tileFill = if (tileAccentOverride != null) Brush.linearGradient(listOf(tileAccentOverride.copy(alpha = if (focused) .95f else .42f), tileAccentOverride.copy(alpha = if (focused) .78f else .22f))) else if (activeTheme.id == "midnight") {
+        val tileFill = if (tileAccentOverride != null) Brush.linearGradient(listOf(tileAccentOverride.copy(alpha = if (focused) .98f else .48f), tileAccentOverride.copy(alpha = if (focused) .84f else .26f), Color.White.copy(alpha = if (focused) .12f else .035f))) else if (activeTheme.id == "midnight") {
             if (focused) Brush.linearGradient(
                 if (angledDockTile) listOf(Color(0xFFFFD978), Color(0xFF8E6414))
                 else listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232))
@@ -313,7 +313,13 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             Image(
                 rememberAppIcon(app),
                 app.label,
-                Modifier.size(size).clip(tileShape(shapeKind, 14.dp))
+                Modifier.size(size)
+                    .clip(tileShape(shapeKind, 14.dp))
+                    .border(
+                        if (tileAccentOverride != null) 1.dp else 0.dp,
+                        tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
+                        tileShape(shapeKind, 14.dp)
+                    )
             )
             if (label) Text(
                 app.label,
