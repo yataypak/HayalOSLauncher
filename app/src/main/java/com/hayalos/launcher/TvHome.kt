@@ -2940,7 +2940,9 @@ private fun HayalTopNavItem(
     val context = LocalContext.current
     val iconKey = "nav_" + label.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_")
     var showIconAppearance by remember { mutableStateOf(false) }
+    var showAdvancedAppearance by remember { mutableStateOf(false) }
     val iconAppearance = TopIconAppearancePrefs.get(context, iconKey)
+    val elementAppearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, iconKey)
     val iconScale = TopIconAppearancePrefs.scale(context, iconKey)
     FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = LocalTheme.current.id != "glass-label", bareSurface = LocalTheme.current.id == "glass-label", onLongClick = { onLongClick?.invoke() ?: run { showIconAppearance = true } }, onClick = onClick) { focused ->
         val active = selected || focused
@@ -2969,9 +2971,9 @@ private fun HayalTopNavItem(
         }
         Column(
             Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
-                .then(if (iconAppearance.shadow) Modifier.shadow(8.dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
+                .then(if (iconAppearance.shadow || elementAppearance.shadow > 1) Modifier.shadow((if (iconAppearance.shadow) 8 else elementAppearance.shadow * 3).dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
                 .then(if (iconAppearance.backgroundColor > 0 || !iconAppearance.iconBackground) {
-                    Modifier.background(TopIconAppearancePrefs.background(context, iconKey, iconAccent, active))
+                    Modifier.background(if (elementAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(elementAppearance.background), Color(elementAppearance.background))) else TopIconAppearancePrefs.background(context, iconKey, iconAccent, active))
                 } else if (glassTheme) Modifier else Modifier.background(
                     when {
                         suStyle -> Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
@@ -3006,7 +3008,7 @@ private fun HayalTopNavItem(
                     Text(iconAppearance.customGlyph, color = TopIconAppearancePrefs.tint(context, iconKey, iconAccent),
                         fontSize = (if (ultraCompact) 16 else if (compact) 18 else 21).sp * iconScale)
                 } else Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) Color.White else TopIconAppearancePrefs.tint(context, iconKey, iconAccent),
+                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) Color.White else if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, iconAccent),
                     modifier = Modifier.size((if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp) * iconScale)
                         .rotate(iconAppearance.rotation.toFloat()))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
@@ -3022,7 +3024,7 @@ private fun HayalTopNavItem(
                 } else label
             }
             if (iconAppearance.labelVisible && !iconAppearance.iconOnly) Text(displayLabel,
-                color = if (suStyle) Color(0xFF9FF5E7) else if (themedGlass) (if (active) hues.a else Color.White.copy(alpha = .88f)) else if (LocalTheme.current.id == "midnight" && active) iconAccent else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
+                color = if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else if (suStyle) Color(0xFF9FF5E7) else if (themedGlass) (if (active) hues.a else Color.White.copy(alpha = .88f)) else if (LocalTheme.current.id == "midnight" && active) iconAccent else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
             Box(Modifier.fillMaxWidth(if (active) .72f else 0f).height(2.dp)
@@ -3035,7 +3037,10 @@ private fun HayalTopNavItem(
         }
     }
     if (showIconAppearance) {
-        TopIconAppearanceDialog(iconKey, label, onDismiss = { showIconAppearance = false })
+        TopIconAppearanceDialog(iconKey, label, onDismiss = { showIconAppearance = false }, onAdvanced = { showAdvancedAppearance = true })
+    }
+    if (showAdvancedAppearance) {
+        ThemeElementAppearanceDialog(themeId = LocalTheme.current.id, elementId = iconKey, title = label, onDismiss = { showAdvancedAppearance = false })
     }
 }
 
