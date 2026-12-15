@@ -1266,8 +1266,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Kullanılmıyor", "Oyunlar", "Ağ ve gizlilik")
-    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" && it.first != 15 }
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Oyunlar", "Ağ ve gizlilik")
+    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
     val settingsGroups = listOf(
         "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
@@ -1343,6 +1343,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val backupOptions = remember(ctx) { ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE) }
     var backupSettingsRevision by remember { mutableIntStateOf(0) }
     var pendingBackupRestore by remember { mutableStateOf<String?>(null) }
+    var showSettingsResetConfirm by rememberSaveable { mutableStateOf(false) }
     val backupWidgets = remember(backupSettingsRevision) { backupOptions.getBoolean("include_widgets", true) }
     val backupPrayer = remember(backupSettingsRevision) { backupOptions.getBoolean("include_prayer", true) }
     val backupFeeds = remember(backupSettingsRevision) { backupOptions.getBoolean("include_feeds", true) }
@@ -1782,23 +1783,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
             SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
-            SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
+            SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "Ayrıntılar") { ui.go("about") }
         )
         17 -> listOf(
             SRow("Ağ ve gizlilik merkezi", "Ücretsiz DNS profillerini, HayalOS VPN kataloğunu ve Android ağ bağlantılarını tek ekrandan yönet.", "Aç") {
                 ui.go("network_privacy")
             }
         )
-        else -> listOf(
-            SRow("Tüm Android ayarları", "Cihazın sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
-            SRow("HayalOS ayarlarını sıfırla", "Launcher ve ayar ekranı tercihlerini varsayılana döndür", "Sıfırla") {
-                c.reset()
-                store.resetAll()
-                SettingsPresentationPrefs.reset(ctx)
-                settingsUiRevision++
-            },
-            SRow("Sürüm ve cihaz", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
-        )
+        else -> emptyList()
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1906,6 +1898,30 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
             }
         }
+    }
+    if (showSettingsResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showSettingsResetConfirm = false },
+            title = { Text("Launcher ayarları sıfırlansın mı?") },
+            text = { Text("Tema, widget yerleşimi, Dock, raf, üst menü, odak ve ayar ekranı görünümü varsayılana döner. Kişisel IPTV kaynakları, favoriler ve ebeveyn PIN'i korunur.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    c.reset()
+                    store.resetAll()
+                    SettingsPresentationPrefs.reset(ctx)
+                    FocusAppearanceState.reset(ctx)
+                    ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE).edit().clear().apply()
+                    ctx.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE).edit().clear().apply()
+                    ctx.getSharedPreferences("hayalos_top_menu_frame", Context.MODE_PRIVATE).edit().clear().apply()
+                    ctx.getSharedPreferences("hayalos_shelf_title_appearance", Context.MODE_PRIVATE).edit().clear().apply()
+                    ctx.getSharedPreferences("hayalos_shelf_category_labels", Context.MODE_PRIVATE).edit().clear().apply()
+                    showSettingsResetConfirm = false
+                    Toast.makeText(ctx, "Görünüm ayarları sıfırlandı. HayalOS yenileniyor.", Toast.LENGTH_LONG).show()
+                    ctx.findActivity()?.recreate()
+                }) { Text("Sıfırla") }
+            },
+            dismissButton = { TextButton(onClick = { showSettingsResetConfirm = false }) { Text("Vazgeç") } }
+        )
     }
     pendingBackupRestore?.let { backupJsonText ->
         AlertDialog(
