@@ -3225,7 +3225,10 @@ private fun HayalTopNavItem(
     val iconAppearance = TopIconAppearancePrefs.get(context, iconKey)
     val elementAppearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, iconKey)
     val iconScale = TopIconAppearancePrefs.scale(context, iconKey)
-    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = LocalTheme.current.id != "glass-label", bareSurface = LocalTheme.current.id == "glass-label", onLongClick = { onLongClick?.invoke() ?: run { showIconAppearance = true } }, onClick = onClick) { focused ->
+    val advancedWidthScale = 0.85f + elementAppearance.width * 0.075f
+    val advancedHeightScale = 0.85f + elementAppearance.height * 0.075f
+    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp)
+        .graphicsLayer { scaleX = advancedWidthScale; scaleY = advancedHeightScale }, TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = LocalTheme.current.id != "glass-label", bareSurface = LocalTheme.current.id == "glass-label", onLongClick = { onLongClick?.invoke() ?: run { showIconAppearance = true } }, onClick = onClick) { focused ->
         val active = selected || focused
         val glassTheme = LocalTheme.current.id == "glass-label"
         val oceanTheme = LocalTheme.current.id == "ember"
