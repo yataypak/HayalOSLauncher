@@ -1061,13 +1061,19 @@ private fun IptvCatalogRail(
                     onClick = { ui.go("iptv") }
                 ) { focused ->
                     var trailerVideoId by remember(entry.id) { mutableStateOf<String?>(null) }
-                    LaunchedEffect(focused, entry.id, kind) {
+                    var livePreviewUrl by remember(entry.sourceId, entry.id) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(focused, entry.sourceId, entry.id, kind) {
+                        trailerVideoId = null
+                        livePreviewUrl = null
                         if (focused && kind in setOf("movie", "series")) {
                             delay(350L)
                             trailerVideoId = withContext(Dispatchers.IO) {
                                 HayalTrailerRepository.findLatestTrailer(context, entry.title, kind)
                             }
-                        } else trailerVideoId = null
+                        } else if (focused && kind == "live") {
+                            delay(500L)
+                            livePreviewUrl = IptvHomeContentRepository.resolvePreviewStream(context, entry.sourceId, entry.id)
+                        }
                     }
                     val customBackground = Color(appearance.background)
                     val backgroundBrush = if (appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, customBackground, hues.a) else if (oceanTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .13f), Color(0xFF102638), hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else customBackground, customBackground.copy(alpha = .82f), themeColor(Color(0x553D5270), LocalTheme.current)))
@@ -1085,6 +1091,9 @@ private fun IptvCatalogRail(
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = if (poster) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit
                             )
+                        }
+                        if (focused && kind == "live" && livePreviewUrl != null) {
+                            SilentLiveCardPreview(livePreviewUrl!!, Modifier.fillMaxSize())
                         }
                         if (focused && trailerVideoId != null) {
                             SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
