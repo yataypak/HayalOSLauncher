@@ -36,7 +36,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadowToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -678,6 +678,7 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
     val iconKey = if (label == "Wi-Fi") "wifi" else "sound"
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
+    val appearance = TopIconAppearancePrefs.get(context, iconKey)
     val iconTint = when (LocalTheme.current.id) {
         "midnight" -> when (label) {
             "Wi-Fi" -> HayalMainDockPalette[2]
@@ -693,10 +694,17 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
     }
     FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
-            .then(if (TopIconAppearancePrefs.ring(context, iconKey)) Modifier.background(TopIconAppearancePrefs.tint(context, iconKey, iconTint).copy(alpha = .14f)) else Modifier), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = label,
+            .then(if (appearance.shadow) Modifier.shadow(6.dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
+            .then(if (appearance.iconBackground || appearance.ring) Modifier.background(TopIconAppearancePrefs.background(context, iconKey, iconTint, focused)) else Modifier)
+            .then(if (appearance.outline && appearance.outlineWidth > 0) Modifier.border((appearance.outlineWidth * .6f).dp,
+                TopIconAppearancePrefs.outlineColor(context, iconKey, iconTint), TopIconAppearancePrefs.shape(context, iconKey)) else Modifier),
+            contentAlignment = Alignment.Center) {
+            if (appearance.customGlyph.isNotBlank()) Text(appearance.customGlyph, color = TopIconAppearancePrefs.tint(context, iconKey, iconTint),
+                fontSize = (if (tiny) 16 else if (ultraCompact) 17 else if (compact) 19 else 21).sp * TopIconAppearancePrefs.scale(context, iconKey))
+            else Icon(icon, contentDescription = label,
                 tint = if (focused) Color.White else TopIconAppearancePrefs.tint(context, iconKey, iconTint),
-                modifier = Modifier.size((if (tiny) 16.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey)))
+                modifier = Modifier.size((if (tiny) 16.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey))
+                    .rotate(appearance.rotation.toFloat()))
             if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
                 .clip(RoundedCornerShape(2.dp)).background(hues.a))
         }
@@ -2899,7 +2907,7 @@ private fun HayalTopNavItem(
                     TopIconAppearancePrefs.outlineColor(context, iconKey, iconAccent),
                     TopIconAppearancePrefs.shape(context, iconKey)
                 ) else Modifier)
-                .padding(vertical = if (ultraCompact) 1.dp else if (compact) 2.dp else 3.dp,
+                .padding(vertical = listOf(0, 2, 4, 6, 8, 10)[iconAppearance.verticalPadding].dp,
                     horizontal = listOf(0, 2, 4, 6, 8, 10)[iconAppearance.horizontalPadding].dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
