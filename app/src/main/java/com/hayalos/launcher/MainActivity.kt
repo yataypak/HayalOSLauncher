@@ -354,6 +354,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     var perfReturnPage by remember { mutableStateOf("settings") }
     var appsTab by remember { mutableStateOf("Tümü") }
     var sheet by remember { mutableStateOf<TvApp?>(null) }
+    var appearanceTarget by remember { mutableStateOf<TvApp?>(null) }
     var renaming by remember { mutableStateOf<TvApp?>(null) }
     var quick by remember { mutableStateOf(false) }
     var noteEdit by remember { mutableStateOf(false) }
@@ -686,7 +687,16 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     { sheet = null; open(app) },
                     { sheet = null; renaming = app },
                     { appInfo(ctx, app.pkg); sheet = null },
-                    { uninstall(ctx, app.pkg); sheet = null }
+                    { uninstall(ctx, app.pkg); sheet = null },
+                    { appearanceTarget = app; sheet = null }
+                )
+            }
+            appearanceTarget?.let { target ->
+                ThemeElementAppearanceDialog(
+                    themeId = LocalTheme.current.id,
+                    elementId = "app.${target.pkg}",
+                    title = target.label,
+                    onDismiss = { appearanceTarget = null }
                 )
             }
             if (quick) QuickSettingsDialog(ui) { quick = false }
