@@ -744,11 +744,12 @@ private fun StatusBtn(
     val appearance = if (appearanceKey != null) ThemeElementAppearancePrefs.get(context, theme.id, "top.$appearanceKey") else ThemeElementAppearance()
     val shape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
     val size = (if (compact) 19.dp else 24.dp) * (0.85f + appearance.width * 0.075f)
+    var showAppearance by remember(theme.id, appearanceKey) { mutableStateOf(false) }
     FocusBox(
         Modifier.size(size).then(if (appearanceKey != null) themeElementMotion(appearance) else Modifier),
         shape,
         showFocusBorder = false,
-        onLongClick = onLongClick,
+        onLongClick = { if (onLongClick != null) onLongClick() else showAppearance = true },
         onClick = onClick
     ) { focused ->
         val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
@@ -766,6 +767,18 @@ private fun StatusBtn(
                 .clip(RoundedCornerShape(2.dp)).background(tint))
         }
     }
+    if (showAppearance && appearanceKey != null) ThemeElementAppearanceDialog(
+        themeId = theme.id,
+        elementId = "top.$appearanceKey",
+        title = when (appearanceKey) {
+            "wifi" -> "Wi-Fi"
+            "bluetooth" -> "Bluetooth"
+            "sound" -> "Ses"
+            "notifications" -> "Bildirimler"
+            else -> appearanceKey
+        },
+        onDismiss = { showAppearance = false }
+    )
 }
 
 @Composable
