@@ -521,6 +521,8 @@ data class IptvHomeItem(
 )
 
 object IptvHomeContentRepository {
+    private val previewStreamCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Map<String, String>>>()
+    private const val PREVIEW_STREAM_CACHE_MS = 10L * 60L * 1000L
     private const val PREFS = "hayalos_iptv_home_cache"
     // v3 preserves genre/year/rating from catalog providers; old cache records omitted them.
     private const val KEY_ITEMS = "catalog_items_v3"
@@ -646,11 +648,19 @@ object IptvHomeContentRepository {
     suspend fun resolvePreviewStream(context: Context, sourceId: String, itemId: String): String? =
         withContext(Dispatchers.IO) {
             val source = IptvVault.load(context).firstOrNull { it.id == sourceId } ?: return@withContext null
-            val entry = runCatching {
-                IptvRepository.load(context.applicationContext, source)
-                    .firstOrNull { it.id == itemId && it.kind == "live" }
-            }.getOrNull() ?: return@withContext null
-            val url = entry.streamUrl.trim()
+            val now = System.currentTimeMillis()
+            val cached = previewStreamCache[sourceId]
+            val streams = if (cached != null && now - cached.first < PREVIEW_STREAM_CACHE_MS) {
+                cached.second
+            } else {
+                val loaded = runCatching { IptvRepository.load(context.applicationContext, source) }.getOrNull()
+                    ?: return@withContext null
+                loaded.asSequence().filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+                    .associate { it.id to it.streamUrl.trim() }
+                    .also { previewStreamCache[sourceId] = now to it }
+            }
+            val url = streams[itemId]?.trim().orEmpty()
+            if (url.isBlank()) return@withContext null
             val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return@withContext null
             url.takeIf {
                 (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
