@@ -66,6 +66,8 @@ import kotlin.random.Random
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.widget.Toast
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusable
 import kotlinx.coroutines.flow.asSharedFlow
 
 internal object HayalGameRemoteInput {
@@ -85,6 +87,7 @@ fun GamesPage(onBack: () -> Unit) {
     var category by rememberSaveable { mutableStateOf("Hepsi") }
     var phoneRemoteUrl by rememberSaveable { mutableStateOf("") }
     var phoneRemoteQr by remember { mutableStateOf<Bitmap?>(null) }
+    var phoneRemoteActive by rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { HayTvPhoneRemote.stop() }
     }
@@ -118,7 +121,6 @@ fun GamesPage(onBack: () -> Unit) {
         androidx.compose.ui.window.Dialog(onDismissRequest = {
             phoneRemoteUrl = ""
             phoneRemoteQr = null
-            HayTvPhoneRemote.stop()
         }) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                 .background(Color(0xFF111C2D)).padding(18.dp),
@@ -133,9 +135,8 @@ fun GamesPage(onBack: () -> Unit) {
                 FocusBox(Modifier.fillMaxWidth().height(44.dp), RoundedCornerShape(12.dp), onClick = {
                     phoneRemoteUrl = ""
                     phoneRemoteQr = null
-                    HayTvPhoneRemote.stop()
                 }) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("BAĞLANTIYI KAPAT", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("OYUNA DÖN", color = Color.White, fontWeight = FontWeight.Bold)
                 } }
             }
         }
@@ -173,16 +174,24 @@ fun GamesPage(onBack: () -> Unit) {
                     fontWeight = FontWeight.Black)
                 Text("Kumanda • Gamepad • Dokunmatik", color = Color(0xFF9BAAC0), fontSize = 10.sp)
             }
-            FocusBox(Modifier.size(if (screenWidth >= 700) 48.dp else 40.dp), RoundedCornerShape(14.dp), onClick = {
-                runCatching {
-                    val (url, _) = HayTvPhoneRemote.start()
-                    phoneRemoteUrl = url
-                    phoneRemoteQr = HayTvPhoneRemote.qrCode(url)
-                }.onFailure { Toast.makeText(context, it.message ?: "Telefon bağlantısı başlatılamadı", Toast.LENGTH_LONG).show() }
+            FocusBox(Modifier.size(if (screenWidth >= 700) 48.dp else 40.dp), RoundedCornerShape(14.dp), selected = phoneRemoteActive, onClick = {
+                if (phoneRemoteActive) {
+                    HayTvPhoneRemote.stop()
+                    phoneRemoteActive = false
+                    phoneRemoteUrl = ""
+                    phoneRemoteQr = null
+                } else {
+                    runCatching {
+                        val (url, _) = HayTvPhoneRemote.start()
+                        phoneRemoteActive = true
+                        phoneRemoteUrl = url
+                        phoneRemoteQr = HayTvPhoneRemote.qrCode(url)
+                    }.onFailure { Toast.makeText(context, it.message ?: "Telefon bağlantısı başlatılamadı", Toast.LENGTH_LONG).show() }
+                }
             }) { focused ->
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
-                    .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .25f) else Color(0xFF1A2940)),
-                    contentAlignment = Alignment.Center) { Text("📱", fontSize = 19.sp) }
+                    .background(if (focused || phoneRemoteActive) LocalTheme.current.hues.a.copy(alpha = .25f) else Color(0xFF1A2940)),
+                    contentAlignment = Alignment.Center) { Text(if (phoneRemoteActive) "📱✓" else "📱", fontSize = 19.sp) }
             }
             FocusBox(Modifier.size(if (screenWidth >= 700) 48.dp else 40.dp), RoundedCornerShape(14.dp), onClick = onBack) { focused ->
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
@@ -551,6 +560,8 @@ private fun GameCheckers(onExit: () -> Unit) {
     var forcedFrom by remember { mutableIntStateOf(-1) }
     var message by remember { mutableStateOf("Açık taşların sırası") }
     var gameOver by remember { mutableStateOf(false) }
+    val boardFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { boardFocusRequester.requestFocus() }
 
     fun belongsTo(piece: String, white: Boolean) =
         piece.isNotEmpty() && (piece.first().lowercaseChar() == 'w') == white
@@ -925,6 +936,8 @@ private fun Game2048(onExit: () -> Unit) {
     }
     val context = LocalContext.current
     val fourTileChance = 10
+    val boardFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { boardFocusRequester.requestFocus() }
     var board by remember { mutableStateOf(List(16) { if (it == 5) 2 else 0 }) }
     var score by remember { mutableStateOf(0) }
     fun move(direction: Int) {
@@ -946,7 +959,7 @@ private fun Game2048(onExit: () -> Unit) {
         GameBoardHeader("2048", "Puan: $score  •  Ok tuşları veya ekrandaki yönler", onExit)
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().weight(1f).background(themeColor(Color(0xFF182334), LocalTheme.current), RoundedCornerShape(18.dp)).padding(8.dp)
-                .onPreviewKeyEvent { e ->
+                .focusRequester(boardFocusRequester).onPreviewKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown) when (e.key) {
                         Key.DirectionUp -> { move(0); true }
                         Key.DirectionRight -> { move(1); true }
@@ -954,7 +967,7 @@ private fun Game2048(onExit: () -> Unit) {
                         Key.DirectionLeft -> { move(3); true }
                         else -> false
                     } else false
-                }) {
+                }.focusable()) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(4) { r ->
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1087,6 +1100,8 @@ private fun GamePongTv(onExit: () -> Unit) {
     var cpuY by remember { mutableStateOf(.5f) }
     var score by remember { mutableIntStateOf(0) }
     var misses by remember { mutableIntStateOf(0) }
+    val boardFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { boardFocusRequester.requestFocus() }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         HayalGameRemoteInput.actions.collect { action ->
             when (action) {
@@ -1126,7 +1141,7 @@ private fun GamePongTv(onExit: () -> Unit) {
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("Pong TV", "Sayı: $score  •  Kaçan: $misses  •  Kumanda ↑ ↓", onExit)
-        FocusBox(Modifier.fillMaxWidth().weight(1f), RoundedCornerShape(18.dp), onClick = {}) { focused ->
+        FocusBox(Modifier.fillMaxWidth().weight(1f).focusRequester(boardFocusRequester), RoundedCornerShape(18.dp), onClick = {}) { focused ->
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
                 .background(Color(0xFF071521))
                 .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFF63B8FF) else Color.White.copy(alpha=.12f), RoundedCornerShape(18.dp))
@@ -1215,7 +1230,7 @@ private fun GameSnakeTv(onExit: () -> Unit) {
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("Yılan TV", if (gameOver) "Oyun bitti • Puan: $score" else "Puan: $score  •  D-pad ile yön ver", onExit)
-        FocusBox(Modifier.fillMaxWidth().weight(1f), RoundedCornerShape(16.dp), onClick = {}) { focused ->
+        FocusBox(Modifier.fillMaxWidth().weight(1f).focusRequester(boardFocusRequester), RoundedCornerShape(16.dp), onClick = {}) { focused ->
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
                 .background(Color(0xFF071521))
                 .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFF63B8FF) else Color.White.copy(alpha=.12f), RoundedCornerShape(16.dp))
