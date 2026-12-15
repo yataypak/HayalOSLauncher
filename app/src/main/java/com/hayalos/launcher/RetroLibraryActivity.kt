@@ -138,37 +138,77 @@ class RetroLibraryActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle("Ücretsiz Retro Oyun Kataloğu")
             .setItems(labels) { _, index -> downloadAndPlay(RetroReadyCatalog.games[index]) }
+            .setPositiveButton("Tüm 6 oyunu içe aktar", null)
             .setNegativeButton("Kapat", null)
-            .show()
+            .create().apply {
+                setOnShowListener {
+                    getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        dismiss()
+                        importAllReadyGames()
+                    }
+                }
+                show()
+            }
+    }
+
+    private suspend fun downloadReadyGame(game: RetroReadyGame): File {
+        val target = File(File(filesDir, "retro/roms").apply { mkdirs() }, game.fileName)
+        if (!target.exists() || target.length() < 16_384L) {
+            withContext(Dispatchers.IO) {
+                val connection = (URL(game.downloadUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 20_000
+                    readTimeout = 30_000
+                    instanceFollowRedirects = true
+                    requestMethod = "GET"
+                }
+                try {
+                    connection.connect()
+                    if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                        error("İndirme sunucusu HTTP ${connection.responseCode} yanıtı verdi.")
+                    }
+                    connection.inputStream.use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    if (target.length() < 16_384L) error("İndirilen oyun dosyası eksik görünüyor.")
+                } finally {
+                    connection.disconnect()
+                }
+            }
+        }
+        return target
+    }
+
+    private fun saveReadyGame(target: File) {
+        if (paths.none { it == target.absolutePath }) paths.add(target.absolutePath)
+    }
+
+    private fun importAllReadyGames() {
+        lifecycleScope.launch {
+            var imported = 0
+            for (game in RetroReadyCatalog.games) {
+                runCatching { downloadReadyGame(game) }
+                    .onSuccess { saveReadyGame(it); imported++ }
+                    .onFailure { error ->
+                        Toast.makeText(this@RetroLibraryActivity,
+                            "${game.title} indirilemedi: ${error.message ?: "Bağlantı hatası"}",
+                            Toast.LENGTH_LONG).show()
+                    }
+            }
+            getSharedPreferences("hayalos_retro_library", MODE_PRIVATE).edit()
+                .putStringSet("rom_paths", paths.toSet()).apply()
+            refresh()
+            Toast.makeText(this@RetroLibraryActivity,
+                "$imported / ${RetroReadyCatalog.games.size} oyun kütüphaneye eklendi.",
+                Toast.LENGTH_LONG).show()
+        }
+        Toast.makeText(this, "6 oyun sırayla indiriliyor…", Toast.LENGTH_SHORT).show()
     }
 
     private fun downloadAndPlay(game: RetroReadyGame) {
-        val target = File(File(filesDir, "retro/roms").apply { mkdirs() }, game.fileName)
         lifecycleScope.launch {
             runCatching {
-                if (!target.exists() || target.length() < 16_384L) {
-                    withContext(Dispatchers.IO) {
-                        val connection = (URL(game.downloadUrl).openConnection() as HttpURLConnection).apply {
-                            connectTimeout = 20_000
-                            readTimeout = 30_000
-                            instanceFollowRedirects = true
-                            requestMethod = "GET"
-                        }
-                        try {
-                            connection.connect()
-                            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                                error("İndirme sunucusu HTTP ${connection.responseCode} yanıtı verdi.")
-                            }
-                            connection.inputStream.use { input ->
-                                target.outputStream().use { output -> input.copyTo(output) }
-                            }
-                            if (target.length() < 16_384L) error("İndirilen oyun dosyası eksik görünüyor.")
-                        } finally {
-                            connection.disconnect()
-                        }
-                    }
-                }
-                if (paths.none { it == target.absolutePath }) paths.add(target.absolutePath)
+                val target = downloadReadyGame(game)
+                saveReadyGame(target)
                 getSharedPreferences("hayalos_retro_library", MODE_PRIVATE).edit()
                     .putStringSet("rom_paths", paths.toSet()).apply()
                 refresh()
@@ -176,7 +216,6 @@ class RetroLibraryActivity : ComponentActivity() {
                     .putExtra("rom_path", target.absolutePath)
                     .putExtra("core_file", "libgenesis_plus_gx_libretro_android.so"))
             }.onFailure {
-                target.delete()
                 Toast.makeText(this@RetroLibraryActivity, "Oyun indirilemedi: ${it.message ?: "Bağlantıyı kontrol et."}", Toast.LENGTH_LONG).show()
             }
         }
