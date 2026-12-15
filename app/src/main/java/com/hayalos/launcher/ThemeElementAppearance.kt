@@ -290,9 +290,55 @@ fun ThemeElementAppearanceDialog(
             step("Işıma", appearance.glow, listOf("Kapalı", "Hafif", "Orta", "Güçlü")) { update(appearance.copy(glow = it)) }
             step("Animasyon", appearance.animation, animations) { update(appearance.copy(animation = it)) }
             Text("YAZI VE HAZIR PAKETLER", color = Color(0xFF75D8FF), fontSize = 10.sp)
-            step("Yazı tipi", appearance.font, fonts) { update(appearance.copy(font = it)) }
-            step("Hazır ikon paketi", appearance.iconPack, icons) { update(appearance.copy(iconPack = it)) }
-            step("Hazır arka plan", appearance.backgroundPack, backgrounds) { update(appearance.copy(backgroundPack = it)) }
+            Text("YAZI TİPİ ÖNİZLEMELERİ", color = Color(0xFFB9C8DA), fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                fonts.forEachIndexed { index, name ->
+                    FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(7.dp),
+                        selected = appearance.font == index, onClick = { update(appearance.copy(font = index)) }) { focused ->
+                        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center) {
+                            Text("Aa", color = if (focused) Color.White else Color(0xFFB9C8DA),
+                                fontSize = 15.sp, fontFamily = themeElementFontFamily(appearance.copy(font = index)))
+                            Text(name, color = Color.White, fontSize = 6.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Text("HAZIR İKON PAKETLERİ", color = Color(0xFFB9C8DA), fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("●", "✦", "◆", "◉", "◈", "✧").forEachIndexed { index, glyph ->
+                    FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(7.dp),
+                        selected = appearance.iconPack == index, onClick = { update(appearance.copy(iconPack = index)) }) { focused ->
+                        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center) {
+                            Text(glyph, color = themeElementIconTint(appearance.copy(iconPack = index),
+                                if (focused) Color.White else Color(0xFFB9C8DA), Color(0xFF75D8FF)), fontSize = 17.sp)
+                            Text(icons[index], color = Color.White, fontSize = 6.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Text("HAZIR ARKA PLANLAR", color = Color(0xFFB9C8DA), fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                backgrounds.forEachIndexed { index, name ->
+                    val sample = when (index) {
+                        1 -> Brush.linearGradient(listOf(Color(0xFF527A9D), Color(0x6675D8FF), Color(0xFF17283C)))
+                        2 -> Brush.linearGradient(listOf(Color(0xFF4B3C8A), Color(0xFF167C91), Color(0xFF15213B)))
+                        3 -> Brush.linearGradient(listOf(Color(0xFF202630), Color(0xFF10151D)))
+                        4 -> Brush.linearGradient(listOf(Color(0xFFFFC66D), Color(0xFF9C4D84), Color(0xFF244E8A)))
+                        else -> Brush.linearGradient(listOf(Color(0xFF102F4D), Color(0xFF286C75), Color(0xFF382A69)))
+                    }
+                    FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(7.dp),
+                        selected = appearance.backgroundPack == index, onClick = { update(appearance.copy(backgroundPack = index)) }) { focused ->
+                        Column(Modifier.fillMaxSize().padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.fillMaxWidth().height(23.dp).clip(RoundedCornerShape(4.dp))
+                                .background(sample).border(if (focused) 1.5.dp else .5.dp, Color.White.copy(alpha = .65f), RoundedCornerShape(4.dp)))
+                            Text(name, color = Color.White, fontSize = 6.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(8.dp),
                     onClick = { ThemeElementAppearancePrefs.reset(context, themeId, elementId); appearance = ThemeElementAppearance(radius = defaultRadius.coerceIn(0, 5)) }) {
