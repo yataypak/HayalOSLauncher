@@ -375,9 +375,12 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             (ui.apps.take(4).ifEmpty { listOf(null, null, null, null) }).forEachIndexed { index, app ->
-                                Column(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364B)).padding(5.dp), verticalArrangement = Arrangement.Center) {
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364B)).combinedClickable(
+                                    onClick = { selectedItemId = item.id; editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type; draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode; draftCardTitles = item.cardTitles.joinToString("\n") },
+                                    onLongClick = { selectedItemId = item.id; editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type; draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode; draftCardTitles = item.cardTitles.joinToString("\n") }
+                                ).padding(5.dp), verticalArrangement = Arrangement.Center) {
                                     Text(if (app != null) "▣" else "▶", color = Color(0xFF8FCBFF), fontSize = 14.sp)
-                                    Text(app?.label ?: item.cardTitles.getOrElse(index) { "Kart ${index + 1}" }, color = Color.White, fontSize = 8.sp, maxLines = 1)
+                                    Text(item.cardTitles.getOrElse(index) { "Kart ${index + 1}" }, color = Color.White, fontSize = 8.sp, maxLines = 1)
                                 }
                             }
                         }
