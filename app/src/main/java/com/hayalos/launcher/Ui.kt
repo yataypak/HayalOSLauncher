@@ -272,7 +272,11 @@ fun FocusBox(
                 val isOk = code == AndroidKeyEvent.KEYCODE_DPAD_CENTER || code == AndroidKeyEvent.KEYCODE_ENTER ||
                     code == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER || code == AndroidKeyEvent.KEYCODE_BUTTON_A
                 val isMenu = code == AndroidKeyEvent.KEYCODE_MENU || code == AndroidKeyEvent.KEYCODE_INFO
-                if (isMenu && onLongClick != null) {
+                // Parent FocusBox'lar çocuklarının OK tuşunu önceden yakalamamalı.
+                // Namaz kartının içindeki Ezan anahtarı TV kumandasında aksi halde
+                // ebeveyn kartın tıklamasına düşüyordu.
+                if (!focused) false
+                else if (isMenu && onLongClick != null) {
                     if (e.type == KeyEventType.KeyDown && n.repeatCount == 0) onLongClick()
                     true
                 } else if (isOk) {
