@@ -33,7 +33,7 @@ internal object HayalTrailerRepository {
         val now = System.currentTimeMillis()
         val savedAt = prefs.getLong(key + "_at", 0L)
         val cached = prefs.getString(key, null)
-        if (cached != null && now - savedAt in 0..if (cached == "!") MISS_CACHE_MS else CACHE_MS) {
+        if (cached != null && now - savedAt in 0..(if (cached == "!") MISS_CACHE_MS else CACHE_MS)) {
             return cached.takeUnless { it == "!" }
         }
 
