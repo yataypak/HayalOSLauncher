@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
@@ -1207,6 +1208,7 @@ private fun SettingsCategoryItem(
         "Kumanda", "Kumanda ve medya" -> Icons.Rounded.Tune
         "Ses ve medya" -> Icons.Rounded.PlayArrow
         "Bildirim ve izin merkezi" -> Icons.Rounded.Notifications
+        "Ağ ve gizlilik" -> Icons.Rounded.Dns
         "Güncellemeler" -> Icons.Rounded.Refresh
         "Yedekleme" -> Icons.Rounded.Storage
         "Sistem", "Sistem ve bakım" -> Icons.Rounded.Settings
