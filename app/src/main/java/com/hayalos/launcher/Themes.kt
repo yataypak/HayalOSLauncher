@@ -99,7 +99,8 @@ val Themes = listOf(
     AppTheme("orbit", "ORBIT", "Uzay atmosferli sinematik merkez arayüzü", Hues("Nebula", Color(0xFFC99BFF), Color(0xFF45CFC5), Color(0xFFFF91D7)), Color(0xCC101020), Color(0x66C99BFF), Color(0x3345CFC5), 24.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
     AppTheme("minimal-white", "MİNİMAL BEYAZ", "Aydınlık, sade ve kart tabanlı ana ekran", Hues("Buz", Color(0xFF58799B), Color(0xFF9BB4C9), Color(0xFF263746)), Color(0xFFF0F1F3), Color(0x3395A2AF), Color(0x2295A2AF), 18.dp, false, FontWeight.Medium, false, light = true, tile = 1, dockStyle = 1),
     AppTheme("aether-glass", "AETHER GLASS", "Kozmik mavi, buzlu cam ve Dünya ufku", Hues("Aether", Color(0xFF36BFFF), Color(0xFF063B79), Color(0xFFB8E8FF)), Color(0xCC071D3A), Color(0xAA35BFFF), Color(0x663B8DDB), 22.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
-    AppTheme("noir-luxe", "NOIR LUXE", "Siyah ve altın şehir gecesi", Hues("Noir", Color(0xFFFFD477), Color(0xFF3B2810), Color(0xFFFFE8AD)), Color(0xE6100D09), Color(0xAAE5B85C), Color(0x66A87828), 18.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2)
+    AppTheme("noir-luxe", "NOIR LUXE", "Siyah ve altın şehir gecesi", Hues("Noir", Color(0xFFFFD477), Color(0xFF3B2810), Color(0xFFFFE8AD)), Color(0xE6100D09), Color(0xAAE5B85C), Color(0x66A87828), 18.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
+    AppTheme("blank-studio", "BOŞ STÜDYO", "Sıfırdan kendi ana ekranını tasarla", Hues("Studio", Color(0xFF7B65FF), Color(0xFF182C4A), Color(0xFF8DE1FF)), Color(0xFF080D17), Color(0x887B65FF), Color(0x448DE1FF), 18.dp, false, FontWeight.Medium, false, light = false, tile = 2, dockStyle = 2)
 )
 
 val HayalMainDockPalette = listOf(
