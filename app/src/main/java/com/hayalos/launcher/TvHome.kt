@@ -1834,7 +1834,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     LaunchedEffect(featuredItems.size, featuredFocused) {
         if (featuredItems.size > 1 && !featuredFocused) {
             while (true) {
-                delay(6_000L)
+                delay(150_000L)
                 featuredIndex = (featuredIndex + 1) % featuredItems.size
             }
         }
