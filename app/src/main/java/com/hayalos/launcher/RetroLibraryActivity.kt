@@ -429,6 +429,28 @@ class RetroLibraryActivity : ComponentActivity() {
                 }
                 content.addView(row)
             }
+            coverLoadJob = lifecycleScope.launch {
+                // İlk 24 kapak kontrollü yüklenir; arama değişince önceki iş iptal edilir.
+                filtered.filter { it.coverUrl.isNotBlank() }.take(24).forEach { game ->
+                    val bitmap = runCatching {
+                        withContext(Dispatchers.IO) {
+                            val connection = (URL(game.coverUrl).openConnection() as HttpURLConnection).apply {
+                                connectTimeout = 7000
+                                readTimeout = 9000
+                                instanceFollowRedirects = true
+                                setRequestProperty("User-Agent", "HayalOS-Launcher")
+                            }
+                            try {
+                                if (connection.responseCode != HttpURLConnection.HTTP_OK) null
+                                else connection.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
+                            } finally {
+                                connection.disconnect()
+                            }
+                        }
+                    }.getOrNull()
+                    if (bitmap != null) coverViews[game.coverUrl]?.setImageBitmap(bitmap)
+                }
+            }
         }
         drawCards("")
         search.addTextChangedListener(object : android.text.TextWatcher {
@@ -438,29 +460,6 @@ class RetroLibraryActivity : ComponentActivity() {
             }
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
-        coverLoadJob = lifecycleScope.launch {
-            // Kart listesinde ilk ekrandaki kapaklar sınırlı ve sırayla yüklenir;
-            // arama değişince eski yükleme iptal edilerek bellek/ağ kullanımı korunur.
-            filtered.filter { it.coverUrl.isNotBlank() }.take(24).forEach { game ->
-                val bitmap = runCatching {
-                    withContext(Dispatchers.IO) {
-                        val connection = (URL(game.coverUrl).openConnection() as HttpURLConnection).apply {
-                            connectTimeout = 7000
-                            readTimeout = 9000
-                            instanceFollowRedirects = true
-                            setRequestProperty("User-Agent", "HayalOS-Launcher")
-                        }
-                        try {
-                            if (connection.responseCode != HttpURLConnection.HTTP_OK) null
-                            else connection.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
-                        } finally {
-                            connection.disconnect()
-                        }
-                    }
-                }.getOrNull()
-                if (bitmap != null) coverViews[game.coverUrl]?.setImageBitmap(bitmap)
-            }
-        }
         root.addView(Button(this).apply {
             text = "‹  OYUN KÜTÜPHANESİNE DÖN"
             setOnClickListener { finish() }
