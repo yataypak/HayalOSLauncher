@@ -585,7 +585,11 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             Row(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "prayer"))
                 .then(if (glassTheme || !TopIconAppearancePrefs.ring(context, "prayer")) Modifier else Modifier.background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A)))
                 .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("☪", color = TopIconAppearancePrefs.tint(context, "prayer", hues.a), fontSize = (if (ultraCompact) 12.sp else 16.sp) * TopIconAppearancePrefs.scale(context, "prayer"), fontWeight = FontWeight.Bold)
+                val prayerAppearance = TopIconAppearancePrefs.get(context, "prayer")
+                Text(prayerAppearance.customGlyph.ifBlank { "☪" },
+                    color = TopIconAppearancePrefs.tint(context, "prayer", hues.a),
+                    fontSize = (if (ultraCompact) 12.sp else 16.sp) * TopIconAppearancePrefs.scale(context, "prayer"),
+                    fontWeight = FontWeight.Bold, modifier = Modifier.rotate(prayerAppearance.rotation.toFloat()))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     val prayerNames = prayerTimesToday.filter { it.name != "Güneş" }
                     val firstLine = "NAMAZ • " + prayerNames.take(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
@@ -620,10 +624,15 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                         .background(if (adhanEnabled || adhanPlaying) Color(0x3355DDA2) else if (prayerAlert != null) Color(0x44FF7A83).copy(alpha = pulseAlpha) else Color(0x332FCB83)),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (adhanEnabled || adhanPlaying) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                        val adhanAppearance = TopIconAppearancePrefs.get(context, "adhan")
+                        if (adhanAppearance.customGlyph.isNotBlank()) Text(adhanAppearance.customGlyph,
+                            color = TopIconAppearancePrefs.tint(context, "adhan", if (adhanPlaying) Color(0xFF55E3A1) else if (prayerAlert != null) Color(0xFFFF858D) else Color(0xFF9DB1C8)),
+                            fontSize = (if (ultraCompact) 8 else 10).sp * TopIconAppearancePrefs.scale(context, "adhan"))
+                        else Icon(if (adhanEnabled || adhanPlaying) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
                             contentDescription = if (adhanPlaying) "Ezan sesini kapat" else "Ezan sesini aç",
                             tint = TopIconAppearancePrefs.tint(context, "adhan", if (adhanPlaying) Color(0xFF55E3A1) else if (prayerAlert != null) Color(0xFFFF858D) else Color(0xFF9DB1C8)),
-                            modifier = Modifier.size((if (ultraCompact) 3.5.dp else 4.5.dp) * TopIconAppearancePrefs.scale(context, "adhan")))
+                            modifier = Modifier.size((if (ultraCompact) 3.5.dp else 4.5.dp) * TopIconAppearancePrefs.scale(context, "adhan"))
+                                .rotate(adhanAppearance.rotation.toFloat()))
                         if (prayerAlert != null || adhanPlaying) {
                             Text(if (adhanEnabled || adhanPlaying) "EZAN SESİNİ KAPAT" else "EZAN SESİNİ AÇ",
                                 color = Color.White.copy(alpha = pulseAlpha), fontSize = if (ultraCompact) 4.sp else 5.sp,
