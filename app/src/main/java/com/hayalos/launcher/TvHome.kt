@@ -963,7 +963,8 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                 val width = baseWidth * (0.85f + appearance.width * 0.075f)
                 val height = baseHeight * (0.85f + appearance.height * 0.075f)
                 FocusBox(
-                    Modifier.width(width).height(height),
+                    Modifier.width(width).height(height)
+                        .then(if (appearance.shadow > 0 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, shape) else Modifier),
                     shape,
                     onLongClick = { appearanceTarget = elementId },
                     onClick = {
@@ -978,14 +979,14 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                     val borderColor = if (appearance.border != 0xFF7B9CC4.toInt()) Color(appearance.border) else if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current)
                     Box(Modifier.fillMaxSize().clip(shape)
                         .background(Brush.linearGradient(listOf(cardBackground, themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
-                        .border(if (focused) (1 + appearance.width * .15f).dp else 1.dp, borderColor, shape)) {
+                        .border(if (focused) (1 + appearance.width * .15f + appearance.glow * .25f).dp else (1 + appearance.width * .1f).dp, borderColor, shape)) {
                         if (app != null) Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
                         if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (item.playing) Text("ŞİMDİ OYNATIYOR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                            Text(item.title, color = Color(appearance.foreground), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(item.title, color = Color(appearance.foreground), fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[appearance.font.coerceIn(0, 4)], maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(item.appName, color = themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -2729,7 +2730,7 @@ private fun MosaicContentShelf(
                         color = shelfTitleColor,
                         fontSize = (if (compact) 9.5.sp else 12.sp) * dimensionScale[shelfAppearance.titleSize],
                         fontWeight = FontWeight.Black,
-                        fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive, androidx.compose.ui.text.font.FontFamily.SansSerif)[if (itemAppearance.font == 0) shelfAppearance.fontFamily.coerceIn(0, 4) else (itemAppearance.font - 1).coerceIn(0, 4)],
+                        fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)],
                         letterSpacing = if (compact) .75.sp else 1.15.sp,
                         maxLines = 1,
                         softWrap = false,
@@ -3059,7 +3060,7 @@ private fun HayalTopNavItem(
             Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
                 .then(if (iconAppearance.shadow || elementAppearance.shadow > 1 || elementAppearance.glow > 0) Modifier.shadow((if (iconAppearance.shadow) 8 else elementAppearance.shadow * 3 + elementAppearance.glow * 2).dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
                 .then(if (iconAppearance.backgroundColor > 0 || !iconAppearance.iconBackground) {
-                    Modifier.background(if (elementAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(elementAppearance.background), Color(elementAppearance.background))) else TopIconAppearancePrefs.background(context, iconKey, iconAccent, active))
+                    Modifier.background(if (elementAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(elementAppearance.background), Color(elementAppearance.background))) else Brush.linearGradient(listOf(TopIconAppearancePrefs.background(context, iconKey, iconAccent, active), TopIconAppearancePrefs.background(context, iconKey, iconAccent, active))))
                 } else if (glassTheme) Modifier else Modifier.background(
                     when {
                         suStyle -> Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
