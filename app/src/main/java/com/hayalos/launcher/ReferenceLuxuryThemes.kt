@@ -103,7 +103,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         Triple("▣", "Filmler & Diziler", "iptv"),
         Triple("▻", "TV Canlı Yayın", "haytv"),
         Triple("⚙", "Ayarlar", "settings"),
-        Triple("●", "Profil", "settings")
+        Triple("◈", "Kontrol Merkezi", "control")
     )
     BoxWithConstraints(Modifier.fillMaxSize().background(base)) {
         ReferenceLuxuryBackdrop(noir)
@@ -227,12 +227,12 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                 Row(Modifier.fillMaxWidth().height(if (portrait) 28.dp else if (compact) 34.dp else 42.dp).focusGroup().clip(RoundedCornerShape(22.dp))
                     .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(22.dp)).padding(horizontal = 5.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("✦  Öne Çıkanlar", "◉  En Çok İzlenenler", "✧  Yeni Eklenenler", "🎮  Oyunlar", "▦  Uygulama Kategorileri").forEachIndexed { index, label ->
+                    listOf("✦  Tüm Uygulamalar", "◉  Son Kullanılan", "✧  Son Yüklenen", "🎮  Oyunlar", "▦  Kategoriler").forEachIndexed { index, label ->
                         var focused by remember { mutableStateOf(false) }
                         Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.dp).clip(RoundedCornerShape(16.dp))
                             .background(if (index == selectedCategory || focused) accent.copy(alpha = .19f) else Color.Transparent)
                             .border(if (index == selectedCategory || focused) 1.dp else .35.dp, if (index == selectedCategory || focused) accent.copy(alpha = .8f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
-                            .onFocusChanged { focused = it.isFocused }.clickable { selectedCategory = index; when (index) { 0 -> ui.go("home"); 1 -> ui.goApps("Popüler"); 2 -> ui.goApps("Yeni Eklenenler"); 3 -> ui.go("games"); else -> ui.goApps("Tümü") } }.focusable()
+                            .onFocusChanged { focused = it.isFocused }.clickable { selectedCategory = index; when (index) { 0 -> ui.goApps("Tümü"); 1 -> ui.goApps("Son kullanılan"); 2 -> ui.goApps("Son yüklenen"); 3 -> ui.goApps("Oyun"); else -> ui.goApps("Tümü") } }.focusable()
                             .padding(horizontal = 3.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
                             Text(label, color = if (index == selectedCategory || focused) accentSoft else Color.White, fontSize = if (compact) 6.sp else 8.sp,
                                 fontWeight = if (index == selectedCategory || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, lineHeight = if (compact) 7.sp else 9.sp)
