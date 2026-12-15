@@ -1233,6 +1233,13 @@ private fun ReferenceDockTile(
 ) {
     val shape = remember { ReferenceDockTileShape() }
     val activeTheme = LocalTheme.current
+    val context = LocalContext.current
+    val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
+    val itemShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else shape
+    val widthScale = 0.85f + appearance.width * 0.075f
+    val heightScale = 0.85f + appearance.height * 0.075f
+    val customBackground = appearance.background != 0x332A3548 || appearance.backgroundPack > 0
+    val customBorder = appearance.border != 0x667E9AB8
     // Referans renkleri yalnızca özgün Mosaic temasında kullanılır.
     // Diğer temalarda bütün dock kutuları seçili temanın ana/ikincil renklerinden üretilir.
     val accent = if (activeTheme.id == "midnight") HayalMainDockPalette[tileIndex.mod(HayalMainDockPalette.size)]
@@ -1250,8 +1257,8 @@ private fun ReferenceDockTile(
         alpha = 1f
     )
     FocusBox(
-        Modifier.width(tileWidth).height(34.dp),
-        shape,
+        Modifier.width(tileWidth * widthScale).height(34.dp * heightScale).then(themeElementMotion(appearance)),
+        itemShape,
         onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) },
         onClick = { ui.open(app) }
     ) { focused ->
@@ -1263,22 +1270,28 @@ private fun ReferenceDockTile(
         Column(
             Modifier.fillMaxSize()
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(shape)
+                .then(if (appearance.shadow > 1 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, itemShape) else Modifier)
+                .clip(itemShape)
                 .background(
-                    Brush.verticalGradient(
+                    if (customBackground) {
+                        val base = Color(appearance.background)
+                        if (appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, base, accent)
+                        else Brush.verticalGradient(listOf(base, base.copy(alpha = .82f)))
+                    } else Brush.verticalGradient(
                         if (focused) listOf(accent.copy(red = (accent.red * 1.12f).coerceAtMost(1f),
                             green = (accent.green * 1.12f).coerceAtMost(1f),
                             blue = (accent.blue * 1.12f).coerceAtMost(1f)), secondary)
                         else listOf(accent.copy(alpha = .92f), deepAccent.copy(alpha = .96f))
-                    )
+                    ),
+                    itemShape
                 )
                 .border(
                     if (focused) 2.dp else 1.2.dp,
-                    Brush.horizontalGradient(
+                    if (customBorder) Color(appearance.border) else Brush.horizontalGradient(
                         if (focused) listOf(Color.White.copy(alpha = .95f), accent, Color.White.copy(alpha = .95f))
                         else listOf(accent, secondary.copy(alpha = .92f), accent)
                     ),
-                    shape
+                    itemShape
                 )
                 .padding(horizontal = 2.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1291,6 +1304,7 @@ private fun ReferenceDockTile(
                     color = if (focused) Color.White else themeColor(Color(0xFFE9DFCB), LocalTheme.current),
                     fontSize = 6.sp,
                     fontWeight = FontWeight.Bold,
+                    fontFamily = themeElementFontFamily(appearance),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
