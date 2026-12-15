@@ -416,8 +416,21 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.castRequests.collect { sharedUrl ->
-            pendingSharedMedia = sharedUrl
-            page = "haytv"
+            // Web sayfasından yalnızca açıkça sunulan HTML5 medya adreslerini çöz.
+            // DRM lisanslarını, uygulama içi özel API'leri veya korumalı oynatıcıları aşmaya çalışma.
+            val mediaUrl = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                HayCastMediaResolver.resolve(sharedUrl)
+            }
+            if (mediaUrl != null) {
+                pendingSharedMedia = mediaUrl
+                page = "haytv"
+            } else {
+                android.widget.Toast.makeText(
+                    ctx,
+                    "Bu sayfada doğrudan oynatılabilir medya bulunamadı. DRM veya kapalı uygulama içerikleri desteklenmeyebilir.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
     LaunchedEffect(incomingMediaSignal) {
