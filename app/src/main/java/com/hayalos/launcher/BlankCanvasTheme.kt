@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -482,7 +483,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         }
         if (showAdd) {
             AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Bileşen ekle") },
-                text = { Column(Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                text = { Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Button(onClick = { showAdd = false; showTemplatePicker = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF355A80), contentColor = Color.White)) { Text("✦  Hazır şablon seç") }
                     val addOptions = listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri", "calendar" to "Takvim", "app" to "Uygulama", "shortcut" to "Kısayol", "icon" to "İkon", "menu" to "Menü", "shelf" to "Raf / kartlar", "widget" to "Widget", "image" to "Görsel", "video" to "Video", "custom" to "Kod bileşeni")
                     addOptions.chunked(2).forEach { optionRow ->
