@@ -649,7 +649,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         }
                     }
                     }
-                } }, confirmButton = { TextButton(onClick = { showTemplatePicker = false }) { Text("Kapat") } })
+                }, confirmButton = { TextButton(onClick = { showTemplatePicker = false }) { Text("Kapat") } })
         }
         if (showTargetPicker) {
             val targets = listOf(
