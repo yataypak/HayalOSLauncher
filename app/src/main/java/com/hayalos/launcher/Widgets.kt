@@ -1290,6 +1290,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val context = LocalContext.current
     val advanced = remember(context) { AdvancedPrefs(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
     var showDockAppearance by remember { mutableStateOf(false) }
     var dockAppearanceRevision by remember { mutableIntStateOf(0) }
     val appearanceRevision = dockAppearanceRevision
@@ -1345,7 +1346,6 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         10 -> Brush.horizontalGradient(listOf(themeColor(Color(0xFFB7C6D8), LocalTheme.current), themeColor(Color(0xFF64748B), LocalTheme.current)))
         else -> Brush.horizontalGradient(listOf(t.border1, t.border2))
     }
-    val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
     val customBackgroundIndex = dockPrefs.getInt("customBackgroundColor", -1)
     val dockBackground = if (customBackgroundIndex in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[customBackgroundIndex].copy(alpha = backgroundAlpha), dockPalette[customBackgroundIndex].copy(alpha = backgroundAlpha * .72f))) else if (themedGlass) Brush.linearGradient(listOf(t.hues.a.copy(alpha = .22f), Color(0xF51B2939), t.hues.b.copy(alpha = .19f), Color(0xF50A1422), t.hues.c.copy(alpha = .13f))) else if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
         2 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .28f), t.hues.b.copy(alpha = backgroundAlpha * .38f), t.hues.c.copy(alpha = backgroundAlpha * .28f)))
@@ -1425,6 +1425,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val g = LocalGlass.current
     val context = LocalContext.current
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
     val iconShapeKind = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
     val showIconRing = dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
@@ -1438,7 +1439,6 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
-    val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
     val customBorderIndex = dockPrefs.getInt("customBorderColor", -1)
     val showAllButton = dockPrefs.getBoolean("showAllButton", true)
     val showBrandMark = dockPrefs.getBoolean("showBrandMark", true)
@@ -1767,6 +1767,31 @@ private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("customBackgroundColor", -1) == -1, onClick = { setInt("customBackgroundColor", -1) }) { Text("Tema", color = Color.White, fontSize = 8.sp) }
                 colors.forEachIndexed { i, color -> FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = prefs.getInt("customBackgroundColor", -1) == i, onClick = { setInt("customBackgroundColor", i) }) { Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color)) } }
+            }
+            Text("Dock genişliği: " + (prefs.getFloat("dockWidthScale", 1f) * 100).toInt() + "%", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockWidthScale", (prefs.getFloat("dockWidthScale", 1f) - .05f).coerceAtLeast(.7f)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockWidthScale", (prefs.getFloat("dockWidthScale", 1f) + .05f).coerceAtMost(1.3f)) }) { Text("+", color = Color.White) }
+            }
+            Text("Dock yüksekliği: " + (prefs.getFloat("dockHeightScale", 1f) * 100).toInt() + "%", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockHeightScale", (prefs.getFloat("dockHeightScale", 1f) - .05f).coerceAtLeast(.7f)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockHeightScale", (prefs.getFloat("dockHeightScale", 1f) + .05f).coerceAtMost(1.3f)) }) { Text("+", color = Color.White) }
+            }
+            Text("Uygulama adı yazı boyutu: " + (7 + prefs.getInt("labelSize", 2).coerceIn(0, 6)) + " sp", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("labelSize", (prefs.getInt("labelSize", 2) - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("labelSize", (prefs.getInt("labelSize", 2) + 1).coerceAtMost(6)) }) { Text("+", color = Color.White) }
+            }
+            Text("Uygulama kartı vurgu rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("customTileColor", -1) == -1, onClick = { setInt("customTileColor", -1) }) { Text("Tema", color = Color.White, fontSize = 8.sp) }
+                colors.forEachIndexed { i, color -> FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = prefs.getInt("customTileColor", -1) == i, onClick = { setInt("customTileColor", i) }) { Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color)) } }
+            }
+            Text("Uygulama adı yazı rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("customLabelColor", -1) == -1, onClick = { setInt("customLabelColor", -1) }) { Text("Tema", color = Color.White, fontSize = 8.sp) }
+                colors.forEachIndexed { i, color -> FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = prefs.getInt("customLabelColor", -1) == i, onClick = { setInt("customLabelColor", i) }) { Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color)) } }
             }
             Text("Dock çerçeve rengi", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
