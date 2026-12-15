@@ -84,7 +84,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         Triple("▣", "Filmler ve Diziler", "iptv"),
         Triple("▻", "TV Canlı Yayın", "haytv"),
         Triple("⚙", "Ayarlar", "settings"),
-        Triple("●", "Profil", "profile")
+        Triple("●", "Profil", "settings")
     )
     BoxWithConstraints(Modifier.fillMaxSize().background(base)) {
         ReferenceLuxuryBackdrop(noir)
@@ -127,11 +127,13 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(24.dp), onClick = { ui.go("search") }) {
                         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("⌕", color = accent, fontSize = 22.sp)
-                            Text("ARA...", color = Color.White.copy(alpha = .85f), fontSize = 11.sp)
+                            Text("Ara veya keşfet...", color = Color.White.copy(alpha = .85f), fontSize = 11.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text("🎙", color = accentSoft, fontSize = 13.sp)
                         }
                     }
                     if (c.wClock.value) ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
-                    Text("⌁  ◖  ♧", color = accentSoft, fontSize = if (compact) 12.sp else 17.sp)
+                    Text(if (compact) "⌁  ◖  ♧" else "Wi-Fi   Bluetooth   ⚙   ♧", color = accentSoft, fontSize = if (compact) 12.sp else 10.sp)
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
