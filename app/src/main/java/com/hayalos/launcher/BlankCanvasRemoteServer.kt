@@ -70,7 +70,7 @@ internal object BlankCanvasRemoteServer {
             }
         }
         return try {
-            instance.start(SOCKET_READ_TIMEOUT, false)
+            instance.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
             server = instance
             "http://$ip:$PORT/?key=$token"
         } catch (_: Exception) {
