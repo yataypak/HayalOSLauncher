@@ -33,7 +33,7 @@ Kullanıcı "HayalOS Launcher projesine kaldığımız yerden devam et" dediğin
 
 | Modül | Açık kalan işler |
 |---|---|
-| Oyun Merkezi | Oynanış/kontrol testleri, açık kaynak oyun entegrasyonu, telefon bağlantısı ve Okey çok oyunculu |
+| Oyun Merkezi | Oynanış/kontrol testleri, açık kaynak oyun entegrasyonu ve telefon bağlantısı |
 | HayTv Player / IPTV | Gerçek kaynaklarla mod, kontrol, EPG, kaynak merkezi ve cihaz testleri |
 | HayStore | Katalog/indirme/kurulum akışı, imza doğrulama ve cihaz testi |
 | Ana ekran | Poster doğruluğu, desteklenen uygulama içerikleri, raf ayrımı, dock/odak ve cihaz regresyonu |
