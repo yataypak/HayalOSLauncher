@@ -183,8 +183,8 @@ fun RemoteControlVisual(
                         button("GUIDE", KeyEvent.KEYCODE_GUIDE, Modifier.weight(1f))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        button("APP 1", KeyEvent.KEYCODE_F2, Modifier.weight(1f), RoundedCornerShape(7.dp), themeColor(Color(0xFF30343A), LocalTheme.current), 37.dp)
-                        button("APP 2", KeyEvent.KEYCODE_F3, Modifier.weight(1f), RoundedCornerShape(7.dp), themeColor(Color(0xFF30343A), LocalTheme.current), 37.dp)
+                        button("NETFLIX / LIVE", KeyEvent.KEYCODE_F2, Modifier.weight(1f), RoundedCornerShape(7.dp), themeColor(Color(0xFF30343A), LocalTheme.current), 37.dp)
+                        button("PRIME / YOUTUBE", KeyEvent.KEYCODE_F3, Modifier.weight(1f), RoundedCornerShape(7.dp), themeColor(Color(0xFF30343A), LocalTheme.current), 37.dp)
                     }
                     Text("Alexa Voice Remote tipi tuş dizilimi", color = themeColor(RemoteMuted, LocalTheme.current), fontSize = 8.sp)
                 }
