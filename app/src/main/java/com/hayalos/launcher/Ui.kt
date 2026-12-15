@@ -315,8 +315,10 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
     val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 ||
         appearance.backgroundPack > 0
+    val widthScale = 0.85f + appearance.width * 0.075f
+    val heightScale = 0.85f + appearance.height * 0.075f
     FocusBox(
-        modifier.then(themeElementMotion(appearance)),
+        modifier.then(themeElementMotion(appearance)).graphicsLayer { scaleX = widthScale; scaleY = heightScale },
         shape,
         selected,
         showFocusBorder = !customSurface,
@@ -371,7 +373,9 @@ fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
     val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 ||
         appearance.backgroundPack > 0
-    FocusBox(Modifier.size(if (mobile) 34.dp else 40.dp).then(themeElementMotion(appearance)), shape,
+    val widthScale = 0.85f + appearance.width * 0.075f
+    val heightScale = 0.85f + appearance.height * 0.075f
+    FocusBox(Modifier.size((if (mobile) 34.dp else 40.dp) * widthScale, (if (mobile) 34.dp else 40.dp) * heightScale).then(themeElementMotion(appearance)), shape,
         showFocusBorder = !customSurface, bareSurface = customSurface,
         onLongClick = { showAppearance = true }, onClick = onClick) { focused ->
         val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
