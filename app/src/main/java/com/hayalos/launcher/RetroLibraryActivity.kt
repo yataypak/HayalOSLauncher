@@ -60,7 +60,8 @@ private data class RetroReadyGame(
     val description: String,
     val downloadUrl: String,
     val coreFile: String = "libgenesis_plus_gx_libretro_android.so",
-    val systemName: String = "Sega Mega Drive"
+    val systemName: String = "Sega Mega Drive",
+    val expectedBytes: Long = 131_072L
 )
 
 private object RetroReadyCatalog {
@@ -79,7 +80,8 @@ private object RetroReadyCatalog {
             "Game Boy Advance • 10 bölüm • MIT lisanslı modern sürüm",
             "https://raw.githubusercontent.com/benoror/gbadev/master/public/roms/%40rkanoid%20MODERN%20-%20RECOMPILED.gba",
             "libmgba_libretro_android.so",
-            "Game Boy Advance"
+            "Game Boy Advance",
+            183_248L
         )
     )
 }
@@ -163,8 +165,11 @@ class RetroLibraryActivity : ComponentActivity() {
 
     private suspend fun downloadReadyGame(game: RetroReadyGame): File {
         val target = File(File(filesDir, "retro/roms").apply { mkdirs() }, game.fileName)
-        if (!target.exists() || target.length() < 16_384L) {
+        if (target.exists() && target.length() != game.expectedBytes) target.delete()
+        if (!target.exists()) {
             withContext(Dispatchers.IO) {
+                val partial = File(target.parentFile, target.name + ".part")
+                partial.delete()
                 val connection = (URL(game.downloadUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20_000
                     readTimeout = 30_000
@@ -177,11 +182,15 @@ class RetroLibraryActivity : ComponentActivity() {
                         error("İndirme sunucusu HTTP ${connection.responseCode} yanıtı verdi.")
                     }
                     connection.inputStream.use { input ->
-                        target.outputStream().use { output -> input.copyTo(output) }
+                        partial.outputStream().use { output -> input.copyTo(output) }
                     }
-                    if (target.length() < 16_384L) error("İndirilen oyun dosyası eksik görünüyor.")
+                    if (partial.length() != game.expectedBytes) {
+                        error("Oyun dosyası doğrulanamadı (beklenen ${game.expectedBytes} bayt, gelen ${partial.length()} bayt).")
+                    }
+                    if (!partial.renameTo(target)) error("İndirilen oyun kütüphaneye taşınamadı.")
                 } finally {
                     connection.disconnect()
+                    partial.delete()
                 }
             }
         }
