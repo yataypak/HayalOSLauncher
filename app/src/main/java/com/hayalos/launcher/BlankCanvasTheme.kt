@@ -627,11 +627,12 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         editing?.let { id ->
             val item = items.firstOrNull { it.id == id }
             if (item != null) AlertDialog(onDismissRequest = { editing = null }, title = { Text("Bileşeni düzenle") },
-                text = { Column(Modifier.fillMaxWidth().height(480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                text = { Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { undo() }, enabled = undoStack.isNotEmpty()) { Text("Geri al") }
                         TextButton(onClick = { redo() }, enabled = redoStack.isNotEmpty()) { Text("Yinele") }
                     }
+                    Text("İÇERİK", color = Color(0xFF8FCBFF), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     OutlinedTextField(draftTitle, { draftTitle = it }, label = { Text("Başlık / görünen yazı") }, singleLine = true)
                     OutlinedTextField(draftAction, { draftAction = it }, label = { Text("Görev / bağlantı / paket adı") }, singleLine = true)
                     if (draftType == "shelf") {
@@ -655,6 +656,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         TextButton(onClick = { recordUndo()
                                 val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w+.03f).coerceAtMost(.8f), h=(items[i].h+.02f).coerceAtMost(.6f)); BlankCanvasStore.save(context, items) }) { Text("+ Boyut") }
                     }
+                    Text("YERLEŞİM VE BOYUT", color = Color(0xFF8FCBFF), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text("Kumandayla konumlandır", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("←" to (-.02f to 0f), "↑" to (0f to -.02f), "↓" to (0f to .02f), "→" to (.02f to 0f)).forEach { (label, delta) ->
@@ -666,6 +668,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             }) { Text(label) }
                         }
                     }
+                    Text("GÖRÜNÜM", color = Color(0xFF8FCBFF), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text("Yazı boyutu: ${item.fontSize.toInt()} sp", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = { recordUndo()
@@ -729,6 +732,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                                 val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(shadow = value); BlankCanvasStore.save(context, items) }) { Text(value.toInt().toString()) }
                         }
                     }
+                    Text("KATMAN VE İŞLEMLER", color = Color(0xFF8FCBFF), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text("Katman sırası", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = {
