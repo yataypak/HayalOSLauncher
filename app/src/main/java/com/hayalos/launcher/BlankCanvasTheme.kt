@@ -552,15 +552,25 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         if (showTemplatePicker) {
             val readyTemplates = listOf(
                 "shelf" to "Sinema vitrin rafı", "shelf" to "Dizi bölüm rafı", "shelf" to "Canlı TV kanal rafı", "shelf" to "Favori uygulamalar", "shelf" to "İzlemeye devam",
+                "shelf" to "Yatay poster şeridi", "shelf" to "Dikey içerik listesi", "shelf" to "Türlere göre raf", "shelf" to "Yeni eklenenler rafı", "shelf" to "En çok izlenenler rafı",
                 "app" to "Uygulama • Büyük ikon", "app" to "Uygulama • Kompakt", "app" to "Uygulama • Etiketli", "app" to "Uygulama • Cam kart", "app" to "Uygulama • Neon kart",
+                "app" to "Uygulama • Yuvarlak ikon", "app" to "Uygulama • Geniş kutu", "app" to "Uygulama • Minimal satır", "app" to "Uygulama • Renk bloğu", "app" to "Uygulama • Favori rozeti",
                 "button" to "Kart • Altın çerçeve", "button" to "Kart • Cam yüzey", "button" to "Kart • Renkli", "button" to "Kart • Minimal", "button" to "Kart • Geniş eylem",
+                "button" to "Kart • Neon kenar", "button" to "Kart • Yumuşak gölge", "button" to "Kart • Çift satır", "button" to "Kart • Simge alanı", "button" to "Kart • Şeffaf yüzey",
                 "menu" to "Üst gezinme menüsü", "menu" to "Yatay kategori menüsü", "menu" to "Dikey yan menü", "menu" to "Cam sekme menüsü", "menu" to "Kompakt menü şeridi",
+                "menu" to "Alt gezinme menüsü", "menu" to "İkonlu sekmeler", "menu" to "Renkli kategori şeridi", "menu" to "Minimal metin menüsü", "menu" to "Bölümlü menü paneli",
                 "clock" to "Dijital saat", "weather" to "Hava durumu paneli", "prayer" to "Namaz vakitleri", "calendar" to "Takvim ve ajanda", "widget" to "Genel bilgi widget'ı",
+                "clock" to "Analog saat", "weather" to "Hava tahmin kartı", "prayer" to "Ezan ve imsak paneli", "calendar" to "Aylık takvim", "widget" to "Sistem bilgi paneli",
                 "image" to "Film afişi vitrini", "image" to "Geniş tanıtım bannerı", "image" to "Poster duvarı", "image" to "Tek görsel kartı", "image" to "Kapak + açıklama",
+                "image" to "Tam ekran kapak", "image" to "Yatay galeri", "image" to "Dikey poster", "image" to "Kolaj görsel alanı", "image" to "Logo ve arka plan",
                 "video" to "Video • Geniş oynatıcı", "video" to "Video • Mini pencere", "video" to "Video • Tanıtım kartı", "video" to "Video • Döngü", "video" to "Video • Sinema paneli",
+                "video" to "Video • Fragman kutusu", "video" to "Video • Tam ekran", "video" to "Video • Yatay önizleme", "video" to "Video • Dikey önizleme", "video" to "Video • Sessiz vitrin",
                 "text" to "Metin • Başlık", "text" to "Metin • Açıklama", "text" to "Metin • Bilgi etiketi", "text" to "Metin • Alıntı kartı", "text" to "Metin • Duyuru",
+                "text" to "Metin • Büyük tipografi", "text" to "Metin • İki satır", "text" to "Metin • Rozet", "text" to "Metin • Haber başlığı", "text" to "Metin • Bilgi paneli",
                 "custom" to "Kod • HTML bileşeni", "custom" to "Kod • CSS tasarım", "custom" to "Kod • JavaScript widget", "custom" to "Kod • Medya paneli", "custom" to "Kod • Gelişmiş bileşen",
-                "link" to "Kısayol • Web bağlantısı", "link" to "Kısayol • Bölüm aç", "link" to "Kısayol • Harici içerik", "link" to "Kısayol • Hızlı işlem", "link" to "Kısayol • Özel hedef"
+                "custom" to "Kod • Kart şablonu", "custom" to "Kod • Animasyon alanı", "custom" to "Kod • Veri görünümü", "custom" to "Kod • Etkileşimli panel", "custom" to "Kod • Özel düzen",
+                "link" to "Kısayol • Web bağlantısı", "link" to "Kısayol • Bölüm aç", "link" to "Kısayol • Harici içerik", "link" to "Kısayol • Hızlı işlem", "link" to "Kısayol • Özel hedef",
+                "link" to "Kısayol • Uygulama aç", "link" to "Kısayol • Ayar sayfası", "link" to "Kısayol • Medya kaynağı", "link" to "Kısayol • Favori hedef", "link" to "Kısayol • Çoklu işlem"
             )
             val templatePalettes = listOf(
                 0xFF142C49L to 0xFF69CFFF, 0xFF172B3DL to 0xFF8BE8FF, 0xFF27203FL to 0xFFB8A1FF,
@@ -580,15 +590,15 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 "KOD" to readyTemplates.filter { it.first == "custom" },
                 "KISAYOL" to readyTemplates.filter { it.first == "link" }
             )
-            AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("50 hazır tasarım • 10 kategori") },
+            AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("100 hazır tasarım • 10 kategori") },
                 text = { Column(Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Her kategoride 5 farklı başlangıç tasarımı var. Ekledikten sonra konum, boyut, renk, çerçeve ve içerik ayarlarını değiştirebilirsin.", color = Color(0xFFB8C7D9), fontSize = 11.sp)
+                    Text("Her kategoride 10 farklı başlangıç tasarımı var. Ekledikten sonra konum, boyut, renk, çerçeve ve içerik ayarlarını değiştirebilirsin.", color = Color(0xFFB8C7D9), fontSize = 11.sp)
                     templateSections.forEachIndexed { sectionIndex, section ->
                         Text(section.first, color = Color(0xFF70D8FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                         section.second.chunked(2).forEachIndexed { rowIndex, templateRow ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             templateRow.forEachIndexed { columnIndex, (type, label) ->
-                                val templateIndex = sectionIndex * 5 + rowIndex * 2 + columnIndex
+                                val templateIndex = sectionIndex * 10 + rowIndex * 2 + columnIndex
                                 val palette = templatePalettes[templateIndex % templatePalettes.size]
                                 Button(onClick = {
                                     val (w, h) = when (type) {
