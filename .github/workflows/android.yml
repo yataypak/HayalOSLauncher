@@ -31,10 +31,10 @@ on:
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
-# Every branch can publish a verified signed APK. The repository-wide lock ensures
-# the newest successful branch build wins the moving latest/latest-debug aliases.
+# Keep PR validation isolated so it cannot cancel a release/push build.
+# Push builds retain one global publication lock for the moving latest aliases.
 concurrency:
-  group: hayalos-publish-global
+  group: ${{ github.event_name == 'pull_request' && format('hayalos-pr-{0}', github.event.pull_request.number) || 'hayalos-publish-global' }}
   cancel-in-progress: true
 
 permissions:
