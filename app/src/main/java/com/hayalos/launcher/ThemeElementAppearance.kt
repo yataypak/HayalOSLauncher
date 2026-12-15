@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
@@ -97,6 +98,7 @@ fun themeElementSizeScale(appearance: ThemeElementAppearance): Modifier =
         scaleY = 0.85f + appearance.height.coerceIn(0, 4) * 0.075f
     }
 
+@Composable
 fun themeElementMotion(appearance: ThemeElementAppearance): Modifier {
     if (appearance.animation == 0) return Modifier
     val transition = rememberInfiniteTransition(label = "hayalos-element-motion")
