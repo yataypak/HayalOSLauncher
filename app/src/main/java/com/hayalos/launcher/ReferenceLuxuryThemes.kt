@@ -264,7 +264,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             Text("⌕", color = themeElementIconTint(searchElementAppearance, if (focused) Color.White else accent, accent), fontSize = if (portrait) 17.sp else 22.sp)
                             if (!portrait) {
                                 Spacer(Modifier.width(7.dp))
-                                Text("Ara veya keşfet...", color = if (searchElementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(searchElementAppearance.foreground) else Color.White.copy(alpha = if (focused) 1f else .82f),
+                                Text("Uygulama, film veya içerik ara...", color = if (searchElementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(searchElementAppearance.foreground) else Color.White.copy(alpha = if (focused) 1f else .82f),
                                     fontSize = 11.sp, fontFamily = themeElementFontFamily(searchElementAppearance), maxLines = 1)
                                 Spacer(Modifier.weight(1f))
                                 Text("🎙", color = if (focused) Color.White else accentSoft, fontSize = 13.sp)
@@ -375,10 +375,10 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                     fontWeight = FontWeight.Light, letterSpacing = 1.2.sp)
                             }
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                                Text(if (noir) "HAYALOS  •  PRIVATE CINEMA" else "HAYALOS  •  BEYOND THE SCREEN", color = accent, fontSize = if (portrait) 5.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text(if (noir) "" else "♛", color = accent, fontSize = if (portrait) 5.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                 Spacer(Modifier.height(if (portrait) 3.dp else if (compact) 6.dp else 10.dp))
                                 Text(
-                                    "HayalOS'a\nHoş Geldiniz",
+                                    "Hoş Geldiniz",
                                     color = accentSoft,
                                     fontSize = if (portrait) 13.sp else if (compact) 23.sp else 36.sp,
                                     fontWeight = FontWeight.Light,
@@ -387,7 +387,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    if (noir) "Seçkin içerikler, tek bir kusursuz deneyimde." else "Daha fazlası için keşfet, eğlencenin merkezine geç.",
+                                    if (noir) "Daha fazlasını keşfedin,\nHayalOS dünyasında kaybolun..." else "HayalOS ile eğlencenin\nve keşfin yeni dünyasına adım atın...",
                                     color = Color.White.copy(alpha = .9f),
                                     fontSize = if (portrait) 6.sp else if (compact) 9.sp else 12.sp,
                                     lineHeight = if (portrait) 8.sp else if (compact) 12.sp else 16.sp,
