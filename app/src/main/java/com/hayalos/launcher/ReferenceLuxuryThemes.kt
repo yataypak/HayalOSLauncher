@@ -39,7 +39,7 @@ private fun ReferenceLuxuryBackdrop(noir: Boolean, overrideBrush: Brush? = null)
             drawRect(overrideBrush)
         } else if (!noir) {
             drawRect(Brush.verticalGradient(listOf(Color(0xFF010817), Color(0xFF062B59), Color(0xFF020A18))))
-            val earthCenter = Offset(size.width * .57f, size.height * 1.16f)
+            val earthCenter = Offset(size.width * .78f, size.height * 1.12f)
             drawCircle(Brush.radialGradient(listOf(Color(0xFF8CE5FF), Color(0xFF176CB2), Color(0xFF06152E)), center = earthCenter, radius = size.height * .72f), size.height * .72f, earthCenter)
             drawCircle(Brush.radialGradient(listOf(Color(0x6637C9FF), Color.Transparent), center = Offset(size.width * .55f, size.height * .88f), radius = size.height * .82f), size.height * .82f, Offset(size.width * .55f, size.height * .88f))
             // Atmosferik mavi aurora ve ufuk par yumuşak ışık katmanları.
@@ -50,7 +50,7 @@ private fun ReferenceLuxuryBackdrop(noir: Boolean, overrideBrush: Brush? = null)
                 val y = size.height * ((i * 19 % 83) / 100f)
                 drawCircle(Color.White.copy(alpha = if (i % 4 == 0) .75f else .35f), if (i % 5 == 0) 2.1f else 1.1f, Offset(x, y))
             }
-            val horizon = Path().apply { moveTo(0f, size.height * .82f); quadraticTo(size.width * .5f, size.height * .61f, size.width, size.height * .78f) }
+            val horizon = Path().apply { moveTo(0f, size.height * .78f); quadraticTo(size.width * .54f, size.height * .54f, size.width, size.height * .72f) }
             drawPath(horizon, Color(0xFF8FEAFF).copy(alpha = .7f), style = Stroke(width = 2.2f))
             drawPath(horizon, Color(0x5537C9FF), style = Stroke(width = 9f))
             drawLine(Color(0x44B8F2FF), Offset(size.width * .08f, size.height * .76f), Offset(size.width * .91f, size.height * .69f), strokeWidth = 1.1f)
@@ -151,7 +151,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         Triple("▣", "Filmler & Diziler", "iptv"),
         Triple("▻", "TV Canlı Yayın", "haytv"),
         Triple("⚙", "Ayarlar", "settings"),
-        Triple("◈", "Kontrol Merkezi", "control")
+        Triple("◈", "Profil", "profile")
     )
     BoxWithConstraints(Modifier.fillMaxSize().background(base)) {
         ReferenceLuxuryBackdrop(noir, backgroundOverride)
