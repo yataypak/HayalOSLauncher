@@ -2873,6 +2873,7 @@ private fun HayalTopNavItem(
     shortLabels: Boolean = false,
     suStyle: Boolean = false,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -2880,7 +2881,7 @@ private fun HayalTopNavItem(
     var showIconAppearance by remember { mutableStateOf(false) }
     val iconAppearance = TopIconAppearancePrefs.get(context, iconKey)
     val iconScale = TopIconAppearancePrefs.scale(context, iconKey)
-    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = LocalTheme.current.id != "glass-label", bareSurface = LocalTheme.current.id == "glass-label", onLongClick = { showIconAppearance = true }, onClick = onClick) { focused ->
+    FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = LocalTheme.current.id != "glass-label", bareSurface = LocalTheme.current.id == "glass-label", onLongClick = { onLongClick?.invoke() ?: run { showIconAppearance = true } }, onClick = onClick) { focused ->
         val active = selected || focused
         val glassTheme = LocalTheme.current.id == "glass-label"
         val oceanTheme = LocalTheme.current.id == "ember"
@@ -3014,10 +3015,32 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     val homeContext = LocalContext.current
     var showSearchAppearance by remember { mutableStateOf(false) }
     var showTopMenuAppearance by remember { mutableStateOf(false) }
+    var showTopMenuActions by remember { mutableStateOf(false) }
+    var showHomeIconAppearance by remember { mutableStateOf(false) }
     val frameAppearance = TopMenuFramePrefs.get(homeContext)
     val frameRadii = listOf(8.dp, 16.dp, 24.dp, 30.dp, 40.dp)
-    val frameShape = RoundedCornerShape(frameRadii[frameAppearance.radius])
+    val frameShape = when (frameAppearance.shape) {
+        0 -> RoundedCornerShape(2.dp)
+        1 -> RoundedCornerShape(frameRadii[frameAppearance.radius])
+        2 -> RoundedCornerShape(22.dp)
+        3 -> RoundedCornerShape(50.dp)
+        4 -> androidx.compose.foundation.shape.CutCornerShape(12.dp)
+        else -> androidx.compose.foundation.shape.CircleShape
+    }
     val frameOpacity = listOf(.04f, .10f, .16f, .23f, .32f)[frameAppearance.opacity]
+    val frameColors = listOf(Color(0xFF101A28), Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF),
+        Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF),
+        Color(0xFF65D6C4), Color(0xFFFFB86B), Color.White)
+    val frameBase = frameColors[frameAppearance.backgroundColor]
+    val frameBorder = frameColors[frameAppearance.outlineColor]
+    val frameWidths = listOf(.80f, .85f, .90f, .95f, 1f)
+    val frameHeights = listOf(.90f, .95f, 1f, 1.10f, 1.20f)
+    val topMenuImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { homeContext.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            TopMenuFramePrefs.set(homeContext, TopMenuFramePrefs.get(homeContext).copy(imageUri = uri.toString()))
+        }
+    }
     val searchScale = TopIconAppearancePrefs.scale(homeContext, "search")
     BoxWithConstraints(Modifier.fillMaxSize().background(
         when (theme.id) {
@@ -3041,25 +3064,26 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         val compact = maxHeight < 760.dp || narrow
         val glassTheme = theme.id == "glass-label"
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth().height(if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp)
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { showTopMenuAppearance = true }) }
+            Row(Modifier.fillMaxWidth(frameWidths[frameAppearance.widthScale]).height((if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp) * frameHeights[frameAppearance.heightScale])
+                .align(Alignment.CenterHorizontally)
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { showTopMenuActions = true }) }
                 .clip(frameShape)
-                .background(if (frameAppearance.background) when (theme.id) {
-                    "midnight" -> Brush.linearGradient(listOf(
-                        HayalMainDockPalette[2].copy(alpha = frameOpacity), Color(0xE816202C).copy(alpha = frameOpacity),
-                        HayalMainDockPalette[6].copy(alpha = frameOpacity), HayalMainDockPalette[4].copy(alpha = frameOpacity)
-                    ))
-                    "glass-label" -> Brush.linearGradient(listOf(theme.hues.a.copy(alpha = frameOpacity), Color(0xE816202C).copy(alpha = frameOpacity), theme.hues.b.copy(alpha = frameOpacity)))
-                    else -> Brush.linearGradient(listOf(themeColor(Color(0xD91D201D).copy(alpha = frameOpacity), theme), themeColor(Color(0xD91D201D).copy(alpha = frameOpacity), theme)))
+                .then(if (frameAppearance.shadow) Modifier.shadow(10.dp, frameShape) else Modifier)
+                .background(if (frameAppearance.background) when (frameAppearance.gradientStyle) {
+                    0 -> Brush.linearGradient(listOf(frameBase.copy(alpha = frameOpacity), frameBase.copy(alpha = frameOpacity)))
+                    1 -> Brush.horizontalGradient(listOf(frameBase.copy(alpha = frameOpacity), Color(0xE816202C).copy(alpha = frameOpacity), frameBorder.copy(alpha = frameOpacity)))
+                    2 -> Brush.verticalGradient(listOf(frameBase.copy(alpha = frameOpacity), frameBase.copy(alpha = frameOpacity * .65f)))
+                    3 -> Brush.linearGradient(listOf(frameColors[1].copy(alpha = frameOpacity), frameColors[3].copy(alpha = frameOpacity), frameColors[8].copy(alpha = frameOpacity)))
+                    else -> Brush.linearGradient(listOf(Color.White.copy(alpha = frameOpacity * .8f), frameBase.copy(alpha = frameOpacity * .45f), frameBorder.copy(alpha = frameOpacity * .65f)))
                 } else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                .border(if (frameAppearance.outline) (frameAppearance.outlineWidth + 1).dp else 0.dp, when (theme.id) {
-                    "midnight" -> Brush.horizontalGradient(listOf(HayalMainDockPalette[0].copy(alpha = if (frameAppearance.outline) .78f else 0f), HayalMainDockPalette[2].copy(alpha = if (frameAppearance.outline) .72f else 0f), HayalMainDockPalette[6].copy(alpha = if (frameAppearance.outline) .72f else 0f), HayalMainDockPalette[4].copy(alpha = if (frameAppearance.outline) .78f else 0f)))
-                    "glass-label" -> Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = if (frameAppearance.outline) .8f else 0f), theme.hues.b.copy(alpha = if (frameAppearance.outline) .55f else 0f), theme.hues.c.copy(alpha = if (frameAppearance.outline) .8f else 0f)))
-                    else -> Brush.horizontalGradient(listOf(Color.White.copy(alpha = if (frameAppearance.outline) .19f else 0f), Color.White.copy(alpha = if (frameAppearance.outline) .19f else 0f)))
-                }, frameShape)
+                .border(if (frameAppearance.outline) (frameAppearance.outlineWidth + 1).dp else 0.dp,
+                    Brush.horizontalGradient(listOf(frameBorder.copy(alpha = if (frameAppearance.outline) .96f else 0f),
+                        frameBorder.copy(alpha = if (frameAppearance.outline) .55f else 0f),
+                        frameBase.copy(alpha = if (frameAppearance.outline) .9f else 0f))), frameShape)
                 .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusRestorer().focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
-                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
+                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f),
+                    onLongClick = { showTopMenuActions = true }) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
@@ -3079,8 +3103,39 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                             modifier = Modifier.size((if (ultraTiny) 17.dp else 21.dp) * searchScale).rotate(searchAppearance.rotation.toFloat()))
                     }
                 }
+                if (frameAppearance.imageUri.isNotBlank()) {
+                    AsyncImage(model = frameAppearance.imageUri, contentDescription = null,
+                        modifier = Modifier.matchParentSize().clip(frameShape).graphicsLayer { alpha = 1f },
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = listOf(0f, .12f, .24f, .38f, .52f)[frameAppearance.imageOverlay])))
+                }
+                if (frameAppearance.glow) Box(Modifier.matchParentSize().border(2.dp, Brush.horizontalGradient(listOf(frameBorder.copy(alpha = .65f), Color.Transparent, frameBase.copy(alpha = .65f))), frameShape))
+                if (showHomeIconAppearance) TopIconAppearanceDialog("nav_ana", "Ana sayfa", onDismiss = { showHomeIconAppearance = false })
                 if (showSearchAppearance) TopIconAppearanceDialog("search", "Arama", onDismiss = { showSearchAppearance = false })
-                if (showTopMenuAppearance) TopMenuFrameAppearanceDialog(onDismiss = { showTopMenuAppearance = false })
+                if (showTopMenuActions) Dialog(onDismissRequest = { showTopMenuActions = false }) {
+                    Column(Modifier.fillMaxWidth(.88f).widthIn(max = 360.dp).clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xF0141D2C)).border(1.dp, frameBorder.copy(alpha = .75f), RoundedCornerShape(16.dp)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("ANA SAYFA MENÜSÜ", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Üst menünün çerçevesini veya Ana sayfa ikonunu düzenle.", color = Color(0xFF9FB2C8), fontSize = 9.sp)
+                        FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(8.dp), onClick = {
+                            showTopMenuActions = false
+                            showTopMenuAppearance = true
+                        }) { Text("MENÜYÜ DÜZENLE", color = Color(0xFF75D8FF), fontWeight = FontWeight.Bold) }
+                        FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(8.dp), onClick = {
+                            showTopMenuActions = false
+                            TopIconAppearancePrefs.get(homeContext, "nav_ana")
+                            showSearchAppearance = false
+                            showTopMenuAppearance = false
+                            showHomeIconAppearance = true
+                        }) { Text("ANA SAYFA İKONUNU DÜZENLE", color = Color.White) }
+                        FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), onClick = { showTopMenuActions = false }) { Text("KAPAT", color = Color(0xFFB8C7D9)) }
+                    }
+                }
+                if (showTopMenuAppearance) TopMenuFrameAppearanceDialog(
+                    onDismiss = { showTopMenuAppearance = false },
+                    onPickImage = { topMenuImagePicker.launch(arrayOf("image/*")) }
+                )
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
