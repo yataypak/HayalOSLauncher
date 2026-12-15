@@ -1077,6 +1077,9 @@ private fun IptvCatalogRail(
                                 contentScale = if (poster) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit
                             )
                         }
+                        if (focused && kind == "live" && entry.streamUrl.isNotBlank()) {
+                            SilentLiveCardPreview(entry.streamUrl, Modifier.fillMaxSize())
+                        }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(entry.title, color = Color(appearance.foreground), fontSize = 8.sp, fontWeight = FontWeight.Bold, fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[appearance.font.coerceIn(0, 4)], maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -2380,12 +2383,17 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                                 "app", "game" -> if (app != null) {
                                                     Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                                                 }
-                                                "channel" -> if (mediaEntry?.artwork?.isNotBlank() == true) {
-                                                    AsyncImage(model = mediaEntry.artwork, contentDescription = mediaEntry.title,
-                                                        modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                                } else {
-                                                    Icon(Icons.Rounded.LiveTv, null, tint = Color.White.copy(alpha = .8f),
-                                                        modifier = Modifier.align(Alignment.Center).size(30.dp))
+                                                "channel" -> {
+                                                    if (mediaEntry?.artwork?.isNotBlank() == true) {
+                                                        AsyncImage(model = mediaEntry.artwork, contentDescription = mediaEntry.title,
+                                                            modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                    } else {
+                                                        Icon(Icons.Rounded.LiveTv, null, tint = Color.White.copy(alpha = .8f),
+                                                            modifier = Modifier.align(Alignment.Center).size(30.dp))
+                                                    }
+                                                    if (focused && mediaEntry?.streamUrl?.isNotBlank() == true) {
+                                                        SilentLiveCardPreview(mediaEntry.streamUrl, Modifier.fillMaxSize())
+                                                    }
                                                 }
                                             }
                                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
