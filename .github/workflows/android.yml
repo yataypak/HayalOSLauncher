@@ -81,7 +81,7 @@ jobs:
               unzip -q "$TMP/core.zip" -d "$TMP/unpacked"
               SO="$(find "$TMP/unpacked" -type f -name "*.so" | head -n1)"
               test -n "$SO"
-              cp "$SO" "app/src/main/jniLibs/$ABI/"
+              cp "$SO" "app/src/main/jniLibs/$ABI/lib${CORE}_libretro_android.so"
               rm -rf "$TMP"
             done
           done
