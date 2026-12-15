@@ -1184,10 +1184,10 @@ private fun ReferenceThemeInfoColumn(ui: UiCtx, accent: Color, compact: Boolean)
                     Text("HAVA DURUMU", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                     val weather = ui.live.weather
                     if (weather != null) {
-                        Text("☀  ${weather.temp}°", color = Color.White, fontSize = if (compact) 20.sp else 27.sp, fontWeight = FontWeight.Light)
+                        Text("☀  ${weather.temp}°", color = if (light) Color(0xFF263545) else Color.White, fontSize = if (compact) 20.sp else 27.sp, fontWeight = FontWeight.Light)
                         Text(wxText(weather.code), color = if (light) Color(0xFF536171) else Color(0xFFE2E5EC), fontSize = 8.sp, maxLines = 1)
                         Text(ui.city.name, color = if (light) Color(0xFF778392) else Color(0xFFB8C1D0), fontSize = 8.sp)
-                    } else Text(if (ui.live.weatherFailed) "Veri alınamadı" else "Yükleniyor…", color = Color.White, fontSize = 9.sp)
+                    } else Text(if (ui.live.weatherFailed) "Veri alınamadı" else "Yükleniyor…", color = if (light) Color(0xFF536171) else Color.White, fontSize = 9.sp)
                 }
             }
         }
