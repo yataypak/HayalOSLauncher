@@ -609,7 +609,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         val prayerAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.prayer")
         val prayerAdvancedShape = TopIconAppearancePrefs.shape(context, "prayer")
         FocusBox(Modifier.width((if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp) * (0.85f + prayerAdvanced.width * 0.075f))
-            .height((if (ultraCompact) 36.dp else 38.dp) * (0.85f + prayerAdvanced.height * 0.075f)),
+            .height((if (ultraCompact) 36.dp else 38.dp) * (0.85f + prayerAdvanced.height * 0.075f))
+            .then(themeElementMotion(prayerAdvanced)),
             prayerAdvancedShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
             onLongClick = { editingTopIcon = "prayer" }, onClick = { ui.go("prayer_settings") }) { focused ->
             Row(Modifier.fillMaxSize().clip(prayerAdvancedShape)
@@ -625,7 +626,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     val firstLine = "NAMAZ • " + prayerNames.take(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
                     val secondLine = prayerNames.drop(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
                     Text(firstLine.ifBlank { "Namaz vakitleri yükleniyor" }, color = Color(prayerAdvanced.foreground), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                        fontWeight = FontWeight.SemiBold, fontFamily = themeElementFontFamily(prayerAdvanced), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                     Text(secondLine, color = Color(prayerAdvanced.foreground).copy(alpha = .72f), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                 }
@@ -700,7 +701,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             val notificationAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.notifications")
             val notificationShape = RoundedCornerShape((4 + notificationAdvanced.radius * 4).dp)
             FocusBox(Modifier.size((if (ultraCompact) 19.dp else 21.dp) * (0.85f + notificationAdvanced.width * 0.075f),
-                (if (ultraCompact) 19.dp else 21.dp) * (0.85f + notificationAdvanced.height * 0.075f)),
+                (if (ultraCompact) 19.dp else 21.dp) * (0.85f + notificationAdvanced.height * 0.075f))
+                .then(themeElementMotion(notificationAdvanced)),
                 notificationShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
                 onLongClick = { editingTopIcon = "notifications" }, onClick = { showNotifications = true }) { focused ->
                 Box(Modifier.fillMaxSize().clip(notificationShape)
@@ -747,7 +749,8 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
         }
         else -> hues.a
     }
-    FocusBox(Modifier.size((if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp) * quickChipScale), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
+    FocusBox(Modifier.size((if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp) * quickChipScale)
+        .then(themeElementMotion(elementAppearance)), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
             .then(if (appearance.shadow || elementAppearance.shadow > 1 || elementAppearance.glow > 0) Modifier.shadow((if (appearance.shadow) 6 else elementAppearance.shadow * 3 + elementAppearance.glow * 2).dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
             .then(if (elementAppearance.backgroundPack > 0) Modifier.background(themeElementBackgroundBrush(elementAppearance, if (elementAppearance.background != 0x332A3548) Color(elementAppearance.background) else TopIconAppearancePrefs.background(context, iconKey, iconTint, focused), iconTint)) else if (elementAppearance.background != 0x332A3548) Modifier.background(Color(elementAppearance.background)) else if (appearance.iconBackground || appearance.ring) Modifier.background(TopIconAppearancePrefs.background(context, iconKey, iconTint, focused)) else Modifier)
@@ -755,7 +758,8 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
                 TopIconAppearancePrefs.outlineColor(context, iconKey, iconTint), TopIconAppearancePrefs.shape(context, iconKey)) else Modifier),
             contentAlignment = Alignment.Center) {
             if (appearance.customGlyph.isNotBlank()) Text(appearance.customGlyph, color = TopIconAppearancePrefs.tint(context, iconKey, iconTint),
-                fontSize = (if (tiny) 16 else if (ultraCompact) 17 else if (compact) 19 else 21).sp * TopIconAppearancePrefs.scale(context, iconKey))
+                fontSize = (if (tiny) 16 else if (ultraCompact) 17 else if (compact) 19 else 21).sp * TopIconAppearancePrefs.scale(context, iconKey),
+                fontFamily = themeElementFontFamily(elementAppearance))
             else Icon(icon, contentDescription = label,
                 tint = if (focused) Color.White else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, iconTint), iconTint),
                 modifier = Modifier.size((if (tiny) 16.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey))
