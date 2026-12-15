@@ -136,8 +136,18 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                 nav.forEachIndexed { index, item ->
                     var focused by remember { mutableStateOf(false) }
                     Row(Modifier.fillMaxWidth().weight(1f, fill = false).clip(RoundedCornerShape(10.dp))
-                        .background(if (index == selectedNav || focused) accent.copy(alpha = if (noir) .22f else .25f) else Color.Transparent)
-                        .border(if (index == selectedNav || focused) 1.4.dp else .3.dp, if (index == selectedNav || focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(10.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                if (focused) listOf(accent.copy(alpha = .38f), accent.copy(alpha = .14f), Color.Transparent)
+                                else if (index == selectedNav) listOf(accent.copy(alpha = .25f), accent.copy(alpha = .09f), Color.Transparent)
+                                else listOf(Color.White.copy(alpha = .035f), Color.Transparent)
+                            ), RoundedCornerShape(10.dp)
+                        )
+                        .border(
+                            if (focused) 1.5.dp else if (index == selectedNav) 1.dp else .3.dp,
+                            if (focused) accentSoft else if (index == selectedNav) accent.copy(alpha = .9f) else Color.White.copy(alpha = .10f),
+                            RoundedCornerShape(10.dp)
+                        )
                         .onFocusChanged { focused = it.isFocused }.clickable { selectedNav = index; ui.go(item.third) }.focusable()
                         .padding(horizontal = 7.dp, vertical = if (compact) 6.dp else 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -146,7 +156,10 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                if (!portrait) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .08f)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!portrait) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(Brush.horizontalGradient(listOf(accent.copy(alpha = .20f), Color.White.copy(alpha = .045f))))
+                    .border(.7.dp, accent.copy(alpha = .38f), RoundedCornerShape(20.dp))
+                    .padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(27.dp).clip(RoundedCornerShape(50)).background(Brush.linearGradient(listOf(accent, accent.copy(alpha = .35f)))), contentAlignment = Alignment.Center) {
                         Text("M", color = base, fontSize = 11.sp, fontWeight = FontWeight.Black)
                     }
