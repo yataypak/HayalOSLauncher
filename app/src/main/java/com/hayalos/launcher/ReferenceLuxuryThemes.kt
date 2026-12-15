@@ -257,14 +257,26 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         }
                     }
                     if (c.wClock.value) {
-                        Box(
-                            Modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp))
-                                .background(glassBrush)
-                                .border(.8.dp, glassEdgeBrush, RoundedCornerShape(14.dp))
-                                .padding(horizontal = if (compact) 8.dp else 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
+                        val clockAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "top.clock")
+                        val clockShape = RoundedCornerShape((clockAppearance.radius.coerceIn(0, 5) * 4).dp)
+                        FocusBox(
+                            Modifier.fillMaxHeight().then(themeElementMotion(clockAppearance)),
+                            clockShape,
+                            showFocusBorder = false,
+                            onLongClick = { appearanceTarget = "top.clock" to "Saat ve tarih" },
+                            onClick = {}
+                        ) { focused ->
+                            val clockBase = if (clockAppearance.background != 0x332A3548) Color(clockAppearance.background) else panel
+                            Box(
+                                Modifier.fillMaxSize().clip(clockShape)
+                                    .background(if (clockAppearance.backgroundPack > 0) themeElementBackgroundBrush(clockAppearance, clockBase, accent) else glassBrush, clockShape)
+                                    .border(if (clockAppearance.border != 0x667E9AB8) 1.dp else .8.dp,
+                                        if (clockAppearance.border != 0x667E9AB8) Color(clockAppearance.border) else if (focused) accentSoft else glassEdgeBrush, clockShape)
+                                    .padding(horizontal = if (compact) 8.dp else 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
+                            }
                         }
                     }
                     FocusBox(Modifier.size(if (portrait) 28.dp else if (compact) 32.dp else 40.dp).then(themeElementMotion(quickElementAppearance)), quickShape,
