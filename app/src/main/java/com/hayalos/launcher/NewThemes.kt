@@ -1100,20 +1100,28 @@ fun ControlRoomHome(ui: UiCtx) {
 }
 
 
-/* Orbit'in çevresindeki kayan içerik kartları; yüklü uygulamaların gerçek ikonlarını kullanır. */
+/* Orbit'in yörüngesindeki kartlar gerçek film/dizi kataloğundan beslenir. */
 @Composable
-private fun OrbitFloatingAppCard(app: TvApp, ui: UiCtx, accent: Color, compact: Boolean) {
-    Row(Modifier.fillMaxWidth().height(if (compact) 54.dp else 72.dp)
+private fun OrbitFloatingMediaCard(item: IptvHomeItem, ui: UiCtx, accent: Color, compact: Boolean) {
+    val context = LocalContext.current
+    Box(Modifier.fillMaxWidth().height(if (compact) 58.dp else 78.dp)
         .clip(RoundedCornerShape(14.dp))
-        .background(Brush.linearGradient(listOf(accent.copy(alpha = .36f), Color(0xCC172032), accent.copy(alpha = .18f))))
-        .border(1.dp, accent.copy(alpha = .48f), RoundedCornerShape(14.dp))
-        .clickable { ui.open(app) }
-        .padding(if (compact) 5.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        Image(rememberAppIcon(app), app.label, Modifier.size(if (compact) 30.dp else 42.dp).clip(RoundedCornerShape(9.dp)))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(app.label, color = Color.White, fontSize = if (compact) 8.sp else 10.sp, fontWeight = FontWeight.Medium, maxLines = 2)
-            Text("Uygulamayı aç", color = Color(0xFFB8C4D5), fontSize = 7.sp)
+        .background(Brush.linearGradient(listOf(accent.copy(alpha = .38f), Color(0xDD111827), accent.copy(alpha = .24f))))
+        .border(1.dp, accent.copy(alpha = .62f), RoundedCornerShape(14.dp))
+        .clickable {
+            IptvHomeContentRepository.requestOpen(context, item.sourceId, item.id)
+            ui.go("iptv")
+        }) {
+        if (item.logo.startsWith("https://") || item.logo.startsWith("http://")) {
+            AsyncImage(model = item.logo, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xAA070A12), Color(0x22101420), Color(0xCC070A12)))))
+        }
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.title, color = Color.White, fontSize = if (compact) 8.sp else 10.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 2)
+            Text(listOf(item.kind.uppercase(), item.releaseYear, item.genre).filter { it.isNotBlank() }.joinToString(" • "),
+                color = Color(0xFFD4D9E4), fontSize = 7.sp, maxLines = 1)
         }
     }
 }
@@ -1123,6 +1131,8 @@ private fun OrbitFloatingAppCard(app: TvApp, ui: UiCtx, accent: Color, compact: 
 fun OrbitThemeHome(ui: UiCtx) {
     val context = LocalContext.current
     val media = ui.live.media
+    val catalog = remember(context) { IptvHomeContentRepository.read(context) }
+    val orbitItems = catalog.filter { it.kind == "movie" || it.kind == "series" }.distinctBy { it.id }.take(5)
     val posterTitle = media?.title ?: ui.live.lastMedia?.title
     val posterUrl by produceState<String?>(null, posterTitle) {
         value = withContext(Dispatchers.IO) { posterTitle?.let { HayalPosterRepository.findPoster(context, it) } }
@@ -1177,8 +1187,12 @@ fun OrbitThemeHome(ui: UiCtx) {
                             val cx = size.width * .5f; val cy = size.height * .48f
                             val r = minOf(size.width, size.height) * .36f
                             drawCircle(Brush.radialGradient(listOf(Color(0x665C3C9B), Color.Transparent), Offset(cx, cy), r * 1.8f), r * 1.8f, Offset(cx, cy))
-                            repeat(5) { i ->
-                                drawCircle(Color(0x668F7BC0).copy(alpha = .45f - i * .055f), r * (1f - i * .13f), Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2 + i).dp.toPx()))
+                            drawOval(Color(0x557C6AAE), topLeft = Offset(size.width * .04f, size.height * .20f),
+                                size = androidx.compose.ui.geometry.Size(size.width * .92f, size.height * .60f),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx()))
+                            repeat(4) { i ->
+                                drawCircle(Color(0x778F7BC0).copy(alpha = .48f - i * .075f), r * (1f - i * .15f), Offset(cx, cy),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.2f + i * .8f).dp.toPx()))
                             }
                         }
                         Column(Modifier.width(cardWidth).fillMaxHeight(.64f).clip(RoundedCornerShape(22.dp))
@@ -1187,14 +1201,14 @@ fun OrbitThemeHome(ui: UiCtx) {
                             verticalArrangement = Arrangement.SpaceBetween) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("İZLEMEYE DEVAM ET", color = Color(0xFFB9A7D5), fontSize = 8.sp, letterSpacing = 1.1.sp)
-                                Text(media?.title ?: ui.live.lastMedia?.title ?: "Orbit", color = Color.White, fontSize = if (narrow) 17.sp else 25.sp, fontWeight = FontWeight.Medium, maxLines = 2)
-                                Text(media?.artist ?: media?.app ?: "Kaldığın yerden devam et", color = Color(0xFFBEC3D3), fontSize = 8.sp)
+                                Text(media?.title ?: ui.live.lastMedia?.title ?: orbitItems.getOrNull(4)?.title ?: "Orbit", color = Color.White, fontSize = if (narrow) 17.sp else 25.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+                                Text(media?.artist ?: media?.app ?: orbitItems.getOrNull(4)?.let { listOf(it.releaseYear, it.genre).filter(String::isNotBlank).joinToString(" • ") }.orEmpty().ifBlank { "Kaldığın yerden devam et" }, color = Color(0xFFBEC3D3), fontSize = 8.sp)
                             }
                             Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 7.dp).clip(RoundedCornerShape(14.dp))
                                 .background(Color(0xFF171C30)), contentAlignment = Alignment.Center) {
                                 if (media?.art != null) Image(media.art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 else if (posterUrl != null) AsyncImage(model = posterUrl, contentDescription = posterTitle, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                else if (videoApps.firstOrNull() != null) Image(rememberAppIcon(videoApps.first()), videoApps.first().label, Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)))
+                                else if (orbitItems.getOrNull(4)?.logo?.startsWith("http") == true) AsyncImage(model = orbitItems[4].logo, contentDescription = orbitItems[4].title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 else Text("✦", color = Color(0xFFD4B9FF), fontSize = 46.sp)
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1207,17 +1221,15 @@ fun OrbitThemeHome(ui: UiCtx) {
                             }
                         }
                         if (!narrow) {
-                            Column(Modifier.align(Alignment.CenterStart).width(orbitContentWidth * .23f),
+                            Column(Modifier.align(Alignment.CenterStart).width(orbitContentWidth * .22f),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("KEŞFET", color = Color(0xFF9DDAD4), fontSize = 8.sp, letterSpacing = 1.sp)
-                                videoApps.take(2).forEach { app -> OrbitFloatingAppCard(app, ui, Color(0xFF69C9C5), narrow) }
-                                if (videoApps.isEmpty()) Text("Film • Dizi • TV", color = Color(0xFFB5C5D5), fontSize = 9.sp)
+                                orbitItems.take(2).forEach { item -> OrbitFloatingMediaCard(item, ui, Color(0xFF69C9C5), narrow) }
+                                if (orbitItems.isEmpty()) Text("Film ve dizilerin burada görünür.", color = Color(0xFFB5C5D5), fontSize = 9.sp)
                             }
-                            Column(Modifier.align(Alignment.CenterEnd).width(orbitContentWidth * .23f),
+                            Column(Modifier.align(Alignment.CenterEnd).width(orbitContentWidth * .22f),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("KÜTÜPHANE", color = Color(0xFFD5B8F3), fontSize = 8.sp, letterSpacing = 1.sp)
-                                videoApps.drop(2).take(2).forEach { app -> OrbitFloatingAppCard(app, ui, Color(0xFFC69BEA), narrow) }
-                                if (videoApps.size <= 2) Text("Favori içeriklerin", color = Color(0xFFC8BFD4), fontSize = 9.sp)
+                                orbitItems.drop(2).take(2).forEach { item -> OrbitFloatingMediaCard(item, ui, Color(0xFFC69BEA), narrow) }
+                                if (orbitItems.size <= 2) Text("Kütüphanen", color = Color(0xFFC8BFD4), fontSize = 9.sp)
                             }
                         }
                     }
@@ -1253,18 +1265,7 @@ fun OrbitThemeHome(ui: UiCtx) {
                         }
                     }
                 }
-                if (videoApps.isNotEmpty()) {
-                    LazyRow(Modifier.fillMaxWidth().height(if (narrow) 48.dp else 58.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(videoApps, key = { it.pkg }) { app ->
-                            Column(Modifier.width(if (narrow) 62.dp else 82.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp))
-                                .background(Color(0x332E2940)).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center) {
-                                AppTile(app, ui, size = if (narrow) 25.dp else 30.dp, label = true, showIconRing = false,
-                                    labelSize = 7.sp, labelColorOverride = Color(0xFFD7D0E2))
-                            }
-                        }
-                    }
-                }
+
             }
         }
     }
