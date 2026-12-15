@@ -486,7 +486,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     addOptions.chunked(2).forEach { optionRow ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             optionRow.forEach { (type, label) ->
-                                TextButton(onClick = {
+                                Button(onClick = {
                                     draftType = type
                                     draftTitle = when(type) { "clock" -> "Saat"; "app", "shortcut" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "icon" -> "İkon"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; "custom" -> "Özel Bileşen"; else -> label }
                                     draftAction = when(type) { "app", "shortcut" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
@@ -498,7 +498,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                                         val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction, w = if (type == "shelf") .72f else .22f, h = if (type == "shelf") .34f else .15f, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
                                         items.add(newItem); BlankCanvasStore.save(context, items); editing = newItem.id
                                     }
-                                }, modifier = Modifier.weight(1f).height(52.dp)) { Text(label, maxLines = 2) }
+                                }, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF20334B), contentColor = Color.White)) { Text(label, maxLines = 2) }
                             }
                             if (optionRow.size == 1) Spacer(Modifier.weight(1f))
                         }
