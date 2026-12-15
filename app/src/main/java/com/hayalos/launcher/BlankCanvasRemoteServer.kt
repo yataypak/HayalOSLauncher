@@ -237,7 +237,7 @@ internal object BlankCanvasRemoteServer {
 </style></head><body><header><b>HAYALOS · BOŞ STÜDYO</b><span class="status" id="status">Bağlanıyor…</span></header>
 <main><section class="stageWrap"><div class="row" style="margin:8px 0"><label>Önizleme ekranı<select id="aspect"><option value="16/9">TV · 16:9</option><option value="16/10">Tablet · 16:10</option><option value="4/3">Klasik ekran · 4:3</option><option value="9/16">Dikey · 9:16</option></select></label></div><div class="stage" id="stage"></div><p class="muted">Bu alan yerleşim önizlemesidir; gerçek widget verileri TV üzerinde kendi kaynaklarından çalışır.</p></section>
 <section class="tools"><div class="panel"><h3>Bileşenler</h3><div id="items"></div><div class="row"><select id="newType"><option value="text">Metin</option><option value="button">Buton</option><option value="link">Bağlantı</option><option value="app">Uygulama</option><option value="shortcut">Kısayol</option><option value="icon">İkon</option><option value="menu">Menü</option><option value="image">Görsel</option><option value="video">Video</option><option value="widget">Araç / widget</option><option value="shelf">Raf / kart</option><option value="clock">Saat</option><option value="weather">Hava durumu</option><option value="prayer">Namaz</option><option value="calendar">Takvim</option><option value="custom">Kod bileşeni</option></select><button id="add">+ Ekle</button></div></div>
-<div class="panel"><h3>50 Hazır Stüdyo Şablonu</h3><p class="muted">Her şablon farklı bir ekran düzeni sunar. Yuvaları uygulama, kart, raf, menü, widget, görsel, video, metin veya kod bileşenine dönüştürebilirsin.</p><div class="grid"><label>Kategori<select id="templateCategory"><option value="all">Tüm kategoriler</option><option value="Salon">Salon & TV</option><option value="Sinema">Sinema</option><option value="Minimal">Minimal</option><option value="Dashboard">Kontrol paneli</option><option value="Oyun">Oyun</option><option value="Bilgi">Bilgi ekranı</option><option value="Fotoğraf">Fotoğraf</option><option value="Editoryal">Editoryal</option><option value="Çocuk">Aile & çocuk</option><option value="Premium">Premium</option></select></label><label>Seçili şablon<input id="templateName" value="Şablon seçilmedi" readonly></label></div><div id="templateCards" class="templateGrid"></div><div class="templateActions"><button id="applyTemplate">Şablonu uygula</button><button id="slotApply" style="background:#245b78">Seçili yuvayı dönüştür</button></div><p class="muted" id="templateHint">Bir şablon seç. Ardından bir yuvayı seçip türünü değiştirerek kendi içeriğini yerleştir.</p></div>
+<div class="panel"><h3>50 Hazır Stüdyo Şablonu</h3><p class="muted">Her şablon farklı bir ekran düzeni sunar. Yuvaları uygulama, kart, raf, menü, widget, görsel, video, metin veya kod bileşenine dönüştürebilirsin.</p><div class="grid"><label>Kategori<select id="templateCategory"><option value="all">Tüm kategoriler</option><option value="Doğa">Doğa</option><option value="Manzara">Manzara</option><option value="Sanat">Sanat</option><option value="Tablo">Tablo</option><option value="Tarih">Tarih</option><option value="Ülkeler">Ülkeler</option><option value="Takımlar">Takımlar</option><option value="Duygular">Duygular</option><option value="Müzik">Müzik</option><option value="Anime">Anime</option><option value="Sinema">Sinema</option><option value="Kültür">Kültür</option><option value="Standart">Standart</option><option value="Oyun">Oyun</option><option value="Bitkiler">Bitkiler</option><option value="Uzay">Uzay</option><option value="Mimari">Mimari</option><option value="Hayvanlar">Hayvanlar</option><option value="Bilim">Bilim</option><option value="Mevsimler">Mevsimler</option></select></label><label>Seçili şablon<input id="templateName" value="Şablon seçilmedi" readonly></label></div><div id="templateCards" class="templateGrid"></div><div class="templateActions"><button id="applyTemplate">Şablonu uygula</button><button id="slotApply" style="background:#245b78">Seçili yuvayı dönüştür</button></div><p class="muted" id="templateHint">Bir şablon seç. Ardından bir yuvayı seçip türünü değiştirerek kendi içeriğini yerleştir.</p></div>
 <div class="panel"><h3>Uygulama / kısayol hedefi</h3><div class="row"><select id="appPicker"><option value="">Yüklü uygulama seç…</option></select><button id="chooseApp">Uygula</button></div><p class="muted">Seçilen uygulama TV cihazında kurulu olmalıdır.</p></div><div class="panel"><h3>Launcher bölümü seç</h3><div class="row"><select id="targetPicker"><option value="">Bölüm seç…</option><option value="home">Ana sayfa</option><option value="haytv">HayTv Player</option><option value="iptv">Canlı TV / IPTV</option><option value="store">HayStore</option><option value="games">Oyunlar</option><option value="search">Arama</option><option value="notif">Bildirimler</option><option value="settings">Ayarlar</option><option value="prayer_settings">Namaz ayarları</option><option value="nowplaying">Şimdi oynatılıyor</option></select><button id="chooseTarget">Uygula</button></div></div>
 <div class="panel"><h3>Hazır ikon galerisi</h3><div id="iconGallery" class="actions"></div></div>
 <div class="panel"><h3>Seçili bileşen</h3><div class="grid">
@@ -284,43 +284,60 @@ $('delete').onclick=()=>{state.items=state.items.filter(x=>x.id!==selected);sele
 $('save').onclick=save;$('aspect').onchange=draw;setInterval(()=>{if(state&&state.items.some(x=>x.type==='clock'||x.type==='calendar'))draw()},15000);
 $('chooseApp').onclick=()=>{const it=state.items.find(x=>x.id===selected);if(it&&$('appPicker').value){it.type='app';it.action=$('appPicker').value;it.title=$('appPicker').selectedOptions[0].textContent;fill();draw();schedule()}};
 $('chooseTarget').onclick=()=>{const it=state.items.find(x=>x.id===selected);if(it&&$('targetPicker').value){it.type='link';it.action='page:'+$('targetPicker').value;it.title=$('targetPicker').selectedOptions[0].textContent;fill();draw();schedule()}};
-const templateGroups=[
-{category:'Salon',names:['Açık Sinema','Köşe Koltuk','Panoramik Salon','Aile Merkezi','Sıcak Oturma Odası'],labels:['Karşılama','Öne çıkan','İzlemeye devam','Kısayollar','Favori rafı']},
-{category:'Sinema',names:['Sinematik Hero','Karanlık Salon','Film Galerisi','Premiere','Geniş Perde'],labels:['Vitrin','Yeni çıkanlar','Fragman','Film koleksiyonu','Oyuncu bilgisi']},
-{category:'Minimal',names:['Saf Minimal','Dengeli Boşluk','Tipografi','Sade Izgara','Zen Panel'],labels:['Başlık','Ana alan','İkincil alan','Saat','Alt gezinme']},
-{category:'Dashboard',names:['Kontrol Merkezi','Veri Panosu','Akıllı Ev','Durum Ekranı','Komuta Masası'],labels:['Navigasyon','Sistem durumu','Ana gösterge','Hızlı kontroller','Etkinlik akışı']},
-{category:'Oyun',names:['Oyuncu Arenası','Neon Arcade','Konsol Merkezi','E-Spor Paneli','Retro Oyun Odası'],labels:['Oyuncu profili','Öne çıkan oyun','Görevler','Oyun kütüphanesi','Başarımlar']},
-{category:'Bilgi',names:['Günlük Bilgi','Hava & Saat','Namaz & Takvim','Haber Merkezi','Bilgi İstasyonu'],labels:['Günün özeti','Saat ve hava','Namaz vakitleri','Takvim','Haber akışı']},
-{category:'Fotoğraf',names:['Fotoğraf Duvarı','Mozaik Galeri','Tam Ekran Görsel','Anı Panosu','Sanat Koleksiyonu'],labels:['Kapak fotoğrafı','Albüm','Kareler','Açıklama','Anılar']},
-{category:'Editoryal',names:['Dergi Düzeni','Haber Manşeti','Bölümlü Hikâye','Kültür Rehberi','Okuma Alanı'],labels:['Manşet','Öne çıkan','Dosya konusu','Kısa haberler','Editör notu']},
-{category:'Çocuk',names:['Renkli Dünya','Aile Eğlencesi','Çocuk Köşesi','Eğitim Alanı','Masal Dünyası'],labels:['Hoş geldin','Eğlence alanı','Öğrenme','Favori oyunlar','Masal saati']},
-{category:'Premium',names:['Aurora Premium','Lüks Lounge','Kristal Panel','Gece Modu Pro','Signature Studio'],labels:['Premium başlık','Büyük vitrin','Özel koleksiyon','Durum kartı','Alt kontrol']}
-];
+const templateGroups=[{category:"Doğa",names:["Orman Sığınağı","Dağ Evi","Yeşil Vadi","Orman Yolu","Doğa Panoraması"],labels:["Günün manzarası","Doğa koleksiyonu","Keşfet","Hava durumu","Favori uygulamalar"],base:"#163c32",accent:"#72c99a"},
+{category:"Manzara",names:["Sonsuz Ufuk","Deniz Kıyısı","Gün Batımı","Karlı Zirve","Gökyüzü"],labels:["Büyük manzara","Fotoğraf galerisi","Saat ve hava","Keşif rafı","Uygulamalar"],base:"#183b59",accent:"#65c8e8"},
+{category:"Sanat",names:["Modern Galeri","Renk Patlaması","Soyut Doku","Sanat Evi","Renklerin Dansı"],labels:["Sanat vitrini","Koleksiyon","Sanatçılar","Galeri widget'ı","Kısayollar"],base:"#40294f",accent:"#d6a6ff"},
+{category:"Tablo",names:["Klasik Müze","Yağlı Boya","Sulu Boya","İzlenimci Salon","Çerçeveli Eser"],labels:["Başyapıt","Sergi odası","Sanat koleksiyonu","Bilgi kartı","Alt raf"],base:"#49372c",accent:"#e7c18b"},
+{category:"Tarih",names:["Antik Medeniyet","Osmanlı Esintisi","Roma Forumu","Mısır Gizemi","Tarih Atlası"],labels:["Tarih vitrini","Dönemler","Keşif kartı","Zaman çizelgesi","Koleksiyon"],base:"#49351f",accent:"#d9b36c"},
+{category:"Ülkeler",names:["Dünya Atlası","Akdeniz","Japon Esintisi","İskandinav","Anadolu"],labels:["Ülke vitrini","Şehirler","Saatler","Kültür kartı","Gezi rafı"],base:"#203c56",accent:"#7bc5d8"},
+{category:"Takımlar",names:["Stadyum Gecesi","Şampiyon","Tribün","Kulüp Renkleri","Maç Günü"],labels:["Takım vitrini","Maç merkezi","Lig tablosu","Son haberler","Favori takımlar"],base:"#202b4c",accent:"#ffca55"},
+{category:"Duygular",names:["Huzur","Enerji","Romantik","Gece Sükûneti","Mutluluk"],labels:["Günün hissi","Renkli vitrin","Müzik seçkisi","Anı kartı","Kısayollar"],base:"#46324b",accent:"#e7a7c7"},
+{category:"Müzik",names:["Vinil Lounge","Konser Sahnesi","Elektronik Beat","Caz Kulübü","Klasik Nota"],labels:["Şimdi çalıyor","Albümler","Sanatçılar","Müzik widget'ı","Çalma listeleri"],base:"#30264c",accent:"#ba9cff"},
+{category:"Anime",names:["Anime Evreni","Neon Tokyo","Chibi Dünya","Manga Rafı","Fantastik Anime"],labels:["Öne çıkan seri","Karakterler","Bölümler","Anime koleksiyonu","Favoriler"],base:"#30244f",accent:"#ff83c8"},
+{category:"Sinema",names:["Premiere","Karanlık Salon","Bilim Kurgu","Aksiyon Sahnesi","Fantastik Dünya"],labels:["Film vitrini","İzlemeye devam","Yeni filmler","Oyuncu kartı","Film rafı"],base:"#18243b",accent:"#e9b86a"},
+{category:"Kültür",names:["Kültür Rotası","Gelenek","Mimari","Festivaller","Dünya Mirası"],labels:["Kültür vitrini","Etkinlikler","Gelenekler","Bilgi kartı","Keşfet"],base:"#34413d",accent:"#d7bd8a"},
+{category:"Standart",names:["Modern Home","Klasik TV","Dengeli Launcher","Temiz Başlangıç","Günlük Kullanım"],labels:["Hoş geldin","Uygulamalar","Saat ve hava","Önerilenler","Favoriler"],base:"#26364b",accent:"#8db9e8"},
+{category:"Oyun",names:["Arcade Arena","Neon Gamer","Konsol Merkezi","Retro Pixel","E-Spor Sahnesi"],labels:["Oyuncu profili","Öne çıkan oyun","Oyun kütüphanesi","Başarımlar","Son oynananlar"],base:"#20254b",accent:"#8c8cff"},
+{category:"Bitkiler",names:["Botanik Bahçe","Tropik Yaprak","Çiçek Baharı","Sukulent","Zen Bahçesi"],labels:["Bitki vitrini","Türler","Bakım widget'ı","Fotoğraf rafı","Keşfet"],base:"#284337",accent:"#91d6a1"},
+{category:"Uzay",names:["Galaksi","Nebula","Ay Üssü","Yıldız Haritası","Derin Uzay"],labels:["Uzay vitrini","Gezegenler","Gökyüzü saati","Keşif kartı","Galeri"],base:"#202448",accent:"#9baaff"},
+{category:"Mimari",names:["Modern Villa","Tarihi Sokak","Gökdelen","Minimal Ev","Şehir Silüeti"],labels:["Mimari vitrin","Yapılar","Şehir rehberi","Bilgi kartı","Koleksiyon"],base:"#3d3d48",accent:"#c4b5fd"},
+{category:"Hayvanlar",names:["Vahşi Yaşam","Safari","Okyanus","Kuş Cenneti","Evcil Dostlar"],labels:["Hayvan vitrini","Türler","Doğa bilgisi","Fotoğraf galerisi","Keşfet"],base:"#29404b",accent:"#8bd1c6"},
+{category:"Bilim",names:["Bilim Merkezi","Teknoloji","Dijital Laboratuvar","Keşif","Gelecek"],labels:["Bilim vitrini","Keşifler","Veri kartları","Güncel bilgiler","Kütüphane"],base:"#233b4c",accent:"#73d5e6"},
+{category:"Mevsimler",names:["İlkbahar","Yaz Esintisi","Sonbahar","Kış Masalı","Dört Mevsim"],labels:["Mevsim vitrini","Fotoğraflar","Hava durumu","Etkinlikler","Favoriler"],base:"#undefined",accent:"#undefined"}];
 const makeSlot=(n,x,y,w,h,type)=>({n:n,x:clamp(x,0,.92),y:clamp(y,0,.92),w:clamp(w,.08,.96),h:clamp(h,.06,.92),type:type||'widget'});
-const layoutFamilies=[
- l=>[makeSlot(l[0],.035,.035,.93,.105,'text'),makeSlot(l[1],.035,.18,.565,.56,'image'),makeSlot(l[2],.635,.18,.33,.265,'shelf'),makeSlot(l[3],.635,.485,.33,.255,'widget'),makeSlot(l[4],.035,.79,.93,.17,'shelf')],
- l=>[makeSlot(l[0],.03,.05,.42,.68,'image'),makeSlot(l[1],.50,.07,.46,.14,'text'),makeSlot(l[2],.50,.25,.46,.20,'widget'),makeSlot(l[3],.50,.49,.46,.22,'menu'),makeSlot(l[4],.03,.79,.93,.16,'shelf')],
- l=>[makeSlot(l[0],.08,.08,.84,.08,'text'),makeSlot(l[1],.22,.23,.56,.50,'widget'),makeSlot(l[2],.04,.32,.14,.20,'clock'),makeSlot(l[3],.82,.32,.14,.20,'weather'),makeSlot(l[4],.10,.82,.80,.10,'menu')],
- l=>[makeSlot(l[0],.04,.04,.92,.12,'text'),makeSlot(l[1],.04,.21,.285,.22,'widget'),makeSlot(l[2]+' 2',.357,.21,.285,.22,'widget'),makeSlot(l[3],.674,.21,.286,.22,'widget'),makeSlot(l[4],.04,.49,.59,.45,'widget'),makeSlot('Etkinlik akışı',.67,.49,.29,.45,'shelf')],
- l=>[makeSlot(l[0],.03,.04,.65,.42,'image'),makeSlot(l[1],.72,.04,.25,.20,'widget'),makeSlot(l[2],.72,.29,.25,.17,'widget'),makeSlot(l[3],.03,.52,.30,.42,'shelf'),makeSlot(l[4],.35,.52,.30,.42,'shelf'),makeSlot('Başarımlar',.67,.52,.30,.42,'shelf')],
- l=>[makeSlot(l[0],.04,.05,.42,.28,'clock'),makeSlot(l[1],.52,.05,.44,.28,'weather'),makeSlot(l[2],.04,.39,.44,.25,'prayer'),makeSlot(l[3],.52,.39,.44,.25,'calendar'),makeSlot(l[4],.04,.72,.92,.22,'shelf')],
- l=>[makeSlot(l[0],.03,.03,.62,.62,'image'),makeSlot(l[1],.69,.03,.28,.28,'image'),makeSlot(l[2],.69,.36,.28,.29,'image'),makeSlot(l[3],.03,.69,.29,.28,'image'),makeSlot(l[4],.36,.69,.29,.28,'image'),makeSlot('Koleksiyon 3',.69,.69,.28,.28,'image')],
- l=>[makeSlot(l[0],.04,.03,.92,.10,'text'),makeSlot(l[1],.04,.18,.56,.42,'text'),makeSlot(l[2],.64,.18,.32,.42,'image'),makeSlot(l[3],.04,.66,.29,.29,'shelf'),makeSlot(l[4],.355,.66,.29,.29,'shelf'),makeSlot('Son yazılar',.67,.66,.29,.29,'shelf')],
- l=>[makeSlot(l[0],.25,.04,.50,.24,'text'),makeSlot(l[1],.04,.36,.28,.42,'button'),makeSlot(l[2],.36,.36,.28,.42,'image'),makeSlot(l[3],.68,.36,.28,.42,'button'),makeSlot(l[4],.04,.83,.92,.12,'shelf')],
- l=>[makeSlot(l[0],.04,.03,.92,.08,'text'),makeSlot(l[1],.04,.17,.25,.56,'menu'),makeSlot(l[2],.33,.17,.42,.56,'image'),makeSlot(l[3],.79,.17,.17,.56,'widget'),makeSlot(l[4],.04,.78,.92,.18,'shelf')]
-];
+const layoutFamilies=[l=>[makeSlot(l[0],.035,.04,.93,.09,'menu'),makeSlot(l[1],.035,.17,.60,.48,'image'),makeSlot(l[2],.67,.17,.295,.22,'widget'),makeSlot(l[3],.67,.43,.295,.22,'shelf'),makeSlot(l[4],.035,.72,.93,.23,'shelf')],
+l=>[makeSlot(l[0],.03,.04,.20,.90,'menu'),makeSlot(l[1],.27,.06,.69,.40,'image'),makeSlot(l[2],.27,.51,.32,.18,'shelf'),makeSlot(l[3],.64,.51,.32,.18,'widget'),makeSlot(l[4],.27,.75,.69,.18,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.92,.10,'text'),makeSlot(l[1],.04,.20,.92,.38,'image'),makeSlot(l[2],.04,.64,.285,.25,'shelf'),makeSlot(l[3],.357,.64,.285,.25,'shelf'),makeSlot(l[4],.674,.64,.286,.25,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.92,.12,'menu'),makeSlot(l[1],.04,.22,.44,.62,'image'),makeSlot(l[2],.53,.22,.43,.18,'widget'),makeSlot(l[3],.53,.45,.43,.18,'shelf'),makeSlot(l[4],.53,.68,.43,.16,'button')],
+l=>[makeSlot(l[0],.04,.04,.92,.09,'text'),makeSlot(l[1],.04,.18,.28,.66,'shelf'),makeSlot(l[2],.36,.18,.28,.66,'shelf'),makeSlot(l[3],.68,.18,.28,.30,'widget'),makeSlot(l[4],.68,.54,.28,.30,'menu')],
+l=>[makeSlot(l[0],.04,.05,.43,.28,'clock'),makeSlot(l[1],.53,.05,.43,.28,'weather'),makeSlot(l[2],.04,.40,.43,.24,'prayer'),makeSlot(l[3],.53,.40,.43,.24,'calendar'),makeSlot(l[4],.04,.72,.92,.20,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.92,.08,'menu'),makeSlot(l[1],.04,.17,.92,.29,'shelf'),makeSlot(l[2],.04,.52,.44,.32,'image'),makeSlot(l[3],.52,.52,.44,.14,'widget'),makeSlot(l[4],.52,.70,.44,.14,'button')],
+l=>[makeSlot(l[0],.25,.04,.50,.13,'text'),makeSlot(l[1],.04,.24,.28,.52,'image'),makeSlot(l[2],.36,.24,.28,.52,'image'),makeSlot(l[3],.68,.24,.28,.52,'image'),makeSlot(l[4],.04,.82,.92,.12,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.92,.12,'text'),makeSlot(l[1],.04,.22,.58,.52,'image'),makeSlot(l[2],.67,.22,.29,.22,'widget'),makeSlot(l[3],.67,.50,.29,.24,'button'),makeSlot(l[4],.04,.80,.92,.14,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.92,.08,'menu'),makeSlot(l[1],.04,.17,.44,.66,'image'),makeSlot(l[2],.53,.17,.43,.20,'shelf'),makeSlot(l[3],.53,.42,.43,.18,'shelf'),makeSlot(l[4],.53,.65,.43,.18,'widget')],
+l=>[makeSlot(l[0],.04,.04,.92,.09,'menu'),makeSlot(l[1],.04,.18,.92,.42,'image'),makeSlot(l[2],.04,.65,.20,.22,'shelf'),makeSlot(l[3],.28,.65,.20,.22,'shelf'),makeSlot(l[4],.52,.65,.44,.22,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.18,.90,'menu'),makeSlot(l[1],.27,.05,.68,.25,'image'),makeSlot(l[2],.27,.36,.32,.22,'widget'),makeSlot(l[3],.64,.36,.31,.22,'calendar'),makeSlot(l[4],.27,.64,.68,.28,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.92,.10,'menu'),makeSlot(l[1],.04,.20,.22,.62,'app'),makeSlot(l[2],.30,.20,.22,.62,'app'),makeSlot(l[3],.56,.20,.18,.62,'app'),makeSlot(l[4],.78,.20,.18,.62,'app')],
+l=>[makeSlot(l[0],.04,.04,.92,.10,'text'),makeSlot(l[1],.04,.19,.62,.44,'image'),makeSlot(l[2],.71,.19,.25,.20,'widget'),makeSlot(l[3],.71,.44,.25,.19,'shelf'),makeSlot(l[4],.04,.70,.92,.22,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.92,.08,'menu'),makeSlot(l[1],.04,.17,.92,.18,'shelf'),makeSlot(l[2],.04,.42,.28,.42,'image'),makeSlot(l[3],.36,.42,.28,.42,'image'),makeSlot(l[4],.68,.42,.28,.42,'image')],
+l=>[makeSlot(l[0],.04,.04,.92,.10,'text'),makeSlot(l[1],.04,.19,.44,.64,'image'),makeSlot(l[2],.53,.19,.43,.18,'widget'),makeSlot(l[3],.53,.42,.43,.18,'shelf'),makeSlot(l[4],.53,.65,.43,.18,'button')],
+l=>[makeSlot(l[0],.04,.04,.92,.08,'menu'),makeSlot(l[1],.04,.17,.28,.66,'shelf'),makeSlot(l[2],.36,.17,.60,.30,'image'),makeSlot(l[3],.36,.53,.28,.30,'widget'),makeSlot(l[4],.68,.53,.28,.30,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.92,.09,'text'),makeSlot(l[1],.04,.18,.92,.28,'image'),makeSlot(l[2],.04,.53,.20,.30,'widget'),makeSlot(l[3],.28,.53,.20,.30,'widget'),makeSlot(l[4],.52,.53,.44,.30,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.92,.10,'menu'),makeSlot(l[1],.04,.19,.44,.27,'widget'),makeSlot(l[2],.53,.19,.43,.27,'widget'),makeSlot(l[3],.04,.53,.44,.34,'shelf'),makeSlot(l[4],.53,.53,.43,.34,'shelf')],
+l=>[makeSlot(l[0],.04,.04,.92,.08,'text'),makeSlot(l[1],.04,.17,.28,.66,'image'),makeSlot(l[2],.36,.17,.28,.66,'image'),makeSlot(l[3],.68,.17,.28,.30,'widget'),makeSlot(l[4],.68,.53,.28,.30,'shelf')]];
 function buildLayout(groupIndex,variant){
- const base=layoutFamilies[groupIndex](templateGroups[groupIndex].labels);
- return base.map((p,i)=>{
-  let x=p.x,y=p.y,w=p.w,h=p.h;
-  if(variant===1){x=1-x-w}
-  else if(variant===2){y=1-y-h}
-  else if(variant===3){w*=.86;h*=.86;x+=(p.w-w)/2;y+=(p.h-h)/2}
-  else if(variant===4){w*=i%2?.94:1.035;h*=i%2?1.04:.93;x=clamp(x+(i%2?.025:-.012),0,1-w);y=clamp(y+(i%2?-.012:.018),0,1-h)}
-  return makeSlot(p.n,clamp(x,0,1-w),clamp(y,0,1-h),w,h,p.type);
- });
+ const group=templateGroups[groupIndex];
+ const base=layoutFamilies[groupIndex](group.labels);
+ const modes=[
+  p=>({x:p.x,y:p.y,w:p.w,h:p.h}),
+  p=>({x:1-p.x-p.w,y:p.y,w:p.w,h:p.h}),
+  p=>({x:p.x,y:1-p.y-p.h,w:p.w,h:p.h}),
+  p=>({x:p.x+(p.w*.07),y:p.y+(p.h*.07),w:p.w*.86,h:p.h*.86}),
+  (p,i)=>({x:clamp(p.x+(i%2?.025:-.015),0,1-p.w*.94),y:clamp(p.y+(i%2?-.012:.018),0,1-p.h*.94),w:p.w*(i%2?.94:1.035),h:p.h*(i%2?1.04:.93)})
+ ];
+ return base.map((p,i)=>{const q=modes[variant](p,i);return makeSlot(p.n,clamp(q.x,0,1-q.w),clamp(q.y,0,1-q.h),q.w,q.h,p.type)});
 }
-const templates=templateGroups.flatMap((group,g)=>group.names.map((name,v)=>({id:'layout-'+g+'-'+v,name:name,category:group.category,slots:buildLayout(g,v)})));
+const templates=templateGroups.flatMap((group,g)=>group.names.map((name,v)=>({id:'layout-'+g+'-'+v,name:name,category:group.category,palette:{base:group.base,accent:group.accent},slots:buildLayout(g,v)})));
 
 let chosenTemplate=null;
 function renderTemplates(){
@@ -339,7 +356,7 @@ $('templateCategory').onchange=renderTemplates;
 $('applyTemplate').onclick=()=>{
  if(!chosenTemplate){$('templateHint').textContent='Önce bir şablon seç.';return}
  if(state.items.length&&!confirm('Mevcut bileşenler bu şablonla değiştirilsin mi?'))return;
- state.items=chosenTemplate.slots.map((s,i)=>({id:'slot-'+chosenTemplate.id+'-'+i,type:s.type||'widget',title:'＋ '+s.n,action:'template-slot:'+s.n,mediaUri:'',htmlCode:'',cssCode:'',jsCode:'',x:s.x,y:s.y,w:s.w,h:s.h,color:0xff172b43,textColor:0xffeaf4ff,fontSize:15,opacity:.94,corner:14,frameColor:0x668bb9e8,frameWidth:1,shadow:8}));
+ const baseHex=chosenTemplate.palette.base,accentHex=chosenTemplate.palette.accent;const toArgb=(hex,alpha)=>{const n=parseInt(hex.replace('#',''),16);return ((alpha<<24)|(n&0xffffff))>>>0};state.items=chosenTemplate.slots.map((s,i)=>({id:'slot-'+chosenTemplate.id+'-'+i,type:s.type||'widget',title:'＋ '+s.n,action:'template-slot:'+s.n,mediaUri:'',htmlCode:'',cssCode:'',jsCode:'',x:s.x,y:s.y,w:s.w,h:s.h,color:toArgb(baseHex,238),textColor:0xfff5f7ff,fontSize:15,opacity:.96,corner:18,frameColor:toArgb(accentHex,190),frameWidth:2,shadow:12,accentColor:accentHex,motion:'soft-fade',focusScale:1.045}));
  selected=state.items[0]?.id||null;editing=true;draw();fill();schedule();
  $('templateHint').textContent=chosenTemplate.name+' uygulandı. Her yuvayı seçip türünü değiştir veya taşıyıp boyutlandır.';
 };
