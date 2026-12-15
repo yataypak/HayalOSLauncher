@@ -355,7 +355,27 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     "widget" -> Text("▣  ${item.title}", color = Color.White, fontSize = 14.sp)
                     "app" -> Text("▣  ${item.title}", color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "button", "link" -> Text("●  ${item.title}", color = Color.White, fontSize = 14.sp)
-                    "shelf" -> Text("▤  ${item.title}", color = Color.White, fontSize = 14.sp)
+                    "shelf" -> Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.title, color = Color(item.textColor), fontSize = item.fontSize.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("TÜMÜ  ›", color = Color(0xFF8FCBFF), fontSize = 9.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("TV", "Film", "Dizi", "Uygulamalar").forEachIndexed { index, category ->
+                                Box(Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(if (index == 0) Color(0xFF285C88) else Color(0xFF26364B)).padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+                                    Text(category, color = Color.White, fontSize = 8.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            (ui.apps.take(4).ifEmpty { listOf(null, null, null, null) }).forEachIndexed { index, app ->
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364B)).padding(5.dp), verticalArrangement = Arrangement.Center) {
+                                    Text(if (app != null) "▣" else "▶", color = Color(0xFF8FCBFF), fontSize = 14.sp)
+                                    Text(app?.label ?: listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet")[index], color = Color.White, fontSize = 8.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
                     else -> Text(item.title, color = Color.White, fontSize = 15.sp)
                 }
                 if (selected) {
@@ -463,7 +483,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             } else if (type == "image" || type == "video") {
                                 itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
                             } else {
-                                val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
+                                val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction, w = if (type == "shelf") .72f else .22f, h = if (type == "shelf") .34f else .15f, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
                                 items.add(newItem); BlankCanvasStore.save(context, items)
                                 editing = newItem.id
                             }
