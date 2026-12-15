@@ -1235,7 +1235,7 @@ private fun ReferenceDockTile(
 }
 
 @Composable
-private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp) {
+private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp, onLongClick: () -> Unit = {}) {
     val shape = remember { ReferenceDockTileShape() }
     val theme = LocalTheme.current
     val accent = if (theme.id == "midnight") Color(0xFFE4B93F) else theme.hues.a
@@ -1243,6 +1243,7 @@ private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp) {
     FocusBox(
         Modifier.width(tileWidth).height(34.dp),
         shape,
+        onLongClick = onLongClick,
         onClick = { ui.goApps("Tümü") }
     ) { focused ->
         Column(
@@ -1275,6 +1276,22 @@ private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp) {
                 fontWeight = FontWeight.Black,
                 maxLines = 1
             )
+        }
+    }
+}
+
+@Composable
+private fun DockAllAppsButton(onLongClick: () -> Unit, onClick: () -> Unit) {
+    val theme = LocalTheme.current
+    FocusBox(Modifier.width(58.dp).height(36.dp), RoundedCornerShape(11.dp),
+        onLongClick = onLongClick, onClick = onClick) { focused ->
+        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+            .background(if (focused) theme.hues.a.copy(alpha = .30f) else theme.hues.a.copy(alpha = .14f))
+            .border(if (focused) 1.5.dp else 1.dp, if (focused) Color.White else theme.hues.a.copy(alpha = .55f), RoundedCornerShape(11.dp))
+            .padding(horizontal = 5.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(3.dp))
+            Text("Tümü", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1385,8 +1402,8 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                         itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor) }
                     }
                     if (showAllButton) {
-                        if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size)
-                        else GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                        if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
+                        else DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
                     }
                 }
             }
