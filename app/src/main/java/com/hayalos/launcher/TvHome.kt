@@ -608,7 +608,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onLongClick = { editingTopIcon = "weather" }
         )
         val prayerAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.prayer")
-        val prayerAdvancedShape = TopIconAppearancePrefs.shape(context, "prayer")
+        // Namaz düğmesi diğer üst menü düğmeleriyle aynı dikdörtgen formda kalır;
+        // eski kaydedilmiş oval/daire şekli de bu görünümü bozamaz.
+        val prayerAdvancedShape = RoundedCornerShape(8.dp)
         FocusBox(Modifier.width((if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp) * (0.85f + prayerAdvanced.width * 0.075f))
             .height((if (ultraCompact) 36.dp else 38.dp) * (0.85f + prayerAdvanced.height * 0.075f))
             .then(themeElementMotion(prayerAdvanced)),
@@ -633,9 +635,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 }
                 val adhanAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.adhan")
                 FocusBox(
-                    Modifier.width(if (prayerAlert != null || adhanPlaying) if (ultraCompact) 40.dp else 57.dp else if (ultraCompact) 17.dp else 21.dp)
-                        .height(if (ultraCompact) 26.dp else 30.dp).then(themeElementMotion(adhanAdvanced)),
-                    TopIconAppearancePrefs.shape(context, "adhan"),
+                    Modifier.width(if (prayerAlert != null || adhanPlaying) if (ultraCompact) 42.dp else 64.dp else if (ultraCompact) 30.dp else 36.dp)
+                        .height(if (ultraCompact) 28.dp else 32.dp).then(themeElementMotion(adhanAdvanced)),
+                    RoundedCornerShape(7.dp),
                     selected = adhanPlaying || adhanEnabled,
                     onLongClick = { editingTopIcon = "adhan" },
                     showFocusBorder = !glassTheme,
@@ -655,7 +657,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 ) { toggleFocused ->
                     val pulseAlpha = if (prayerAlert != null && !adhanEnabled && !adhanPlaying) adhanPulse else 1f
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                        .background(if (adhanEnabled || adhanPlaying) Color(0x3355DDA2) else if (prayerAlert != null) Color(0x44FF7A83).copy(alpha = pulseAlpha) else Color(0x332FCB83)),
+                        .background(if (toggleFocused) Color(0x554A9DFF) else if (adhanEnabled || adhanPlaying) Color(0x3355DDA2) else if (prayerAlert != null) Color(0x44FF7A83).copy(alpha = pulseAlpha) else Color(0x332FCB83))
+                        .border(if (toggleFocused) 1.dp else 0.dp, if (toggleFocused) Color.White else Color.Transparent, RoundedCornerShape(7.dp)),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         val adhanAppearance = TopIconAppearancePrefs.get(context, "adhan")
                         if (adhanAppearance.customGlyph.isNotBlank()) Text(adhanAppearance.customGlyph,
@@ -664,11 +667,11 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         else Icon(if (adhanEnabled || adhanPlaying) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
                             contentDescription = if (adhanPlaying) "Ezan sesini kapat" else "Ezan sesini aç",
                             tint = TopIconAppearancePrefs.tint(context, "adhan", if (adhanPlaying) Color(0xFF55E3A1) else if (prayerAlert != null) Color(0xFFFF858D) else Color(0xFF9DB1C8)),
-                            modifier = Modifier.size((if (ultraCompact) 3.5.dp else 4.5.dp) * TopIconAppearancePrefs.scale(context, "adhan"))
+                            modifier = Modifier.size((if (ultraCompact) 13.dp else 16.dp) * TopIconAppearancePrefs.scale(context, "adhan"))
                                 .rotate(adhanAppearance.rotation.toFloat()))
                         if (prayerAlert != null || adhanPlaying) {
                             Text(if (adhanEnabled || adhanPlaying) "EZAN SESİNİ KAPAT" else "EZAN SESİNİ AÇ",
-                                color = Color.White.copy(alpha = pulseAlpha), fontSize = if (ultraCompact) 4.sp else 5.sp,
+                                color = Color.White.copy(alpha = pulseAlpha), fontSize = if (ultraCompact) 6.sp else 7.sp,
                                 fontWeight = FontWeight.Black, maxLines = 2, lineHeight = 6.sp)
                         }
                     }
@@ -3397,7 +3400,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     3 -> Brush.linearGradient(listOf(frameColors[1].copy(alpha = frameOpacity), frameColors[3].copy(alpha = frameOpacity), frameColors[8].copy(alpha = frameOpacity)))
                     else -> Brush.linearGradient(listOf(Color.White.copy(alpha = frameOpacity * .8f), frameBase.copy(alpha = frameOpacity * .45f), frameBorder.copy(alpha = frameOpacity * .65f)))
                 } else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                .border(if (frameAppearance.outline) (frameAppearance.outlineWidth + 1).dp else 0.dp,
+                .border(if (frameAppearance.outline) (0.45f + frameAppearance.outlineWidth * 0.35f).dp else 0.dp,
                     Brush.horizontalGradient(listOf(frameBorder.copy(alpha = if (frameAppearance.outline) .96f else 0f),
                         frameBorder.copy(alpha = if (frameAppearance.outline) .55f else 0f),
                         frameBase.copy(alpha = if (frameAppearance.outline) .9f else 0f))), frameShape)
