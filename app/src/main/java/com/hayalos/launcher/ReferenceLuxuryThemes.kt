@@ -82,6 +82,14 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
     val base = if (noir) Color(0xFF090806) else Color(0xFF04152C)
     val panel = if (noir) Color(0xD916120B) else Color(0xB8072446)
     val border = accent.copy(alpha = if (noir) .74f else .72f)
+    val glassBrush = Brush.verticalGradient(
+        if (noir) listOf(Color(0xE61D170E), Color(0xC6100D08), Color(0xE6090806))
+        else listOf(Color(0xD91A527A), Color(0xB8092C50), Color(0xE604172D))
+    )
+    val glassEdgeBrush = Brush.linearGradient(
+        if (noir) listOf(Color(0xFFFFE6A3), Color(0x66C28B36), Color(0xFFFFD477))
+        else listOf(Color(0xFFBCEEFF), Color(0x5537A9E6), Color(0xFF43C9FF))
+    )
     var showQuickSettings by remember { mutableStateOf(false) }
     var selectedNav by remember { mutableStateOf(0) }
     var selectedCategory by remember { mutableStateOf(0) }
@@ -105,7 +113,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         val rightWidth = when { portrait -> 92.dp; compact -> 148.dp; else -> 218.dp }
         Row(Modifier.fillMaxSize().padding(if (compact) 6.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
             Column(Modifier.width(sideWidth).fillMaxHeight().focusGroup().clip(RoundedCornerShape(18.dp))
-                .background(panel).border(1.dp, border, RoundedCornerShape(18.dp)).padding(if (compact) 6.dp else 10.dp),
+                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(18.dp)).padding(if (compact) 6.dp else 10.dp),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!portrait) HLogo(if (compact) 26.dp else 38.dp)
@@ -160,9 +168,9 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(Brush.linearGradient(if (noir) listOf(Color(0xCC2B1D0B), Color(0x9920170C), Color(0xCC080706))
-                                else listOf(Color(0xAA0A4C83), Color(0x6636A5E8), Color(0xAA03142D))))
-                            .border(1.dp, border, RoundedCornerShape(16.dp)).padding(if (compact) 12.dp else 22.dp)) {
+                            .background(Brush.linearGradient(if (noir) listOf(Color(0xEE38260F), Color(0xBB1A1209), Color(0xEE080706))
+                                else listOf(Color(0xCC17649A), Color(0x8836A5E8), Color(0xEE03142D))))
+                            .border(1.2.dp, glassEdgeBrush, RoundedCornerShape(16.dp)).padding(if (compact) 12.dp else 22.dp)) {
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                                 Text(if (noir) "HAYALOS  •  PRIVATE CINEMA" else "HAYALOS  •  BEYOND THE SCREEN", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                                 Spacer(Modifier.height(8.dp))
@@ -183,7 +191,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             }
                         }
                         Column(Modifier.fillMaxWidth().height(if (portrait) 82.dp else if (compact) 104.dp else 132.dp).clip(RoundedCornerShape(14.dp))
-                            .background(panel).border(1.dp, border.copy(alpha = .6f), RoundedCornerShape(14.dp)).padding(8.dp)) {
+                            .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("▦  UYGULAMALAR", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                 Spacer(Modifier.weight(1f))
@@ -217,7 +225,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     }
                 }
                 Row(Modifier.fillMaxWidth().height(if (portrait) 28.dp else if (compact) 34.dp else 42.dp).focusGroup().clip(RoundedCornerShape(22.dp))
-                    .background(panel).border(1.dp, border, RoundedCornerShape(22.dp)).padding(horizontal = 5.dp),
+                    .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(22.dp)).padding(horizontal = 5.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("✦  Öne Çıkanlar", "◉  En Çok İzlenenler", "✧  Yeni Eklenenler", "🎮  Oyunlar", "▦  Uygulama Kategorileri").forEachIndexed { index, label ->
                         var focused by remember { mutableStateOf(false) }
