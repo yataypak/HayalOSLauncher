@@ -1755,9 +1755,55 @@ private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
     fun setInt(key: String, value: Int) { prefs.edit().putInt(key, value).apply(); revision++; onChanged() }
     fun setFloat(key: String, value: Float) { prefs.edit().putFloat(key, value).apply(); revision++; onChanged() }
     fun setBool(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).apply(); revision++; onChanged() }
+    val colorNames = listOf("Altın", "Buz mavisi", "Lavanta", "Zümrüt", "Mercan", "Pembe", "Mavi", "Turkuaz", "Turuncu", "Gümüş")
+    @Composable fun palettePicker(title: String, key: String) {
+        val selected = prefs.getInt(key, -1)
+        Text("$title • Seçili: ${if (selected < 0) "Tema rengi" else colorNames[selected.coerceIn(0, colors.lastIndex)]}", color = Color(0xFFB8C7D9), fontSize = 10.sp)
+        colors.chunked(5).forEachIndexed { rowIndex, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                row.forEachIndexed { columnIndex, color ->
+                    val index = rowIndex * 5 + columnIndex
+                    FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(8.dp), selected = selected == index, onClick = { setInt(key, index) }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(13.dp).clip(CircleShape).background(color))
+                            Text(colorNames[index], color = Color.White, fontSize = 7.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+        FocusBox(Modifier.fillMaxWidth().height(28.dp), RoundedCornerShape(7.dp), selected = selected < 0, onClick = { setInt(key, -1) }) {
+            Text("Tema rengini kullan", color = Color.White, fontSize = 9.sp)
+        }
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(.94f).widthIn(max = 460.dp).heightIn(max = 660.dp).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C)).border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("DOCK GÖRÜNÜM STÜDYOSU", color = Color.White, fontWeight = FontWeight.Black)
+            Text("HAZIR DOCK TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            listOf(
+                "Aurora cam" to mapOf("visualStyle" to 5, "iconScale" to 1.15f, "itemGap" to 6, "roundness" to 26, "dockWidthScale" to 1f, "dockHeightScale" to 1.08f, "backgroundAlpha" to .72f, "labelSize" to 4),
+                "Neon çerçeve" to mapOf("visualStyle" to 2, "iconScale" to 1.2f, "itemGap" to 4, "roundness" to 14, "dockWidthScale" to 1f, "dockHeightScale" to 1f, "backgroundAlpha" to .86f, "labelSize" to 4),
+                "Minimal" to mapOf("visualStyle" to 3, "iconScale" to .9f, "itemGap" to 2, "roundness" to 8, "dockWidthScale" to .92f, "dockHeightScale" to .9f, "backgroundAlpha" to .3f, "labelSize" to 3),
+                "Klasik tema" to mapOf("visualStyle" to 0, "iconScale" to 1f, "itemGap" to 4, "roundness" to 22, "dockWidthScale" to 1f, "dockHeightScale" to 1f, "backgroundAlpha" to .72f, "labelSize" to 4)
+            ).chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (name, values) ->
+                        FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(9.dp), onClick = {
+                            values.forEach { (key, value) ->
+                                when (value) {
+                                    is Int -> setInt(key, value)
+                                    is Float -> setFloat(key, value)
+                                }
+                            }
+                        }) {
+                            Column(Modifier.fillMaxWidth().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.fillMaxWidth(.75f).height(13.dp).clip(RoundedCornerShape(7.dp))
+                                    .background(Brush.horizontalGradient(listOf(colors[(name.length + 1) % colors.size], colors[(name.length + 5) % colors.size]))))
+                                Text(name, color = Color.White, fontSize = 8.sp)
+                            }
+                        }
+                    }
+                }
+            }
             Text("Görünüm stili", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("Tema", "Cam", "Neon", "Minimal", "macOS", "Aurora").forEachIndexed { i, label ->
@@ -1785,11 +1831,7 @@ private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("roundness", (prefs.getInt("roundness", 22) - 4).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("roundness", (prefs.getInt("roundness", 22) + 4).coerceAtMost(44)) }) { Text("+", color = Color.White) }
             }
-            Text("Dock arka plan rengi", color = Color(0xFFB8C7D9))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("customBackgroundColor", -1) == -1, onClick = { setInt("customBackgroundColor", -1) }) { Text("Tema", color = Color.White, fontSize = 8.sp) }
-                colors.forEachIndexed { i, color -> FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = prefs.getInt("customBackgroundColor", -1) == i, onClick = { setInt("customBackgroundColor", i) }) { Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color)) } }
-            }
+            palettePicker("Dock arka plan rengi", "customBackgroundColor")
             Text("Dock genişliği: " + (prefs.getFloat("dockWidthScale", 1f) * 100).toInt() + "%", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockWidthScale", (prefs.getFloat("dockWidthScale", 1f) - .05f).coerceAtLeast(.7f)) }) { Text("−", color = Color.White) }
@@ -1805,21 +1847,9 @@ private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("labelSize", (prefs.getInt("labelSize", 4) - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("labelSize", (prefs.getInt("labelSize", 4) + 1).coerceAtMost(6)) }) { Text("+", color = Color.White) }
             }
-            Text("Uygulama kartı vurgu rengi", color = Color(0xFFB8C7D9))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("customTileColor", -1) == -1, onClick = { setInt("customTileColor", -1) }) { Text("Tema", color = Color.White, fontSize = 8.sp) }
-                colors.forEachIndexed { i, color -> FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = prefs.getInt("customTileColor", -1) == i, onClick = { setInt("customTileColor", i) }) { Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color)) } }
-            }
-            Text("Uygulama adı yazı rengi", color = Color(0xFFB8C7D9))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("customLabelColor", -1) == -1, onClick = { setInt("customLabelColor", -1) }) { Text("Tema", color = Color.White, fontSize = 8.sp) }
-                colors.forEachIndexed { i, color -> FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = prefs.getInt("customLabelColor", -1) == i, onClick = { setInt("customLabelColor", i) }) { Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color)) } }
-            }
-            Text("Dock çerçeve rengi", color = Color(0xFFB8C7D9))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("customBorderColor", -1) == -1, onClick = { setInt("customBorderColor", -1) }) { Text("Tema", color = Color.White, fontSize = 8.sp) }
-                colors.forEachIndexed { i, color -> FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = prefs.getInt("customBorderColor", -1) == i, onClick = { setInt("customBorderColor", i) }) { Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color)) } }
-            }
+            palettePicker("Uygulama kartı vurgu rengi", "customTileColor")
+            palettePicker("Uygulama adı yazı rengi", "customLabelColor")
+            palettePicker("Dock çerçeve rengi", "customBorderColor")
             listOf(Triple("Uygulama adları", "showLabels", false), Triple("Simge halkası", "showIconRing", true), Triple("Dock çerçevesi", "showBorder", true), Triple("Tümü düğmesi", "showAllButton", true), Triple("Dikey dock logosu", "showBrandMark", true)).forEach { item ->
                 val enabled = prefs.getBoolean(item.second, item.third)
                 FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), selected = enabled, onClick = { setBool(item.second, !enabled) }) { Text(item.first + ": " + if (enabled) "AÇIK" else "KAPALI", color = Color.White, fontSize = 11.sp) }
