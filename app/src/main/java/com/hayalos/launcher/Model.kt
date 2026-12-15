@@ -429,6 +429,9 @@ class Store(private val p: SharedPreferences, context: Context) {
     val appGroups = mutableStateMapOf<String, String>().apply {
         p.all.forEach { (key, value) -> if (key.startsWith("app_group.") && value is String && value.isNotBlank()) put(key.removePrefix("app_group."), value) }
     }
+    val appFolders = mutableStateMapOf<String, String>().apply {
+        p.all.forEach { (key, value) -> if (key.startsWith("app_folder.") && value is String && value.isNotBlank()) put(key.removePrefix("app_folder."), value) }
+    }
     val counts = mutableStateMapOf<String, Int>()
     val last = mutableStateMapOf<String, Long>()
     val names = mutableStateMapOf<String, String>()
@@ -475,6 +478,10 @@ class Store(private val p: SharedPreferences, context: Context) {
         hidden = p.getStringSet("hidden", emptySet())?.toSet() ?: emptySet()
         dock = p.getString("dock", "")?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
         appWidgets = p.getStringSet("app_widgets", emptySet())?.toSet() ?: emptySet()
+        appFolders.clear()
+        p.all.forEach { (key, value) ->
+            if (key.startsWith("app_folder.") && value is String && value.isNotBlank()) appFolders[key.removePrefix("app_folder.")] = value
+        }
         counts.clear(); last.clear(); names.clear()
         p.all.forEach { (key, value) ->
             if (key.startsWith("cnt.") && value is Int) counts[key.removePrefix("cnt.")] = value
@@ -495,7 +502,8 @@ class Store(private val p: SharedPreferences, context: Context) {
             val repository = HayalSettingsRepository(context)
             val legacyKeys = repository.configValues().first().filterKeys { key ->
                 key in setOf("fav", "hidden", "dock", "app_widgets") ||
-                    key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.")
+                    key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.") ||
+                    key.startsWith("app_folder.")
             }
             if (legacyKeys.isNotEmpty() && withContext(Dispatchers.Main.immediate) { restoreLegacyPreferences(legacyKeys) }) {
                 repository.removeConfigValues(legacyKeys.keys)
@@ -554,6 +562,17 @@ class Store(private val p: SharedPreferences, context: Context) {
         val normalized = group.trim().take(28)
         if (normalized.isBlank()) { appGroups.remove(pkg); p.edit().remove("app_group.$pkg").apply() }
         else { appGroups[pkg] = normalized; p.edit().putString("app_group.$pkg", normalized).apply() }
+    }
+
+    fun assignAppFolder(pkg: String, folder: String) {
+        val normalized = folder.trim().take(32)
+        if (normalized.isBlank()) {
+            appFolders.remove(pkg)
+            p.edit().remove("app_folder.$pkg").apply()
+        } else {
+            appFolders[pkg] = normalized
+            p.edit().putString("app_folder.$pkg", normalized).apply()
+        }
     }
 
     fun toggleFav(pkg: String) {
