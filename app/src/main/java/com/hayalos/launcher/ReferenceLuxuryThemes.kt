@@ -88,7 +88,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         Triple("⌂", "Ana Ekran", "home"),
         Triple("▦", "Uygulamalar", "apps"),
         Triple("🎮", "Oyunlar", "games"),
-        Triple("▣", "Filmler ve Diziler", "iptv"),
+        Triple("▣", "Filmler & Diziler", "iptv"),
         Triple("▻", "TV Canlı Yayın", "haytv"),
         Triple("⚙", "Ayarlar", "settings"),
         Triple("●", "Profil", "settings")
@@ -161,6 +161,14 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 Spacer(Modifier.height(12.dp))
                                 FocusBox(Modifier.width(if (compact) 104.dp else 142.dp).height(if (compact) 30.dp else 38.dp), RoundedCornerShape(20.dp), onClick = { ui.goApps("Tümü") }) {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("▶  KEŞFET", color = accentSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                }
+                                Spacer(Modifier.height(if (compact) 7.dp else 11.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    repeat(5) { dot ->
+                                        Box(Modifier.width(if (dot == 0) 18.dp else 5.dp).height(5.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (dot == 0) accent else Color.White.copy(alpha = .48f)))
+                                    }
                                 }
                             }
                         }
