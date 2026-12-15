@@ -510,16 +510,16 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         }
         if (showTemplatePicker) {
             val readyTemplates = listOf(
-                "shelf" to "Film • Sinema vitrini", "shelf" to "Dizi • Bölüm rafı", "shelf" to "Canlı TV • Kanal şeridi", "shelf" to "Favori uygulama dock'u", "shelf" to "İzlemeye devam rafı",
-                "clock" to "Dijital saat", "clock" to "Analog saat", "clock" to "Saat + tarih", "clock" to "Çift saat paneli", "clock" to "Minimal saat kartı",
-                "weather" to "Hava durumu • Güncel", "weather" to "5 günlük tahmin", "weather" to "Hava + konum", "weather" to "Minimal hava kartı", "weather" to "Geniş hava paneli",
-                "prayer" to "Namaz vakitleri", "prayer" to "Ezan geri sayımı", "prayer" to "İmsak • Güneş", "prayer" to "Namaz mini kartı", "prayer" to "Geniş namaz paneli",
-                "calendar" to "Aylık takvim", "calendar" to "Günlük ajanda", "calendar" to "Tarih kartı", "calendar" to "Etkinlik listesi", "calendar" to "Takvim + saat",
+                "shelf" to "Sinema vitrin rafı", "shelf" to "Dizi bölüm rafı", "shelf" to "Canlı TV kanal rafı", "shelf" to "Favori uygulamalar", "shelf" to "İzlemeye devam",
+                "app" to "Uygulama • Büyük ikon", "app" to "Uygulama • Kompakt", "app" to "Uygulama • Etiketli", "app" to "Uygulama • Cam kart", "app" to "Uygulama • Neon kart",
+                "button" to "Kart • Altın çerçeve", "button" to "Kart • Cam yüzey", "button" to "Kart • Renkli", "button" to "Kart • Minimal", "button" to "Kart • Geniş eylem",
                 "menu" to "Üst gezinme menüsü", "menu" to "Yatay kategori menüsü", "menu" to "Dikey yan menü", "menu" to "Cam sekme menüsü", "menu" to "Kompakt menü şeridi",
-                "button" to "Altın çerçeveli buton", "button" to "Cam kısayol butonu", "button" to "İkonlu kare buton", "button" to "Geniş eylem butonu", "button" to "Minimal metin butonu",
-                "widget" to "Bilgi paneli", "widget" to "Medya kontrol paneli", "widget" to "Döviz bilgi kartı", "widget" to "Sistem durumu kartı", "widget" to "Bildirim özeti",
+                "clock" to "Dijital saat", "weather" to "Hava durumu paneli", "prayer" to "Namaz vakitleri", "calendar" to "Takvim ve ajanda", "widget" to "Genel bilgi widget'ı",
                 "image" to "Film afişi vitrini", "image" to "Geniş tanıtım bannerı", "image" to "Poster duvarı", "image" to "Tek görsel kartı", "image" to "Kapak + açıklama",
-                "custom" to "Özel HTML bileşeni", "custom" to "CSS tasarım kartı", "custom" to "Canlı bilgi bileşeni", "custom" to "Özel medya paneli", "custom" to "Gelişmiş kod widget'ı"
+                "video" to "Video • Geniş oynatıcı", "video" to "Video • Mini pencere", "video" to "Video • Tanıtım kartı", "video" to "Video • Döngü", "video" to "Video • Sinema paneli",
+                "text" to "Metin • Başlık", "text" to "Metin • Açıklama", "text" to "Metin • Bilgi etiketi", "text" to "Metin • Alıntı kartı", "text" to "Metin • Duyuru",
+                "custom" to "Kod • HTML bileşeni", "custom" to "Kod • CSS tasarım", "custom" to "Kod • JavaScript widget", "custom" to "Kod • Medya paneli", "custom" to "Kod • Gelişmiş bileşen",
+                "link" to "Kısayol • Web bağlantısı", "link" to "Kısayol • Bölüm aç", "link" to "Kısayol • Harici içerik", "link" to "Kısayol • Hızlı işlem", "link" to "Kısayol • Özel hedef"
             )
             val templatePalettes = listOf(
                 0xFF142C49L to 0xFF69CFFF, 0xFF172B3DL to 0xFF8BE8FF, 0xFF27203FL to 0xFFB8A1FF,
@@ -529,15 +529,15 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
             )
             val templateSections = listOf(
                 "RAF VE MEDYA" to readyTemplates.filter { it.first == "shelf" },
-                "SAAT" to readyTemplates.filter { it.first == "clock" },
-                "HAVA DURUMU" to readyTemplates.filter { it.first == "weather" },
-                "NAMAZ" to readyTemplates.filter { it.first == "prayer" },
-                "TAKVİM" to readyTemplates.filter { it.first == "calendar" },
+                "UYGULAMA" to readyTemplates.filter { it.first == "app" },
+                "KART" to readyTemplates.filter { it.first == "button" },
                 "MENÜ" to readyTemplates.filter { it.first == "menu" },
-                "BUTON" to readyTemplates.filter { it.first == "button" },
-                "WIDGET" to readyTemplates.filter { it.first == "widget" },
+                "WIDGET" to readyTemplates.filter { it.first in setOf("clock", "weather", "prayer", "calendar", "widget") },
                 "GÖRSEL" to readyTemplates.filter { it.first == "image" },
-                "ÖZEL BİLEŞEN" to readyTemplates.filter { it.first == "custom" }
+                "VİDEO" to readyTemplates.filter { it.first == "video" },
+                "METİN" to readyTemplates.filter { it.first == "text" },
+                "KOD" to readyTemplates.filter { it.first == "custom" },
+                "KISAYOL" to readyTemplates.filter { it.first == "link" }
             )
             AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("50 hazır tasarım • 10 kategori") },
                 text = { Column(Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -555,12 +555,14 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                                         "clock" -> (.22f + (templateIndex % 3) * .04f) to (.16f + (templateIndex % 2) * .04f)
                                         "weather", "prayer", "calendar", "widget" -> (.28f + (templateIndex % 3) * .04f) to (.20f + (templateIndex % 2) * .04f)
                                         "menu" -> (.72f + (templateIndex % 3) * .05f) to (.10f + (templateIndex % 2) * .025f)
-                                        "button" -> (.24f + (templateIndex % 3) * .06f) to (.12f + (templateIndex % 2) * .03f)
-                                        "image" -> (.58f + (templateIndex % 3) * .08f) to (.32f + (templateIndex % 2) * .06f)
+                                        "button", "link", "text", "app" -> (.24f + (templateIndex % 3) * .06f) to (.12f + (templateIndex % 2) * .03f)
+                                        "image", "video" -> (.58f + (templateIndex % 3) * .08f) to (.32f + (templateIndex % 2) * .06f)
                                         else -> (.36f + (templateIndex % 3) * .05f) to (.20f + (templateIndex % 2) * .04f)
                                     }
+                                    val firstApp = ui.apps.firstOrNull()
                                     val item = BlankCanvasItem(
-                                        type = type, title = label,
+                                        type = type, title = if (type == "app" && firstApp != null) firstApp.label else label,
+                                        action = when (type) { "app" -> firstApp?.pkg.orEmpty(); "link" -> "https://"; else -> "" },
                                         x = .05f + (templateIndex % 3) * .025f, y = .10f + (templateIndex % 4) * .025f,
                                         w = w, h = h, color = palette.first, frameColor = palette.second,
                                         textColor = 0xFFFFFFFF, fontSize = if (type == "clock") 22f + (templateIndex % 3) * 2f else 13f,
@@ -577,6 +579,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                                     selectedItemId = item.id; editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
                                     draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode; draftCardTitles = item.cardTitles.joinToString("\n")
                                     showTemplatePicker = false
+                                    if (type == "app") showAppPicker = true
+                                    else if (type == "image" || type == "video") itemPicker.launch(arrayOf(if (type == "image") "image/*" else "video/*"))
                                 }, modifier = Modifier.weight(1f).height(62.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(palette.first), contentColor = Color.White)) {
                                     Column(Modifier.fillMaxSize().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                         Box(Modifier.fillMaxWidth(if (type == "shelf" || type == "menu" || type == "image") .82f else .58f)
