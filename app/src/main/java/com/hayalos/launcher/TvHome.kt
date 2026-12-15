@@ -1060,6 +1060,15 @@ private fun IptvCatalogRail(
                     onLongClick = { appearanceTarget = elementId },
                     onClick = { ui.go("iptv") }
                 ) { focused ->
+                    var trailerVideoId by remember(entry.id) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(focused, entry.id, kind) {
+                        if (focused && kind in setOf("movie", "series")) {
+                            delay(350L)
+                            trailerVideoId = withContext(Dispatchers.IO) {
+                                HayalTrailerRepository.findLatestTrailer(context, entry.title, kind)
+                            }
+                        } else trailerVideoId = null
+                    }
                     val customBackground = Color(appearance.background)
                     val backgroundBrush = if (appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, customBackground, hues.a) else if (oceanTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .13f), Color(0xFF102638), hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else customBackground, customBackground.copy(alpha = .82f), themeColor(Color(0x553D5270), LocalTheme.current)))
                     val borderBrush = if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f)))
@@ -1079,6 +1088,8 @@ private fun IptvCatalogRail(
                         }
                         if (focused && kind == "live" && entry.streamUrl.isNotBlank()) {
                             SilentLiveCardPreview(entry.streamUrl, Modifier.fillMaxSize())
+                        } else if (focused && trailerVideoId != null) {
+                            SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                         }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -3040,6 +3051,15 @@ private fun MosaicContentShelf(
                         elementShape, onLongClick = { cardAppearanceTarget = itemAppearanceKey to item.title },
                         onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
+                        var trailerVideoId by remember(item.id) { mutableStateOf<String?>(null) }
+                        LaunchedEffect(focused, item.id, item.kind) {
+                            if (focused && item.kind in setOf("movie", "series")) {
+                                delay(350L)
+                                trailerVideoId = withContext(Dispatchers.IO) {
+                                    HayalTrailerRepository.findLatestTrailer(shelfContext, item.title, item.kind)
+                                }
+                            } else trailerVideoId = null
+                        }
                         Box(Modifier.fillMaxSize()
                             .shadow((itemAppearance.shadow * 3).dp, elementShape)
                             .graphicsLayer {
@@ -3071,6 +3091,8 @@ private fun MosaicContentShelf(
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
                             if (focused && item.kind == "live" && item.streamUrl.isNotBlank()) {
                                 SilentLiveCardPreview(item.streamUrl, Modifier.fillMaxSize())
+                            } else if (focused && trailerVideoId != null) {
+                                SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                             }
                             if (shelfAppearance.cardOverlay) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
