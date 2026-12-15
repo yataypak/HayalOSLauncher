@@ -791,7 +791,7 @@ private fun UbuntuDockAction(
         Row(
             Modifier.fillMaxSize()
                 .clip(elementShape)
-                .background(if (elementAppearance.background != 0x332A3548) Color(elementAppearance.background) else if (active) Brush.linearGradient(listOf(surfaceAccent.copy(alpha = if (camGlass) .25f else .22f), surfaceAccent.copy(alpha = .10f), Color.Transparent)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                .background(if (elementAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(elementAppearance.background), Color(elementAppearance.background))) else if (active) Brush.linearGradient(listOf(surfaceAccent.copy(alpha = if (camGlass) .25f else .22f), surfaceAccent.copy(alpha = .10f), Color.Transparent)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                 .border((1 + elementAppearance.width * 0.25f).dp, if (elementAppearance.border != 0x667E9AB8) Color(elementAppearance.border) else if (active) dockAccent.copy(alpha = if (camGlass) .68f else .48f) else Color.Transparent, elementShape),
             verticalAlignment = Alignment.CenterVertically
         ) {
