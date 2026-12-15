@@ -212,6 +212,26 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             .background(Brush.linearGradient(if (noir) listOf(Color(0xEE38260F), Color(0xBB1A1209), Color(0xEE080706))
                                 else listOf(Color(0xCC17649A), Color(0x8836A5E8), Color(0xEE03142D))))
                             .border(1.2.dp, glassEdgeBrush, RoundedCornerShape(16.dp)).padding(if (compact) 12.dp else 22.dp)) {
+                            // Banner yüzeyinde temaya özel ışık katmanları; içerik ve tıklama alanları korunur.
+                            Box(
+                                Modifier.align(Alignment.TopStart).fillMaxWidth(.72f).fillMaxHeight()
+                                    .background(Brush.radialGradient(
+                                        listOf(accent.copy(alpha = if (noir) .22f else .25f), accent.copy(alpha = .07f), Color.Transparent),
+                                        center = Offset.Zero, radius = 520f
+                                    ))
+                            )
+                            Box(
+                                Modifier.align(Alignment.BottomEnd).fillMaxWidth(.58f).fillMaxHeight(.62f)
+                                    .background(Brush.radialGradient(
+                                        listOf(accent.copy(alpha = .16f), Color.Transparent),
+                                        center = Offset(300f, 300f), radius = 420f
+                                    ))
+                            )
+                            Box(
+                                Modifier.align(Alignment.CenterStart).padding(vertical = 14.dp).width(2.dp).fillMaxHeight(.62f)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Brush.verticalGradient(listOf(Color.Transparent, accentSoft.copy(alpha = .9f), accent.copy(alpha = .2f), Color.Transparent)))
+                            )
                             // Temaya özel banner imzası: fotoğraf kullanmadan referanstaki ışıklı çerçeve hissini güçlendirir.
                             Box(
                                 Modifier.align(Alignment.TopEnd)
@@ -228,9 +248,23 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             }
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                                 Text(if (noir) "HAYALOS  •  PRIVATE CINEMA" else "HAYALOS  •  BEYOND THE SCREEN", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                                Spacer(Modifier.height(8.dp))
-                                Text(if (noir) "HayalOS'a\nHoş Geldiniz" else "HayalOS'a\nHoş Geldiniz", color = accentSoft, fontSize = if (portrait) 15.sp else if (compact) 22.sp else 34.sp, fontWeight = FontWeight.Light, lineHeight = if (portrait) 18.sp else if (compact) 25.sp else 38.sp)
-                                Text(if (noir) "Seçkin içerikler, tek bir kusursuz deneyimde." else "Daha fazlası için keşfet, eğlencenin merkezine geç.", color = Color.White.copy(alpha = .88f), fontSize = if (compact) 9.sp else 12.sp)
+                                Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+                                Text(
+                                    "HayalOS'a\\nHoş Geldiniz",
+                                    color = accentSoft,
+                                    fontSize = if (portrait) 15.sp else if (compact) 23.sp else 36.sp,
+                                    fontWeight = FontWeight.Light,
+                                    lineHeight = if (portrait) 18.sp else if (compact) 27.sp else 41.sp,
+                                    letterSpacing = if (noir) .15.sp else .35.sp
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    if (noir) "Seçkin içerikler, tek bir kusursuz deneyimde." else "Daha fazlası için keşfet, eğlencenin merkezine geç.",
+                                    color = Color.White.copy(alpha = .9f),
+                                    fontSize = if (portrait) 7.sp else if (compact) 9.sp else 12.sp,
+                                    lineHeight = if (compact) 12.sp else 16.sp,
+                                    maxLines = 2
+                                )
                                 Spacer(Modifier.height(12.dp))
                                 FocusBox(Modifier.width(if (compact) 104.dp else 142.dp).height(if (compact) 30.dp else 38.dp), RoundedCornerShape(20.dp), onClick = { ui.goApps("Tümü") }) { focused ->
                                     Box(
@@ -280,7 +314,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 }
                             }
                             Spacer(Modifier.height(5.dp))
-                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (portrait) 5.dp else if (compact) 6.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 FocusBox(Modifier.width(if (portrait) 48.dp else if (compact) 70.dp else 94.dp).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) {
                                     Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(accent.copy(alpha = .28f), accent.copy(alpha = .08f))))
                                         .border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(10.dp)).padding(5.dp),
