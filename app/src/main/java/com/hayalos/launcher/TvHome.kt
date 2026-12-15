@@ -1749,6 +1749,121 @@ private data class MosaicMediaEntry(
     val artworkBitmap: android.graphics.Bitmap? = null
 )
 
+private object ContinueShelfPrefs {
+    private var loaded = false
+    val count = mutableIntStateOf(6)
+    val gap = mutableIntStateOf(1)
+    val radius = mutableIntStateOf(2)
+    val inset = mutableIntStateOf(1)
+    val border = mutableIntStateOf(1)
+    val textScale = mutableIntStateOf(2)
+    fun load(context: android.content.Context) {
+        if (loaded) return
+        val p = context.getSharedPreferences("hayalos_continue_shelf", 0)
+        count.intValue = p.getInt("count", 6).coerceIn(1, 10)
+        gap.intValue = p.getInt("gap", 1).coerceIn(0, 4)
+        radius.intValue = p.getInt("radius", 2).coerceIn(0, 5)
+        inset.intValue = p.getInt("inset", 1).coerceIn(0, 4)
+        border.intValue = p.getInt("border", 1).coerceIn(0, 3)
+        textScale.intValue = p.getInt("textScale", 2).coerceIn(0, 4)
+        loaded = true
+    }
+    fun set(context: android.content.Context, key: String, value: Int) {
+        val bounded = when (key) {
+            "count" -> value.coerceIn(1, 10)
+            "gap" -> value.coerceIn(0, 4)
+            "radius" -> value.coerceIn(0, 5)
+            "inset" -> value.coerceIn(0, 4)
+            else -> value.coerceIn(0, 4)
+        }
+        when (key) {
+            "count" -> count.intValue = bounded
+            "gap" -> gap.intValue = bounded
+            "radius" -> radius.intValue = bounded
+            "inset" -> inset.intValue = bounded
+            "border" -> border.intValue = bounded
+            "textScale" -> textScale.intValue = bounded
+        }
+        context.getSharedPreferences("hayalos_continue_shelf", 0).edit().putInt(key, bounded).apply()
+    }
+}
+
+@Composable
+private fun ContinueShelfAppearanceDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    ContinueShelfPrefs.load(context)
+    val accent = LocalTheme.current.hues.a
+    val gaps = listOf(2, 4, 7, 10, 14)
+    val radii = listOf(0, 4, 8, 12, 18, 26)
+    val insets = listOf(0, 2, 4, 6, 9)
+    val borders = listOf(0, 1, 2, 3)
+    val textSizes = listOf("Küçük", "Biraz küçük", "Normal", "Büyük", "Çok büyük")
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(.92f).widthIn(max = 560.dp)
+            .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
+            .border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(18.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("İZLEMEYE DEVAM ET — KART DÜZENİ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                    Text("Herhangi bir karta basılı tutarak bu ayarları açabilirsin.", color = Color(0xFFB7C5D8), fontSize = 9.sp)
+                }
+                FocusBox(Modifier.size(32.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, "Kapat", tint = Color.White)
+                    }
+                }
+            }
+            Text("KART SAYISI", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                (1..10).forEach { n ->
+                    FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(6.dp),
+                        selected = ContinueShelfPrefs.count.intValue == n,
+                        onClick = { ContinueShelfPrefs.set(context, "count", n) }) { focused ->
+                        Box(Modifier.fillMaxSize().background(
+                            if (focused || ContinueShelfPrefs.count.intValue == n) accent.copy(alpha = .34f) else Color.White.copy(alpha = .06f),
+                            RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                            Text(n.toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            @Composable
+            fun setting(label: String, value: String, key: String, current: Int, max: Int) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, color = Color.White, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                    FocusBox(Modifier.size(width = 30.dp, height = 28.dp), RoundedCornerShape(6.dp),
+                        onClick = { ContinueShelfPrefs.set(context, key, current - 1) }) { focused ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("−", color = if (focused) Color.White else accent, fontSize = 16.sp)
+                        }
+                    }
+                    Text(value, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.width(94.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    FocusBox(Modifier.size(width = 30.dp, height = 28.dp), RoundedCornerShape(6.dp),
+                        onClick = { ContinueShelfPrefs.set(context, key, current + 1) }) { focused ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("+", color = if (focused) Color.White else accent, fontSize = 16.sp)
+                        }
+                    }
+                }
+            }
+            setting("Kartlar arası boşluk", "${gaps[ContinueShelfPrefs.gap.intValue]} dp", "gap", ContinueShelfPrefs.gap.intValue, 4)
+            setting("Kart köşe şekli", if (ContinueShelfPrefs.radius.intValue == 0) "Kare" else "${radii[ContinueShelfPrefs.radius.intValue]} dp", "radius", ContinueShelfPrefs.radius.intValue, 5)
+            setting("Kart iç boşluğu / boyutu", "${insets[ContinueShelfPrefs.inset.intValue]} dp", "inset", ContinueShelfPrefs.inset.intValue, 4)
+            setting("Çerçeve kalınlığı", "${borders[ContinueShelfPrefs.border.intValue]} dp", "border", ContinueShelfPrefs.border.intValue, 3)
+            setting("Yazı boyutu", textSizes[ContinueShelfPrefs.textScale.intValue], "textScale", ContinueShelfPrefs.textScale.intValue, 4)
+            Text("1–3 kart: tek sıra ve tam yükseklik • 4–6 kart: 3 sütun • 7–10 kart: 5 sütun ve daha küçük kartlar.",
+                color = Color(0xFF9FB0C5), fontSize = 8.sp)
+            FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("TAMAM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -1778,6 +1893,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     }
     var featuredIndex by remember { mutableIntStateOf(0) }
     var featuredFocused by remember { mutableStateOf(false) }
+    var showContinueAppearance by remember { mutableStateOf(false) }
+    ContinueShelfPrefs.load(context)
 
     LaunchedEffect(context) {
         delay(500L)
@@ -2142,13 +2259,23 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     Text("İZLEMEYE DEVAM ET", color = if (themedGlass) themeHues.a else if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2] else Color.White, fontSize = 8.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                 }
-                repeat(2) { row ->
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        repeat(3) { col ->
-                            val item = continueItems.getOrNull(row * 3 + col)
+                val continueCount = ContinueShelfPrefs.count.intValue
+                val continueColumns = when (continueCount) { 1 -> 1; 2 -> 2; 3 -> 3; in 4..6 -> 3; else -> 5 }
+                val continueRows = kotlin.math.ceil(continueCount.toFloat() / continueColumns).toInt().coerceAtLeast(1)
+                val continueGap = listOf(2.dp, 4.dp, 7.dp, 10.dp, 14.dp)[ContinueShelfPrefs.gap.intValue]
+                val continueRadius = listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp, 26.dp)[ContinueShelfPrefs.radius.intValue]
+                val continueInset = listOf(0.dp, 2.dp, 4.dp, 6.dp, 9.dp)[ContinueShelfPrefs.inset.intValue]
+                val continueBorder = listOf(0.dp, 1.dp, 2.dp, 3.dp)[ContinueShelfPrefs.border.intValue]
+                val continueTextScale = listOf(.8f, .9f, 1f, 1.1f, 1.2f)[ContinueShelfPrefs.textScale.intValue]
+                repeat(continueRows) { row ->
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(continueGap)) {
+                        repeat(continueColumns) { col ->
+                            val cellIndex = row * continueColumns + col
+                            if (cellIndex < continueCount) {
+                            val item = continueItems.getOrNull(cellIndex)
                             if (item != null) {
-                                FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(7.dp),
-                                    onClick = {
+                                FocusBox(Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueInset / 2, vertical = continueInset / 2), RoundedCornerShape(continueRadius),
+                                    onLongClick = { showContinueAppearance = true }, onClick = {
                                         // Android TV Provider içeriklerinin intent_uri alanı
                                         // doğrudan ilgili film/bölüm detayını açar. Önce bunu kullan;
                                         // URI yoksa medya uygulamasını başlat ve gerekirse oynatıcıya dön.
@@ -2163,8 +2290,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     }) { focused ->
                                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                                         .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .30f else .16f), themeHues.b.copy(alpha = .10f), Color(0xAA101A28))) else Brush.linearGradient(listOf(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738), if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))))
-                                        .border(if (focused) 1.8.dp else 1.dp, if (focused) accent else if (themedGlass) themeHues.b.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))
-                                        .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        .border(if (focused) (continueBorder + 1).dp else continueBorder, if (focused) accent else if (themedGlass) themeHues.b.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(continueRadius))
+                                        .padding(continueInset + 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
                                             .background(if (themedGlass) Brush.linearGradient(listOf(themeHues.b.copy(alpha = .22f), Color(0xFF152234))) else Brush.linearGradient(listOf(Color(0xFF26364A), Color(0xFF26364A)))), contentAlignment = Alignment.Center) {
                                             val artworkModel = item.artwork.takeIf { it.isNotBlank() } ?: item.artworkBitmap
@@ -2173,7 +2300,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(20.dp))
                                         }
                                         Column(Modifier.weight(.66f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                                            Text(item.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                            Text(item.title, color = Color.White, fontSize = 8.sp * continueTextScale, fontWeight = FontWeight.Bold,
                                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                                             Text(item.subtitle, color = Color(0xFFB8C5D5), fontSize = 6.sp,
                                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2186,14 +2313,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     }
                                 }
                             } else {
-                                val entry = quickEntries.getOrNull(row * 3 + col)
+                                val entry = quickEntries.getOrNull(cellIndex)
                                 if (entry == null) {
                                     // Altı hücreli devam alanı her zaman 3x2 görünür;
                                     // veri yoksa hücreyi gizlemek yerine boş durum kartı göster.
                                     FocusBox(
-                                        Modifier.weight(1f).fillMaxHeight(),
-                                        RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp),
-                                        onClick = { ui.go("notif") }
+                                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueInset / 2, vertical = continueInset / 2),
+                                        RoundedCornerShape(continueRadius),
+                                        onLongClick = { showContinueAppearance = true }, onClick = { ui.go("notif") }
                                     ) { focused ->
                                         Box(
                                             Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))
@@ -2216,9 +2343,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     val app = entry.second
                                     val mediaEntry = entry.third
                                     FocusBox(
-                                        Modifier.weight(1f).fillMaxHeight(),
-                                        RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp),
-                                        onClick = {
+                                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueInset / 2, vertical = continueInset / 2),
+                                        RoundedCornerShape(continueRadius),
+                                        onLongClick = { showContinueAppearance = true }, onClick = {
                                             when (type) {
                                                 "app", "game" -> app?.let { ui.open(it) }
                                                 "channel" -> {
@@ -2254,11 +2381,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     }
                                 }
                             }
+                            }
                         }
                     }
                 }
             }
         }
+
+        if (showContinueAppearance) ContinueShelfAppearanceDialog(onDismiss = { showContinueAppearance = false })
 
         if (tvListingsSupported && !tvListingsGranted) {
             Row(
@@ -2786,7 +2916,7 @@ private fun MosaicContentShelf(
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
                 val categoryElementId = "shelf-category.$categoryType.$category"
-                val categoryAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, categoryElementId, defaultRadius = shelfAppearance.categoryRadius)
+                val categoryAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, categoryElementId, defaultRadius = 0)
                 val categoryShape = RoundedCornerShape(listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp)[shelfAppearance.categoryRadius])
                 val categoryElementShape = RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[categoryAppearance.radius.coerceIn(0, 5)])
                 FocusBox(Modifier.height(shelfCategoryHeight * (0.85f + categoryAppearance.height * 0.075f))
@@ -3272,7 +3402,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
                 HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
-                FocusBox(Modifier.size(if (ultraTiny) 25.dp else 32.dp), TopIconAppearancePrefs.shape(homeContext, "search"), showFocusBorder = !glassTheme, onLongClick = { showSearchAppearance = true }, onClick = { ui.go("search") }) { focused ->
+                FocusBox(Modifier.size(if (ultraTiny) 30.dp else 38.dp), TopIconAppearancePrefs.shape(homeContext, "search"), showFocusBorder = !glassTheme, onLongClick = { showSearchAppearance = true }, onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize()
                         .clip(TopIconAppearancePrefs.shape(homeContext, "search"))
                         .background(if (TopIconAppearancePrefs.ring(homeContext, "search") && theme.id == "midnight") HayalMainDockPalette[2].copy(alpha = if (focused) .38f else .16f) else Color.Transparent)
@@ -3282,10 +3412,10 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                         val searchAppearance = TopIconAppearancePrefs.get(homeContext, "search")
                         if (searchAppearance.customGlyph.isNotBlank()) Text(searchAppearance.customGlyph,
                             color = TopIconAppearancePrefs.tint(homeContext, "search", if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.c),
-                            fontSize = (if (ultraTiny) 17 else 21).sp * searchScale)
+                            fontSize = (if (ultraTiny) 20 else 26).sp * searchScale)
                         else Icon(Icons.Rounded.Search, null,
                             tint = if (focused) Color.White else TopIconAppearancePrefs.tint(homeContext, "search", if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.c),
-                            modifier = Modifier.size((if (ultraTiny) 17.dp else 21.dp) * searchScale).rotate(searchAppearance.rotation.toFloat()))
+                            modifier = Modifier.size((if (ultraTiny) 20.dp else 26.dp) * searchScale).rotate(searchAppearance.rotation.toFloat()))
                     }
                 }
                 if (showHomeIconAppearance) TopIconAppearanceDialog("nav_ana", "Ana sayfa", onDismiss = { showHomeIconAppearance = false })
