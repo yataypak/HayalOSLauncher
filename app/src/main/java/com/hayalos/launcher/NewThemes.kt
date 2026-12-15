@@ -1294,11 +1294,17 @@ private fun OrbitAppsShelf(ui: UiCtx, apps: List<TvApp>, accent: Color, compact:
     Column(Modifier.fillMaxWidth().height(if (compact) 82.dp else 94.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         LazyRow(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
             items(apps, key = { it.pkg }) { app ->
-                Column(Modifier.width(if (compact) 57.dp else 74.dp).fillMaxHeight().clip(RoundedCornerShape(11.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xEE0A1428), Color(0xEE020817))))
-                    .border(1.dp, Color(0x5575AFFF), RoundedCornerShape(11.dp))
-                    .clickable { ui.open(app) }.padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center) {
+                var focused by remember(app.pkg) { mutableStateOf(false) }
+                val firstCard = apps.firstOrNull()?.pkg == app.pkg
+                Column(Modifier.width(if (compact) 57.dp else 74.dp).fillMaxHeight()
+                    .onFocusChanged { focused = it.isFocused }
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xF0142038), Color(0xF0020817))))
+                    .border(if (focused || firstCard) 1.8.dp else 1.dp,
+                        if (focused) Color.White else if (firstCard) accent else Color(0x5575AFFF),
+                        RoundedCornerShape(11.dp))
+                    .clickable { ui.open(app) }.focusable().padding(5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Image(rememberAppIcon(app), app.label, Modifier.size(if (compact) 30.dp else 38.dp).clip(RoundedCornerShape(8.dp)))
                     Text(app.label, color = Color.White, fontSize = if (compact) 6.sp else 8.sp, maxLines = 1)
                 }
