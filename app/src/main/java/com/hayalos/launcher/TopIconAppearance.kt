@@ -264,7 +264,10 @@ data class ShelfTitleAppearance(
     val cardOutline: Boolean = true,
     val cardTextSize: Int = 2,
     val cardGap: Int = 2,
-    val titleOverride: String = ""
+    val titleOverride: String = "",
+    val cardColor: Int = -1,
+    val cardTextColor: Int = 9,
+    val categoryTextColor: Int = 9
 )
 
 object ShelfTitleAppearancePrefs {
@@ -301,7 +304,10 @@ object ShelfTitleAppearancePrefs {
                 p.getBoolean("${key}_cardOutline", true),
                 p.getInt("${key}_cardTextSize", 2).coerceIn(0, 4),
                 p.getInt("${key}_cardGap", 2).coerceIn(0, 4),
-                p.getString("${key}_titleOverride", "") ?: ""
+                p.getString("${key}_titleOverride", "") ?: "",
+                p.getInt("${key}_cardColor", -1).coerceIn(-1, 9),
+                p.getInt("${key}_cardTextColor", 9).coerceIn(0, 9),
+                p.getInt("${key}_categoryTextColor", 9).coerceIn(0, 9)
             )
         }
         return cache[key] ?: ShelfTitleAppearance()
@@ -335,7 +341,10 @@ object ShelfTitleAppearancePrefs {
             .putBoolean("${key}_cardOutline", a.cardOutline)
             .putInt("${key}_cardTextSize", a.cardTextSize)
             .putInt("${key}_cardGap", a.cardGap)
-            .putString("${key}_titleOverride", a.titleOverride).apply()
+            .putString("${key}_titleOverride", a.titleOverride)
+            .putInt("${key}_cardColor", a.cardColor)
+            .putInt("${key}_cardTextColor", a.cardTextColor)
+            .putInt("${key}_categoryTextColor", a.categoryTextColor).apply()
     }
     fun reset(context: Context, key: String) {
         set(context, key, ShelfTitleAppearance())
@@ -450,7 +459,34 @@ fun ShelfTitleAppearanceDialog(
                     }) { Text(name, color = Color.White, fontSize = 8.sp) }
                 }
             }
-            Text("Kategori şeridi rengi", color = Color(0xFFB8C7D9))
+            Text("Kategori yazı rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                swatches.forEachIndexed { index, color ->
+                    FocusBox(Modifier.weight(1f).size(24.dp), CircleShape, selected = a.categoryTextColor == index, onClick = {
+                        ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryTextColor = index))
+                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                }
+            }
+            Text("Kart başlık yazı rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                swatches.forEachIndexed { index, color ->
+                    FocusBox(Modifier.weight(1f).size(24.dp), CircleShape, selected = a.cardTextColor == index, onClick = {
+                        ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardTextColor = index))
+                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                }
+            }
+            Text("Kart arka plan / vurgu rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).size(24.dp), CircleShape, selected = a.cardColor == -1, onClick = {
+                    ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardColor = -1))
+                }) { Text("O", color = Color.White, fontSize = 9.sp) }
+                swatches.forEachIndexed { index, color ->
+                    FocusBox(Modifier.weight(1f).size(24.dp), CircleShape, selected = a.cardColor == index, onClick = {
+                        ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardColor = index))
+                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                }
+            }
+                        Text("Kategori şeridi rengi", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 FocusBox(Modifier.weight(1f).size(25.dp), CircleShape, selected = a.categoryColor == -1, onClick = {
                     ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryColor = -1))
