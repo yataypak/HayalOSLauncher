@@ -1,0 +1,195 @@
+package com.hayalos.launcher
+
+import android.content.Context
+import fi.iki.elonen.NanoHTTPD
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.security.SecureRandom
+
+/**
+ * Local-network companion editor for Blank Studio.
+ * The editor is only exposed after the user explicitly starts pairing.
+ */
+internal object BlankCanvasRemoteServer {
+    private const val PREFS = "hayalos_blank_canvas_v1"
+    private const val REMOTE_PREFS = "hayalos_blank_canvas_pairing"
+    private const val PORT = 8765
+    @Volatile private var server: NanoHTTPD? = null
+    @Volatile private var activeToken: String = ""
+
+    @Synchronized
+    fun start(context: Context): String {
+        if (server?.isAlive == true) {
+            val ip = localIpv4() ?: return ""
+            return "http://$ip:$PORT/?key=$activeToken"
+        }
+        val ip = localIpv4() ?: return ""
+        val prefs = context.getSharedPreferences(REMOTE_PREFS, Context.MODE_PRIVATE)
+        val token = prefs.getString("token", null) ?: ByteArray(24).also {
+            SecureRandom().nextBytes(it)
+        }.joinToString("") { byte -> "%02x".format(byte) }.also {
+            prefs.edit().putString("token", it).apply()
+        }
+        activeToken = token
+        val appContext = context.applicationContext
+        val instance = object : NanoHTTPD(PORT) {
+            override fun serve(session: IHTTPSession): Response {
+                val supplied = session.parameters["key"]?.firstOrNull()
+                    ?: session.headers["x-hayalos-key"].orEmpty()
+                if (supplied != activeToken || activeToken.isBlank()) {
+                    return newFixedLengthResponse(Response.Status.UNAUTHORIZED, "text/plain", "Eşleştirme kodu geçersiz.")
+                }
+                return try {
+                    when {
+                        session.method == Method.GET && session.uri == "/" ->
+                            newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", editorPage())
+                        session.method == Method.GET && session.uri == "/state" ->
+                            newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", readState(appContext).toString())
+                        session.method == Method.POST && session.uri == "/state" -> {
+                            val files = HashMap<String, String>()
+                            session.parseBody(files)
+                            val raw = files["postData"].orEmpty()
+                            if (raw.length > 512_000) {
+                                newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "İçerik çok büyük.")
+                            } else {
+                                val saved = writeState(appContext, JSONObject(raw))
+                                newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", saved.toString())
+                            }
+                        }
+                        else -> newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Bulunamadı.")
+                    }
+                } catch (_: Exception) {
+                    newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "İstek işlenemedi.")
+                }
+            }
+        }
+        instance.start(SOCKET_READ_TIMEOUT, false)
+        server = instance
+        return "http://$ip:$PORT/?key=$token"
+    }
+
+    @Synchronized
+    fun stop() {
+        server?.stop()
+        server = null
+        activeToken = ""
+    }
+
+    fun revision(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("remote_revision", 0L)
+
+    private fun localIpv4(): String? = try {
+        val interfaces = NetworkInterface.getNetworkInterfaces()
+        while (interfaces.hasMoreElements()) {
+            val addresses = interfaces.nextElement().inetAddresses
+            while (addresses.hasMoreElements()) {
+                val address = addresses.nextElement()
+                if (address is Inet4Address && !address.isLoopbackAddress && address.isSiteLocalAddress) {
+                    return address.hostAddress
+                }
+            }
+        }
+        null
+    } catch (_: Exception) { null }
+
+    private fun readState(context: Context): JSONObject {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return JSONObject()
+            .put("items", JSONArray(p.getString("items", "[]")))
+            .put("background", p.getInt("background", 0xFF080D17.toInt()))
+            .put("backgroundUri", p.getString("background_uri", "") ?: "")
+            .put("bgX", p.getFloat("bg_x", 0f))
+            .put("bgY", p.getFloat("bg_y", 0f))
+            .put("bgW", p.getFloat("bg_w", 1f))
+            .put("bgH", p.getFloat("bg_h", 1f))
+            .put("revision", p.getLong("remote_revision", 0L))
+    }
+
+    private fun writeState(context: Context, state: JSONObject): JSONObject {
+        val incoming = state.optJSONArray("items") ?: JSONArray()
+        require(incoming.length() <= 80) { "Çok fazla bileşen." }
+        val clean = JSONArray()
+        val allowedTypes = setOf("text", "button", "link", "clock", "weather", "prayer", "calendar",
+            "app", "shortcut", "icon", "menu", "shelf", "widget", "image", "video")
+        for (index in 0 until incoming.length()) {
+            val item = incoming.optJSONObject(index) ?: continue
+            val type = item.optString("type", "text").takeIf { it in allowedTypes } ?: "text"
+            val normalized = JSONObject()
+                .put("id", item.optString("id").take(80).ifBlank { "remote-$index" })
+                .put("type", type)
+                .put("title", item.optString("title", "Bileşen").take(100))
+                .put("action", item.optString("action").take(2048))
+                .put("mediaUri", item.optString("mediaUri").take(2048))
+                .put("x", item.optDouble("x", .4).coerceIn(0.0, .94))
+                .put("y", item.optDouble("y", .38).coerceIn(0.0, .94))
+                .put("w", item.optDouble("w", .22).coerceIn(.08, 1.0))
+                .put("h", item.optDouble("h", .15).coerceIn(.06, 1.0))
+                .put("color", item.optLong("color", 0xFF17243A))
+                .put("textColor", item.optLong("textColor", 0xFFFFFFFF))
+                .put("fontSize", item.optDouble("fontSize", 15.0).coerceIn(8.0, 48.0))
+                .put("opacity", item.optDouble("opacity", .88).coerceIn(.15, 1.0))
+                .put("corner", item.optDouble("corner", 14.0).coerceIn(0.0, 36.0))
+                .put("frameColor", item.optLong("frameColor", 0x558CB9E8))
+                .put("frameWidth", item.optDouble("frameWidth", 1.0).coerceIn(0.0, 6.0))
+                .put("shadow", item.optDouble("shadow", 0.0).coerceIn(0.0, 24.0))
+            clean.put(normalized)
+        }
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val revision = p.getLong("remote_revision", 0L) + 1L
+        p.edit()
+            .putString("items", clean.toString())
+            .putInt("background", state.optInt("background", 0xFF080D17.toInt()))
+            .putString("background_uri", state.optString("backgroundUri", "").take(2048))
+            .putFloat("bg_x", state.optDouble("bgX", 0.0).toFloat().coerceIn(0f, 1f))
+            .putFloat("bg_y", state.optDouble("bgY", 0.0).toFloat().coerceIn(0f, 1f))
+            .putFloat("bg_w", state.optDouble("bgW", 1.0).toFloat().coerceIn(.12f, 1f))
+            .putFloat("bg_h", state.optDouble("bgH", 1.0).toFloat().coerceIn(.12f, 1f))
+            .putLong("remote_revision", revision)
+            .apply()
+        return JSONObject().put("ok", true).put("revision", revision)
+    }
+
+    private fun editorPage() = """
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090e19"><title>HayalOS • Boş Stüdyo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090e19;color:#eef4ff;font:14px system-ui,sans-serif}header{position:sticky;top:0;background:#101a2a;padding:12px 14px;z-index:5;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #293a53}header b{letter-spacing:.5px}button,select,input{font:inherit}button{border:0;border-radius:10px;background:#7657ff;color:white;padding:10px 13px;font-weight:650}main{padding:12px;max-width:900px;margin:auto}.stageWrap{background:#111c2c;border:1px solid #2a3b54;border-radius:16px;padding:8px}.stage{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#080d17;touch-action:none}.node{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;border:1px solid #70d8ff;border-radius:9px;padding:4px;touch-action:none;user-select:none}.node.sel{outline:2px solid #70d8ff;z-index:4}.panel{margin-top:12px;padding:14px;border:1px solid #293a53;border-radius:15px;background:#111b2a}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:flex;flex-direction:column;gap:5px;color:#b9c8db;font-size:12px}input,select{width:100%;min-width:0;background:#0b1422;color:#fff;border:1px solid #3b506c;border-radius:8px;padding:9px}input[type=range]{padding:0}input[type=color]{height:38px;padding:3px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.muted{color:#9eb0c7;font-size:12px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}h3{font-size:15px;margin:0 0 12px}.status{color:#7ee0b2;font-size:12px}#items{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#items button{background:#25364e;font-size:12px}#items button.active{background:#7657ff} @media(min-width:760px){main{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}.stageWrap{grid-column:1}.tools{grid-column:2;grid-row:1 / span 3}.panel{margin-top:0}.stage{aspect-ratio:16/9}}
+</style></head><body><header><b>HAYALOS · BOŞ STÜDYO</b><span class="status" id="status">Bağlanıyor…</span></header>
+<main><section class="stageWrap"><div class="stage" id="stage"></div><p class="muted">Bileşene dokunup seç. Önizlemede sürükleyerek yerini değiştir.</p></section>
+<section class="tools"><div class="panel"><h3>Bileşenler</h3><div id="items"></div><div class="row"><select id="newType"><option value="text">Metin</option><option value="button">Buton</option><option value="link">Bağlantı</option><option value="app">Uygulama</option><option value="shortcut">Kısayol</option><option value="icon">İkon</option><option value="widget">Araç / widget</option><option value="shelf">Raf / kart</option><option value="clock">Saat</option><option value="weather">Hava durumu</option><option value="prayer">Namaz</option><option value="calendar">Takvim</option></select><button id="add">+ Ekle</button></div></div>
+<div class="panel"><h3>Seçili bileşen</h3><div class="grid">
+<label>Başlık<input id="title"></label><label>Tür<select id="type"><option>text</option><option>button</option><option>link</option><option>app</option><option>shortcut</option><option>icon</option><option>widget</option><option>shelf</option><option>clock</option><option>weather</option><option>prayer</option><option>calendar</option></select></label>
+<label class="wide">Eylem / bağlantı / paket<input id="action" placeholder="https://… veya uygulama paketi"></label>
+<label>Sol konum<input id="x" type="range" min="0" max=".94" step=".01"></label><label>Üst konum<input id="y" type="range" min="0" max=".94" step=".01"></label>
+<label>Genişlik<input id="w" type="range" min=".08" max="1" step=".01"></label><label>Yükseklik<input id="h" type="range" min=".06" max="1" step=".01"></label>
+<label>Kart rengi<input id="color" type="color"></label><label>Yazı rengi<input id="textColor" type="color"></label>
+<label>Yazı boyutu<input id="fontSize" type="range" min="8" max="48" step="1"></label><label>Saydamlık<input id="opacity" type="range" min=".15" max="1" step=".05"></label>
+</div><div class="actions"><button id="delete" style="background:#9c3446">Sil</button><button id="save">Kaydet</button></div></div>
+<div class="panel"><h3>Arka plan</h3><div class="grid"><label>Renk<input id="bgColor" type="color"></label><label>Ölçü<select id="preset"><option value="full">Tam ekran</option><option value="wide">Dar alan</option><option value="half">Yarım alan</option></select></label><label>Genişlik<input id="bgW" type="range" min=".12" max="1" step=".01"></label><label>Yükseklik<input id="bgH" type="range" min=".12" max="1" step=".01"></label><label>Sol<input id="bgX" type="range" min="0" max=".88" step=".01"></label><label>Üst<input id="bgY" type="range" min="0" max=".88" step=".01"></label></div></div>
+<p class="muted">Telefon ve TV aynı Wi‑Fi ağına bağlı olmalı. Değişiklikler TV ekranına otomatik aktarılır.</p></section></main>
+<script>
+const key=new URLSearchParams(location.search).get('key');let state=null,selected=null,lastRev=-1,editing=false,saveTimer=null;
+const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hex=n=>'#'+(Number(n)>>>0).toString(16).slice(-6).padStart(6,'0');
+const num=(id)=>Number($(id).value);
+async function api(method='GET'){const r=await fetch('/state?key='+encodeURIComponent(key),{method,headers:method==='POST'?{'Content-Type':'application/json'}:{},body:method==='POST'?JSON.stringify(state):undefined});if(!r.ok)throw Error('Bağlantı kesildi');return r.json()}
+function draw(){const stage=$('stage');stage.innerHTML='';stage.style.background=hex(state.background);state.items.forEach(it=>{const n=document.createElement('div');n.className='node'+(it.id===selected?' sel':'');n.style.left=(it.x*100)+'%';n.style.top=(it.y*100)+'%';n.style.width=(it.w*100)+'%';n.style.height=(it.h*100)+'%';n.style.background=hex(it.color);n.style.color=hex(it.textColor);n.style.opacity=it.opacity;n.style.fontSize=Math.max(8,it.fontSize*.65)+'px';n.textContent=it.title||it.type;n.onpointerdown=e=>{e.preventDefault();selected=it.id;fill();draw();const sx=e.clientX,sy=e.clientY,ox=it.x,oy=it.y;const move=ev=>{it.x=clamp(ox+(ev.clientX-sx)/stage.clientWidth,0,1-it.w);it.y=clamp(oy+(ev.clientY-sy)/stage.clientHeight,0,1-it.h);draw();schedule()};const up=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);schedule()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',up)};stage.appendChild(n)});list()}
+function list(){$('items').innerHTML='';state.items.forEach(it=>{const b=document.createElement('button');b.textContent=it.title||it.type;b.className=it.id===selected?'active':'';b.onclick=()=>{selected=it.id;fill();draw()};$('items').appendChild(b)})}
+function fill(){const it=state.items.find(x=>x.id===selected);['title','type','action','x','y','w','h','fontSize','opacity'].forEach(id=>$(id).disabled=!it);if(it){['title','type','action','x','y','w','h','fontSize','opacity'].forEach(id=>$(id).value=it[id]??'');$('color').value=hex(it.color);$('textColor').value=hex(it.textColor)}$('bgColor').value=hex(state.background);['bgX','bgY','bgW','bgH'].forEach(id=>$(id).value=state[id.slice(2).toLowerCase()]??(id==='bgW'||id==='bgH'?1:0))}
+function read(){const it=state.items.find(x=>x.id===selected);if(!it)return;['title','type','action'].forEach(id=>it[id]=$(id).value);['x','y','w','h','fontSize','opacity'].forEach(id=>it[id]=num(id));it.color=parseInt($('color').value.slice(1),16)|0xff000000;it.textColor=parseInt($('textColor').value.slice(1),16)|0xff000000;draw();schedule()}
+function schedule(){clearTimeout(saveTimer);saveTimer=setTimeout(save,450)}
+async function save(){try{const r=await api('POST');state.revision=r.revision;$('status').textContent='TV ile eşitlendi';}catch(e){$('status').textContent='Bağlantı bekleniyor'}}
+async function refresh(){try{const incoming=await api();if(incoming.revision!==lastRev){lastRev=incoming.revision;if(!editing){state=incoming;if(!selected||!state.items.some(x=>x.id===selected))selected=state.items[0]?.id||null;draw();fill()}$('status').textContent='Canlı bağlı'}}catch(e){$('status').textContent='Bağlantı bekleniyor'}}
+['title','type','action','x','y','w','h','fontSize','opacity','color','textColor'].forEach(id=>$(id).addEventListener('input',read));
+$('add').onclick=()=>{const type=$('newType').value;const it={id:'phone-'+Date.now(),type,title:({clock:'Saat',weather:'Hava Durumu',prayer:'Namaz',calendar:'Takvim'})[type]||'Yeni '+type,action:'',mediaUri:'',x:.35,y:.35,w:.28,h:.18,color:0xff17243a,textColor:0xffffffff,fontSize:15,opacity:.9,corner:14,frameColor:0x558cb9e8,frameWidth:1,shadow:0};state.items.push(it);selected=it.id;draw();fill();schedule()};
+$('delete').onclick=()=>{state.items=state.items.filter(x=>x.id!==selected);selected=state.items[0]?.id||null;draw();fill();schedule()};
+$('save').onclick=save;
+$('bgColor').oninput=()=>{state.background=parseInt($('bgColor').value.slice(1),16)|0xff000000;draw();schedule()};
+$('preset').onchange=()=>{const v=$('preset').value;Object.assign(state,v==='full'?{bgX:0,bgY:0,bgW:1,bgH:1}:v==='wide'?{bgX:.08,bgY:.12,bgW:.84,bgH:.76}:{bgX:.25,bgY:.25,bgW:.5,bgH:.5});fill();schedule()};
+['bgX','bgY','bgW','bgH'].forEach(id=>$(id).oninput=()=>{const k=id.slice(2).toLowerCase();state[k]=num(id);schedule()});
+(async()=>{await refresh();setInterval(refresh,1200)})();
+</script></body></html>
+""".trimIndent()
+}
