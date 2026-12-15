@@ -76,7 +76,6 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import coil.compose.AsyncImage
-import org.jsoup.Jsoup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -88,49 +87,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-
-private fun isDirectPlayableMediaUrl(value: String): Boolean {
-    val uri = runCatching { android.net.Uri.parse(value) }.getOrNull() ?: return false
-    if (uri.scheme !in setOf("http", "https")) return false
-    val path = uri.path.orEmpty().lowercase(Locale.ROOT)
-    return listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".webm", ".mov", ".mp3", ".m4a", ".aac", ".ts").any(path::endsWith)
-}
-
-/** Resolve only openly exposed media URLs from page metadata/HTML; never bypass DRM or site access controls. */
-private fun resolvePublicPageMediaUrl(pageUrl: String): String? {
-    val response = runCatching {
-        Jsoup.connect(pageUrl)
-            .userAgent("Mozilla/5.0 (Linux; Android 10; HayalOS TV) AppleWebKit/537.36 Chrome/120 Safari/537.36")
-            .timeout(12_000)
-            .maxBodySize(2 * 1024 * 1024)
-            .followRedirects(true)
-            .ignoreHttpErrors(true)
-            .execute()
-    }.getOrNull() ?: return null
-    if (response.statusCode() !in 200..299) return null
-    val page = runCatching { response.parse() }.getOrNull() ?: return null
-    val candidates = buildList {
-        listOf(
-            "meta[property=og:video]",
-            "meta[property=og:video:url]",
-            "meta[name=twitter:player:stream]"
-        ).forEach { selector ->
-            page.select(selector).forEach { element ->
-                element.attr("content").takeIf(String::isNotBlank)?.let(::add)
-            }
-        }
-        page.select("video[src], video source[src], audio[src], audio source[src]").forEach {
-            it.attr("src").takeIf(String::isNotBlank)?.let(::add)
-        }
-        page.select("a[href]").forEach {
-            val href = it.attr("href")
-            if (isDirectPlayableMediaUrl(runCatching { java.net.URI(pageUrl).resolve(href).toString() }.getOrNull().orEmpty())) add(href)
-        }
-    }
-    return candidates.asSequence()
-        .mapNotNull { raw -> runCatching { java.net.URI(pageUrl).resolve(raw).toString() }.getOrNull() }
-        .firstOrNull(::isDirectPlayableMediaUrl)
-}
 
 private val HayPurple = Color(0xFF8B35F5)
 private val HayPurpleBright = Color(0xFFA64BFF)
@@ -1017,8 +973,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             val directSharedUrl = if (
                 initialStreamUrl.startsWith("http://", true) || initialStreamUrl.startsWith("https://", true)
             ) {
-                if (isDirectPlayableMediaUrl(initialStreamUrl)) initialStreamUrl
-                else withContext(Dispatchers.IO) { resolvePublicPageMediaUrl(initialStreamUrl) }
+                withContext(Dispatchers.IO) { HayCastMediaResolver.resolve(initialStreamUrl) }
                     ?: initialStreamUrl.also { sourceError = "Bu sayfada açık bir video akışı bulunamadı. DRM korumalı veya oturum gerektiren içerikler desteklenmez." }
             } else initialStreamUrl
             val externalEntry = IptvEntry(
