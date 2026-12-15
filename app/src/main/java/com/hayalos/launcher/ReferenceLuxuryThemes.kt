@@ -421,7 +421,8 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                             shapeKind = 2,
                                             labelSize = if (portrait) 6.sp else if (compact) 7.sp else 9.sp,
                                             labelColorOverride = Color.White,
-                                            tileAccentOverride = accent
+                                            tileAccentOverride = accent,
+                                            onLongClick = { appearanceTarget = "app.${app.pkg}" to app.label }
                                         )
                                     }
                                 }
