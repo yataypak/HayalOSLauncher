@@ -74,6 +74,8 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -1333,6 +1335,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val notificationCardPosition = remember(notificationSettingsRevision) { notificationPrefs.getString("card_position", "top_end") ?: "top_end" }
     val backupOptions = remember(ctx) { ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE) }
     var backupSettingsRevision by remember { mutableIntStateOf(0) }
+    var pendingBackupRestore by rememberSaveable { mutableStateOf<String?>(null) }
     val backupWidgets = remember(backupSettingsRevision) { backupOptions.getBoolean("include_widgets", true) }
     val backupPrayer = remember(backupSettingsRevision) { backupOptions.getBoolean("include_prayer", true) }
     val backupFeeds = remember(backupSettingsRevision) { backupOptions.getBoolean("include_feeds", true) }
@@ -1356,14 +1359,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     }
     val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val restored = runCatching {
-                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { restoreBackupJson(ctx, it.readText()) } ?: false
-            }.getOrDefault(false)
-            if (restored) {
-                Toast.makeText(ctx, "Yedek geri yüklendi. HayalOS yeniden açılıyor.", Toast.LENGTH_LONG).show()
-                ctx.findActivity()?.recreate()
-            } else {
-                Toast.makeText(ctx, "Yedek dosyası geçersiz veya geri yüklenemedi.", Toast.LENGTH_LONG).show()
+            pendingBackupRestore = runCatching {
+                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            if (pendingBackupRestore == null) {
+                Toast.makeText(ctx, "Yedek dosyası okunamadı.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1899,6 +1899,26 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
             }
         }
+    }
+    pendingBackupRestore?.let { backupJsonText ->
+        AlertDialog(
+            onDismissRequest = { pendingBackupRestore = null },
+            title = { Text("Yedek geri yüklensin mi?") },
+            text = { Text("Seçilen dosyadaki HayalOS ayarları ve yedek kapsamındaki tercihler mevcut ayarların üzerine uygulanacak. Bu işlemden sonra ana ekran yenilenecek.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val restored = restoreBackupJson(ctx, backupJsonText)
+                    pendingBackupRestore = null
+                    if (restored) {
+                        Toast.makeText(ctx, "Yedek geri yüklendi. HayalOS yeniden açılıyor.", Toast.LENGTH_LONG).show()
+                        ctx.findActivity()?.recreate()
+                    } else {
+                        Toast.makeText(ctx, "Yedek dosyası geçersiz veya geri yüklenemedi.", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Geri yükle") }
+            },
+            dismissButton = { TextButton(onClick = { pendingBackupRestore = null }) { Text("Vazgeç") } }
+        )
     }
     if (showCustomShelfDialog) {
         Dialog(onDismissRequest = { showCustomShelfDialog = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
