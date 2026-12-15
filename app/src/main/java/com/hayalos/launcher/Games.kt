@@ -91,6 +91,8 @@ fun GamesPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val screenWidth = LocalConfiguration.current.screenWidthDp
     val isTvLayout = screenWidth >= 760
+    HayalComingSoonPage(isGames = true, onBack = onBack)
+    return
     var selected by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Hepsi") }
     var phoneRemoteUrl by rememberSaveable { mutableStateOf("") }
