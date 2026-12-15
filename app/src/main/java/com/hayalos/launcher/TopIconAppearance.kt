@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -309,16 +310,23 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit 
         }
     }
     @Composable fun swatches(label: String, selected: Int, change: (Int) -> Unit) {
-        Text(label, color = Color(0xFFB8C7D9), fontSize = 10.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = selected == 0, onClick = { change(0) }) {
-                Text("Tema", color = Color.White, fontSize = 7.sp)
-            }
-            colors.forEachIndexed { i, color ->
-                FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = selected == i + 1, onClick = { change(i + 1) }) {
-                    Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color))
+        val names = listOf("Altın", "Buz", "Mor", "Yeşil", "Mercan", "Pembe", "Mavi", "Turkuaz", "Turuncu", "Beyaz")
+        Text("$label • Seçili: ${if (selected == 0) "Tema rengi" else names[selected - 1]}", color = Color(0xFFB8C7D9), fontSize = 10.sp)
+        colors.chunked(5).forEachIndexed { rowIndex, rowColors ->
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                rowColors.forEachIndexed { columnIndex, color ->
+                    val index = rowIndex * 5 + columnIndex + 1
+                    FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(8.dp), selected = selected == index, onClick = { change(index) }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(13.dp).clip(CircleShape).background(color))
+                            Text(names[index - 1], color = Color.White, fontSize = 7.sp, maxLines = 1)
+                        }
+                    }
                 }
             }
+        }
+        FocusBox(Modifier.fillMaxWidth().height(30.dp), RoundedCornerShape(7.dp), selected = selected == 0, onClick = { change(0) }) {
+            Text("Tema rengini kullan", color = Color.White, fontSize = 9.sp)
         }
     }
     @Composable fun toggle(label: String, value: Boolean, change: (Boolean) -> Unit) {
@@ -333,6 +341,26 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit 
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("ÜST MENÜ • ÇERÇEVE VE ARKA PLAN STÜDYOSU", color = Color.White, fontWeight = FontWeight.Black)
             Text("Dış halka, menü zemini ve çerçeve birbirinden bağımsız ayarlanır.", color = Color(0xFF9FB2C8), fontSize = 9.sp)
+            Text("HAZIR GÖRÜNÜMLER", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            listOf(
+                "Aurora cam" to a.copy(background = true, outline = true, shape = 1, radius = 3, opacity = 3, gradientStyle = 3, shadow = true, glow = true, backgroundColor = 3, outlineColor = 2),
+                "Gece neon" to a.copy(background = true, outline = true, shape = 2, radius = 2, opacity = 4, gradientStyle = 1, shadow = true, glow = true, backgroundColor = 3, outlineColor = 6),
+                "Minimal düz" to a.copy(background = true, outline = false, shape = 0, radius = 0, opacity = 1, gradientStyle = 0, shadow = false, glow = false, backgroundColor = 10),
+                "Tema uyumlu" to TopMenuFrameAppearance()
+            ).chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    row.forEach { (name, preset) ->
+                        FocusBox(Modifier.weight(1f).height(52.dp), RoundedCornerShape(10.dp), onClick = { TopMenuFramePrefs.set(context, preset) }) {
+                            Column(Modifier.fillMaxWidth().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.fillMaxWidth(.8f).height(12.dp).clip(RoundedCornerShape(6.dp))
+                                    .background(Brush.horizontalGradient(listOf(colors[(preset.backgroundColor - 1).coerceIn(0, colors.lastIndex)], colors[(preset.outlineColor - 1).coerceIn(0, colors.lastIndex)])))
+                                    .border(1.dp, Color.White.copy(alpha = .65f), RoundedCornerShape(6.dp)))
+                                Text(name, color = Color.White, fontSize = 8.sp)
+                            }
+                        }
+                    }
+                }
+            }
             toggle("Menü arka planı", a.background) { TopMenuFramePrefs.set(context, a.copy(background = it)) }
             toggle("Dış halka / çerçeve", a.outline) { TopMenuFramePrefs.set(context, a.copy(outline = it)) }
             toggle("Çerçeve gölgesi", a.shadow) { TopMenuFramePrefs.set(context, a.copy(shadow = it)) }
@@ -391,7 +419,8 @@ data class ShelfTitleAppearance(
     val titleOverride: String = "",
     val cardColor: Int = -1,
     val cardTextColor: Int = 9,
-    val categoryTextColor: Int = 9
+    val categoryTextColor: Int = 9,
+    val fontFamily: Int = 0
 )
 
 object ShelfTitleAppearancePrefs {
@@ -431,7 +460,8 @@ object ShelfTitleAppearancePrefs {
                 p.getString("${key}_titleOverride", "") ?: "",
                 p.getInt("${key}_cardColor", -1).coerceIn(-1, 9),
                 p.getInt("${key}_cardTextColor", 9).coerceIn(0, 9),
-                p.getInt("${key}_categoryTextColor", 9).coerceIn(0, 9)
+                p.getInt("${key}_categoryTextColor", 9).coerceIn(0, 9),
+                p.getInt("${key}_fontFamily", 0).coerceIn(0, 4)
             )
         }
         return cache[key] ?: ShelfTitleAppearance()
@@ -468,7 +498,8 @@ object ShelfTitleAppearancePrefs {
             .putString("${key}_titleOverride", a.titleOverride)
             .putInt("${key}_cardColor", a.cardColor)
             .putInt("${key}_cardTextColor", a.cardTextColor)
-            .putInt("${key}_categoryTextColor", a.categoryTextColor).apply()
+            .putInt("${key}_categoryTextColor", a.categoryTextColor)
+            .putInt("${key}_fontFamily", a.fontFamily).apply()
     }
     fun reset(context: Context, key: String) {
         set(context, key, ShelfTitleAppearance())
@@ -501,6 +532,25 @@ fun ShelfTitleAppearanceDialog(
             .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp))
             .padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("RAF BAŞLIK AYARLARI", color = Color.White)
+            Text("HAZIR RAF TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            listOf(
+                "Cam / Aurora" to a.copy(background = true, outline = true, iconBackground = true, radius = 3, opacity = 3, accent = 2, categoryBackground = true, categoryOutline = true, cardOverlay = true, cardOutline = true, cardRadius = 3, categoryRadius = 3, cardColor = 2, categoryColor = 3, fontFamily = 0),
+                "Neon renkli" to a.copy(background = true, outline = true, iconBackground = true, radius = 2, opacity = 4, accent = 5, categoryBackground = true, categoryOutline = true, cardOverlay = true, cardOutline = true, cardRadius = 2, categoryRadius = 2, cardColor = 5, categoryColor = 5, fontFamily = 1),
+                "Minimal sade" to a.copy(background = false, outline = false, iconBackground = false, radius = 1, opacity = 1, accent = -1, categoryBackground = false, categoryOutline = false, cardOverlay = false, cardOutline = false, cardRadius = 1, categoryRadius = 1, cardColor = -1, categoryColor = -1, fontFamily = 0),
+                "Klasik koyu" to ShelfTitleAppearance()
+            ).chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    row.forEach { (name, preset) ->
+                        FocusBox(Modifier.weight(1f).height(46.dp), RoundedCornerShape(9.dp), onClick = { ShelfTitleAppearancePrefs.set(context, shelfKey, preset) }) {
+                            Column(Modifier.fillMaxWidth().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Box(Modifier.fillMaxWidth(.8f).height(10.dp).clip(RoundedCornerShape(5.dp))
+                                    .background(Brush.horizontalGradient(listOf(swatches[(preset.accent.coerceAtLeast(0))], swatches[(preset.cardColor.coerceAtLeast(0))]))))
+                                Text(name, color = Color.White, fontSize = 8.sp)
+                            }
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = a.titleOverride,
                 onValueChange = { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(titleOverride = it.take(28))) },
@@ -539,7 +589,8 @@ fun ShelfTitleAppearanceDialog(
             }
             val dimensions = listOf(0.75f, 0.88f, 1f, 1.14f, 1.28f)
             @Composable fun adjustRow(label: String, value: Int, update: (Int) -> Unit) {
-                Text("$label: ${listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")[value]}", color = Color(0xFFB8C7D9))
+                val labels = listOf("Çok küçük • %75", "Küçük • %88", "Normal • %100", "Büyük • %114", "Çok büyük • %128")
+                Text("$label: ${labels[value.coerceIn(0, 4)]}", color = Color(0xFFB8C7D9))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FocusBox(Modifier.weight(1f).size(30.dp), RoundedCornerShape(7.dp), onClick = { update((value - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
                     FocusBox(Modifier.weight(1f).size(30.dp), RoundedCornerShape(7.dp), onClick = { update((value + 1).coerceAtMost(4)) }) { Text("+", color = Color.White) }
@@ -554,6 +605,16 @@ fun ShelfTitleAppearanceDialog(
             adjustRow("Kategori yazı boyutu", a.categoryTextSize) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryTextSize = it)) }
             adjustRow("Kart başlık yazı boyutu", a.cardTextSize) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardTextSize = it)) }
             adjustRow("Kartlar arası boşluk", a.cardGap) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardGap = it)) }
+            Text("YAZI TİPİ", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("Seçili: ${listOf("Varsayılan", "Sans", "Serif", "Mono", "El yazısı")[a.fontFamily]}", color = Color(0xFFB8C7D9), fontSize = 9.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf("Varsayılan", "Sans", "Serif", "Mono", "El yazısı").forEachIndexed { index, name ->
+                    FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(7.dp), selected = a.fontFamily == index, onClick = {
+                        ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(fontFamily = index))
+                    }) { Text(name, color = Color.White, fontSize = 7.sp, fontFamily = listOf(FontFamily.Default, FontFamily.SansSerif, FontFamily.Serif, FontFamily.Monospace, FontFamily.Cursive)[index]) }
+                }
+            }
+            
             adjustRow("Kart köşe yuvarlaklığı", a.cardRadius) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardRadius = it)) }
             adjustRow("Kategori köşe yuvarlaklığı", a.categoryRadius) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryRadius = it)) }
             FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.categoryBackground, onClick = {
