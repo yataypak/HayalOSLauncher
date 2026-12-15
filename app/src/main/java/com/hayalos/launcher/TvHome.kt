@@ -2785,17 +2785,17 @@ private fun MosaicContentShelf(
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(cardShape)
                             .background(
-                                Brush.linearGradient(listOf(
+                                if (itemAppearance.background == 0x332A3548) Brush.linearGradient(listOf(
                                     cardAccent.copy(alpha = if (glassTheme) .22f else .16f),
                                     Color(0xFF11182B), Color(0xFF080F1B),
                                     cardAccent.copy(alpha = .12f)
-                                ))
+                                )) else Brush.linearGradient(listOf(Color(itemAppearance.background), Color(itemAppearance.background)))
                             )
                             .border(
-                                if (!shelfAppearance.cardOutline) 0.dp else if (focused) 1.5.dp else 1.dp,
+                                if (!shelfAppearance.cardOutline) 0.dp else if (focused) 1.5.dp else (0.5f + itemAppearance.width * 0.25f).dp,
                                 if (!shelfAppearance.cardOutline) Color.Transparent else if (focused) Color.White.copy(alpha = .94f)
-                                else cardAccent.copy(alpha = if (glassTheme) .98f else .82f),
-                                cardShape
+                                else if (itemAppearance.border == 0x667E9AB8) cardAccent.copy(alpha = if (glassTheme) .98f else .82f) else Color(itemAppearance.border),
+                                elementShape
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
@@ -2843,7 +2843,7 @@ private fun MosaicContentShelf(
                                     }
                                 }
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.72f).padding(6.dp)) {
-                                    Text(item.title, color = titleTextPalette[shelfAppearance.cardTextColor], fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
+                                    Text(item.title, color = if (itemAppearance.foreground == 0xFFFFFFFF.toInt()) titleTextPalette[shelfAppearance.cardTextColor] else Color(itemAppearance.foreground), fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             } else {
