@@ -2905,10 +2905,14 @@ private fun MosaicContentShelf(
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
                         shelfDisplayTitle,
-                        modifier = Modifier.requiredSize(
-                            width = if (compact) 56.dp else 88.dp,
-                            height = if (compact) 15.dp else 19.dp
-                        ).graphicsLayer { rotationZ = -90f },
+                        modifier = Modifier
+                            .pointerInput(categoryType) {
+                                detectTapGestures(onLongPress = { showShelfAppearance = true })
+                            }
+                            .requiredSize(
+                                width = if (compact) 56.dp else 88.dp,
+                                height = if (compact) 15.dp else 19.dp
+                            ).graphicsLayer { rotationZ = -90f },
                         color = shelfTitleColor,
                         fontSize = (if (compact) 9.5.sp else 12.sp) * dimensionScale[shelfAppearance.titleSize],
                         fontWeight = FontWeight.Black,
