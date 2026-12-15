@@ -621,11 +621,15 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
     val h = LocalTheme.current.hues
     var list by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }) }
     var listenerConnected by remember { mutableStateOf(HayalNotificationListener.connected) }
+    var appNotificationsAllowed by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
     LaunchedEffect(Unit) {
         HayalNotificationListener.restore(ctx)
         while (true) {
             list = HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }
             listenerConnected = HayalNotificationListener.connected
+            appNotificationsAllowed = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
             delay(800)
         }
     }
@@ -634,16 +638,32 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
         PageHeader("Bildirim merkezi", "${list.size} bildirim • ${if (listenerConnected) "canlı bağlantı" else "bildirim erişimi bekleniyor"}", onBack) {
             GlassButton("Temizle", Icons.Rounded.Delete) { HayalNotificationListener.clearAll(); list = emptyList() }
             Spacer(Modifier.width(8.dp))
-            GlassButton("Erişim izni", Icons.Rounded.Notifications) {
+            GlassButton("Uygulama bildirimi", Icons.Rounded.Notifications) {
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= 26) ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+                    else ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}")))
+                }.onFailure { ui.go("permissions") }
+            }
+            GlassButton("Bildirim erişimi", Icons.Rounded.Notifications) {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                     .onFailure { ui.go("permissions") }
             }
         }
-        if (!listenerConnected) Panel(Modifier.fillMaxWidth()) {
-            Text("Canlı bildirim bağlantısı kapalı. İzin ve Erişim Merkezi'nden 'HayalOS Bildirim Köprüsü' erişimini etkinleştir; ardından bu ekrana dönüp Yenile'ye bas.", color = Ink.muted, fontSize = 11.sp)
-            GlassButton("Bildirim erişimini ayarla", Icons.Rounded.Notifications) {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                    .onFailure { ui.go("permissions") }
+        if (!appNotificationsAllowed || !listenerConnected) Panel(Modifier.fillMaxWidth()) {
+            if (!appNotificationsAllowed) {
+                Text("HayalOS'un kendi güncelleme ve durum bildirimleri için Android uygulama bildirim izni kapalı.", color = Ink.muted, fontSize = 11.sp)
+                GlassButton("Android bildirim iznini aç", Icons.Rounded.Notifications) {
+                    runCatching {
+                        if (Build.VERSION.SDK_INT >= 26) ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+                    }.onFailure { ui.go("permissions") }
+                }
+            }
+            if (!listenerConnected) {
+                Text("Diğer uygulamaların bildirimlerini göstermek için 'HayalOS Bildirim Köprüsü' erişimini ayrıca etkinleştir.", color = Ink.muted, fontSize = 11.sp)
+                GlassButton("Bildirim erişimini aç", Icons.Rounded.Notifications) {
+                    runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                        .onFailure { ui.go("permissions") }
+                }
             }
         }
         if (list.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = Ink.muted, fontSize = 12.sp)
