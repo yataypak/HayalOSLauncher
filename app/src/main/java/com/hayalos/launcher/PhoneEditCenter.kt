@@ -130,7 +130,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                "Tam launcher tema düzenleme, medya aktarımı, ekran yansıtma ve çevrimdışı dosya gönderimi sonraki geliştirme aşamalarında bu eşleştirme merkezine eklenecek. Ekran yansıtma için Android ekran yakalama izni ve karşı cihaz desteği gereklidir.",
+                "Boş Stüdyo üzerinden görsel/video aktarımı ve 50 MB'a kadar belge, arşiv, ses ve medya dosyası gönderme/alma kullanılabilir. Tüm launcher temalarının uzaktan senkronizasyonu ve ekran yansıtma sıradaki geliştirme aşamalarıdır. Ekran yansıtma için Android MediaProjection izni ve karşı cihaz desteği gerekir.",
                 color = Color(0xFF9EACC1), fontSize = 11.sp, lineHeight = 17.sp
             )
         }
