@@ -86,6 +86,10 @@ object TopIconAppearancePrefs {
     }
 
     fun reset(context: Context, key: String) = set(context, key, TopIconAppearance())
+    fun clearCache() {
+        cache.clear()
+        loaded.clear()
+    }
 }
 
 @Composable
@@ -195,6 +199,7 @@ object TopMenuFramePrefs {
         cached.value = TopMenuFrameAppearance()
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().apply()
     }
+    fun clearCache() { cached.value = null }
 }
 @Composable
 fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit) {
@@ -348,6 +353,10 @@ object ShelfTitleAppearancePrefs {
     }
     fun reset(context: Context, key: String) {
         set(context, key, ShelfTitleAppearance())
+    }
+    fun clearCache() {
+        cache.clear()
+        loaded.clear()
     }
 }
 
