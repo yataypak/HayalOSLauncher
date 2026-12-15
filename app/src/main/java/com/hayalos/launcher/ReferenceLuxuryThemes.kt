@@ -120,7 +120,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         val portrait = maxWidth < 600.dp && maxHeight > maxWidth
         val compact = maxWidth < 850.dp || maxHeight < 520.dp
         val sideWidth = when { portrait -> 48.dp; compact -> 116.dp; else -> 166.dp }
-        val rightWidth = when { portrait -> 92.dp; compact -> 148.dp; else -> 218.dp }
+        val rightWidth = when { portrait -> 108.dp; compact -> 148.dp; else -> 218.dp }
         Row(Modifier.fillMaxSize().padding(if (compact) 6.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
             Column(Modifier.width(sideWidth).fillMaxHeight().focusGroup().clip(RoundedCornerShape(18.dp))
                 .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(18.dp)).padding(if (compact) 6.dp else 10.dp),
@@ -372,7 +372,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     }
                     Column(Modifier.width(rightWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
                         if (c.wWeather.value) {
-                            Box(Modifier.weight(0.92f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            Box(Modifier.weight(if (portrait) 0.82f else 0.92f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
                                 .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(3.dp)) {
                                 WeatherPanel(ui, Modifier.fillMaxSize(), forecast = true, accentOverride = accent)
                                 Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
@@ -380,7 +380,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             }
                         }
                         if (c.wPrayer.value) {
-                            Box(Modifier.weight(1.08f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            Box(Modifier.weight(if (portrait) 1.08f else 1.08f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
                                 .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(3.dp)) {
                                 PrayerPanel(ui, Modifier.fillMaxSize(), accentOverride = accent)
                                 Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
@@ -388,7 +388,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             }
                         }
                         if (c.wMedia.value) {
-                            Box(Modifier.fillMaxWidth().height(if (compact) 50.dp else 66.dp).clip(RoundedCornerShape(12.dp))
+                            Box(Modifier.weight(if (portrait) 0.72f else if (compact) 0.78f else 0.82f).fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                 .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(12.dp)).padding(3.dp)) {
                                 MediaPanel(ui, Modifier.fillMaxSize(), accentOverride = accent)
                                 Box(Modifier.align(Alignment.CenterStart).padding(vertical = 7.dp).width(2.dp).fillMaxHeight(.72f)
