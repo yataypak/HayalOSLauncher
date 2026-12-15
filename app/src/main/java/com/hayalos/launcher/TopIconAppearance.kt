@@ -48,7 +48,7 @@ data class TopIconAppearance(
     val backgroundColor: Int = 0,
     val backgroundOpacity: Int = 2,
     val outline: Boolean = false,
-    val outlineColor: Int = 1,
+    val outlineColor: Int = 0,
     val outlineWidth: Int = 1,
     val shadow: Boolean = false,
     val rotation: Int = 0,
@@ -263,7 +263,7 @@ object TopMenuFramePrefs {
             outlineWidth = p.getInt("outlineWidth", 1).coerceIn(0, 3),
             shape = p.getInt("shape", 1).coerceIn(0, 5),
             backgroundColor = p.getInt("backgroundColor", 0).coerceIn(0, 10),
-            outlineColor = p.getInt("outlineColor", 1).coerceIn(0, 10),
+            outlineColor = p.getInt("outlineColor", 0).coerceIn(0, 10),
             gradientStyle = p.getInt("gradientStyle", 1).coerceIn(0, 4),
             shadow = p.getBoolean("shadow", true),
             glow = p.getBoolean("glow", false),
@@ -295,7 +295,7 @@ object TopMenuFramePrefs {
 fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val a = TopMenuFramePrefs.get(context)
-    val colors = listOf(Color(0xFF101A28), Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF),
+    val colors = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF),
         Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF),
         Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFFFFFFF))
     val opacity = listOf(.04f, .10f, .16f, .23f, .32f)
@@ -311,8 +311,11 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit 
     @Composable fun swatches(label: String, selected: Int, change: (Int) -> Unit) {
         Text(label, color = Color(0xFFB8C7D9), fontSize = 10.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = selected == 0, onClick = { change(0) }) {
+                Text("Tema", color = Color.White, fontSize = 7.sp)
+            }
             colors.forEachIndexed { i, color ->
-                FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = selected == i, onClick = { change(i) }) {
+                FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = selected == i + 1, onClick = { change(i + 1) }) {
                     Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color))
                 }
             }
