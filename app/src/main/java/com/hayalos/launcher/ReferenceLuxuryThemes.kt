@@ -180,13 +180,31 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             Text("🎙", color = accentSoft, fontSize = 13.sp)
                         }
                     }
-                    if (c.wClock.value) ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
+                    if (c.wClock.value) {
+                        Box(
+                            Modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp))
+                                .background(glassBrush)
+                                .border(.8.dp, glassEdgeBrush, RoundedCornerShape(14.dp))
+                                .padding(horizontal = if (compact) 8.dp else 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
+                        }
+                    }
                     FocusBox(Modifier.size(if (compact) 32.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showQuickSettings = true }) {
                         Box(Modifier.fillMaxSize().background(panel, RoundedCornerShape(12.dp)).border(1.dp, border.copy(alpha = .65f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                             Text("⚙", color = accentSoft, fontSize = if (compact) 14.sp else 17.sp)
                         }
                     }
-                    StatusIcons(ui)
+                    Box(
+                        Modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp))
+                            .background(glassBrush)
+                            .border(.8.dp, glassEdgeBrush, RoundedCornerShape(14.dp))
+                            .padding(horizontal = if (compact) 7.dp else 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        StatusIcons(ui)
+                    }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
