@@ -13,6 +13,7 @@ object HayalBackup {
     private val protectedKeys = setOf("pin_hash", "pin_salt")
     private val appearancePreferenceFiles = listOf(
         "hayalos_top_icon_appearance",
+        "hayalos_theme_element_appearance",
         "hayalos_top_menu_frame",
         "hayalos_shelf_title_appearance",
         "hayalos_shelf_category_labels",
