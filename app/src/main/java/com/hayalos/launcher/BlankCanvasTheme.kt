@@ -6,6 +6,7 @@ import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -48,6 +49,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -68,10 +71,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import org.json.JSONArray
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import org.json.JSONObject
 import java.util.UUID
 
-private data class BlankCanvasItem(
+internal data class BlankCanvasItem(
     val id: String = UUID.randomUUID().toString(),
     val type: String,
     val title: String,
@@ -91,7 +96,7 @@ private data class BlankCanvasItem(
     val shadow: Float = 0f
 )
 
-private object BlankCanvasStore {
+internal object BlankCanvasStore {
     private const val PREFS = "hayalos_blank_canvas_v1"
     private const val ITEMS = "items"
     private const val BG = "background"
@@ -128,18 +133,19 @@ private object BlankCanvasStore {
                 .put("textColor", item.textColor).put("fontSize", item.fontSize).put("opacity", item.opacity).put("corner", item.corner)
                 .put("frameColor", item.frameColor).put("frameWidth", item.frameWidth).put("shadow", item.shadow))
         }
-        context.getSharedPreferences(PREFS, 0).edit().putString(ITEMS, a.toString()).apply()
+        val p = context.getSharedPreferences(PREFS, 0)
+        p.edit().putString(ITEMS, a.toString()).putLong("remote_revision", p.getLong("remote_revision", 0L) + 1L).apply()
     }
     fun background(context: android.content.Context) = context.getSharedPreferences(PREFS, 0).getInt(BG, 0xFF080D17.toInt())
-    fun setBackground(context: android.content.Context, color: Int) { context.getSharedPreferences(PREFS, 0).edit().putInt(BG, color).apply() }
+    fun setBackground(context: android.content.Context, color: Int) { val p = context.getSharedPreferences(PREFS, 0); p.edit().putInt(BG, color).putLong("remote_revision", p.getLong("remote_revision", 0L) + 1L).apply() }
     fun backgroundUri(context: android.content.Context) = context.getSharedPreferences(PREFS, 0).getString(BG_URI, "") ?: ""
-    fun setBackgroundUri(context: android.content.Context, uri: String) { context.getSharedPreferences(PREFS, 0).edit().putString(BG_URI, uri).apply() }
+    fun setBackgroundUri(context: android.content.Context, uri: String) { val p = context.getSharedPreferences(PREFS, 0); p.edit().putString(BG_URI, uri).putLong("remote_revision", p.getLong("remote_revision", 0L) + 1L).apply() }
     fun backgroundRect(context: android.content.Context) = context.getSharedPreferences(PREFS, 0).let {
         floatArrayOf(it.getFloat("bg_x", 0f), it.getFloat("bg_y", 0f), it.getFloat("bg_w", 1f), it.getFloat("bg_h", 1f))
     }
     fun setBackgroundRect(context: android.content.Context, x: Float, y: Float, w: Float, h: Float) {
-        context.getSharedPreferences(PREFS, 0).edit().putFloat("bg_x", x).putFloat("bg_y", y)
-            .putFloat("bg_w", w).putFloat("bg_h", h).apply()
+        val p = context.getSharedPreferences(PREFS, 0); p.edit().putFloat("bg_x", x).putFloat("bg_y", y)
+            .putFloat("bg_w", w).putFloat("bg_h", h).putLong("remote_revision", p.getLong("remote_revision", 0L) + 1L).apply()
     }
 }
 
@@ -182,6 +188,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     var bgW by remember { mutableStateOf(savedBgRect[2]) }
     var bgH by remember { mutableStateOf(savedBgRect[3]) }
     var selectedItemId by remember { mutableStateOf<String?>(null) }
+    var phonePairUrl by remember { mutableStateOf("") }
+    var phonePairError by remember { mutableStateOf("") }
     var showAdd by remember { mutableStateOf(false) }
     var showBackground by remember { mutableStateOf(false) }
     var showAppPicker by remember { mutableStateOf(false) }
@@ -205,8 +213,32 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         }
     }
     LaunchedEffect(Unit) { runCatching { addFocus.requestFocus() } }
+    LaunchedEffect(Unit) {
+        var lastRevision = BlankCanvasRemoteServer.revision(context)
+        while (true) {
+            kotlinx.coroutines.delay(650)
+            val revision = BlankCanvasRemoteServer.revision(context)
+            if (revision != lastRevision) {
+                lastRevision = revision
+                val latest = BlankCanvasStore.load(context)
+                if (latest != items.toList()) { items.clear(); items.addAll(latest) }
+                background = BlankCanvasStore.background(context)
+                backgroundUri = BlankCanvasStore.backgroundUri(context)
+                val rect = BlankCanvasStore.backgroundRect(context)
+                bgX = rect[0]; bgY = rect[1]; bgW = rect[2]; bgH = rect[3]
+            }
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(background)).pointerInput(Unit) { detectTapGestures(onLongPress = { showAdd = true }) }) {
+        Button(onClick = {
+            phonePairError = ""
+            phonePairUrl = BlankCanvasRemoteServer.start(context)
+            if (phonePairUrl.isBlank()) phonePairError = "Telefon ve TV aynı Wi‑Fi ağına bağlı olmalı. Ağ bağlantısını kontrol et."
+        }, modifier = Modifier.align(Alignment.TopEnd).padding(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC17243A))) {
+            Text("TELEFONLA DÜZENLE", fontSize = 11.sp)
+        }
         val canvasWidth = maxWidth
         val canvasHeight = maxHeight
         if (backgroundUri.isNotBlank()) {
@@ -326,6 +358,32 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
             }
             Button(onClick = { showBackground = true }, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC17243A))) { Icon(Icons.Rounded.Tune, null); Text(" ARKA PLAN") }
+        }
+        if (phonePairUrl.isNotBlank() || phonePairError.isNotBlank()) {
+            AlertDialog(onDismissRequest = { phonePairUrl = ""; phonePairError = "" },
+                title = { Text("Telefon ile canlı düzenleme") },
+                text = {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (phonePairError.isNotBlank()) Text(phonePairError, color = Color(0xFFFFB4AB))
+                        if (phonePairUrl.isNotBlank()) {
+                            val qr = remember(phonePairUrl) { runCatching { QRCodeWriter().encode(phonePairUrl, BarcodeFormat.QR_CODE, 240, 240) }.getOrNull() }
+                            if (qr != null) Canvas(Modifier.size(220.dp)) {
+                                drawRect(Color.White)
+                                val cw = size.width / qr.width
+                                val ch = size.height / qr.height
+                                for (yy in 0 until qr.height) for (xx in 0 until qr.width) {
+                                    if (qr.get(xx, yy)) drawRect(Color(0xFF080D17),
+                                        topLeft = Offset(xx * cw, yy * ch), size = Size(cw, ch))
+                                }
+                            }
+                            Text("Telefon kamerasıyla QR kodu okut. İki cihaz aynı Wi‑Fi ağına bağlı olmalı.",
+                                color = Color(0xFFB8C7D9), fontSize = 12.sp)
+                            Text(phonePairUrl, color = Color.White, fontSize = 10.sp)
+                            TextButton(onClick = { BlankCanvasRemoteServer.stop(); phonePairUrl = "" }) { Text("Eşleştirmeyi durdur") }
+                        }
+                    }
+                }, confirmButton = { TextButton(onClick = { phonePairUrl = ""; phonePairError = "" }) { Text("Kapat") } })
         }
         if (showAdd) {
             AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Bileşen ekle") },
