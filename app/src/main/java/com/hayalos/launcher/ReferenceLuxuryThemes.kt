@@ -145,6 +145,11 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         }
                     }
                     if (c.wClock.value) ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
+                    FocusBox(Modifier.size(if (compact) 32.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { ui.go("settings") }) {
+                        Box(Modifier.fillMaxSize().background(panel, RoundedCornerShape(12.dp)).border(1.dp, border.copy(alpha = .65f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                            Text("⚙", color = accentSoft, fontSize = if (compact) 14.sp else 17.sp)
+                        }
+                    }
                     StatusIcons(ui)
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
