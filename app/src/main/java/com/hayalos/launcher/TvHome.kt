@@ -362,7 +362,8 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
     val hues = LocalTheme.current.hues
     val context = LocalContext.current
     val weatherAppearance = TopIconAppearancePrefs.get(context, "weather")
-    FocusBox(Modifier.width(width).height(38.dp), TopIconAppearancePrefs.shape(context, "weather"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
+    val weatherAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.weather")
+    FocusBox(Modifier.width(width).height(38.dp).then(themeElementMotion(weatherAdvanced)), TopIconAppearancePrefs.shape(context, "weather"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Row(
             Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "weather"))
                  .then(if (glassTheme || !TopIconAppearancePrefs.ring(context, "weather")) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))))
@@ -630,9 +631,10 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     Text(secondLine, color = Color(prayerAdvanced.foreground).copy(alpha = .72f), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
                         fontWeight = FontWeight.SemiBold, fontFamily = themeElementFontFamily(prayerAdvanced), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                 }
+                val adhanAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.adhan")
                 FocusBox(
                     Modifier.width(if (prayerAlert != null || adhanPlaying) if (ultraCompact) 40.dp else 57.dp else if (ultraCompact) 17.dp else 21.dp)
-                        .height(if (ultraCompact) 26.dp else 30.dp),
+                        .height(if (ultraCompact) 26.dp else 30.dp).then(themeElementMotion(adhanAdvanced)),
                     TopIconAppearancePrefs.shape(context, "adhan"),
                     selected = adhanPlaying || adhanEnabled,
                     onLongClick = { editingTopIcon = "adhan" },
@@ -673,7 +675,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 }
             }
         }
-        FocusBox(Modifier.width(clockWidth).height(if (ultraCompact && ClockAppearancePrefs.style.intValue in 10..39) 36.dp else if (ultraCompact) 23.dp else 38.dp), TopIconAppearancePrefs.shape(context, "clock"), showFocusBorder = !glassTheme, bareSurface = glassTheme,
+        val clockAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.clock")
+        FocusBox(Modifier.width(clockWidth).height(if (ultraCompact && ClockAppearancePrefs.style.intValue in 10..39) 36.dp else if (ultraCompact) 23.dp else 38.dp).then(themeElementMotion(clockAdvanced)), TopIconAppearancePrefs.shape(context, "clock"), showFocusBorder = !glassTheme, bareSurface = glassTheme,
             onLongClick = { editingTopIcon = "clock" }, onClick = { }) { focused ->
             Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "clock"))
                 .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))),
