@@ -148,9 +148,14 @@ private object RetroHomebrewCatalog {
                         val path = fields["path"].orEmpty().trim().removePrefix("./")
                         val ext = path.substringAfterLast('.', "").lowercase()
                         val accepted = when (system.id) {
+                            "nes" -> ext in setOf("nes", "fds", "unf")
+                            "snes" -> ext in setOf("sfc", "smc")
                             "gbc" -> ext == "gb" || ext == "gbc"
+                            "gba" -> ext == "gba"
                             "md" -> ext in setOf("bin", "gen", "md", "smd")
-                            else -> ext == mapOf("nes" to "nes", "snes" to "sfc", "gba" to "gba", "sms" to "sms", "a26" to "a26")[system.id]
+                            "sms" -> ext == "sms"
+                            "a26" -> ext == "a26"
+                            else -> false
                         }
                         if (path.isNotBlank() && !path.contains("..") && accepted) {
                             val encoded = path.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
