@@ -1,5 +1,14 @@
 package com.hayalos.launcher
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontFamily
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,6 +78,34 @@ fun themeElementIconTint(appearance: ThemeElementAppearance, defaultTint: Color,
         5 -> accent.copy(alpha = .98f)
         else -> defaultTint
     }
+
+fun themeElementFontFamily(appearance: ThemeElementAppearance): FontFamily =
+    when (appearance.font.coerceIn(0, 4)) {
+        1 -> FontFamily.SansSerif
+        2 -> FontFamily.Serif
+        3 -> FontFamily.Monospace
+        4 -> FontFamily.Cursive
+        else -> FontFamily.Default
+    }
+
+@Composable
+fun themeElementMotion(appearance: ThemeElementAppearance): Modifier {
+    if (appearance.animation == 0) return Modifier
+    val transition = rememberInfiniteTransition(label = "hayalos-element-motion")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1500), repeatMode = RepeatMode.Reverse),
+        label = "hayalos-element-phase"
+    )
+    return when (appearance.animation.coerceIn(0, 4)) {
+        1 -> Modifier.graphicsLayer { alpha = .88f + phase * .12f }
+        2 -> Modifier.graphicsLayer { scaleX = .97f + phase * .06f; scaleY = .97f + phase * .06f }
+        3 -> Modifier.graphicsLayer { translationX = (phase - .5f) * 5.dp.toPx() }
+        4 -> Modifier.graphicsLayer { alpha = .72f + phase * .28f; scaleX = .98f + phase * .04f; scaleY = .98f + phase * .04f }
+        else -> Modifier
+    }
+}
 
 object ThemeElementAppearancePrefs {
     private const val FILE = "hayalos_theme_element_appearance"
