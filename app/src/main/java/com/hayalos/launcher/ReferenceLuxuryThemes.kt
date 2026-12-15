@@ -80,6 +80,24 @@ private fun ReferenceLuxuryBackdrop(noir: Boolean) {
             drawPath(arc, Color(0xFFFFD477).copy(alpha=.4f), style=Stroke(width=2.4f))
             val arc2 = Path().apply { moveTo(size.width*.2f,size.height); cubicTo(size.width*.4f,size.height*.58f,size.width*.8f,size.height*.5f,size.width,size.height*.91f) }
             drawPath(arc2, Color(0xFFFFE7A3).copy(alpha=.2f), style=Stroke(width=1.4f))
+            // Boğaz köprüsü ve su üzerindeki altın yansımalar.
+            val bridgeY = size.height * .73f
+            drawLine(Color(0x99FFD477), Offset(size.width * .06f, bridgeY), Offset(size.width * .94f, bridgeY), strokeWidth = 1.8f)
+            drawLine(Color(0x66FFD477), Offset(size.width * .28f, bridgeY), Offset(size.width * .28f, bridgeY - size.height * .18f), strokeWidth = 1.5f)
+            drawLine(Color(0x66FFD477), Offset(size.width * .72f, bridgeY), Offset(size.width * .72f, bridgeY - size.height * .18f), strokeWidth = 1.5f)
+            for (i in 0..10) {
+                val t = i / 10f
+                val leftX = size.width * (.28f + t * .044f)
+                val rightX = size.width * (.72f - t * .044f)
+                drawLine(Color(0x44FFD477), Offset(leftX, bridgeY - size.height * .18f * (1f - t)), Offset(leftX, bridgeY), strokeWidth = 1f)
+                drawLine(Color(0x44FFD477), Offset(rightX, bridgeY - size.height * .18f * t), Offset(rightX, bridgeY), strokeWidth = 1f)
+            }
+            for (i in 0..16) {
+                val rx = size.width * ((i * 23 % 97) / 100f)
+                val rw = size.width * (.012f + (i % 3) * .008f)
+                val ry = size.height * (.89f + (i % 3) * .018f)
+                drawLine(Color(0x55FFD477), Offset(rx, ry), Offset(rx + rw, ry), strokeWidth = 1.2f)
+            }
         }
     }
 }
