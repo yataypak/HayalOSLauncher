@@ -2625,7 +2625,7 @@ private fun MosaicContentShelf(
             if (actionLabel != null) {
                 FocusBox(Modifier.height(21.dp).widthIn(min = 58.dp),
                     RoundedCornerShape(6.dp), onClick = onAction) { focused ->
-                    val actionAccent = if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else themeHues.a
+                    val actionAccent = if (glassTheme) HayalDockAccentPalette[7] else HayalMainDockPalette[7]
                     Box(Modifier.fillMaxSize()
                         .background(if (LocalTheme.current.id == "midnight") actionAccent.copy(alpha = .16f) else themeColor(Color(0xFF171D28), LocalTheme.current), RoundedCornerShape(6.dp))
                         .border(1.dp, if (focused) actionAccent else actionAccent.copy(alpha = .42f), RoundedCornerShape(6.dp))
@@ -2636,7 +2636,7 @@ private fun MosaicContentShelf(
             }
         if (filteredEntries.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp).clip(RoundedCornerShape(9.dp))
-                .background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2].copy(alpha = .10f) else themeColor(Color(0x441B2738), LocalTheme.current)), contentAlignment = Alignment.CenterStart) {
+                .background((if (glassTheme) HayalDockAccentPalette[2] else HayalMainDockPalette[2]).copy(alpha = .10f)), contentAlignment = Alignment.CenterStart) {
                 Text(if (entries.isEmpty() && categoryType == "live") "Canlı TV kaynaklarında henüz kanal bulunamadı. Kaynaklarını kontrol edip yeniden yükleyebilirsin." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
@@ -2644,10 +2644,10 @@ private fun MosaicContentShelf(
             LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds().focusRestorer(),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
-                    val cardAccent = when (LocalTheme.current.id) {
-                        "glass-label" -> HayalDockAccentPalette[index % HayalDockAccentPalette.size]
-                        "midnight" -> HayalMainDockPalette[index % HayalMainDockPalette.size]
-                        else -> LocalTheme.current.hues.a
+                    val cardAccent = if (glassTheme) {
+                        HayalDockAccentPalette[index % HayalDockAccentPalette.size]
+                    } else {
+                        HayalMainDockPalette[index % HayalMainDockPalette.size]
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FocusBox(Modifier.width(if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }).height(shelfCardHeight),
@@ -2655,13 +2655,16 @@ private fun MosaicContentShelf(
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
                             .background(
-                                if (glassTheme || LocalTheme.current.id == "midnight") Brush.linearGradient(listOf(cardAccent.copy(alpha = if (glassTheme) .22f else .16f), Color(0xFF11182B), Color(0xFF080F1B), cardAccent.copy(alpha = .12f)))
-                                else Brush.verticalGradient(listOf(themeColor(Color(0xFF1C2A3D), LocalTheme.current), themeColor(Color(0xFF080F1B), LocalTheme.current)))
+                                Brush.linearGradient(listOf(
+                                    cardAccent.copy(alpha = if (glassTheme) .22f else .16f),
+                                    Color(0xFF11182B), Color(0xFF080F1B),
+                                    cardAccent.copy(alpha = .12f)
+                                ))
                             )
                             .border(
-                                if (focused) 2.dp else 1.dp,
-                                if (focused) (if (glassTheme) Color.White else if (LocalTheme.current.id == "midnight") cardAccent else themeColor(Color(0xFFFFD45A), LocalTheme.current))
-                                else if (glassTheme || LocalTheme.current.id == "midnight") cardAccent.copy(alpha = .98f) else themeColor(Color(0x55D5A62A), LocalTheme.current),
+                                if (focused) 1.5.dp else 1.dp,
+                                if (focused) Color.White.copy(alpha = .94f)
+                                else cardAccent.copy(alpha = if (glassTheme) .98f else .82f),
                                 RoundedCornerShape(7.dp)
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
