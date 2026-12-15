@@ -1,0 +1,35 @@
+name: HayalOS geliştirme görevi
+description: Yol haritasındaki bir eksikliği veya hatayı takip et
+title: "[Görev]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Sorun / eksik
+      description: Mevcut davranışı ve beklenen sonucu yaz.
+      placeholder: Ne eksik veya hatalı?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Kapsam ve kabul kriterleri
+      description: Tamamlandığında hangi davranışlar doğrulanmış olmalı?
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Test kanıtı
+      description: Gerekli Gradle/CI ve cihaz testlerini belirt.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Güvenlik ve uyumluluk
+      options:
+        - label: Android 8+ uyumluluğu dikkate alındı
+        - label: TV kumandası/D-pad ve dokunmatik etkisi değerlendirildi
+        - label: Lisans/telif koşulları kontrol edildi
