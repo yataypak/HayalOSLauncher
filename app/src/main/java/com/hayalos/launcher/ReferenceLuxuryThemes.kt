@@ -96,19 +96,20 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
     )
     BoxWithConstraints(Modifier.fillMaxSize().background(base)) {
         ReferenceLuxuryBackdrop(noir)
+        val portrait = maxWidth < 600.dp && maxHeight > maxWidth
         val compact = maxWidth < 850.dp || maxHeight < 520.dp
-        val sideWidth = if (compact) 116.dp else 166.dp
-        val rightWidth = if (compact) 148.dp else 218.dp
+        val sideWidth = when { portrait -> 48.dp; compact -> 116.dp; else -> 166.dp }
+        val rightWidth = when { portrait -> 92.dp; compact -> 148.dp; else -> 218.dp }
         Row(Modifier.fillMaxSize().padding(if (compact) 6.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
             Column(Modifier.width(sideWidth).fillMaxHeight().clip(RoundedCornerShape(18.dp))
                 .background(panel).border(1.dp, border, RoundedCornerShape(18.dp)).padding(if (compact) 6.dp else 10.dp),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HLogo(if (compact) 26.dp else 38.dp)
-                    Column {
+                    if (!portrait) HLogo(if (compact) 26.dp else 38.dp)
+                    if (!portrait) Column {
                         Text("HAYALOS", color = Color.White, fontSize = if (compact) 8.sp else 11.sp, fontWeight = FontWeight.Black)
                         Text("LAUNCHER", color = accentSoft, fontSize = 7.sp, letterSpacing = 1.2.sp)
-                    }
+                    } else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { HLogo(25.dp) }
                 }
                 Spacer(Modifier.height(4.dp))
                 nav.forEachIndexed { index, item ->
@@ -120,11 +121,11 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         .padding(horizontal = 7.dp, vertical = if (compact) 6.dp else 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(item.first, color = accentSoft, fontSize = if (compact) 12.sp else 17.sp)
-                        Text(item.second, color = Color.White, fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        if (!portrait) Text(item.second, color = Color.White, fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .08f)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!portrait) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .08f)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(27.dp).clip(RoundedCornerShape(50)).background(Brush.linearGradient(listOf(accent, accent.copy(alpha = .35f)))), contentAlignment = Alignment.Center) {
                         Text("M", color = base, fontSize = 11.sp, fontWeight = FontWeight.Black)
                     }
@@ -162,7 +163,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                                 Text(if (noir) "HAYALOS  •  PRIVATE CINEMA" else "HAYALOS  •  BEYOND THE SCREEN", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                                 Spacer(Modifier.height(8.dp))
-                                Text(if (noir) "HayalOS'a\nHoş Geldiniz" else "HayalOS'a\nHoş Geldiniz", color = accentSoft, fontSize = if (compact) 22.sp else 34.sp, fontWeight = FontWeight.Light, lineHeight = if (compact) 25.sp else 38.sp)
+                                Text(if (noir) "HayalOS'a\nHoş Geldiniz" else "HayalOS'a\nHoş Geldiniz", color = accentSoft, fontSize = if (portrait) 15.sp else if (compact) 22.sp else 34.sp, fontWeight = FontWeight.Light, lineHeight = if (portrait) 18.sp else if (compact) 25.sp else 38.sp)
                                 Text(if (noir) "Seçkin içerikler, tek bir kusursuz deneyimde." else "Daha fazlası için keşfet, eğlencenin merkezine geç.", color = Color.White.copy(alpha = .88f), fontSize = if (compact) 9.sp else 12.sp)
                                 Spacer(Modifier.height(12.dp))
                                 FocusBox(Modifier.width(if (compact) 104.dp else 142.dp).height(if (compact) 30.dp else 38.dp), RoundedCornerShape(20.dp), onClick = { ui.goApps("Tümü") }) {
@@ -178,7 +179,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 }
                             }
                         }
-                        Column(Modifier.fillMaxWidth().height(if (compact) 104.dp else 132.dp).clip(RoundedCornerShape(14.dp))
+                        Column(Modifier.fillMaxWidth().height(if (portrait) 82.dp else if (compact) 104.dp else 132.dp).clip(RoundedCornerShape(14.dp))
                             .background(panel).border(1.dp, border.copy(alpha = .6f), RoundedCornerShape(14.dp)).padding(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("▦  UYGULAMALAR", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -187,7 +188,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             }
                             Spacer(Modifier.height(5.dp))
                             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                FocusBox(Modifier.width(if (compact) 70.dp else 94.dp).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) {
+                                FocusBox(Modifier.width(if (portrait) 48.dp else if (compact) 70.dp else 94.dp).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) {
                                     Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(accent.copy(alpha = .28f), accent.copy(alpha = .08f))))
                                         .border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(10.dp)).padding(5.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -201,7 +202,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                         Text("Yüklü uygulamalar burada görünecek.", color = Color.White.copy(alpha = .65f), fontSize = 9.sp)
                                     }
                                 } else LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    items(apps, key = { it.pkg }) { app -> AppTile(app, ui, if (compact) 42.dp else 54.dp, shapeKind = 2, labelColorOverride = Color.White, tileAccentOverride = accent) }
+                                    items(apps, key = { it.pkg }) { app -> AppTile(app, ui, if (portrait) 30.dp else if (compact) 42.dp else 54.dp, shapeKind = 2, labelColorOverride = Color.White, tileAccentOverride = accent) }
                                 }
                             }
                         }
@@ -212,7 +213,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(if (compact) 44.dp else 58.dp))
                     }
                 }
-                Row(Modifier.fillMaxWidth().height(if (compact) 34.dp else 42.dp).clip(RoundedCornerShape(22.dp))
+                Row(Modifier.fillMaxWidth().height(if (portrait) 28.dp else if (compact) 34.dp else 42.dp).clip(RoundedCornerShape(22.dp))
                     .background(panel).border(1.dp, border, RoundedCornerShape(22.dp)).padding(horizontal = 5.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("✦  Öne Çıkanlar", "◉  En Çok İzlenenler", "✧  Yeni Eklenenler", "🎮  Oyunlar", "▦  Uygulama Kategorileri").forEachIndexed { index, label ->
