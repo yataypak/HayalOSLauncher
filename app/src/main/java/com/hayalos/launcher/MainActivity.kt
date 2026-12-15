@@ -344,6 +344,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     var remoteTapCounts by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     var remoteKeysDown by remember { mutableStateOf(setOf<Int>()) }
     var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
+    var lastMenuTapAt by remember { mutableLongStateOf(0L) }
 
 
     LaunchedEffect(page, cfg.moduleMedia.value, cfg.wMedia.value, cfg.wContinue.value, advanced.profile) {
@@ -517,10 +518,23 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         noteEdit -> noteEdit = false
                         quick -> quick = false
                         sheet != null -> sheet = null
-                        page == "home" -> { appsTab = "Tümü"; page = "apps" }
-                        page == "apps" -> page = "home"
-                        // MENU ana ekranda HayalOS uygulama çekmecesini açar.
-                        // Diğer sayfalarda tuşun yerel davranışı (ör. oynatıcı menüsü) korunur.
+                        page == "home" -> {
+                            appsTab = "Tümü"
+                            page = "apps"
+                            lastMenuTapAt = SystemClock.elapsedRealtime()
+                        }
+                        page == "apps" -> {
+                            val now = SystemClock.elapsedRealtime()
+                            if (lastMenuTapAt > 0L && now - lastMenuTapAt <= 520L) {
+                                page = "recent"
+                                lastMenuTapAt = 0L
+                            } else {
+                                page = "home"
+                                lastMenuTapAt = now
+                            }
+                        }
+                        // MENU ana ekranda uygulama çekmecesini, çift basışta çalışan uygulamaları açar.
+                        // Diğer sayfalarda tuşun yerel davranışı korunur.
                         else -> return@onPreviewKeyEvent false
                     }
                     true
