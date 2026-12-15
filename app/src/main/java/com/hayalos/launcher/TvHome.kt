@@ -2349,7 +2349,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     val app = entry.second
                                     val mediaEntry = entry.third
                                     FocusBox(
-                                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueInset / 2, vertical = continueInset / 2),
+                                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueWidthInset / 2, vertical = continueHeightInset / 2),
                                         RoundedCornerShape(continueRadius),
                                         onLongClick = { showContinueAppearance = true }, onClick = {
                                             when (type) {
