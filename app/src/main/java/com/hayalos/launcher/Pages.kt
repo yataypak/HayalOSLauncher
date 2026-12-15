@@ -1247,28 +1247,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val store = ui.store
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
-    val networkPrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_network_privacy", Context.MODE_PRIVATE) }
-    var networkSettingsRevision by remember { mutableIntStateOf(0) }
-    val selectedDnsId = remember(networkSettingsRevision) { networkPrefs.getString("dns_provider", "cloudflare") ?: "cloudflare" }
-    fun chooseDnsProvider(id: String, hostname: String) {
-        networkPrefs.edit().putString("dns_provider", id).putString("dns_hostname", hostname).apply()
-        networkSettingsRevision++
-        Toast.makeText(ctx, "DNS seçildi: $hostname • Android Özel DNS ekranında sağlayıcı ana makine adını kaydet.", Toast.LENGTH_LONG).show()
-        val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
-        runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { ui.system(Settings.ACTION_SETTINGS) }
-    }
-    fun openFreeVpnProvider(packageName: String, storeId: String) {
-        val launch = runCatching { ctx.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
-        if (launch != null) {
-            runCatching { ctx.startActivity(launch) }
-        } else {
-            val market = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=$storeId"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { ctx.startActivity(market) }
-                .onFailure { Toast.makeText(ctx, "VPN sağlayıcı sayfası açılamadı.", Toast.LENGTH_LONG).show() }
-        }
-    }
     val scope = rememberCoroutineScope()
     val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Kullanılmıyor", "Oyunlar", "Ağ ve gizlilik")
     val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" && it.first != 15 }
@@ -1813,39 +1791,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "HayalOS " + BuildConfig.VERSION_NAME) {}
         )
         17 -> listOf(
-            SRow("DNS kullanımı", "Ücretsiz DNS sağlayıcısını seç. Seçimden sonra Android Özel DNS ekranında ana makine adını kaydetmen gerekir.", if (selectedDnsId == "cloudflare") "Cloudflare" else if (selectedDnsId == "cloudflare_security") "Cloudflare Güvenlik" else if (selectedDnsId == "cloudflare_family") "Cloudflare Aile" else if (selectedDnsId == "quad9") "Quad9" else "AdGuard") {
-                val choice = when (selectedDnsId) {
-                    "cloudflare_security" -> "security.cloudflare-dns.com"
-                    "cloudflare_family" -> "family.cloudflare-dns.com"
-                    "quad9" -> "dns.quad9.net"
-                    "adguard" -> "dns.adguard-dns.com"
-                    else -> "one.one.one.one"
-                }
-                chooseDnsProvider(selectedDnsId, choice)
-            },
-            SRow("Cloudflare • Standart", "Ücretsiz, filtresiz DNS • IPv4: 1.1.1.1 / 1.0.0.1 • Şifreli DNS: one.one.one.one", if (selectedDnsId == "cloudflare") "Seçili" else "Seç") { chooseDnsProvider("cloudflare", "one.one.one.one") },
-            SRow("Cloudflare • Zararlı yazılım filtresi", "Zararlı yazılım ve kimlik avı alan adlarını engeller • 1.1.1.2 / 1.0.0.2", if (selectedDnsId == "cloudflare_security") "Seçili" else "Seç") { chooseDnsProvider("cloudflare_security", "security.cloudflare-dns.com") },
-            SRow("Cloudflare • Aile filtresi", "Zararlı yazılım ve yetişkin içerik alan adlarını filtreler • 1.1.1.3 / 1.0.0.3", if (selectedDnsId == "cloudflare_family") "Seçili" else "Seç") { chooseDnsProvider("cloudflare_family", "family.cloudflare-dns.com") },
-            SRow("Quad9 • Güvenlik", "Kimlik avı ve zararlı yazılım alan adlarına karşı koruma • 9.9.9.9 / 149.112.112.112 • dns.quad9.net", if (selectedDnsId == "quad9") "Seçili" else "Seç") { chooseDnsProvider("quad9", "dns.quad9.net") },
-            SRow("AdGuard DNS • Reklam filtresi", "Reklam ve izleyici alan adlarını filtreleyen ücretsiz genel DNS • dns.adguard-dns.com", if (selectedDnsId == "adguard") "Seçili" else "Seç") { chooseDnsProvider("adguard", "dns.adguard-dns.com") },
-            SRow("Özel DNS / Gelişmiş DNS", "Kendi DNS-over-TLS ana makine adını Android ağ ayarlarında gir. HayalOS cihazın sistem DNS ayarını izinsiz değiştirmez.", "Android ayarları") {
-                val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
-                runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { ui.system(Settings.ACTION_SETTINGS) }
-            },
-            SRow("DNS'i otomatiğe döndür", "Özel DNS tercihini Android ağ ayarlarında otomatik olarak seç; HayalOS kayıtlı seçimini temizler.", "Sıfırla") {
-                networkPrefs.edit().remove("dns_provider").remove("dns_hostname").apply()
-                networkSettingsRevision++
-                val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
-                runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { ui.system(Settings.ACTION_SETTINGS) }
-            },
-            SRow("HayalOS VPN • Ücretsiz sunucular", "VPN Gate canlı sunucu kataloğu ve HayalOS içine entegre OpenVPN motoru. Ülke seç, ping/hız bilgisine bak ve sistem VPN iznini vererek bağlan.", "VPN'i aç") {
-                runCatching { ctx.startActivity(Intent(ctx, HayalVpnActivity::class.java)) }
-                    .onFailure { Toast.makeText(ctx, "VPN ekranı açılamadı.", Toast.LENGTH_LONG).show() }
-            },
-            SRow("Android VPN profilleri", "Kurulu VPN uygulamalarını, etkin bağlantıyı ve sistem VPN profillerini yönet.", "VPN ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) },
-            SRow("VPN güvenliği ve gelişmiş seçenekler", "VPN sağlayıcısında Kill Switch, otomatik bağlanma ve uygulama bazlı tünelleme seçeneklerini kontrol et. Bu özellikler sağlayıcı uygulamasına bağlıdır.", "VPN ayarları") { ui.system(Settings.ACTION_VPN_SETTINGS) }
+            SRow("Ağ ve gizlilik merkezi", "Ücretsiz DNS profillerini, HayalOS VPN kataloğunu ve Android ağ bağlantılarını tek ekrandan yönet.", "Aç") {
+                ui.go("network_privacy")
+            }
         )
         else -> listOf(
             SRow("Tüm Android ayarları", "Cihazın sistem ayarlarını aç", "Aç") { ui.system(Settings.ACTION_SETTINGS) },
