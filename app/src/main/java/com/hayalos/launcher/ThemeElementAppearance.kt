@@ -136,6 +136,18 @@ fun ThemeElementAppearanceDialog(
     val icons = listOf("Tema varsayılanı", "Minimal", "Dolgun", "Çizgisel", "Renkli", "Neon")
     val backgrounds = listOf("Tema varsayılanı", "Cam", "Degrade", "Mat", "Parlak", "Görsel")
     val animations = listOf("Kapalı", "Yumuşak", "Yakınlaşma", "Kayma", "Işıma")
+    val elementLabel = when {
+        elementId.startsWith("top.") -> "Üst menü öğesi"
+        elementId.startsWith("dock.") -> "Dock düğmesi"
+        elementId.startsWith("shelf-category.") -> "Raf kategori etiketi"
+        elementId.startsWith("shelf-action.") -> "Raf işlem düğmesi"
+        elementId.startsWith("shelf.") -> "Raf içerik kartı"
+        elementId.startsWith("app.") -> "Uygulama kartı"
+        elementId.startsWith("media.") -> "Medya kartı"
+        elementId.startsWith("iptv.") -> "TV / Film / Dizi kartı"
+        elementId.startsWith("button.") -> "Buton"
+        else -> "Seçili arayüz bileşeni"
+    }
 
     fun update(value: ThemeElementAppearance) {
         appearance = value
@@ -162,8 +174,9 @@ fun ThemeElementAppearanceDialog(
                 .padding(18.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("$title · Gelişmiş görünüm", color = Color.White, fontSize = 17.sp)
-            Text("Tema: $themeId  •  Bileşen: $elementId", color = Color(0xFF91A6C0), fontSize = 9.sp)
+            Text("$title · Görünüm ayarları", color = Color.White, fontSize = 17.sp)
+            Text("Alan: $elementLabel  •  Tema: $themeId", color = Color(0xFF91A6C0), fontSize = 10.sp)
+            Text("Bu penceredeki değişiklikler yalnızca seçili öğeye uygulanır. Renk, boyut ve efektleri aşağıdaki önizlemeden takip edebilirsin.", color = Color(0xFFB9C8DA), fontSize = 10.sp)
             Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp)
             val previewShape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
             Box(Modifier.fillMaxWidth().height(62.dp)
