@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 data class TopIconAppearance(val shape: Int = 1, val color: Int = 0, val size: Int = 2, val ring: Boolean = true)
 
@@ -393,7 +394,15 @@ fun ShelfTitleAppearanceDialog(
                     }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
                 }
             }
-            Text("Başlık rengi", color = Color(0xFFB8C7D9))
+            Text("Başlık yazı rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                swatches.forEachIndexed { index, color ->
+                    FocusBox(Modifier.weight(1f).size(26.dp), CircleShape, selected = a.titleTextColor == index, onClick = {
+                        ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(titleTextColor = index))
+                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                }
+            }
+            Text("Raf vurgu rengi", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 FocusBox(Modifier.weight(1f).size(26.dp), CircleShape, selected = a.accent == -1, onClick = {
                     ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(accent = -1))
