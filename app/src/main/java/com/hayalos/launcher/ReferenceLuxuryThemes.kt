@@ -117,10 +117,11 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
     )
     BoxWithConstraints(Modifier.fillMaxSize().background(base)) {
         ReferenceLuxuryBackdrop(noir)
-        val portrait = maxWidth < 600.dp && maxHeight > maxWidth
+        val portrait = maxHeight > maxWidth * 1.08f
+        val narrowLandscape = !portrait && maxWidth < 850.dp
         val compact = maxWidth < 850.dp || maxHeight < 520.dp
-        val sideWidth = when { portrait -> 42.dp; compact -> 116.dp; else -> 166.dp }
-        val rightWidth = when { portrait -> 108.dp; compact -> 148.dp; else -> 218.dp }
+        val sideWidth = when { portrait -> 42.dp; narrowLandscape -> 88.dp; compact -> 116.dp; else -> 166.dp }
+        val rightWidth = when { portrait -> 108.dp; narrowLandscape -> 126.dp; compact -> 148.dp; else -> 218.dp }
         Row(Modifier.fillMaxSize().padding(if (compact) 6.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
             Column(Modifier.width(sideWidth).fillMaxHeight().focusGroup().clip(RoundedCornerShape(18.dp))
                 .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(18.dp)).padding(if (compact) 6.dp else 10.dp),
@@ -229,7 +230,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             .padding(horizontal = if (compact) 7.dp else 11.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (!portrait) StatusIcons(ui, accent)
+                        StatusIcons(ui, accent, compact = portrait || narrowLandscape)
                     }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,7 +274,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                     fontWeight = FontWeight.Light, letterSpacing = 1.2.sp)
                             }
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                                Text(if (noir) "HAYALOS  •  PRIVATE CINEMA" else "HAYALOS  •  BEYOND THE SCREEN", color = accent, fontSize = if (portrait) 6.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                Text(if (noir) "HAYALOS  •  PRIVATE CINEMA" else "HAYALOS  •  BEYOND THE SCREEN", color = accent, fontSize = if (portrait) 5.sp else 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                 Spacer(Modifier.height(if (portrait) 3.dp else if (compact) 6.dp else 10.dp))
                                 Text(
                                     "HayalOS'a\\nHoş Geldiniz",
@@ -370,7 +371,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             }
                         }
                     }
-                    Column(Modifier.width(rightWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
+                    Column(Modifier.width(rightWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 9.dp)) {
                         if (c.wWeather.value) {
                             Box(Modifier.weight(if (portrait) 0.82f else 0.92f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
                                 .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(3.dp)) {
