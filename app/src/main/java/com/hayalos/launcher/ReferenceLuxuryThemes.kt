@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 private fun ReferenceLuxuryBackdrop(noir: Boolean) {
@@ -119,6 +120,9 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         else listOf(Color(0xFFBCEEFF), Color(0x5537A9E6), Color(0xFF43C9FF))
     )
     var showQuickSettings by remember { mutableStateOf(false) }
+    var appearanceTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val themeId = if (noir) "noir-luxe" else "aether-glass"
+    val appearanceContext = LocalContext.current
     var selectedNav by remember { mutableStateOf(0) }
     var selectedCategory by remember { mutableStateOf(0) }
     val apps = remember(ui.favorites, ui.top, ui.recents, ui.apps) {
@@ -153,33 +157,53 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                 }
                 Spacer(Modifier.height(4.dp))
                 nav.forEachIndexed { index, item ->
-                    var focused by remember { mutableStateOf(false) }
-                    Row(Modifier.fillMaxWidth().weight(1f, fill = false).clip(RoundedCornerShape(10.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                if (focused) listOf(accent.copy(alpha = .38f), accent.copy(alpha = .14f), Color.Transparent)
-                                else if (index == selectedNav) listOf(accent.copy(alpha = .25f), accent.copy(alpha = .09f), Color.Transparent)
-                                else listOf(Color.White.copy(alpha = .035f), Color.Transparent)
-                            ), RoundedCornerShape(10.dp)
+                    val elementId = "nav.${item.third}"
+                    val navAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, elementId)
+                    val navShape = RoundedCornerShape((navAppearance.radius.coerceIn(0, 5) * 4).dp)
+                    FocusBox(
+                        Modifier.fillMaxWidth().weight(1f, fill = false).then(themeElementMotion(navAppearance)),
+                        navShape,
+                        selected = index == selectedNav,
+                        showFocusBorder = false,
+                        onLongClick = { appearanceTarget = elementId to item.second },
+                        onClick = { selectedNav = index; ui.go(item.third) }
+                    ) { focused ->
+                        val baseBrush = if (navAppearance.background != 0x332A3548) {
+                            themeElementBackgroundBrush(navAppearance, Color(navAppearance.background), accent)
+                        } else Brush.horizontalGradient(
+                            if (focused) listOf(accent.copy(alpha = .38f), accent.copy(alpha = .14f), Color.Transparent)
+                            else if (index == selectedNav) listOf(accent.copy(alpha = .25f), accent.copy(alpha = .09f), Color.Transparent)
+                            else listOf(Color.White.copy(alpha = .035f), Color.Transparent)
                         )
-                        .border(
-                            if (focused) 1.5.dp else if (index == selectedNav) 1.dp else .3.dp,
-                            if (focused) accentSoft else if (index == selectedNav) accent.copy(alpha = .9f) else Color.White.copy(alpha = .10f),
-                            RoundedCornerShape(10.dp)
-                        )
-                        .onFocusChanged { focused = it.isFocused }.clickable { selectedNav = index; ui.go(item.third) }.focusable()
-                        .padding(horizontal = if (portrait) 2.dp else 7.dp, vertical = if (compact) 6.dp else 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (portrait) 0.dp else 7.dp)) {
-                        Box(
-                            Modifier.size(if (portrait) 20.dp else if (compact) 25.dp else 30.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(accent.copy(alpha = if (focused) .24f else if (index == selectedNav) .16f else .035f))
-                                .border(.6.dp, accent.copy(alpha = if (focused) .72f else if (index == selectedNav) .42f else .08f), RoundedCornerShape(9.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(item.first, color = if (focused) Color.White else accentSoft, fontSize = if (compact) 12.sp else 17.sp)
+                        Row(Modifier.fillMaxSize().clip(navShape)
+                            .background(baseBrush)
+                            .border(
+                                if (focused) 1.5.dp else if (index == selectedNav) 1.dp else .3.dp,
+                                if (navAppearance.border != 0x667E9AB8) Color(navAppearance.border)
+                                else if (focused) accentSoft else if (index == selectedNav) accent.copy(alpha = .9f) else Color.White.copy(alpha = .10f),
+                                navShape
+                            )
+                            .padding(horizontal = if (portrait) 2.dp else 7.dp, vertical = if (compact) 6.dp else 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(if (portrait) 0.dp else 7.dp)) {
+                            Box(
+                                Modifier.size(if (portrait) 20.dp else if (compact) 25.dp else 30.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(accent.copy(alpha = if (focused) .24f else if (index == selectedNav) .16f else .035f))
+                                    .border(.6.dp, accent.copy(alpha = if (focused) .72f else if (index == selectedNav) .42f else .08f), RoundedCornerShape(9.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(item.first,
+                                    color = themeElementIconTint(navAppearance, if (focused) Color.White else accentSoft, accent),
+                                    fontSize = if (compact) 12.sp else 17.sp)
+                            }
+                            if (!portrait) Text(item.second,
+                                color = if (navAppearance.foreground != 0xFFFFFFFF.toInt()) Color(navAppearance.foreground) else if (focused) Color.White else Color.White.copy(alpha = if (index == selectedNav) 1f else .78f),
+                                fontSize = if (compact) 8.sp else 10.sp,
+                                fontFamily = themeElementFontFamily(navAppearance),
+                                fontWeight = if (focused || index == selectedNav) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1)
                         }
-                        if (!portrait) Text(item.second, color = if (focused) Color.White else Color.White.copy(alpha = if (index == selectedNav) 1f else .78f), fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (focused || index == selectedNav) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -203,7 +227,9 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
             }
             Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
                 Row(Modifier.fillMaxWidth().height(if (portrait) 32.dp else if (compact) 38.dp else 48.dp).focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (portrait) 4.dp else 10.dp)) {
-                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(24.dp), onClick = { ui.go("search") }) { focused ->
+                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(24.dp),
+                        onLongClick = { appearanceTarget = "top.search" to "Arama" },
+                        onClick = { ui.go("search") }) { focused ->
                         Row(
                             Modifier.fillMaxSize()
                                 .background(
@@ -237,7 +263,9 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
                         }
                     }
-                    FocusBox(Modifier.size(if (portrait) 28.dp else if (compact) 32.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showQuickSettings = true }) { focused ->
+                    FocusBox(Modifier.size(if (portrait) 28.dp else if (compact) 32.dp else 40.dp), RoundedCornerShape(12.dp),
+                        onLongClick = { appearanceTarget = "top.quick-settings" to "Hızlı ayarlar" },
+                        onClick = { showQuickSettings = true }) { focused ->
                         Box(
                             Modifier.fillMaxSize()
                                 .background(if (focused) accent.copy(alpha = .28f) else panel, RoundedCornerShape(12.dp))
@@ -459,6 +487,14 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
             }
         }
         if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
+        appearanceTarget?.let { (elementId, title) ->
+            ThemeElementAppearanceDialog(
+                themeId = themeId,
+                elementId = elementId,
+                title = title,
+                onDismiss = { appearanceTarget = null }
+            )
+        }
     }
 }
 
