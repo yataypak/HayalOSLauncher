@@ -721,38 +721,40 @@ fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
 
 // ───────────────────────── Durum simgeleri ─────────────────────────
 @Composable
-private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, onClick: () -> Unit) {
+private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, compact: Boolean = false, onClick: () -> Unit) {
     val h = LocalTheme.current.hues
-    FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = onClick) { focused ->
+    val controlSize = if (compact) 19.dp else 24.dp
+    FocusBox(Modifier.size(controlSize), RoundedCornerShape(0.dp), onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (focused) Color.White else tint, modifier = Modifier.size(16.dp))
-            if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
+            Icon(icon, null, tint = if (focused) Color.White else tint, modifier = Modifier.size(if (compact) 13.dp else 16.dp))
+            if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
                 .clip(RoundedCornerShape(2.dp)).background(h.a))
         }
     }
 }
 
 @Composable
-fun StatusIcons(ui: UiCtx, accentOverride: Color? = null) {
+fun StatusIcons(ui: UiCtx, accentOverride: Color? = null, compact: Boolean = false) {
     val h = LocalTheme.current.hues
     val statusAccent = accentOverride ?: h.a
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        StatusBtn(Icons.Rounded.Wifi, statusAccent) { ui.quick() }
-        FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = { ui.quick() }) { focused ->
+    val controlSize = if (compact) 19.dp else 24.dp
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 7.dp)) {
+        StatusBtn(Icons.Rounded.Wifi, statusAccent, compact) { ui.quick() }
+        FocusBox(Modifier.size(controlSize), RoundedCornerShape(0.dp), onClick = { ui.quick() }) { focused ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Bluetooth, null,
                     tint = if (focused) Color.White else statusAccent,
-                    modifier = Modifier.size(18.dp))
-                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
+                    modifier = Modifier.size(if (compact) 14.dp else 18.dp))
+                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
                     .clip(RoundedCornerShape(2.dp)).background(h.a))
             }
         }
-        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, statusAccent) { ui.quick() }
-        FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
+        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, statusAccent, compact) { ui.quick() }
+        FocusBox(Modifier.size(controlSize), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else statusAccent, modifier = Modifier.size(18.dp))
-                if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(5.dp).clip(CircleShape).background(themeColor(Color(0xFFFF4D5E), LocalTheme.current)))
-                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
+                Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else statusAccent, modifier = Modifier.size(if (compact) 14.dp else 18.dp))
+                if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(if (compact) 4.dp else 5.dp).clip(CircleShape).background(themeColor(Color(0xFFFF4D5E), LocalTheme.current)))
+                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
                     .clip(RoundedCornerShape(2.dp)).background(h.a))
             }
         }
