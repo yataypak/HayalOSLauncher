@@ -1228,7 +1228,8 @@ private fun ReferenceDockTile(
     iconSize: Dp,
     label: Boolean,
     focusScaleFactor: Float,
-    tileIndex: Int
+    tileIndex: Int,
+    onLongClick: (() -> Unit)? = null
 ) {
     val shape = remember { ReferenceDockTileShape() }
     val activeTheme = LocalTheme.current
@@ -1251,7 +1252,7 @@ private fun ReferenceDockTile(
     FocusBox(
         Modifier.width(tileWidth).height(34.dp),
         shape,
-        onLongClick = { ui.sheet(app) },
+        onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) },
         onClick = { ui.open(app) }
     ) { focused ->
         val scale by animateFloatAsState(
@@ -1374,6 +1375,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
     var showDockAppearance by remember { mutableStateOf(false) }
+    var dockItemAppearanceTarget by remember { mutableStateOf<TvApp?>(null) }
     var dockAppearanceRevision by remember { mutableIntStateOf(0) }
     val appearanceRevision = dockAppearanceRevision
     val iconShapeKind = if (angledTiles) 2 else dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
@@ -1464,7 +1466,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                     GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
                 } else {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
-                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor) }
+                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, onLongClick = { dockItemAppearanceTarget = app }) }
                     }
                     if (showAllButton) {
                         if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
@@ -1484,7 +1486,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             itemsIndexed(uniqueDockItems.drop(rowIndex * perRow).take(perRow), key = { _, app -> app.pkg }) { index, app ->
-                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor)
+                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, onLongClick = { dockItemAppearanceTarget = app })
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) {
@@ -1495,6 +1497,10 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                 }
             }
         }
+    }
+    dockItemAppearanceTarget?.let { target ->
+        ThemeElementAppearanceDialog(themeId = t.id, elementId = "app.${target.pkg}", title = target.label,
+            onDismiss = { dockItemAppearanceTarget = null })
     }
     if (showDockAppearance) DockAppearanceDialog(onDismiss = { showDockAppearance = false }, onChanged = { dockAppearanceRevision++ })
 }
@@ -1508,6 +1514,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val context = LocalContext.current
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     var showDockAppearance by remember { mutableStateOf(false) }
+    var dockItemAppearanceTarget by remember { mutableStateOf<TvApp?>(null) }
     var dockAppearanceRevision by remember { mutableIntStateOf(0) }
     val appearanceRevision = dockAppearanceRevision
     val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
@@ -1565,13 +1572,17 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
-                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor) }
+                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { app -> AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, onLongClick = { dockItemAppearanceTarget = app }) }
             }
         }
         if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape,
             onLongClick = { showDockAppearance = true }, onClick = { ui.goApps("Tümü") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null, tint = if (f) t.hues.a else Ink.text, modifier = Modifier.size(20.dp)) }
         }
+    }
+    dockItemAppearanceTarget?.let { target ->
+        ThemeElementAppearanceDialog(themeId = t.id, elementId = "app.${target.pkg}", title = target.label,
+            onDismiss = { dockItemAppearanceTarget = null })
     }
     if (showDockAppearance) DockAppearanceDialog(onDismiss = { showDockAppearance = false }, onChanged = { dockAppearanceRevision++ })
 }
