@@ -180,6 +180,23 @@ fun FocusBox(
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val remoteClick by androidx.compose.runtime.rememberUpdatedState(onClick)
+    val remoteFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    androidx.compose.runtime.LaunchedEffect(focused) {
+        if (focused) {
+            HayalGameRemoteInput.actions.collect { action ->
+                if (HayalGameRemoteInput.focusNavigation) {
+                    when (action) {
+                        "up" -> remoteFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)
+                        "down" -> remoteFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                        "left" -> remoteFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Left)
+                        "right" -> remoteFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)
+                        "ok" -> remoteClick()
+                    }
+                }
+            }
+        }
+    }
     var longFired by remember { mutableStateOf(false) }
     var pressed by remember { mutableStateOf(false) }
     val h = LocalHues.current
