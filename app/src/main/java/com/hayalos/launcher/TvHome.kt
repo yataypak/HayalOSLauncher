@@ -3541,7 +3541,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 if (verticalDock) {
                     DockRail(ui, Modifier.align(Alignment.CenterStart)
                         .width(58.dp).fillMaxHeight().padding(vertical = 10.dp)
-                        .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockAppearance = true }) }, 38.dp)
+                        , 38.dp)
                 }
             }
         }
