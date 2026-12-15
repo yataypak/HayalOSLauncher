@@ -289,6 +289,8 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
     when (theme.id) {
         "orbit" -> OrbitThemeHome(ui)
         "minimal-white" -> MinimalWhiteThemeHome(ui)
+        "aether-glass" -> AetherGlassHome(ui)
+        "noir-luxe" -> NoirLuxeHome(ui)
         else -> MosaicTvHome(ui, theme)
     }
 }
