@@ -946,12 +946,22 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                val marketMark = when (item.title.trim().lowercase(trLocale)) {
+                                    "bitcoin" -> "₿"
+                                    "ethereum" -> "Ξ"
+                                    "altın" -> "Au"
+                                    "borsa istanbul 100" -> "BIST"
+                                    "dolar" -> "$"
+                                    "euro" -> "€"
+                                    "sterlin" -> "£"
+                                    else -> "i"
+                                }
                                 val thumbnail = rememberFeedThumbnail(item.imageUrl, item.link)
                                 if (thumbnail != null) {
                                     Image(thumbnail, contentDescription = null, modifier = Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                 } else {
                                     Box(Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)).background(themeColor(Color(0x332D3B50), LocalTheme.current)), contentAlignment = Alignment.Center) {
-                                        Text("i", color = Ink.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(marketMark, color = if (marketMark == "i") Ink.muted else LocalTheme.current.hues.a, fontSize = if (marketMark == "BIST") 9.sp else 16.sp, fontWeight = FontWeight.ExtraBold)
                                     }
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
