@@ -751,6 +751,11 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         OutlinedTextField(draftJs, { draftJs = it }, label = { Text("JavaScript") }, minLines = 3, maxLines = 6)
                         Text("Kod, dosya ve dış ağ erişimi kapalı izole alanda çalışır.", fontSize = 10.sp)
                     }
+                    if (draftType == "image" || draftType == "video") {
+                        TextButton(onClick = { itemPicker.launch(arrayOf(if (draftType == "image") "image/*" else "video/*")) }) {
+                            Text(if (draftType == "image") "Görsel dosyası seç" else "Video dosyası seç")
+                        }
+                    }
                     Text("Görev örnekleri: web adresi, uygulama veya launcher bölümü", fontSize = 10.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         TextButton(onClick = { showAppPicker = true }) { Text("Uygulama seç") }
