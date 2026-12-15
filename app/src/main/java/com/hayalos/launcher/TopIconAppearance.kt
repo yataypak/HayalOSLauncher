@@ -199,7 +199,7 @@ fun TopIconAppearanceDialog(
             Text("İKON GÖRÜNÜMÜ", color = Color(0xFF75D8FF))
             stepper("İkon boyutu", a.size, sizes) { TopIconAppearancePrefs.set(context, iconKey, a.copy(size = it)) }
             stepper("İkon şekli", a.shape, shapes) { TopIconAppearancePrefs.set(context, iconKey, a.copy(shape = it)) }
-            colorPicker("İkon rengi", a.color, colors) { TopIconAppearancePrefs.set(context, iconKey, a.copy(color = it)) }
+            colorPicker("İkon rengi", a.color) { TopIconAppearancePrefs.set(context, iconKey, a.copy(color = it)) }
             stepper("Dönüş açısı", ((a.rotation + 180) / 15).coerceIn(0, 24), (0..24).map { "${it * 15 - 180}°" }) {
                 TopIconAppearancePrefs.set(context, iconKey, a.copy(rotation = it * 15 - 180))
             }
@@ -208,11 +208,11 @@ fun TopIconAppearanceDialog(
             Text("ARKA PLAN VE HALKA", color = Color(0xFF75D8FF))
             toggle("İkon arka planı", a.iconBackground) { TopIconAppearancePrefs.set(context, iconKey, a.copy(iconBackground = it)) }
             toggle("Halka / renk diski", a.ring) { TopIconAppearancePrefs.set(context, iconKey, a.copy(ring = it)) }
-            colorPicker("Arka plan rengi", a.backgroundColor, colors) { TopIconAppearancePrefs.set(context, iconKey, a.copy(backgroundColor = it)) }
+            colorPicker("Arka plan rengi", a.backgroundColor) { TopIconAppearancePrefs.set(context, iconKey, a.copy(backgroundColor = it)) }
             stepper("Arka plan opaklığı", a.backgroundOpacity, opacities.map { "%$it" }) { TopIconAppearancePrefs.set(context, iconKey, a.copy(backgroundOpacity = it)) }
             Text("ÇERÇEVE VE DERİNLİK", color = Color(0xFF75D8FF))
             toggle("İkon kenarlığı", a.outline) { TopIconAppearancePrefs.set(context, iconKey, a.copy(outline = it)) }
-            colorPicker("Kenarlık rengi", a.outlineColor, colors) { TopIconAppearancePrefs.set(context, iconKey, a.copy(outlineColor = it)) }
+            colorPicker("Kenarlık rengi", a.outlineColor) { TopIconAppearancePrefs.set(context, iconKey, a.copy(outlineColor = it)) }
             stepper("Kenarlık kalınlığı", a.outlineWidth, listOf("Kapalı", "İnce", "Normal", "Kalın", "Çok kalın")) { TopIconAppearancePrefs.set(context, iconKey, a.copy(outlineWidth = it)) }
             toggle("Gölge efekti", a.shadow) { TopIconAppearancePrefs.set(context, iconKey, a.copy(shadow = it)) }
             Text("BOŞLUK VE YAZI", color = Color(0xFF75D8FF))
