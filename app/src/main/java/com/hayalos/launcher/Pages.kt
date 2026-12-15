@@ -1799,7 +1799,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
         18 -> listOf(
             SRow("Telefondan Düzenle", "QR kodla telefon veya tableti HayalOS'a bağla; tema ve launcher düzenleme merkezini aç.", "Bağlan") { ui.go("phone_edit") },
-            SRow("Bağlantı güvenliği", "Eşleştirme yalnızca kullanıcı başlattığında açılır; erişim anahtarı QR kodun içindedir. İşin bitince bağlantıyı kapat.", "Bilgi")
+            SRow("Bağlantı güvenliği", "Eşleştirme yalnızca kullanıcı başlattığında açılır; erişim anahtarı QR kodun içindedir. İşin bitince bağlantıyı kapat.", "Bilgi") { ui.go("phone_edit") }
         )
         else -> emptyList()
     }
