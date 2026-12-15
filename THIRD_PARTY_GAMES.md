@@ -30,6 +30,24 @@ Katalogdaki oyunlar tek tek veya topluca indirilebilir; sistemine uygun Libretro
 
 Kullanıcı ayrıca kendi yasal oyun dosyalarını dosya seçici ile kütüphaneye aktarabilir. PlayStation gibi bazı sistemlerde gerekli BIOS/firmware dosyaları kullanıcı tarafından sağlanmalıdır.
 
+## Ücretsiz homebrew mağazası
+
+Retro kütüphanesine Retrobrews'in sistem bazlı `gamelist.xml` kataloglarını okuyan çevrimiçi mağaza eklendi. Katalog oyun adı, geliştirici, yıl, oyuncu sayısı, açıklama ve ROM yolunu kaynaktan alır; ROM dosyasını seçilen sistemin Libretro çekirdeğiyle indirip doğrudan açar.
+
+Desteklenen mağaza katalogları:
+- Nintendo NES — `retrobrews/nes-games`
+- Super Nintendo — `retrobrews/snes-games`
+- Game Boy / Game Boy Color — `retrobrews/gbc-games`
+- Game Boy Advance — `retrobrews/gba-games`
+- Sega Mega Drive — `retrobrews/md-games`
+- Sega Master System — `retrobrews/sms-games`
+- Atari 2600 — `retrobrews/atari2600-games`
+
+Kaynak: https://retrobrews.github.io/ ve https://github.com/retrobrews
+Retrobrews, kataloğunda listelenen homebrew oyunların sahiplerinden paylaşım onayı alındığını belirtir. HayalOS yalnızca bu katalogda listelenen desteklenen dosya türlerini sunar; ticari oyunlar ve BIOS dosyaları eklenmez. Oyun başına geliştirici/yıl/oyuncu bilgisi mevcut olduğunda detay ekranında gösterilir.
+
+ROM indirmeleri geçici `.part` dosyasına yapılır, boyut alt sınırı kontrol edilir ve yalnızca indirme tamamlandıktan sonra kütüphaneye taşınır. Katalogdaki her oyun için dosya biçimi ve sistem eşleştirmesi kullanılır; sistemler arası belirsiz uzantılar otomatik seçilmez.
+
 ## Kontroller
 
 - Android TV kumandası: yön tuşları ve OK
