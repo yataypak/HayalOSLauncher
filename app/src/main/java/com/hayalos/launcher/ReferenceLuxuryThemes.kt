@@ -313,20 +313,26 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     Column(Modifier.width(rightWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
                         if (c.wWeather.value) {
                             Box(Modifier.weight(0.92f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(2.dp)) {
+                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(3.dp)) {
                                 WeatherPanel(ui, Modifier.fillMaxSize(), forecast = true)
+                                Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
+                                    .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
                             }
                         }
                         if (c.wPrayer.value) {
                             Box(Modifier.weight(1.08f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(2.dp)) {
+                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(3.dp)) {
                                 PrayerPanel(ui, Modifier.fillMaxSize())
+                                Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
+                                    .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
                             }
                         }
                         if (c.wMedia.value) {
-                            Box(Modifier.fillMaxWidth().height(if (compact) 44.dp else 58.dp).clip(RoundedCornerShape(12.dp))
-                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(12.dp)).padding(2.dp)) {
+                            Box(Modifier.fillMaxWidth().height(if (compact) 50.dp else 66.dp).clip(RoundedCornerShape(12.dp))
+                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(12.dp)).padding(3.dp)) {
                                 MediaPanel(ui, Modifier.fillMaxSize())
+                                Box(Modifier.align(Alignment.CenterStart).padding(vertical = 7.dp).width(2.dp).fillMaxHeight(.72f)
+                                    .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
                             }
                         }
                     }
