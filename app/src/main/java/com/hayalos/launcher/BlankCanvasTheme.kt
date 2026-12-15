@@ -3,6 +3,9 @@ package com.hayalos.launcher
 import android.content.Intent
 import android.net.Uri
 import android.widget.VideoView
+import android.webkit.WebView
+import android.webkit.WebSettings
+import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -93,7 +96,10 @@ internal data class BlankCanvasItem(
     val corner: Float = 14f,
     val frameColor: Long = 0x558CB9E8,
     val frameWidth: Float = 1f,
-    val shadow: Float = 0f
+    val shadow: Float = 0f,
+    val htmlCode: String = "",
+    val cssCode: String = "",
+    val jsCode: String = ""
 )
 
 internal object BlankCanvasStore {
@@ -120,7 +126,10 @@ internal object BlankCanvasStore {
                 corner = o.optDouble("corner", 14.0).toFloat().coerceIn(0f, 36f),
                 frameColor = o.optLong("frameColor", 0x558CB9E8),
                 frameWidth = o.optDouble("frameWidth", 1.0).toFloat().coerceIn(0f, 6f),
-                shadow = o.optDouble("shadow", 0.0).toFloat().coerceIn(0f, 24f)
+                shadow = o.optDouble("shadow", 0.0).toFloat().coerceIn(0f, 24f),
+                htmlCode = o.optString("htmlCode", "").take(24000),
+                cssCode = o.optString("cssCode", "").take(24000),
+                jsCode = o.optString("jsCode", "").take(24000)
             )
         }
     }.getOrDefault(emptyList())
@@ -131,7 +140,8 @@ internal object BlankCanvasStore {
                 .put("action", item.action).put("mediaUri", item.mediaUri)
                 .put("x", item.x).put("y", item.y).put("w", item.w).put("h", item.h).put("color", item.color)
                 .put("textColor", item.textColor).put("fontSize", item.fontSize).put("opacity", item.opacity).put("corner", item.corner)
-                .put("frameColor", item.frameColor).put("frameWidth", item.frameWidth).put("shadow", item.shadow))
+                .put("frameColor", item.frameColor).put("frameWidth", item.frameWidth).put("shadow", item.shadow)
+                .put("htmlCode", item.htmlCode).put("cssCode", item.cssCode).put("jsCode", item.jsCode))
         }
         val p = context.getSharedPreferences(PREFS, 0)
         p.edit().putString(ITEMS, a.toString()).putLong("remote_revision", p.getLong("remote_revision", 0L) + 1L).apply()
@@ -198,6 +208,9 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     var draftTitle by remember { mutableStateOf("") }
     var draftAction by remember { mutableStateOf("") }
     var draftType by remember { mutableStateOf("text") }
+    var draftHtml by remember { mutableStateOf("<div class=\"widget\">Merhaba HayalOS!</div>") }
+    var draftCss by remember { mutableStateOf("body{margin:0;background:transparent;color:white;font-family:sans-serif}.widget{padding:12px;border-radius:12px;background:#17243a;text-align:center}") }
+    var draftJs by remember { mutableStateOf("") }
     val addFocus = remember { FocusRequester() }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -278,10 +291,34 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 .combinedClickable(onClick = { selectedItemId = item.id; runBlankAction(context, ui, item) }, onLongClick = {
                     selectedItemId = item.id
                     editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
+                    draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode
                 }).focusable(), contentAlignment = Alignment.Center) {
                 when (item.type) {
                     "image" -> if (item.mediaUri.isNotBlank()) AsyncImage(model = Uri.parse(item.mediaUri), contentDescription = item.title, modifier = Modifier.fillMaxSize())
                     "video" -> if (item.mediaUri.isNotBlank()) AndroidView(factory = { ctx -> VideoView(ctx).apply { setVideoURI(Uri.parse(item.mediaUri)); setOnPreparedListener { it.isLooping = true; start() } } }, modifier = Modifier.fillMaxSize())
+                    "custom" -> {
+                        val document = remember(item.htmlCode, item.cssCode, item.jsCode) {
+                            "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>${item.cssCode}</style></head><body>${item.htmlCode}<script>${item.jsCode.replace("</script", "<\\/script", ignoreCase = true)}</script></body></html>"
+                        }
+                        AndroidView(factory = { ctx -> WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = false
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.setSupportMultipleWindows(false)
+                            settings.blockNetworkLoads = true
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean = true
+                            }
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            tag = ""
+                        } }, update = { view ->
+                            val version = document.hashCode().toString()
+                            if (view.tag != version) { view.tag = version; view.loadDataWithBaseURL(null, document, "text/html", "UTF-8", null) }
+                        }, modifier = Modifier.fillMaxSize())
+                    }
                     "clock" -> Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "weather" -> WeatherPanel(ui, Modifier.fillMaxSize(), editable = false)
                     "prayer" -> PrayerPanel(ui, Modifier.fillMaxSize(), editable = false)
@@ -388,9 +425,9 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         if (showAdd) {
             AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Bileşen ekle") },
                 text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu aracı", "prayer" to "Namaz vakitleri aracı", "calendar" to "Takvim aracı", "app" to "Uygulama", "shortcut" to "Kısayol", "icon" to "İkon", "menu" to "Menü", "shelf" to "Raf / içerik kartı", "widget" to "Araç / bileşen", "image" to "Görsel", "video" to "Video").forEach { (type, label) ->
+                    listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu aracı", "prayer" to "Namaz vakitleri aracı", "calendar" to "Takvim aracı", "app" to "Uygulama", "shortcut" to "Kısayol", "icon" to "İkon", "menu" to "Menü", "shelf" to "Raf / içerik kartı", "widget" to "Araç / bileşen", "image" to "Görsel", "video" to "Video", "custom" to "Kod bileşeni").forEach { (type, label) ->
                         TextButton(onClick = {
-                            draftType = type; draftTitle = when(type) { "clock" -> "Saat"; "app", "shortcut" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "icon" -> "İkon"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; else -> label }
+                            draftType = type; draftTitle = when(type) { "clock" -> "Saat"; "app", "shortcut" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "icon" -> "İkon"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; "custom" -> "Özel Bileşen"; else -> label }
                             draftAction = when(type) { "app", "shortcut" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
                             showAdd = false
                             if (type == "app" || type == "shortcut") {
@@ -398,7 +435,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             } else if (type == "image" || type == "video") {
                                 itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
                             } else {
-                                val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction)
+                                val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
                                 items.add(newItem); BlankCanvasStore.save(context, items)
                                 editing = newItem.id
                             }
@@ -499,6 +536,12 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                     }
                     OutlinedTextField(draftTitle, { draftTitle = it }, label = { Text("Başlık / görünen yazı") }, singleLine = true)
                     OutlinedTextField(draftAction, { draftAction = it }, label = { Text("Görev / bağlantı / paket adı") }, singleLine = true)
+                    if (draftType == "custom") {
+                        OutlinedTextField(draftHtml, { draftHtml = it }, label = { Text("HTML") }, minLines = 3, maxLines = 6)
+                        OutlinedTextField(draftCss, { draftCss = it }, label = { Text("CSS") }, minLines = 3, maxLines = 6)
+                        OutlinedTextField(draftJs, { draftJs = it }, label = { Text("JavaScript") }, minLines = 3, maxLines = 6)
+                        Text("Kod, dosya ve dış ağ erişimi kapalı izole alanda çalışır.", fontSize = 10.sp)
+                    }
                     Text("Görev örnekleri: web adresi, uygulama veya launcher bölümü", fontSize = 10.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         TextButton(onClick = { showAppPicker = true }) { Text("Uygulama seç") }
@@ -643,7 +686,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 } }, confirmButton = { TextButton(onClick = {
                     recordUndo()
                                 val i = items.indexOfFirst { it.id == id }
-                    if (i >= 0) items[i] = items[i].copy(title = draftTitle, action = draftAction)
+                    if (i >= 0) items[i] = items[i].copy(title = draftTitle, action = draftAction, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
                     BlankCanvasStore.save(context, items); editing = null
                 }) { Text("Kaydet") } }, dismissButton = { TextButton(onClick = { editing = null }) { Text("Vazgeç") } })
         }
