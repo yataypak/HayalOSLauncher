@@ -139,7 +139,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         val narrowLandscape = !portrait && maxWidth < 850.dp
         val compact = maxWidth < 850.dp || maxHeight < 520.dp
         val sideWidth = when { portrait -> 42.dp; narrowLandscape -> 88.dp; compact -> 116.dp; else -> 166.dp }
-        val rightWidth = when { portrait -> 108.dp; narrowLandscape -> 126.dp; compact -> 148.dp; else -> 218.dp }
+        val rightWidth = when { portrait -> 132.dp; narrowLandscape -> 126.dp; compact -> 148.dp; else -> 218.dp }
         Row(Modifier.fillMaxSize().padding(if (compact) 6.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
             Column(Modifier.width(sideWidth).fillMaxHeight().focusGroup().clip(RoundedCornerShape(18.dp))
                 .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(18.dp)).padding(if (compact) 6.dp else 10.dp),
@@ -343,7 +343,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 }
                             }
                         }
-                        Column(Modifier.fillMaxWidth().height(if (portrait) 74.dp else if (compact) 104.dp else 132.dp).clip(RoundedCornerShape(14.dp))
+                        Column(Modifier.fillMaxWidth().height(if (portrait) 94.dp else if (compact) 104.dp else 132.dp).clip(RoundedCornerShape(14.dp))
                             .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(if (portrait) "▦  APPLER" else "▦  UYGULAMALAR", color = accent, fontSize = if (portrait) 7.sp else 9.sp, fontWeight = FontWeight.Bold, letterSpacing = if (portrait) .4.sp else 1.sp, maxLines = 1)
@@ -366,13 +366,13 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             }
                             Spacer(Modifier.height(5.dp))
                             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (portrait) 5.dp else if (compact) 6.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                FocusBox(Modifier.width(if (portrait) 42.dp else if (compact) 70.dp else 94.dp).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) {
+                                FocusBox(Modifier.width(if (portrait) 48.dp else if (compact) 70.dp else 94.dp).fillMaxHeight(), RoundedCornerShape(10.dp), onClick = { ui.goApps("Tümü") }) {
                                     Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(accent.copy(alpha = .28f), accent.copy(alpha = .08f))))
                                         .border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(10.dp)).padding(5.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Text("▦", color = accentSoft, fontSize = if (portrait) 17.sp else if (compact) 22.sp else 28.sp, fontWeight = FontWeight.Bold)
-                                        Text("TÜM UYGULAMALAR", color = Color.White, fontSize = if (portrait) 5.sp else if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                                        Text(if (portrait) "${apps.size}" else "${apps.size} uygulama  ›", color = accentSoft, fontSize = if (portrait) 5.sp else 6.sp, maxLines = 1)
+                                        Text("▦", color = accentSoft, fontSize = if (portrait) 20.sp else if (compact) 22.sp else 28.sp, fontWeight = FontWeight.Bold)
+                                        Text("TÜM UYGULAMALAR", color = Color.White, fontSize = if (portrait) 6.sp else if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                        Text(if (portrait) "${apps.size}" else "${apps.size} uygulama  ›", color = accentSoft, fontSize = if (portrait) 6.sp else 6.sp, maxLines = 1)
                                     }
                                 }
                                 if (apps.isEmpty()) {
@@ -383,10 +383,10 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                     items(apps, key = { it.pkg }) { app ->
                                         AppTile(
                                             app, ui,
-                                            if (portrait) 26.dp else if (compact) 42.dp else 54.dp,
+                                            if (portrait) 34.dp else if (compact) 42.dp else 54.dp,
                                             focusScaleFactor = 1.07f,
                                             shapeKind = 2,
-                                            labelSize = if (portrait) 5.sp else if (compact) 7.sp else 9.sp,
+                                            labelSize = if (portrait) 6.sp else if (compact) 7.sp else 9.sp,
                                             labelColorOverride = Color.White,
                                             tileAccentOverride = accent
                                         )
@@ -422,7 +422,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().height(if (portrait) 28.dp else if (compact) 34.dp else 42.dp).focusGroup().clip(RoundedCornerShape(22.dp))
+                Row(Modifier.fillMaxWidth().height(if (portrait) 36.dp else if (compact) 34.dp else 42.dp).focusGroup().clip(RoundedCornerShape(22.dp))
                     .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(22.dp)).padding(horizontal = 5.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("✦  Tüm Uygulamalar", "◉  Son Kullanılan", "✧  Son Yüklenen", "🎮  Oyunlar", "▦  Kategoriler").forEachIndexed { index, label ->
@@ -443,7 +443,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             .onFocusChanged { focused = it.isFocused }.clickable { selectedCategory = index; when (index) { 0 -> ui.goApps("Tümü"); 1 -> ui.goApps("Son kullanılan"); 2 -> ui.goApps("Son yüklenen"); 3 -> ui.goApps("Oyun"); else -> ui.goApps("Tümü") } }.focusable()
                             .padding(horizontal = 3.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text(label, color = if (index == selectedCategory || focused) accentSoft else Color.White.copy(alpha = .82f), fontSize = if (compact) 6.sp else 8.sp,
+                                Text(label, color = if (index == selectedCategory || focused) accentSoft else Color.White.copy(alpha = .82f), fontSize = if (portrait) 7.sp else if (compact) 6.sp else 8.sp,
                                     fontWeight = if (index == selectedCategory || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, lineHeight = if (compact) 7.sp else 9.sp)
                                 Spacer(Modifier.height(2.dp))
                                 Box(
