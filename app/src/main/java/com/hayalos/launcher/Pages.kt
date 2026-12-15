@@ -1121,6 +1121,7 @@ fun restoreBackupJson(ctx: Context, json: String): Boolean {
             TopIconAppearancePrefs.clearCache()
             TopMenuFramePrefs.clearCache()
             ShelfTitleAppearancePrefs.clearCache()
+            ThemeElementAppearancePrefs.clearCache()
         }
         restored
     } catch (_: Exception) { false }
