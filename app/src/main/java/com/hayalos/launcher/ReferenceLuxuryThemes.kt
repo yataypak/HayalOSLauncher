@@ -443,27 +443,54 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     }
                     Column(Modifier.width(rightWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 9.dp)) {
                         if (c.wWeather.value) {
-                            Box(Modifier.weight(if (portrait) 0.82f else 0.92f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(3.dp)) {
-                                WeatherPanel(ui, Modifier.fillMaxSize(), forecast = true, accentOverride = accent)
-                                Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
-                                    .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
+                            val weatherAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "panel.weather")
+                            val weatherShape = RoundedCornerShape((weatherAppearance.radius.coerceIn(0, 5) * 4).dp)
+                            FocusBox(Modifier.weight(if (portrait) 0.82f else 0.92f).fillMaxWidth().then(themeElementMotion(weatherAppearance)),
+                                weatherShape, showFocusBorder = false,
+                                onLongClick = { appearanceTarget = "panel.weather" to "Hava durumu paneli" }, onClick = {}) { focused ->
+                                val weatherBase = if (weatherAppearance.background != 0x332A3548) Color(weatherAppearance.background) else panel
+                                Box(Modifier.fillMaxSize().clip(weatherShape)
+                                    .background(if (weatherAppearance.backgroundPack > 0) themeElementBackgroundBrush(weatherAppearance, weatherBase, accent) else glassBrush, weatherShape)
+                                    .border(if (weatherAppearance.border != 0x667E9AB8) 1.dp else if (focused) 1.4.dp else 1.dp,
+                                        if (weatherAppearance.border != 0x667E9AB8) Color(weatherAppearance.border) else if (focused) accentSoft else glassEdgeBrush, weatherShape).padding(3.dp)) {
+                                    WeatherPanel(ui, Modifier.fillMaxSize(), forecast = true, accentOverride = accent)
+                                    Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
+                                        .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
+                                }
                             }
                         }
                         if (c.wPrayer.value) {
-                            Box(Modifier.weight(if (portrait) 1.08f else 1.08f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(3.dp)) {
-                                PrayerPanel(ui, Modifier.fillMaxSize(), accentOverride = accent)
-                                Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
-                                    .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
+                            val prayerAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "panel.prayer")
+                            val prayerShape = RoundedCornerShape((prayerAppearance.radius.coerceIn(0, 5) * 4).dp)
+                            FocusBox(Modifier.weight(if (portrait) 1.08f else 1.08f).fillMaxWidth().then(themeElementMotion(prayerAppearance)),
+                                prayerShape, showFocusBorder = false,
+                                onLongClick = { appearanceTarget = "panel.prayer" to "Namaz vakitleri paneli" }, onClick = {}) { focused ->
+                                val prayerBase = if (prayerAppearance.background != 0x332A3548) Color(prayerAppearance.background) else panel
+                                Box(Modifier.fillMaxSize().clip(prayerShape)
+                                    .background(if (prayerAppearance.backgroundPack > 0) themeElementBackgroundBrush(prayerAppearance, prayerBase, accent) else glassBrush, prayerShape)
+                                    .border(if (prayerAppearance.border != 0x667E9AB8) 1.dp else if (focused) 1.4.dp else 1.dp,
+                                        if (prayerAppearance.border != 0x667E9AB8) Color(prayerAppearance.border) else if (focused) accentSoft else glassEdgeBrush, prayerShape).padding(3.dp)) {
+                                    PrayerPanel(ui, Modifier.fillMaxSize(), accentOverride = accent)
+                                    Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
+                                        .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
+                                }
                             }
                         }
                         if (c.wMedia.value) {
-                            Box(Modifier.weight(if (portrait) 0.72f else if (compact) 0.78f else 0.82f).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(12.dp)).padding(3.dp)) {
-                                MediaPanel(ui, Modifier.fillMaxSize(), accentOverride = accent)
-                                Box(Modifier.align(Alignment.CenterStart).padding(vertical = 7.dp).width(2.dp).fillMaxHeight(.72f)
-                                    .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
+                            val mediaAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "panel.media")
+                            val mediaShape = RoundedCornerShape((mediaAppearance.radius.coerceIn(0, 5) * 4).dp)
+                            FocusBox(Modifier.weight(if (portrait) 0.72f else if (compact) 0.78f else 0.82f).fillMaxWidth().then(themeElementMotion(mediaAppearance)),
+                                mediaShape, showFocusBorder = false,
+                                onLongClick = { appearanceTarget = "panel.media" to "Medya paneli" }, onClick = {}) { focused ->
+                                val mediaBase = if (mediaAppearance.background != 0x332A3548) Color(mediaAppearance.background) else panel
+                                Box(Modifier.fillMaxSize().clip(mediaShape)
+                                    .background(if (mediaAppearance.backgroundPack > 0) themeElementBackgroundBrush(mediaAppearance, mediaBase, accent) else glassBrush, mediaShape)
+                                    .border(if (mediaAppearance.border != 0x667E9AB8) 1.dp else if (focused) 1.4.dp else 1.dp,
+                                        if (mediaAppearance.border != 0x667E9AB8) Color(mediaAppearance.border) else if (focused) accentSoft else glassEdgeBrush, mediaShape).padding(3.dp)) {
+                                    MediaPanel(ui, Modifier.fillMaxSize(), accentOverride = accent)
+                                    Box(Modifier.align(Alignment.CenterStart).padding(vertical = 7.dp).width(2.dp).fillMaxHeight(.72f)
+                                        .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
+                                }
                             }
                         }
                     }
