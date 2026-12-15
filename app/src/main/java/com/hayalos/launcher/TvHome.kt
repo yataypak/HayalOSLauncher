@@ -2783,7 +2783,7 @@ private fun MosaicContentShelf(
                         elementShape, onLongClick = { cardAppearanceTarget = itemAppearanceKey to item.title },
                         onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
-                        Box(Modifier.fillMaxSize().clip(cardShape)
+                        Box(Modifier.fillMaxSize().clip(elementShape)
                             .background(
                                 if (itemAppearance.background == 0x332A3548) Brush.linearGradient(listOf(
                                     cardAccent.copy(alpha = if (glassTheme) .22f else .16f),
@@ -2849,7 +2849,7 @@ private fun MosaicContentShelf(
                             } else {
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, color = titleTextPalette[shelfAppearance.cardTextColor], fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
+                                    Text(item.title, color = if (itemAppearance.foreground == 0xFFFFFFFF.toInt()) titleTextPalette[shelfAppearance.cardTextColor] else Color(itemAppearance.foreground), fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (cardLabel.isNotBlank()) {
                                         Box(
