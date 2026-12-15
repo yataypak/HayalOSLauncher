@@ -1155,6 +1155,11 @@ fun OrbitThemeHome(ui: UiCtx) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(if (narrow) 27.dp else 34.dp).clip(RoundedCornerShape(50))
+                        .background(Brush.linearGradient(listOf(Color(0xFF655B7B), Color(0xFF242333))))
+                        .border(1.dp, Color(0x668F7BB7), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                        Text("A", color = Color(0xFFE8DDF7), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                    }
                     if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.width(if (narrow) 100.dp else 150.dp).height(38.dp), editable = false)
                     Spacer(Modifier.width(8.dp))
                     if (ui.cfg.wClock.value) ClockBlock(ui, if (narrow) 14.sp else 18.sp, dateSize = 7.sp)
@@ -1184,6 +1189,7 @@ fun OrbitThemeHome(ui: UiCtx) {
                             Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 7.dp).clip(RoundedCornerShape(14.dp))
                                 .background(Color(0xFF171C30)), contentAlignment = Alignment.Center) {
                                 if (media?.art != null) Image(media.art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else if (videoApps.firstOrNull() != null) Image(rememberAppIcon(videoApps.first()), videoApps.first().label, Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)))
                                 else Text("✦", color = Color(0xFFD4B9FF), fontSize = 46.sp)
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1323,10 +1329,16 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
                         1 -> ui.live.lastMedia?.title ?: ui.live.media?.title ?: "İzleme geçmişi"
                         else -> "Medya kitaplığın"
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Color(0xFFF0F1F3)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Color(0xFFF0F1F3))
+                        .clickable {
+                            if (index == 0 && ui.live.media != null) runCatching { ui.live.media!!.controller.transportControls.play() }
+                            else suggestions.getOrNull(index)?.let(ui.open) ?: ui.go("recent")
+                        }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFFDDE2E7)), contentAlignment = Alignment.Center) {
                             val art = ui.live.media?.art
+                            val fallbackApp = suggestions.getOrNull(index)
                             if (art != null && index == 0) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else if (fallbackApp != null) Image(rememberAppIcon(fallbackApp), fallbackApp.label, Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
                             else Text("▶", color = Color(0xFF77838E), fontSize = 22.sp)
                         }
                         Text(title, color = Color(0xFF222A31), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
