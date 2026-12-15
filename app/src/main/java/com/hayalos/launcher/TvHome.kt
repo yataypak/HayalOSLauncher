@@ -2648,7 +2648,7 @@ private fun MosaicContentShelf(
                         color = shelfTitleColor,
                         fontSize = (if (compact) 9.5.sp else 12.sp) * dimensionScale[shelfAppearance.titleSize],
                         fontWeight = FontWeight.Black,
-                        fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)],
+                        fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive, androidx.compose.ui.text.font.FontFamily.SansSerif)[if (itemAppearance.font == 0) shelfAppearance.fontFamily.coerceIn(0, 4) else (itemAppearance.font - 1).coerceIn(0, 4)],
                         letterSpacing = if (compact) .75.sp else 1.15.sp,
                         maxLines = 1,
                         softWrap = false,
@@ -2715,7 +2715,14 @@ private fun MosaicContentShelf(
                         categoryColor.copy(alpha = .38f), Color(0xD9101A28)
                     ))
                     Box(
-                        Modifier.fillMaxSize().clip(categoryElementShape)
+                        Modifier.fillMaxSize()
+                            .shadow((categoryAppearance.shadow * 2).dp, categoryElementShape)
+                            .graphicsLayer {
+                                val focusedScale = if (focused && categoryAppearance.animation == 2) 1.04f else 1f
+                                scaleX = focusedScale
+                                scaleY = focusedScale
+                            }
+                            .clip(categoryElementShape)
                             .background(if (categoryAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(categoryAppearance.background), Color(categoryAppearance.background))) else if (shelfAppearance.categoryBackground) activeGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                             .border(
                                 if (!shelfAppearance.categoryOutline) 0.dp else if (focused) 1.7.dp else if (selected) 1.2.dp else (0.5f + categoryAppearance.width * 0.25f).dp,
@@ -2786,7 +2793,14 @@ private fun MosaicContentShelf(
                         elementShape, onLongClick = { cardAppearanceTarget = itemAppearanceKey to item.title },
                         onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
-                        Box(Modifier.fillMaxSize().clip(elementShape)
+                        Box(Modifier.fillMaxSize()
+                            .shadow((itemAppearance.shadow * 3).dp, elementShape)
+                            .graphicsLayer {
+                                val focusedScale = if (focused && itemAppearance.animation == 2) 1.035f else 1f
+                                scaleX = focusedScale
+                                scaleY = focusedScale
+                            }
+                            .clip(elementShape)
                             .background(
                                 if (itemAppearance.background == 0x332A3548) Brush.linearGradient(listOf(
                                     cardAccent.copy(alpha = if (glassTheme) .22f else .16f),
