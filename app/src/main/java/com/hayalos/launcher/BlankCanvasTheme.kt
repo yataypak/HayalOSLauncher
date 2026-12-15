@@ -371,6 +371,13 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             if (view.tag != version) { view.tag = version; view.loadDataWithBaseURL(null, document, "text/html", "UTF-8", null) }
                         }, modifier = Modifier.fillMaxSize())
                     }
+                    "text" -> Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.Center) {
+                        Text(item.title, color = Color(item.textColor), fontSize = item.fontSize.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 5,
+                            textAlign = TextAlign.Center)
+                        if (item.action.isNotBlank()) Text(item.action, color = Color(item.textColor).copy(alpha = .72f),
+                            fontSize = (item.fontSize * .72f).sp, maxLines = 6, textAlign = TextAlign.Center)
+                    }
                     "clock" -> Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "weather" -> WeatherPanel(ui, Modifier.fillMaxSize(), editable = false)
                     "prayer" -> PrayerPanel(ui, Modifier.fillMaxSize(), editable = false)
