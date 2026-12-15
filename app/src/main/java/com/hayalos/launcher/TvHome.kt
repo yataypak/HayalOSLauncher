@@ -3031,8 +3031,16 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     val frameColors = listOf(Color(0xFF101A28), Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF),
         Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF),
         Color(0xFF65D6C4), Color(0xFFFFB86B), Color.White)
-    val frameBase = frameColors[frameAppearance.backgroundColor]
-    val frameBorder = frameColors[frameAppearance.outlineColor]
+    val frameBase = if (frameAppearance.backgroundColor == 0) when (theme.id) {
+        "midnight" -> HayalMainDockPalette[2]
+        "glass-label" -> theme.hues.a
+        else -> themeColor(Color(0xFF34465F), theme)
+    } else frameColors[frameAppearance.backgroundColor]
+    val frameBorder = if (frameAppearance.outlineColor == 0) when (theme.id) {
+        "midnight" -> HayalMainDockPalette[0]
+        "glass-label" -> theme.hues.b
+        else -> theme.hues.a
+    } else frameColors[frameAppearance.outlineColor]
     val frameWidths = listOf(.80f, .85f, .90f, .95f, 1f)
     val frameHeights = listOf(.90f, .95f, 1f, 1.10f, 1.20f)
     val topMenuImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
