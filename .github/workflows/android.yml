@@ -118,7 +118,7 @@ jobs:
           retention-days: 7
 
       - name: Publish signed debug build for in-app debug updates
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/blank-studio-template-library') && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -142,7 +142,7 @@ jobs:
           fi
 
       - name: Update permanent latest debug APK link
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/blank-studio-template-library') && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
