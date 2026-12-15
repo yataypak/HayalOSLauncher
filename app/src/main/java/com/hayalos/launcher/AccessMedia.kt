@@ -170,6 +170,9 @@ private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
                 3 -> Text("İpucu: Medya eklemek için dosya seçiciyi açtığında yalnızca seçtiğin içeriğe erişim verilir.", color = Ink.muted, fontSize = 12.sp)
                 4 -> {
                     Text("Aşağıdaki ayarlar isteğe bağlıdır. Yalnızca kullanacağın özelliğe izin ver; her düğme Android'in kendi sistem ayarını açar.", color = Ink.muted, fontSize = 11.sp)
+                    GlassButton("HayalOS'u varsayılan ana ekran yap", Icons.Rounded.Home) {
+                        requestHayalOsHomeRole(ctx)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GlassButton("Erişilebilirlik", Icons.Rounded.Settings) {
                             runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
