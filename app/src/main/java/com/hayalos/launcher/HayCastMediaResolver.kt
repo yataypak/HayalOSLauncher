@@ -71,14 +71,14 @@ internal object HayCastMediaResolver {
     }
 
     private fun isMediaContentType(type: String): Boolean =
-        type.startsWith("video/") || type.startsWith("audio/") ||
+        type.startsWith("video/") || type.startsWith("audio/") || type.startsWith("image/") ||
             type.contains("mpegurl") || type.contains("dash+xml") ||
             type.contains("application/vnd.apple.mpegurl")
 
     private fun isDirectMedia(raw: String): Boolean {
         val url = safeHttpUrl(raw) ?: return false
         val path = runCatching { URI(url).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
-        return listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".mov", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".ts")
+        return listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".mov", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".ts", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
             .any { path.endsWith(it) }
     }
 
