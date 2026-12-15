@@ -716,7 +716,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         tint = if (focused) Color.White else themeElementIconTint(notificationAdvanced, Color(notificationAdvanced.foreground), hues.a),
                         modifier = Modifier.size((if (ultraCompact) 16.dp else 18.dp) * TopIconAppearancePrefs.scale(context, "notifications"))
                             .rotate(notificationAppearance.rotation.toFloat()))
-                    if (ui.live.notifCount > 0) {
+                    if (HayalNotificationListener.items.isNotEmpty()) {
                         Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[0] else themeColor(Color(0xFFFF5268), LocalTheme.current)))
                     }
                     if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
