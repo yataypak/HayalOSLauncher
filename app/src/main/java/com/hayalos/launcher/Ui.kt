@@ -358,12 +358,32 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
 @Composable
 fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
     val h = LocalHues.current
+    val theme = LocalTheme.current
+    val context = LocalContext.current
     val mobile = LocalConfiguration.current.screenWidthDp < 600
-    FocusBox(Modifier.size(if (mobile) 34.dp else 40.dp), CircleShape, onClick = onClick) { f ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(if (mobile) 17.dp else 20.dp))
+    val title = icon.name.ifBlank { "İkon düğmesi" }
+    val elementId = "icon-button.${title.hashCode()}"
+    val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 5)
+    val shape = if (appearance.radius != 5) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else CircleShape
+    var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
+    FocusBox(Modifier.size(if (mobile) 34.dp else 40.dp).then(themeElementMotion(appearance)), shape,
+        showFocusBorder = false, bareSurface = true,
+        onLongClick = { showAppearance = true }, onClick = onClick) { focused ->
+        val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
+        Box(Modifier.fillMaxSize().clip(shape)
+            .then(if (appearance.backgroundPack > 0) Modifier.background(themeElementBackgroundBrush(appearance, base, h.a), shape)
+                else if (appearance.background != 0x332A3548) Modifier.background(base, shape) else Modifier)
+            .then(if (appearance.border != 0x667E9AB8) Modifier.border(1.dp, Color(appearance.border), shape) else Modifier),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null,
+                tint = themeElementIconTint(appearance, if (focused) h.a else Ink.text, h.a),
+                modifier = Modifier.size(if (mobile) 17.dp else 20.dp))
         }
     }
+    if (showAppearance) ThemeElementAppearanceDialog(
+        themeId = theme.id, elementId = elementId, title = title,
+        onDismiss = { showAppearance = false }, defaultRadius = 5
+    )
 }
 
 @Composable
