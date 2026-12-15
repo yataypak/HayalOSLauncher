@@ -151,7 +151,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         Triple("▣", "Filmler & Diziler", "iptv"),
         Triple("▻", "TV Canlı Yayın", "haytv"),
         Triple("⚙", "Ayarlar", "settings"),
-        Triple("◈", "Profil", "profile")
+        Triple("◈", "Profil", "settings")
     )
     BoxWithConstraints(Modifier.fillMaxSize().background(base)) {
         ReferenceLuxuryBackdrop(noir, backgroundOverride)
