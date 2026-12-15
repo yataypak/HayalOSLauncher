@@ -233,10 +233,11 @@ internal object BlankCanvasRemoteServer {
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#090e19"><title>HayalOS • Boş Stüdyo</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#090e19;color:#eef4ff;font:14px system-ui,sans-serif}header{position:sticky;top:0;background:#101a2a;padding:12px 14px;z-index:5;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #293a53}header b{letter-spacing:.5px}button,select,input{font:inherit}button{border:0;border-radius:10px;background:#7657ff;color:white;padding:10px 13px;font-weight:650}main{padding:12px;max-width:900px;margin:auto}.stageWrap{background:#111c2c;border:1px solid #2a3b54;border-radius:16px;padding:8px}.stage{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#080d17;touch-action:none}.node{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;border:1px solid #70d8ff;border-radius:9px;padding:4px;touch-action:none;user-select:none}.node.sel{outline:2px solid #70d8ff;z-index:4}.resizeHandle{position:absolute;width:18px;height:18px;min-width:18px;padding:0;border:2px solid #08111f;border-radius:50%;background:#70d8ff;z-index:8;touch-action:none}.panel{margin-top:12px;padding:14px;border:1px solid #293a53;border-radius:15px;background:#111b2a}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:flex;flex-direction:column;gap:5px;color:#b9c8db;font-size:12px}input,select{width:100%;min-width:0;background:#0b1422;color:#fff;border:1px solid #3b506c;border-radius:8px;padding:9px}input[type=range]{padding:0}input[type=color]{height:38px;padding:3px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.muted{color:#9eb0c7;font-size:12px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}h3{font-size:15px;margin:0 0 12px}.status{color:#7ee0b2;font-size:12px}#items{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#items button{background:#25364e;font-size:12px}#items button.active{background:#7657ff} @media(min-width:760px){main{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}.stageWrap{grid-column:1}.tools{grid-column:2;grid-row:1 / span 3}.panel{margin-top:0}.stage{aspect-ratio:16/9}}
+*{box-sizing:border-box}body{margin:0;background:#090e19;color:#eef4ff;font:14px system-ui,sans-serif}header{position:sticky;top:0;background:#101a2a;padding:12px 14px;z-index:5;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #293a53}header b{letter-spacing:.5px}button,select,input{font:inherit}button{border:0;border-radius:10px;background:#7657ff;color:white;padding:10px 13px;font-weight:650}main{padding:12px;max-width:900px;margin:auto}.stageWrap{background:#111c2c;border:1px solid #2a3b54;border-radius:16px;padding:8px}.stage{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#080d17;touch-action:none}.node{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;border:1px solid #70d8ff;border-radius:9px;padding:4px;touch-action:none;user-select:none}.node.sel{outline:2px solid #70d8ff;z-index:4}.resizeHandle{position:absolute;width:18px;height:18px;min-width:18px;padding:0;border:2px solid #08111f;border-radius:50%;background:#70d8ff;z-index:8;touch-action:none}.panel{margin-top:12px;padding:14px;border:1px solid #293a53;border-radius:15px;background:#111b2a}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:flex;flex-direction:column;gap:5px;color:#b9c8db;font-size:12px}input,select{width:100%;min-width:0;background:#0b1422;color:#fff;border:1px solid #3b506c;border-radius:8px;padding:9px}input[type=range]{padding:0}input[type=color]{height:38px;padding:3px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.muted{color:#9eb0c7;font-size:12px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}h3{font-size:15px;margin:0 0 12px}.status{color:#7ee0b2;font-size:12px}#items{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#items button{background:#25364e;font-size:12px}#items button.active{background:#7657ff} .templateGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.templateCard{background:#17263b;border:1px solid #354b68;border-radius:12px;padding:9px;text-align:left;min-height:92px;color:#eef4ff}.templateCard.active{border:2px solid #70d8ff;background:#203754}.templateCard small{display:block;color:#a9bdd5;font-size:10px;margin-top:4px}.templatePreview{height:34px;display:flex;gap:3px;margin-bottom:6px;overflow:hidden}.templatePreview i{display:block;border:1px solid #8bb9e8;border-radius:3px;background:linear-gradient(145deg,#536b91,#263b59);opacity:.9}.templateMeta{display:flex;justify-content:space-between;gap:6px;font-size:11px}.templateActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}@media(min-width:760px){main{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}.stageWrap{grid-column:1}.tools{grid-column:2;grid-row:1 / span 3}.panel{margin-top:0}.stage{aspect-ratio:16/9}}
 </style></head><body><header><b>HAYALOS · BOŞ STÜDYO</b><span class="status" id="status">Bağlanıyor…</span></header>
 <main><section class="stageWrap"><div class="row" style="margin:8px 0"><label>Önizleme ekranı<select id="aspect"><option value="16/9">TV · 16:9</option><option value="16/10">Tablet · 16:10</option><option value="4/3">Klasik ekran · 4:3</option><option value="9/16">Dikey · 9:16</option></select></label></div><div class="stage" id="stage"></div><p class="muted">Bu alan yerleşim önizlemesidir; gerçek widget verileri TV üzerinde kendi kaynaklarından çalışır.</p></section>
 <section class="tools"><div class="panel"><h3>Bileşenler</h3><div id="items"></div><div class="row"><select id="newType"><option value="text">Metin</option><option value="button">Buton</option><option value="link">Bağlantı</option><option value="app">Uygulama</option><option value="shortcut">Kısayol</option><option value="icon">İkon</option><option value="widget">Araç / widget</option><option value="shelf">Raf / kart</option><option value="clock">Saat</option><option value="weather">Hava durumu</option><option value="prayer">Namaz</option><option value="calendar">Takvim</option><option value="custom">Kod bileşeni</option></select><button id="add">+ Ekle</button></div></div>
+<div class="panel"><h3>50 Hazır Stüdyo Şablonu</h3><p class="muted">Her şablon farklı bir ekran düzeni sunar. Yuvaları uygulama, kart, raf, menü, widget, görsel, video, metin veya kod bileşenine dönüştürebilirsin.</p><div class="grid"><label>Kategori<select id="templateCategory"><option value="all">Tüm kategoriler</option><option value="Salon">Salon & TV</option><option value="Sinema">Sinema</option><option value="Minimal">Minimal</option><option value="Dashboard">Kontrol paneli</option><option value="Oyun">Oyun</option><option value="Bilgi">Bilgi ekranı</option><option value="Fotoğraf">Fotoğraf</option><option value="Editoryal">Editoryal</option><option value="Çocuk">Aile & çocuk</option><option value="Premium">Premium</option></select></label><label>Seçili şablon<input id="templateName" value="Şablon seçilmedi" readonly></label></div><div id="templateCards" class="templateGrid"></div><div class="templateActions"><button id="applyTemplate">Şablonu uygula</button><button id="slotApply" style="background:#245b78">Seçili yuvayı dönüştür</button></div><p class="muted" id="templateHint">Bir şablon seç. Ardından bir yuvayı seçip türünü değiştirerek kendi içeriğini yerleştir.</p></div>
 <div class="panel"><h3>Uygulama / kısayol hedefi</h3><div class="row"><select id="appPicker"><option value="">Yüklü uygulama seç…</option></select><button id="chooseApp">Uygula</button></div><p class="muted">Seçilen uygulama TV cihazında kurulu olmalıdır.</p></div><div class="panel"><h3>Launcher bölümü seç</h3><div class="row"><select id="targetPicker"><option value="">Bölüm seç…</option><option value="home">Ana sayfa</option><option value="haytv">HayTv Player</option><option value="iptv">Canlı TV / IPTV</option><option value="store">HayStore</option><option value="games">Oyunlar</option><option value="search">Arama</option><option value="notif">Bildirimler</option><option value="settings">Ayarlar</option><option value="prayer_settings">Namaz ayarları</option><option value="nowplaying">Şimdi oynatılıyor</option></select><button id="chooseTarget">Uygula</button></div></div>
 <div class="panel"><h3>Hazır ikon galerisi</h3><div id="iconGallery" class="actions"></div></div>
 <div class="panel"><h3>Seçili bileşen</h3><div class="grid">
@@ -283,6 +284,64 @@ $('delete').onclick=()=>{state.items=state.items.filter(x=>x.id!==selected);sele
 $('save').onclick=save;$('aspect').onchange=draw;setInterval(()=>{if(state&&state.items.some(x=>x.type==='clock'||x.type==='calendar'))draw()},15000);
 $('chooseApp').onclick=()=>{const it=state.items.find(x=>x.id===selected);if(it&&$('appPicker').value){it.type='app';it.action=$('appPicker').value;it.title=$('appPicker').selectedOptions[0].textContent;fill();draw();schedule()}};
 $('chooseTarget').onclick=()=>{const it=state.items.find(x=>x.id===selected);if(it&&$('targetPicker').value){it.type='link';it.action='page:'+$('targetPicker').value;it.title=$('targetPicker').selectedOptions[0].textContent;fill();draw();schedule()}};
+const templateNames=[
+['Salon','Açık Sinema','Köşe Koltuk','Panoramik Salon','Aile Merkezi','Sıcak Oturma Odası'],
+['Sinema','Sinematik Hero','Karanlık Salon','Film Galerisi','Premiere','Geniş Perde'],
+['Minimal','Saf Minimal','Dengeli Boşluk','Tipografi','Sade Izgara','Zen Panel'],
+['Dashboard','Kontrol Merkezi','Veri Panosu','Akıllı Ev','Durum Ekranı','Komuta Masası'],
+['Oyun','Oyuncu Arenası','Neon Arcade','Konsol Merkezi','E-Spor Paneli','Retro Oyun Odası'],
+['Bilgi','Günlük Bilgi','Hava & Saat','Namaz & Takvim','Haber Merkezi','Bilgi İstasyonu'],
+['Fotoğraf','Fotoğraf Duvarı','Mozaik Galeri','Tam Ekran Görsel','Anı Panosu','Sanat Koleksiyonu'],
+['Editoryal','Dergi Düzeni','Haber Manşeti','Bölümlü Hikâye','Kültür Rehberi','Okuma Alanı'],
+['Çocuk','Renkli Dünya','Aile Eğlencesi','Çocuk Köşesi','Eğitim Alanı','Masal Dünyası'],
+['Premium','Aurora Premium','Lüks Lounge','Kristal Panel','Gece Modu Pro','Signature Studio']
+];
+const templateBases=[
+[{n:'Üst başlık',x:0,y:0,w:1,h:.16},{n:'Ana içerik',x:0,y:.19,w:.66,h:.56},{n:'Yan raf',x:.69,y:.19,w:.31,h:.56},{n:'Alt dock',x:0,y:.79,w:1,h:.17}],
+[{n:'Hero görsel',x:0,y:0,w:1,h:.58},{n:'Film kartları',x:0,y:.62,w:.72,h:.34},{n:'Bilgi kartı',x:.76,y:.62,w:.24,h:.34}],
+[{n:'Saat',x:.04,y:.06,w:.28,h:.2},{n:'Başlık',x:.38,y:.06,w:.58,h:.2},{n:'Ana kart',x:.04,y:.32,w:.58,h:.58},{n:'Mini kart',x:.66,y:.32,w:.3,h:.26},{n:'Alt kart',x:.66,y:.64,w:.3,h:.26}],
+[{n:'Sol menü',x:0,y:0,w:.18,h:1},{n:'Üst durum',x:.22,y:0,w:.78,h:.16},{n:'Ana panel',x:.22,y:.2,w:.48,h:.48},{n:'Yan panel',x:.74,y:.2,w:.26,h:.48},{n:'Alt grafik',x:.22,y:.73,w:.78,h:.23}],
+[{n:'Oyun hero',x:.02,y:.04,w:.62,h:.5},{n:'Profil',x:.68,y:.04,w:.3,h:.22},{n:'Görevler',x:.68,y:.32,w:.3,h:.22},{n:'Oyun rafı',x:.02,y:.6,w:.96,h:.34}],
+[{n:'Saat & hava',x:.03,y:.05,w:.3,h:.25},{n:'Namaz & takvim',x:.36,y:.05,w:.61,h:.25},{n:'Ana bilgi',x:.03,y:.36,w:.61,h:.55},{n:'Kısa yollar',x:.68,y:.36,w:.29,h:.55}],
+[{n:'Büyük fotoğraf',x:0,y:0,w:.7,h:.72},{n:'Dikey galeri',x:.74,y:0,w:.26,h:.72},{n:'Alt açıklama',x:0,y:.77,w:1,h:.2}],
+[{n:'Manşet',x:0,y:0,w:.68,h:.3},{n:'Öne çıkan',x:.72,y:0,w:.28,h:.3},{n:'Hikâye 1',x:0,y:.36,w:.31,h:.56},{n:'Hikâye 2',x:.345,y:.36,w:.31,h:.56},{n:'Hikâye 3',x:.69,y:.36,w:.31,h:.56}],
+[{n:'Karşılama',x:.05,y:.06,w:.9,h:.22},{n:'Eğlence',x:.05,y:.34,w:.42,h:.52},{n:'Öğrenme',x:.53,y:.34,w:.42,h:.24},{n:'Oyunlar',x:.53,y:.62,w:.42,h:.24}],
+[{n:'Premium hero',x:.03,y:.04,w:.94,h:.44},{n:'Sol kart',x:.03,y:.54,w:.29,h:.4},{n:'Orta kart',x:.355,y:.54,w:.29,h:.4},{n:'Sağ kart',x:.68,y:.54,w:.29,h:.4}]
+];
+const templateTransforms=[
+(p)=>({...p}),
+(p)=>({...p,x:1-p.x-p.w}),
+(p)=>({...p,y:1-p.y-p.h}),
+(p)=>({...p,x:p.y,y:p.x,w:p.h,h:p.w}),
+(p,i)=>({...p,x:clamp(.5+(p.x-.5)*.88,0,1-p.w*.88),y:clamp(.5+(p.y-.5)*.88,0,1-p.h*.88),w:p.w*.88,h:p.h*.88})
+];
+const templates=templateBases.flatMap((slots,fi)=>templateTransforms.map((transform,vi)=>({id:'layout-'+fi+'-'+vi,name:templateNames[fi][vi+1],category:templateNames[fi][0],slots:slots.map((p,i)=>{const q=transform(p,i);return {...q,n:p.n}})})));
+let chosenTemplate=null;
+function renderTemplates(){
+ const host=$('templateCards');host.innerHTML='';
+ const category=$('templateCategory').value;
+ templates.filter(t=>category==='all'||t.category===category).forEach(t=>{
+  const b=document.createElement('button');b.className='templateCard'+(chosenTemplate?.id===t.id?' active':'');
+  const preview=document.createElement('div');preview.className='templatePreview';
+  t.slots.slice(0,5).forEach(s=>{const block=document.createElement('i');block.style.flex=(s.w*s.h).toFixed(2);block.style.minWidth='8px';preview.appendChild(block)});
+  const meta=document.createElement('div');meta.className='templateMeta';meta.innerHTML='<b>'+t.name+'</b><span>'+t.slots.length+' yuva</span>';
+  const small=document.createElement('small');small.textContent=t.category+' · Düzen '+(templates.indexOf(t)+1);
+  b.append(preview,meta,small);b.onclick=()=>{chosenTemplate=t;$('templateName').value=t.name;renderTemplates()};host.appendChild(b);
+ });
+}
+$('templateCategory').onchange=renderTemplates;
+$('applyTemplate').onclick=()=>{
+ if(!chosenTemplate){$('templateHint').textContent='Önce bir şablon seç.';return}
+ if(state.items.length&&!confirm('Mevcut bileşenler bu şablonla değiştirilsin mi?'))return;
+ state.items=chosenTemplate.slots.map((s,i)=>({id:'slot-'+chosenTemplate.id+'-'+i,type:'widget',title:'＋ '+s.n,action:'template-slot:'+s.n,mediaUri:'',htmlCode:'',cssCode:'',jsCode:'',x:s.x,y:s.y,w:s.w,h:s.h,color:0xff172b43,textColor:0xffeaf4ff,fontSize:15,opacity:.94,corner:14,frameColor:0x668bb9e8,frameWidth:1,shadow:8}));
+ selected=state.items[0]?.id||null;editing=true;draw();fill();schedule();
+ $('templateHint').textContent=chosenTemplate.name+' uygulandı. Her yuvayı seçip türünü değiştir veya taşıyıp boyutlandır.';
+};
+$('slotApply').onclick=()=>{
+ const it=state.items.find(x=>x.id===selected);if(!it)return;
+ const type=$('newType').value;it.type=type;it.title='Yeni '+({app:'Uygulama',button:'Buton',link:'Bağlantı',icon:'İkon',shelf:'Raf',menu:'Menü',widget:'Widget',image:'Görsel',video:'Video',custom:'Kod bileşeni',text:'Metin',clock:'Saat',weather:'Hava durumu',prayer:'Namaz',calendar:'Takvim'}[type]||type);
+ it.action='';editing=true;fill();draw();schedule();$('templateHint').textContent='Yuva '+it.title+' olarak ayarlandı. Başlık, hedef ve görünümü düzenleyebilirsin.';
+};
 const iconChoices=['🏠','📺','🎬','📡','🎵','🎮','⚙️','🔍','🔔','🌤️','🕌','📅','🕒','⭐','❤️','📁','🌐','🔗','📷','🎨','💡','🔋','📶','🌙','☀️','💬','📊','🗓️'];
 function buildIconGallery(){iconChoices.forEach(glyph=>{const b=document.createElement('button');b.textContent=glyph;b.style.cssText='font-size:22px;padding:8px;background:#25364e';b.onclick=()=>{let it=state.items.find(x=>x.id===selected);if(!it){it={id:'phone-icon-'+Date.now(),type:'icon',title:glyph,action:'',mediaUri:'',x:.4,y:.4,w:.12,h:.12,color:0xff17243a,textColor:0xffffffff,fontSize:28,opacity:1,corner:12,frameColor:0,frameWidth:0,shadow:0};state.items.push(it);selected=it.id}else{it.type='icon';it.title=glyph;it.fontSize=28}fill();draw();schedule()};$('iconGallery').appendChild(b)})}
 
@@ -291,7 +350,7 @@ $('mediaUpload').onchange=async()=>{const file=$('mediaUpload').files[0];if(!fil
 $('bgColor').oninput=()=>{state.background=parseInt($('bgColor').value.slice(1),16)|0xff000000;draw();schedule()};
 $('preset').onchange=()=>{const v=$('preset').value;Object.assign(state,v==='full'?{bgX:0,bgY:0,bgW:1,bgH:1}:v==='wide'?{bgX:.08,bgY:.12,bgW:.84,bgH:.76}:{bgX:.25,bgY:.25,bgW:.5,bgH:.5});fill();schedule()};
 ['bgX','bgY','bgW','bgH'].forEach(id=>$(id).oninput=()=>{state[id]=num(id);schedule()});
-(async()=>{buildIconGallery();await loadApps();await refresh();setInterval(refresh,1200)})();
+(async()=>{renderTemplates();buildIconGallery();await loadApps();await refresh();setInterval(refresh,1200)})();
 </script></body></html>
 """.trimIndent()
 }
