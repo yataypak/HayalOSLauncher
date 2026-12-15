@@ -1863,7 +1863,16 @@ private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("maxItems", (prefs.getInt("maxItems", 9) - 1).coerceAtLeast(4)) }) { Text("−", color = Color.White) }
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("maxItems", (prefs.getInt("maxItems", 9) + 1).coerceAtMost(16)) }) { Text("+", color = Color.White) }
             }
-            FocusBox(Modifier.fillMaxWidth().height(36.dp), RoundedCornerShape(8.dp), onClick = onDismiss) { Text("TAMAM", color = Color.White, fontWeight = FontWeight.Bold) }
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                FocusBox(Modifier.weight(1f).height(36.dp), RoundedCornerShape(8.dp), onClick = {
+                    prefs.edit().clear().apply()
+                    revision++
+                    onChanged()
+                }) { Text("VARSAYILANA DÖN", color = Color(0xFFB8C7D9), fontSize = 9.sp) }
+                FocusBox(Modifier.weight(1f).height(36.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
+                    Text("TAMAM", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
             Text(revision.toString(), color = Color.Transparent, fontSize = 1.sp)
         }
     }
