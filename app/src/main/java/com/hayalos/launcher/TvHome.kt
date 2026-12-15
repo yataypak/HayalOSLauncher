@@ -768,8 +768,15 @@ private fun UbuntuDockAction(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean = false,
+    onLongClick: () -> Unit = {},
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val elementKey = when (label) { "ANA" -> "dock.home"; "CANLI TV" -> "dock.live"; "TÜMÜ" -> "dock.all"; "OYUN" -> "dock.games"; "AYAR" -> "dock.settings"; else -> "dock.item" }
+    val elementAppearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, elementKey)
+    val elementShape = RoundedCornerShape((4 + elementAppearance.radius * 4).dp)
+    val scaleWidth = 0.85f + elementAppearance.width * 0.075f
+    val scaleHeight = 0.85f + elementAppearance.height * 0.075f
     val hues = LocalTheme.current.hues
     val camGlass = LocalTheme.current.id == "glass-label"
     val mainTheme = LocalTheme.current.id == "midnight"
@@ -778,17 +785,14 @@ private fun UbuntuDockAction(
         mainTheme -> HayalMainDockPalette[(label.hashCode().ushr(1)) % HayalMainDockPalette.size]
         else -> hues.a
     }
-    FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(13.dp), onClick = onClick) { focused ->
+    FocusBox(Modifier.fillMaxWidth().height(42.dp * scaleHeight), elementShape, onClick = onClick, onLongClick = onLongClick) { focused ->
         val active = selected || focused
         val surfaceAccent = if (mainTheme || camGlass) dockAccent else hues.a
         Row(
             Modifier.fillMaxSize()
-                .clip(RoundedCornerShape(13.dp))
-                .background(
-                    if (active) Brush.linearGradient(listOf(surfaceAccent.copy(alpha = if (camGlass) .25f else .22f), surfaceAccent.copy(alpha = .10f), Color.Transparent))
-                    else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
-                )
-                .border(1.dp, if (active) dockAccent.copy(alpha = if (camGlass) .68f else .48f) else Color.Transparent, RoundedCornerShape(13.dp)),
+                .clip(elementShape)
+                .background(if (elementAppearance.background != 0x332A3548) Color(elementAppearance.background) else if (active) Brush.linearGradient(listOf(surfaceAccent.copy(alpha = if (camGlass) .25f else .22f), surfaceAccent.copy(alpha = .10f), Color.Transparent)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                .border((1 + elementAppearance.width * 0.25f).dp, if (elementAppearance.border != 0x667E9AB8) Color(elementAppearance.border) else if (active) dockAccent.copy(alpha = if (camGlass) .68f else .48f) else Color.Transparent, elementShape),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(4.dp))
@@ -799,7 +803,7 @@ private fun UbuntuDockAction(
                 verticalArrangement = Arrangement.Center
             ) {
                 Box(
-                    Modifier.size(27.dp).clip(RoundedCornerShape(9.dp))
+                    Modifier.size(27.dp * scaleWidth).clip(RoundedCornerShape((4 + elementAppearance.radius * 3).dp))
                         .background(
                             if (camGlass || mainTheme) Brush.linearGradient(listOf(dockAccent.copy(alpha = .34f), dockAccent.copy(alpha = .16f), dockAccent.copy(alpha = .24f)))
                             else Brush.linearGradient(listOf(
@@ -811,11 +815,11 @@ private fun UbuntuDockAction(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, null,
-                        tint = if (camGlass) Color.White else if (active || mainTheme) dockAccent else if (LocalTheme.current.light) themeColor(Color(0xFF455468), LocalTheme.current) else themeColor(Color(0xFFD5DFEC), LocalTheme.current),
-                        modifier = Modifier.size(16.dp))
+                        tint = if (focused) Color.White else Color(elementAppearance.foreground),
+                        modifier = Modifier.size(16.dp * scaleWidth))
                 }
                 Spacer(Modifier.height(2.dp))
-                Text(label, color = if (active) (if (LocalTheme.current.light) themeColor(Color(0xFF1C2938), LocalTheme.current) else Color.White) else if (LocalTheme.current.light) themeColor(Color(0xFF526174), LocalTheme.current) else themeColor(Color(0xFF9EACC0), LocalTheme.current),
+                Text(label, color = if (focused) Color.White else Color(elementAppearance.foreground),
                     fontSize = 6.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }
         }
@@ -830,6 +834,7 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
     var hidden by rememberSaveable { mutableStateOf(false) }
     val reopenMenuFocus = remember { FocusRequester() }
     var showTimer by rememberSaveable { mutableStateOf(false) }
+    var advancedDockElement by remember { mutableStateOf<String?>(null) }
     var autoHideSeconds by remember { mutableIntStateOf(prefs.getInt("autoHideSeconds", 0).coerceIn(0, 300)) }
 
     LaunchedEffect(hidden, autoHideSeconds) {
@@ -842,6 +847,11 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
             delay(autoHideSeconds * 1000L)
             hidden = true
         }
+    }
+
+    advancedDockElement?.let { element ->
+        ThemeElementAppearanceDialog(themeId = LocalTheme.current.id, elementId = element,
+            title = "Yan menü öğesi", onDismiss = { advancedDockElement = null })
     }
 
     if (showTimer) {
@@ -908,9 +918,9 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            UbuntuDockAction("ANA", Icons.Rounded.Home, selected = true) { ui.go("home") }
-            UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv) { ui.go("iptv") }
-            UbuntuDockAction("TÜMÜ", Icons.Rounded.GridView) { ui.goApps("Tümü") }
+            UbuntuDockAction("ANA", Icons.Rounded.Home, selected = true, onLongClick = { advancedDockElement = "dock.home" }) { ui.go("home") }
+            UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv, onLongClick = { advancedDockElement = "dock.live" }) { ui.go("iptv") }
+            UbuntuDockAction("TÜMÜ", Icons.Rounded.GridView, onLongClick = { advancedDockElement = "dock.all" }) { ui.goApps("Tümü") }
             // HayApp Center menüde hazırlanmış bir yer tutucudur; henüz etkin değildir.
             Box(
                 Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(13.dp))
@@ -924,9 +934,9 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
                     Text("YAKINDA", color = themeColor(Color(0xFF68778B), LocalTheme.current), fontSize = 5.sp, maxLines = 1)
                 }
             }
-            UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports) { ui.go("games") }
+            UbuntuDockAction("OYUN", Icons.Rounded.SportsEsports, onLongClick = { advancedDockElement = "dock.games" }) { ui.go("games") }
             Spacer(Modifier.weight(1f))
-            UbuntuDockAction("AYAR", Icons.Rounded.Settings) { ui.go("settings") }
+            UbuntuDockAction("AYAR", Icons.Rounded.Settings, onLongClick = { advancedDockElement = "dock.settings" }) { ui.go("settings") }
         }
     }
 }
