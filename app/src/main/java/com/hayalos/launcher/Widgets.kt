@@ -1442,6 +1442,9 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val g = LocalGlass.current
     val context = LocalContext.current
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    var showDockAppearance by remember { mutableStateOf(false) }
+    var dockAppearanceRevision by remember { mutableIntStateOf(0) }
+    val appearanceRevision = dockAppearanceRevision
     val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
     val iconShapeKind = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
     val showIconRing = dockPrefs.getBoolean("showIconRing", true)
@@ -1499,10 +1502,12 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
                 items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor) }
             }
         }
-        if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
+        if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape,
+            onLongClick = { showDockAppearance = true }, onClick = { ui.goApps("Tümü") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null, tint = if (f) t.hues.a else Ink.text, modifier = Modifier.size(20.dp)) }
         }
     }
+    if (showDockAppearance) DockAppearanceDialog(onDismiss = { showDockAppearance = false }, onChanged = { dockAppearanceRevision++ })
 }
 
 @Composable
