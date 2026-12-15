@@ -1,9 +1,11 @@
 package com.hayalos.launcher
 
 import android.content.Intent
+import android.content.Context
 import android.app.AlertDialog
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.view.KeyEvent
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -26,11 +28,73 @@ import com.swordfish.libretrodroid.ShaderConfig
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.BufferedInputStream
+import java.io.FileOutputStream
+import java.util.zip.ZipInputStream
 import kotlinx.coroutines.flow.first
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private object RetroCoreInstaller {
+    private val slugs = mapOf(
+        "libfceumm_libretro_android.so" to "fceumm",
+        "libsnes9x_libretro_android.so" to "snes9x",
+        "libgambatte_libretro_android.so" to "gambatte",
+        "libmgba_libretro_android.so" to "mgba",
+        "libgenesis_plus_gx_libretro_android.so" to "genesis_plus_gx",
+        "libstella_libretro_android.so" to "stella",
+        "libpcsx_rearmed_libretro_android.so" to "pcsx_rearmed",
+        "libmupen64plus_next_gles2_libretro_android.so" to "mupen64plus_next_gles2",
+        "libdesmume_libretro_android.so" to "desmume",
+        "libppsspp_libretro_android.so" to "ppsspp"
+    )
+
+    suspend fun ensure(context: Context, coreFile: String): File = withContext(Dispatchers.IO) {
+        val slug = slugs[coreFile] ?: error("Bu oyun çekirdeği desteklenmiyor: $coreFile")
+        val abi = Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "armeabi-v7a" }
+            ?: error("Bu cihazın işlemci mimarisi henüz desteklenmiyor.")
+        val target = File(context.filesDir, "retro/cores/$abi/$coreFile")
+        if (target.isFile && target.length() > 64 * 1024L) return@withContext target
+        target.parentFile?.mkdirs()
+        val partial = File(target.parentFile, "$coreFile.part")
+        partial.delete()
+        val url = URL("https://buildbot.libretro.com/nightly/android/latest/$abi/${slug}_libretro_android.so.zip")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 120_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "HayalOS-Launcher")
+        }
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                error("Oyun çekirdeği sunucusu HTTP ${connection.responseCode} yanıtı verdi.")
+            }
+            ZipInputStream(BufferedInputStream(connection.inputStream)).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null && (entry.isDirectory || !entry.name.endsWith(".so", ignoreCase = true))) {
+                    entry = zip.nextEntry
+                }
+                if (entry == null) error("İndirilen oyun çekirdeği arşivinde .so dosyası bulunamadı.")
+                FileOutputStream(partial).use { output -> zip.copyTo(output) }
+            }
+            if (!partial.isFile || partial.length() <= 64 * 1024L) {
+                error("Oyun çekirdeği eksik veya bozuk indirildi.")
+            }
+            if (!partial.renameTo(target)) {
+                partial.copyTo(target, overwrite = true)
+                partial.delete()
+            }
+            target
+        } catch (error: Throwable) {
+            partial.delete()
+            throw error
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
 
 private object RetroCoreCatalog {
     private val cores = mapOf(
@@ -735,62 +799,102 @@ class RetroGameActivity : ComponentActivity() {
         val rom = File(path)
         if (!rom.exists()) { finish(); return }
         window.decorView.systemUiVisibility = 4 or 1024 or 4096 or 512
-        val saves = File(filesDir, "retro/saves").apply { mkdirs() }
-        val system = File(filesDir, "retro/system").apply { mkdirs() }
-        val saveKey = rom.nameWithoutExtension.replace(Regex("[^A-Za-z0-9_-]"), "_") + "_" + Integer.toHexString(rom.absolutePath.hashCode())
-        val sramFile = File(saves, "$saveKey.srm")
-        val stateFile = File(saves, "$saveKey.state")
-        val data = GLRetroViewData(this).apply {
-            saveRAMState = sramFile.takeIf { it.exists() }?.readBytes()
-            coreFilePath = core
-            gameFilePath = rom.absolutePath
-            savesDirectory = saves.absolutePath
-            systemDirectory = system.absolutePath
-            shader = ShaderConfig.Sharp
-            preferLowLatencyAudio = true
-            rumbleEventsEnabled = true
+        val loading = TextView(this).apply {
+            text = "HayalOS Arcade\\n\\nBu oyun için gerekli küçük konsol bileşeni ilk kullanımda indiriliyor…"
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+            setBackgroundColor(0xFF07111F.toInt())
         }
-        retroView = GLRetroView(this, data)
-        lifecycle.addObserver(retroView)
-
-        val root = FrameLayout(this)
-        root.addView(retroView, FrameLayout.LayoutParams(-1, -1))
-        if (packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
-            addTouchControls(root)
-        }
-        setContentView(root)
+        setContentView(loading)
 
         lifecycleScope.launch {
-            HayalGameRemoteInput.actions.collect { action ->
-                if (action == "retro_back") {
-                    finish()
-                } else {
-                    val keyCode = when (action) {
-                        "up" -> KeyEvent.KEYCODE_DPAD_UP
-                        "down" -> KeyEvent.KEYCODE_DPAD_DOWN
-                        "left" -> KeyEvent.KEYCODE_DPAD_LEFT
-                        "right" -> KeyEvent.KEYCODE_DPAD_RIGHT
-                        "ok", "a" -> KeyEvent.KEYCODE_BUTTON_A
-                        "b" -> KeyEvent.KEYCODE_BUTTON_B
-                        "x" -> KeyEvent.KEYCODE_BUTTON_X
-                        "y" -> KeyEvent.KEYCODE_BUTTON_Y
-                        "start", "menu" -> KeyEvent.KEYCODE_BUTTON_START
-                        "select", "play_pause" -> KeyEvent.KEYCODE_BUTTON_SELECT
-                        else -> null
-                    }
-                    if (keyCode != null) {
-                        retroView.sendKeyEvent(KeyEvent.ACTION_DOWN, keyCode, 0)
-                        retroView.sendKeyEvent(KeyEvent.ACTION_UP, keyCode, 0)
+            val installedCore = runCatching {
+                RetroCoreInstaller.ensure(this@RetroGameActivity, core)
+            }.getOrElse { error ->
+                val panel = LinearLayout(this@RetroGameActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(28), dp(28), dp(28), dp(28))
+                    setBackgroundColor(0xFF07111F.toInt())
+                }
+                panel.addView(TextView(this@RetroGameActivity).apply {
+                    text = "Oyun bileşeni indirilemedi\\n\\n${error.message ?: "Bağlantıyı kontrol edip tekrar dene."}"
+                    textSize = 16f
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                })
+                panel.addView(Button(this@RetroGameActivity).apply {
+                    text = "Tekrar dene"
+                    setOnClickListener { recreate() }
+                })
+                panel.addView(Button(this@RetroGameActivity).apply {
+                    text = "Kapat"
+                    setOnClickListener { finish() }
+                })
+                setContentView(panel)
+                return@launch
+            }
+            if (isFinishing || isDestroyed) return@launch
+
+            val saves = File(filesDir, "retro/saves").apply { mkdirs() }
+            val system = File(filesDir, "retro/system").apply { mkdirs() }
+            val saveKey = rom.nameWithoutExtension.replace(Regex("[^A-Za-z0-9_-]"), "_") + "_" + Integer.toHexString(rom.absolutePath.hashCode())
+            val sramFile = File(saves, "$saveKey.srm")
+            val stateFile = File(saves, "$saveKey.state")
+            val data = GLRetroViewData(this@RetroGameActivity).apply {
+                saveRAMState = sramFile.takeIf { it.exists() }?.readBytes()
+                coreFilePath = installedCore.absolutePath
+                gameFilePath = rom.absolutePath
+                savesDirectory = saves.absolutePath
+                systemDirectory = system.absolutePath
+                shader = ShaderConfig.Sharp
+                preferLowLatencyAudio = true
+                rumbleEventsEnabled = true
+            }
+            retroView = GLRetroView(this@RetroGameActivity, data)
+            lifecycle.addObserver(retroView)
+
+            val root = FrameLayout(this@RetroGameActivity)
+            root.addView(retroView, FrameLayout.LayoutParams(-1, -1))
+            if (packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
+                addTouchControls(root)
+            }
+            setContentView(root)
+
+            lifecycleScope.launch {
+                HayalGameRemoteInput.actions.collect { action ->
+                    if (action == "retro_back") {
+                        finish()
+                    } else {
+                        val keyCode = when (action) {
+                            "up" -> KeyEvent.KEYCODE_DPAD_UP
+                            "down" -> KeyEvent.KEYCODE_DPAD_DOWN
+                            "left" -> KeyEvent.KEYCODE_DPAD_LEFT
+                            "right" -> KeyEvent.KEYCODE_DPAD_RIGHT
+                            "ok", "a" -> KeyEvent.KEYCODE_BUTTON_A
+                            "b" -> KeyEvent.KEYCODE_BUTTON_B
+                            "x" -> KeyEvent.KEYCODE_BUTTON_X
+                            "y" -> KeyEvent.KEYCODE_BUTTON_Y
+                            "start", "menu" -> KeyEvent.KEYCODE_BUTTON_START
+                            "select", "play_pause" -> KeyEvent.KEYCODE_BUTTON_SELECT
+                            else -> null
+                        }
+                        if (keyCode != null) {
+                            retroView.sendKeyEvent(KeyEvent.ACTION_DOWN, keyCode, 0)
+                            retroView.sendKeyEvent(KeyEvent.ACTION_UP, keyCode, 0)
+                        }
                     }
                 }
             }
-        }
 
-        if (stateFile.exists()) {
-            lifecycleScope.launch {
-                runCatching {
-                    retroView.getGLRetroEvents().first { it == GLRetroView.GLRetroEvents.SurfaceCreated }
-                    retroView.unserializeState(stateFile.readBytes())
+            if (stateFile.exists()) {
+                lifecycleScope.launch {
+                    runCatching {
+                        retroView.getGLRetroEvents().first { it == GLRetroView.GLRetroEvents.SurfaceCreated }
+                        retroView.unserializeState(stateFile.readBytes())
+                    }
                 }
             }
         }
