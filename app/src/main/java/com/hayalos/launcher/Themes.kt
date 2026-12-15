@@ -215,7 +215,7 @@ fun Panel(
                     panelTheme.hues.b.copy(alpha = 0.32f * surfaceAlpha)
                 )
             )
-            panelInputModifier.then(themeElementMotion(panelAppearance)).clip(surfaceShape)
+            panelInputModifier.then(themeElementMotion(panelAppearance)).then(themeElementSizeScale(panelAppearance)).clip(surfaceShape)
                 .background(panelBrush, surfaceShape)
                 .border(1.dp, panelBorderBrush, surfaceShape)
         }
