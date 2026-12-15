@@ -1,6 +1,8 @@
 package com.hayalos.launcher
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,9 +33,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-private fun ReferenceLuxuryBackdrop(noir: Boolean) {
+private fun ReferenceLuxuryBackdrop(noir: Boolean, overrideBrush: Brush? = null) {
     Canvas(Modifier.fillMaxSize()) {
-        if (!noir) {
+        if (overrideBrush != null) {
+            drawRect(overrideBrush)
+        } else if (!noir) {
             drawRect(Brush.verticalGradient(listOf(Color(0xFF010817), Color(0xFF062B59), Color(0xFF020A18))))
             val earthCenter = Offset(size.width * .57f, size.height * 1.16f)
             drawCircle(Brush.radialGradient(listOf(Color(0xFF8CE5FF), Color(0xFF176CB2), Color(0xFF06152E)), center = earthCenter, radius = size.height * .72f), size.height * .72f, earthCenter)
@@ -127,6 +131,12 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
     val quickElementAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "top.quick-settings")
     val searchShape = RoundedCornerShape((searchElementAppearance.radius.coerceIn(0, 5) * 4).dp)
     val quickShape = RoundedCornerShape((quickElementAppearance.radius.coerceIn(0, 5) * 4).dp)
+    val backgroundAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, "background.main")
+    val backgroundOverride = when {
+        backgroundAppearance.backgroundPack > 0 -> themeElementBackgroundBrush(backgroundAppearance, Color(backgroundAppearance.background), accent)
+        backgroundAppearance.background != 0x332A3548 -> Brush.linearGradient(listOf(Color(backgroundAppearance.background), Color(backgroundAppearance.background)))
+        else -> null
+    }
     var selectedNav by remember { mutableStateOf(0) }
     var selectedCategory by remember { mutableStateOf(0) }
     val apps = remember(ui.favorites, ui.top, ui.recents, ui.apps) {
@@ -142,7 +152,10 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         Triple("◈", "Kontrol Merkezi", "control")
     )
     BoxWithConstraints(Modifier.fillMaxSize().background(base)) {
-        ReferenceLuxuryBackdrop(noir)
+        ReferenceLuxuryBackdrop(noir, backgroundOverride)
+        Box(Modifier.fillMaxSize().pointerInput(themeId) {
+            detectTapGestures(onLongPress = { appearanceTarget = "background.main" to "Ana sayfa arka planı" })
+        })
         val portrait = maxHeight > maxWidth * 1.08f
         val narrowLandscape = !portrait && maxWidth < 850.dp
         val compact = maxWidth < 850.dp || maxHeight < 520.dp
