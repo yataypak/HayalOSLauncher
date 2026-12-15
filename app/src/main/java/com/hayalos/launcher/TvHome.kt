@@ -794,7 +794,7 @@ private fun UbuntuDockAction(
         Row(
             Modifier.fillMaxSize()
                 .clip(elementShape)
-                .background(if (elementAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(elementAppearance.background), Color(elementAppearance.background))) else if (active) Brush.linearGradient(listOf(surfaceAccent.copy(alpha = if (camGlass) .25f else .22f), surfaceAccent.copy(alpha = .10f), Color.Transparent)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                .background(if (elementAppearance.backgroundPack > 0) themeElementBackgroundBrush(elementAppearance, if (elementAppearance.background != 0x332A3548) Color(elementAppearance.background) else if (active) surfaceAccent.copy(alpha = .20f) else Color.Transparent, dockAccent) else if (elementAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(elementAppearance.background), Color(elementAppearance.background))) else if (active) Brush.linearGradient(listOf(surfaceAccent.copy(alpha = if (camGlass) .25f else .22f), surfaceAccent.copy(alpha = .10f), Color.Transparent)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                 .border((1 + elementAppearance.width * 0.25f).dp, if (elementAppearance.border != 0x667E9AB8) Color(elementAppearance.border) else if (active) dockAccent.copy(alpha = if (camGlass) .68f else .48f) else Color.Transparent, elementShape),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -818,7 +818,7 @@ private fun UbuntuDockAction(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, null,
-                        tint = if (focused) Color.White else Color(elementAppearance.foreground),
+                        tint = if (focused) Color.White else themeElementIconTint(elementAppearance, Color(elementAppearance.foreground), dockAccent),
                         modifier = Modifier.size(16.dp * scaleWidth))
                 }
                 Spacer(Modifier.height(2.dp))
@@ -3100,7 +3100,7 @@ private fun HayalTopNavItem(
                     Text(iconAppearance.customGlyph, color = TopIconAppearancePrefs.tint(context, iconKey, iconAccent),
                         fontSize = (if (ultraCompact) 16 else if (compact) 18 else 21).sp * iconScale)
                 } else Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) Color.White else if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, iconAccent),
+                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) Color.White else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, iconAccent), iconAccent),
                     modifier = Modifier.size((if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp) * iconScale)
                         .rotate(iconAppearance.rotation.toFloat()))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),

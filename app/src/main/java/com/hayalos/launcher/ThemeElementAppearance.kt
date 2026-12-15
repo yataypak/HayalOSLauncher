@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,26 @@ data class ThemeElementAppearance(
     val iconPack: Int = 0,
     val backgroundPack: Int = 0
 )
+
+fun themeElementBackgroundBrush(appearance: ThemeElementAppearance, base: Color, accent: Color): Brush =
+    when (appearance.backgroundPack.coerceIn(0, 5)) {
+        1 -> Brush.linearGradient(listOf(base.copy(alpha = .42f), Color.White.copy(alpha = .12f), accent.copy(alpha = .28f)))
+        2 -> Brush.linearGradient(listOf(base, accent.copy(alpha = .72f), base.copy(alpha = .88f)))
+        3 -> Brush.linearGradient(listOf(base.copy(alpha = .96f), base.copy(alpha = .96f)))
+        4 -> Brush.linearGradient(listOf(accent.copy(alpha = .82f), base, accent.copy(alpha = .48f)))
+        5 -> Brush.linearGradient(listOf(Color(0xFF243B55).copy(alpha = .94f), accent.copy(alpha = .52f), Color(0xFF30234D).copy(alpha = .94f)))
+        else -> Brush.linearGradient(listOf(base, base))
+    }
+
+fun themeElementIconTint(appearance: ThemeElementAppearance, defaultTint: Color, accent: Color): Color =
+    when (appearance.iconPack.coerceIn(0, 5)) {
+        1 -> defaultTint.copy(alpha = .72f)
+        2 -> accent
+        3 -> Color.White
+        4 -> accent.copy(alpha = .78f)
+        5 -> accent.copy(alpha = .98f)
+        else -> defaultTint
+    }
 
 object ThemeElementAppearancePrefs {
     private const val FILE = "hayalos_theme_element_appearance"
@@ -133,8 +154,8 @@ fun ThemeElementAppearanceDialog(
         0xFF5C7899.toInt(), 0xFF000000.toInt()
     )
     val fonts = listOf("Tema varsayılanı", "Sans", "Serif", "Monospace", "Yuvarlak", "Kalın")
-    val icons = listOf("Tema varsayılanı", "Minimal", "Dolgun", "Çizgisel", "Renkli", "Neon")
-    val backgrounds = listOf("Tema varsayılanı", "Cam", "Degrade", "Mat", "Parlak", "Görsel")
+    val icons = listOf("Tema varsayılanı", "Sade", "Vurgu rengi", "Tek renk", "Yumuşak renk", "Neon vurgu")
+    val backgrounds = listOf("Tema varsayılanı", "Cam", "Degrade", "Mat", "Parlak", "Aurora")
     val animations = listOf("Kapalı", "Yumuşak", "Yakınlaşma", "Kayma", "Işıma")
     val elementLabel = when {
         elementId.startsWith("top.") -> "Üst menü öğesi"
@@ -180,7 +201,7 @@ fun ThemeElementAppearanceDialog(
             Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp)
             val previewShape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
             Box(Modifier.fillMaxWidth().height(62.dp)
-                .background(Color(appearance.background), previewShape)
+                .background(themeElementBackgroundBrush(appearance, Color(appearance.background), Color(0xFF75D8FF)), previewShape)
                 .border(1.dp, Color(appearance.border), previewShape)
                 .padding(10.dp), contentAlignment = Alignment.Center) {
                 Text(title, color = Color(appearance.foreground), fontSize = 14.sp)
