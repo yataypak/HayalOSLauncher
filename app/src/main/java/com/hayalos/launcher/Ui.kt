@@ -306,14 +306,53 @@ fun FocusBox(
 @Composable
 fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
     val h = LocalHues.current
+    val theme = LocalTheme.current
+    val context = LocalContext.current
     val mobile = LocalConfiguration.current.screenWidthDp < 600
-    FocusBox(modifier, RoundedCornerShape(if (mobile) 11.dp else 14.dp), selected, onClick = onClick) { f ->
-        Row(Modifier.padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = if (f || selected) h.a else Ink.muted, modifier = Modifier.size(if (mobile) 15.dp else 18.dp))
+    val elementId = "button.${text.hashCode()}"
+    val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 3)
+    val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else RoundedCornerShape(if (mobile) 11.dp else 14.dp)
+    var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
+    FocusBox(
+        modifier.then(themeElementMotion(appearance)),
+        shape,
+        selected,
+        showFocusBorder = false,
+        bareSurface = true,
+        onLongClick = { showAppearance = true },
+        onClick = onClick
+    ) { focused ->
+        val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color(0xAA34465F)
+        val fill = when {
+            appearance.backgroundPack > 0 -> themeElementBackgroundBrush(appearance, base, h.a)
+            appearance.background != 0x332A3548 -> Brush.linearGradient(listOf(base, base.copy(alpha = .82f)))
+            focused || selected -> Brush.linearGradient(listOf(h.a.copy(alpha = .34f), Color(0xAA34465F), Color(0x66202B3D)))
+            else -> Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), theme), themeColor(Color(0x66202B3D), theme), themeColor(Color(0x553D5270), theme)))
+        }
+        val border = if (appearance.border != 0x667E9AB8) Color(appearance.border) else if (focused || selected) h.a.copy(alpha = .72f) else Ink.line
+        Row(
+            Modifier.fillMaxSize().clip(shape).background(fill, shape)
+                .border(if (appearance.border != 0x667E9AB8 || focused || selected) 1.dp else .5.dp, border, shape)
+                .padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, tint = themeElementIconTint(appearance, if (focused || selected) h.a else Ink.muted, h.a),
+                modifier = Modifier.size(if (mobile) 15.dp else 18.dp))
             Spacer(Modifier.width(if (mobile) 5.dp else 8.dp))
-            Text(text, color = if (f || selected) Ink.text else Ink.muted, fontSize = if (mobile) 10.sp else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(text,
+                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (focused || selected) Ink.text else Ink.muted,
+                fontSize = if (mobile) 10.sp else 12.sp,
+                fontFamily = themeElementFontFamily(appearance),
+                fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
+    if (showAppearance) ThemeElementAppearanceDialog(
+        themeId = theme.id,
+        elementId = elementId,
+        title = text,
+        onDismiss = { showAppearance = false },
+        defaultRadius = 3
+    )
 }
 
 @Composable
