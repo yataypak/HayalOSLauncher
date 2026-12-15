@@ -1774,6 +1774,7 @@ private object ContinueShelfPrefs {
             "gap" -> value.coerceIn(0, 4)
             "radius" -> value.coerceIn(0, 5)
             "inset" -> value.coerceIn(0, 4)
+            "border" -> value.coerceIn(0, 3)
             else -> value.coerceIn(0, 4)
         }
         when (key) {
