@@ -47,6 +47,8 @@ internal object BlankCanvasRemoteServer {
                             newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", editorPage())
                         session.method == Method.GET && session.uri == "/state" ->
                             newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", readState(appContext).toString())
+                        session.method == Method.GET && session.uri == "/apps" ->
+                            newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", installedApps(appContext).toString())
                         session.method == Method.POST && session.uri == "/state" -> {
                             val files = HashMap<String, String>()
                             session.parseBody(files)
@@ -99,6 +101,26 @@ internal object BlankCanvasRemoteServer {
             }
             null
         } catch (_: Exception) { null }
+    }
+
+    private fun installedApps(context: Context): JSONArray {
+        val result = JSONArray()
+        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+        val manager = context.packageManager
+        val activities = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            manager.queryIntentActivities(intent, android.content.pm.PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            manager.queryIntentActivities(intent, 0)
+        }
+        activities.distinctBy { it.activityInfo.packageName }.forEach { info ->
+            val pkg = info.activityInfo.packageName
+            if (pkg != context.packageName) {
+                val label = runCatching { info.loadLabel(manager).toString() }.getOrDefault(pkg)
+                result.put(JSONObject().put("label", label.take(100)).put("package", pkg))
+            }
+        }
+        return result
     }
 
     private fun readState(context: Context): JSONObject {
@@ -169,6 +191,7 @@ internal object BlankCanvasRemoteServer {
 </style></head><body><header><b>HAYALOS · BOŞ STÜDYO</b><span class="status" id="status">Bağlanıyor…</span></header>
 <main><section class="stageWrap"><div class="stage" id="stage"></div><p class="muted">Bileşene dokunup seç. Önizlemede sürükleyerek yerini değiştir.</p></section>
 <section class="tools"><div class="panel"><h3>Bileşenler</h3><div id="items"></div><div class="row"><select id="newType"><option value="text">Metin</option><option value="button">Buton</option><option value="link">Bağlantı</option><option value="app">Uygulama</option><option value="shortcut">Kısayol</option><option value="icon">İkon</option><option value="widget">Araç / widget</option><option value="shelf">Raf / kart</option><option value="clock">Saat</option><option value="weather">Hava durumu</option><option value="prayer">Namaz</option><option value="calendar">Takvim</option><option value="custom">Kod bileşeni</option></select><button id="add">+ Ekle</button></div></div>
+<div class="panel"><h3>Uygulama / kısayol hedefi</h3><div class="row"><select id="appPicker"><option value="">Yüklü uygulama seç…</option></select><button id="chooseApp">Uygula</button></div><p class="muted">Seçilen uygulama TV cihazında kurulu olmalıdır.</p></div>
 <div class="panel"><h3>Seçili bileşen</h3><div class="grid">
 <label>Başlık<input id="title"></label><label>Tür<select id="type"><option>text</option><option>button</option><option>link</option><option>app</option><option>shortcut</option><option>icon</option><option>widget</option><option>shelf</option><option>clock</option><option>weather</option><option>prayer</option><option>calendar</option><option>custom</option></select></label>
 <label class="wide">Eylem / bağlantı / paket<input id="action" placeholder="https://… veya uygulama paketi"></label>
@@ -201,10 +224,12 @@ async function refresh(){try{const incoming=await api();if(incoming.revision!==l
 $('add').onclick=()=>{const type=$('newType').value;const it={id:'phone-'+Date.now(),type,title:({clock:'Saat',weather:'Hava Durumu',prayer:'Namaz',calendar:'Takvim',custom:'Özel Bileşen'})[type]||'Yeni '+type,action:'',mediaUri:'',htmlCode:'<div class="widget">Merhaba HayalOS!</div>',cssCode:'body{margin:0;background:transparent;color:white;font-family:sans-serif}.widget{padding:12px;border-radius:12px;background:#17243a;text-align:center}',jsCode:'',x:.35,y:.35,w:.28,h:.18,color:0xff17243a,textColor:0xffffffff,fontSize:15,opacity:.9,corner:14,frameColor:0x558cb9e8,frameWidth:1,shadow:0};state.items.push(it);selected=it.id;draw();fill();schedule()};
 $('delete').onclick=()=>{state.items=state.items.filter(x=>x.id!==selected);selected=state.items[0]?.id||null;draw();fill();schedule()};
 $('save').onclick=save;
+$('chooseApp').onclick=()=>{const it=state.items.find(x=>x.id===selected);if(it&&$('appPicker').value){it.type='app';it.action=$('appPicker').value;it.title=$('appPicker').selectedOptions[0].textContent;fill();draw();schedule()}};
+async function loadApps(){try{const apps=await (await fetch('/apps?key='+encodeURIComponent(key))).json();apps.sort((a,b)=>a.label.localeCompare(b.label,'tr'));apps.forEach(a=>{const o=document.createElement('option');o.value=a.package;o.textContent=a.label;$('appPicker').appendChild(o)})}catch(e){}}
 $('bgColor').oninput=()=>{state.background=parseInt($('bgColor').value.slice(1),16)|0xff000000;draw();schedule()};
 $('preset').onchange=()=>{const v=$('preset').value;Object.assign(state,v==='full'?{bgX:0,bgY:0,bgW:1,bgH:1}:v==='wide'?{bgX:.08,bgY:.12,bgW:.84,bgH:.76}:{bgX:.25,bgY:.25,bgW:.5,bgH:.5});fill();schedule()};
 ['bgX','bgY','bgW','bgH'].forEach(id=>$(id).oninput=()=>{state[id]=num(id);schedule()});
-(async()=>{await refresh();setInterval(refresh,1200)})();
+(async()=>{await loadApps();await refresh();setInterval(refresh,1200)})();
 </script></body></html>
 """.trimIndent()
 }
