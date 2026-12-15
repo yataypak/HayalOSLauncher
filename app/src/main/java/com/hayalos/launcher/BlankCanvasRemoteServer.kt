@@ -49,6 +49,8 @@ internal object BlankCanvasRemoteServer {
                             newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", readState(appContext).toString())
                         session.method == Method.GET && session.uri == "/apps" ->
                             newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", installedApps(appContext).toString())
+                        session.method == Method.POST && session.uri == "/upload" -> uploadMedia(session, appContext)
+                        session.method == Method.GET && session.uri == "/media" -> serveMedia(session, appContext)
                         session.method == Method.POST && session.uri == "/state" -> {
                             val files = HashMap<String, String>()
                             session.parseBody(files)
@@ -101,6 +103,50 @@ internal object BlankCanvasRemoteServer {
             }
             null
         } catch (_: Exception) { null }
+    }
+
+    private fun uploadMedia(session: IHTTPSession, context: Context): Response {
+        val contentType = session.headers["content-type"].orEmpty().lowercase()
+        if (!contentType.startsWith("multipart/form-data")) {
+            return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya biçimi desteklenmiyor.")
+        }
+        val files = HashMap<String, String>()
+        session.parseBody(files)
+        val temp = files["media"] ?: return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya bulunamadı.")
+        val source = java.io.File(temp)
+        if (!source.isFile || source.length() !in 1..(20L * 1024L * 1024L)) {
+            return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya 20 MB sınırını aşamaz.")
+        }
+        val mime = session.parms["media_type"].orEmpty().lowercase()
+        if (!(mime.startsWith("image/") || mime.startsWith("video/"))) {
+            return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Yalnızca görsel ve video yüklenebilir.")
+        }
+        val extension = when (mime) {
+            "image/png" -> "png"; "image/jpeg" -> "jpg"; "image/webp" -> "webp"; "image/gif" -> "gif"
+            "video/mp4" -> "mp4"; "video/webm" -> "webm"; "video/quicktime" -> "mov"
+            else -> return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya türü desteklenmiyor.")
+        }
+        val directory = java.io.File(context.filesDir, "blank-studio").apply { mkdirs() }
+        val name = "media-" + System.currentTimeMillis() + "." + extension
+        val destination = java.io.File(directory, name)
+        source.copyTo(destination, overwrite = true)
+        val uri = android.net.Uri.fromFile(destination).toString()
+        return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
+            JSONObject().put("uri", uri).put("name", name).toString())
+    }
+
+    private fun serveMedia(session: IHTTPSession, context: Context): Response {
+        val name = session.parameters["name"]?.firstOrNull().orEmpty()
+        if (!name.matches(Regex("media-[0-9]+\\\\.(png|jpg|webp|gif|mp4|webm|mov)"))) {
+            return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya adı geçersiz.")
+        }
+        val file = java.io.File(java.io.File(context.filesDir, "blank-studio"), name)
+        if (!file.isFile) return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Dosya bulunamadı.")
+        val mime = when (file.extension) {
+            "png" -> "image/png"; "jpg" -> "image/jpeg"; "webp" -> "image/webp"; "gif" -> "image/gif"
+            "mp4" -> "video/mp4"; "webm" -> "video/webm"; else -> "video/quicktime"
+        }
+        return newFixedLengthResponse(Response.Status.OK, mime, java.io.FileInputStream(file), file.length())
     }
 
     private fun installedApps(context: Context): JSONArray {
@@ -205,6 +251,7 @@ internal object BlankCanvasRemoteServer {
 <label>CSS<textarea id="cssCode" rows="4" placeholder="body{color:white}"></textarea></label>
 <label>JavaScript<textarea id="jsCode" rows="4" placeholder="document.querySelector('div')?.addEventListener('click',()=>{});"></textarea></label>
 <p class="muted">Kod bileşeni izole önizlemede çalışır. Dosya erişimi ve dış ağ erişimi kapalıdır.</p></div>
+<div class="panel"><h3>Arka plan medyası</h3><label>Telefondan görsel / video yükle<input id="mediaUpload" type="file" accept="image/*,video/mp4,video/webm"></label><p class="muted">En fazla 20 MB. Dosya doğrudan TV'ye aktarılır.</p></div>
 <div class="panel"><h3>Arka plan</h3><div class="grid"><label>Renk<input id="bgColor" type="color"></label><label>Ölçü<select id="preset"><option value="full">Tam ekran</option><option value="wide">Dar alan</option><option value="half">Yarım alan</option></select></label><label>Genişlik<input id="bgW" type="range" min=".12" max="1" step=".01"></label><label>Yükseklik<input id="bgH" type="range" min=".12" max="1" step=".01"></label><label>Sol<input id="bgX" type="range" min="0" max=".88" step=".01"></label><label>Üst<input id="bgY" type="range" min="0" max=".88" step=".01"></label></div></div>
 <p class="muted">Telefon ve TV aynı Wi‑Fi ağına bağlı olmalı. Değişiklikler TV ekranına otomatik aktarılır.</p></section></main>
 <script>
@@ -228,6 +275,7 @@ $('delete').onclick=()=>{state.items=state.items.filter(x=>x.id!==selected);sele
 $('save').onclick=save;
 $('chooseApp').onclick=()=>{const it=state.items.find(x=>x.id===selected);if(it&&$('appPicker').value){it.type='app';it.action=$('appPicker').value;it.title=$('appPicker').selectedOptions[0].textContent;fill();draw();schedule()}};
 async function loadApps(){try{const apps=await (await fetch('/apps?key='+encodeURIComponent(key))).json();apps.sort((a,b)=>a.label.localeCompare(b.label,'tr'));apps.forEach(a=>{const o=document.createElement('option');o.value=a.package;o.textContent=a.label;$('appPicker').appendChild(o)})}catch(e){}}
+$('mediaUpload').onchange=async()=>{const file=$('mediaUpload').files[0];if(!file)return;if(file.size>20*1024*1024){alert('Dosya 20 MB sınırını aşamaz.');return}try{const form=new FormData();form.append('media',file);form.append('media_type',file.type);const response=await fetch('/upload?key='+encodeURIComponent(key),{method:'POST',body:form});if(!response.ok)throw Error('Yükleme başarısız');const result=await response.json();state.backgroundUri=result.uri;draw();schedule();$('status').textContent='Arka plan TV’ye aktarıldı'}catch(e){$('status').textContent='Medya yüklenemedi'}};
 $('bgColor').oninput=()=>{state.background=parseInt($('bgColor').value.slice(1),16)|0xff000000;draw();schedule()};
 $('preset').onchange=()=>{const v=$('preset').value;Object.assign(state,v==='full'?{bgX:0,bgY:0,bgW:1,bgH:1}:v==='wide'?{bgX:.08,bgY:.12,bgW:.84,bgH:.76}:{bgX:.25,bgY:.25,bgW:.5,bgH:.5});fill();schedule()};
 ['bgX','bgY','bgW','bgH'].forEach(id=>$(id).oninput=()=>{state[id]=num(id);schedule()});
