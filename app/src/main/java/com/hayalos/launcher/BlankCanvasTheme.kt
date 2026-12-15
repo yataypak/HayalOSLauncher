@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -84,7 +85,10 @@ private data class BlankCanvasItem(
     val textColor: Long = 0xFFFFFFFF,
     val fontSize: Float = 15f,
     val opacity: Float = .88f,
-    val corner: Float = 14f
+    val corner: Float = 14f,
+    val frameColor: Long = 0x558CB9E8,
+    val frameWidth: Float = 1f,
+    val shadow: Float = 0f
 )
 
 private object BlankCanvasStore {
@@ -108,7 +112,10 @@ private object BlankCanvasStore {
                 textColor = o.optLong("textColor", 0xFFFFFFFF),
                 fontSize = o.optDouble("fontSize", 15.0).toFloat().coerceIn(8f, 48f),
                 opacity = o.optDouble("opacity", .88).toFloat().coerceIn(.15f, 1f),
-                corner = o.optDouble("corner", 14.0).toFloat().coerceIn(0f, 36f)
+                corner = o.optDouble("corner", 14.0).toFloat().coerceIn(0f, 36f),
+                frameColor = o.optLong("frameColor", 0x558CB9E8),
+                frameWidth = o.optDouble("frameWidth", 1.0).toFloat().coerceIn(0f, 6f),
+                shadow = o.optDouble("shadow", 0.0).toFloat().coerceIn(0f, 24f)
             )
         }
     }.getOrDefault(emptyList())
@@ -118,7 +125,8 @@ private object BlankCanvasStore {
             a.put(JSONObject().put("id", item.id).put("type", item.type).put("title", item.title)
                 .put("action", item.action).put("mediaUri", item.mediaUri)
                 .put("x", item.x).put("y", item.y).put("w", item.w).put("h", item.h).put("color", item.color)
-                .put("textColor", item.textColor).put("fontSize", item.fontSize).put("opacity", item.opacity).put("corner", item.corner))
+                .put("textColor", item.textColor).put("fontSize", item.fontSize).put("opacity", item.opacity).put("corner", item.corner)
+                .put("frameColor", item.frameColor).put("frameWidth", item.frameWidth).put("shadow", item.shadow))
         }
         context.getSharedPreferences(PREFS, 0).edit().putString(ITEMS, a.toString()).apply()
     }
@@ -187,9 +195,10 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         if (index >= 0) { val current = items[index]; items[index] = current.copy(x = (current.x + dx).coerceIn(0f, (1f - current.w).coerceAtLeast(0f)), y = (current.y + dy).coerceIn(0f, (1f - current.h).coerceAtLeast(0f))) }
                     }, onDragEnd = { BlankCanvasStore.save(context, items) })
                 }
+                .shadow(item.shadow.dp, RoundedCornerShape(item.corner.dp))
                 .clip(RoundedCornerShape(item.corner.dp))
                 .background(Color(item.color).copy(alpha = item.opacity))
-                .border(if (selected) 2.dp else 1.dp, if (selected) Color(0xFF70D8FF) else Color(0x558CB9E8), RoundedCornerShape(item.corner.dp))
+                .border(if (selected) 2.dp else item.frameWidth.dp, if (selected) Color(0xFF70D8FF) else Color(item.frameColor), RoundedCornerShape(item.corner.dp))
                 .combinedClickable(onClick = { runBlankAction(context, ui, item) }, onLongClick = {
                     editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
                 }).focusable(), contentAlignment = Alignment.Center) {
@@ -345,6 +354,25 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                                     if (i >= 0) items[i] = items[i].copy(color = c)
                                     BlankCanvasStore.save(context, items)
                                 }, onLongClick = { }))
+                        }
+                    }
+                    Text("Çerçeve kalınlığı: ${item.frameWidth.toInt()} dp", fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(0f, 1f, 2f, 3f, 5f).forEach { value ->
+                            TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(frameWidth = value); BlankCanvasStore.save(context, items) }) { Text(value.toInt().toString()) }
+                        }
+                    }
+                    Text("Çerçeve rengi", fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf(0x558CB9E8, 0xFF70D8FF, 0xFFFFD166, 0xFFFF8A80, 0xFFB9F6CA, 0xFFFFFFFF).forEach { c ->
+                            Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Color(c)).border(1.dp, Color.Gray, RoundedCornerShape(7.dp))
+                                .combinedClickable(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(frameColor = c); BlankCanvasStore.save(context, items) }, onLongClick = { }))
+                        }
+                    }
+                    Text("Gölge: ${item.shadow.toInt()} dp", fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(0f, 4f, 8f, 12f, 18f, 24f).forEach { value ->
+                            TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(shadow = value); BlankCanvasStore.save(context, items) }) { Text(value.toInt().toString()) }
                         }
                     }
                     Text("Katman sırası", fontSize = 11.sp)
