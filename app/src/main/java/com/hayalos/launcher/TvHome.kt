@@ -3389,6 +3389,8 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     var showDockContainerAppearance by remember { mutableStateOf(false) }
     val backgroundAppearance = ThemeElementAppearancePrefs.get(homeContext, theme.id, "background.main")
     val frameAppearance = TopMenuFramePrefs.get(homeContext)
+    val dockContainerAppearance = ThemeElementAppearancePrefs.get(homeContext, theme.id, "dock.container")
+    val dockContainerShape = RoundedCornerShape((8 + dockContainerAppearance.radius * 4).dp)
     val frameRadii = listOf(0.dp, 8.dp, 16.dp, 30.dp, 40.dp)
     val frameShape = when (frameAppearance.shape) {
         0 -> RoundedCornerShape(0.dp)
@@ -3535,6 +3537,9 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 if (showDock && !verticalDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
                         .fillMaxWidth(.94f).height(58.dp)
+                        .clip(dockContainerShape)
+                        .background(Color(dockContainerAppearance.background))
+                        .border((dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape)
                         .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockContainerAppearance = true }) },
                         36.dp, angledTiles = true)
                 }
