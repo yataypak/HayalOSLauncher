@@ -1093,3 +1093,192 @@ fun ControlRoomHome(ui: UiCtx) {
         }
     }
 }
+
+
+/* Orbit ve Minimal Beyaz: diğer temalardan bağımsız, tema kimliğine özel ana ekranlar. */
+@Composable
+fun OrbitThemeHome(ui: UiCtx) {
+    val context = LocalContext.current
+    val media = ui.live.media
+    val recents = (ui.favorites + ui.recents + ui.apps).distinctBy { it.pkg }
+    val videoApps = recents.filter { app ->
+        val key = (app.label + " " + app.pkg).lowercase()
+        listOf("netflix", "disney", "prime", "amazon", "youtube", "exxen", "stremio", "hulu", "cloudstream", "inat", "tvmate").any(key::contains)
+    }.take(8)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF05050B))) {
+        val narrow = maxWidth < 760.dp
+        Row(Modifier.fillMaxSize().padding(if (narrow) 8.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.width(if (narrow) 48.dp else 64.dp).fillMaxHeight()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF252633), Color(0xFF11121B), Color(0xFF080910))))
+                    .border(1.dp, Color(0x446F718D), RoundedCornerShape(28.dp))
+                    .padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                listOf("⌂" to "Ana ekran", "▣" to "Canlı TV", "⌕" to "Ara", "◇" to "Oyunlar", "▱" to "Kütüphane", "⚙" to "Ayarlar").forEachIndexed { index, pair ->
+                    FocusBox(Modifier.size(if (narrow) 34.dp else 42.dp), RoundedCornerShape(22.dp), onClick = {
+                        when (index) { 0 -> ui.go("home"); 1 -> ui.go("haytv"); 2 -> ui.go("search"); 3 -> ui.go("games"); 4 -> ui.go("apps"); else -> ui.go("settings") }
+                    }) { focused ->
+                        Box(Modifier.fillMaxSize().background(if (focused || index == 0) Color(0x665D4B82) else Color.Transparent, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
+                            Text(pair.first, color = if (focused || index == 0) Color(0xFFE7D5FF) else Color(0xFFADB0C0), fontSize = 21.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text("ORBIT", color = Color(0xFFB4A3D2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.width(if (narrow) 100.dp else 150.dp).height(38.dp), editable = false)
+                    Spacer(Modifier.width(8.dp))
+                    if (ui.cfg.wClock.value) ClockBlock(ui, if (narrow) 14.sp else 18.sp, dateSize = 7.sp)
+                }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val cardWidth = if (narrow) maxWidth * .78f else maxWidth * .40f
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                            val cx = size.width * .5f; val cy = size.height * .48f
+                            val r = minOf(size.width, size.height) * .36f
+                            drawCircle(Brush.radialGradient(listOf(Color(0x665C3C9B), Color.Transparent), Offset(cx, cy), r * 1.8f), r * 1.8f, Offset(cx, cy))
+                            repeat(5) { i ->
+                                drawCircle(Color(0x668F7BC0).copy(alpha = .45f - i * .055f), r * (1f - i * .13f), Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2 + i).dp.toPx()))
+                            }
+                        }
+                        Column(Modifier.width(cardWidth).fillMaxHeight(.64f).clip(RoundedCornerShape(22.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xDD202338), Color(0xDD101421), Color(0xDD28203A))))
+                            .border(1.dp, Color(0x88B9A0E5), RoundedCornerShape(22.dp)).padding(12.dp),
+                            verticalArrangement = Arrangement.SpaceBetween) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("İZLEMEYE DEVAM ET", color = Color(0xFFB9A7D5), fontSize = 8.sp, letterSpacing = 1.1.sp)
+                                Text(media?.title ?: ui.live.lastMedia?.title ?: "Orbit", color = Color.White, fontSize = if (narrow) 17.sp else 25.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+                                Text(media?.artist ?: media?.app ?: "Kaldığın yerden devam et", color = Color(0xFFBEC3D3), fontSize = 8.sp)
+                            }
+                            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 7.dp).clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF171C30)), contentAlignment = Alignment.Center) {
+                                if (media?.art != null) Image(media.art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else Text("✦", color = Color(0xFFD4B9FF), fontSize = 46.sp)
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                GlassButton("▶  Oynat", Icons.Rounded.PlayArrow) {
+                                    if (media != null) runCatching { media.controller.transportControls.play() }
+                                    else ui.live.lastMedia?.let { last -> ui.apps.firstOrNull { it.pkg == last.packageName }?.let(ui.open) }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Text(if (media != null) "ŞİMDİ" else "DEVAM ET", color = Color(0xFFE4B8EF), fontSize = 8.sp)
+                            }
+                        }
+                        if (!narrow) {
+                            Column(Modifier.align(Alignment.CenterStart).width(maxWidth * .22f).height(maxHeight * .36f).clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xAA17283A)).border(1.dp, Color(0x5576B7C6), RoundedCornerShape(16.dp)).padding(9.dp),
+                                verticalArrangement = Arrangement.Center) {
+                                Text("KEŞFET", color = Color(0xFF9DDAD4), fontSize = 8.sp)
+                                Text("İçeriklerin", color = Color.White, fontSize = 13.sp)
+                                Text("Film • Dizi • TV", color = Color(0xFFB5C5D5), fontSize = 8.sp)
+                            }
+                            Column(Modifier.align(Alignment.CenterEnd).width(maxWidth * .22f).height(maxHeight * .36f).clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xAA30243C)).border(1.dp, Color(0x55C7A4E8), RoundedCornerShape(16.dp)).padding(9.dp),
+                                verticalArrangement = Arrangement.Center) {
+                                Text("KÜTÜPHANE", color = Color(0xFFD5B8F3), fontSize = 8.sp)
+                                Text("Son eklenenler", color = Color.White, fontSize = 13.sp)
+                                Text("Favori içeriklerin", color = Color(0xFFC8BFD4), fontSize = 8.sp)
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(if (narrow) 42.dp else 50.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    listOf("☾  Bu Gece", "♧  Aile", "◎  Odak", "⌁  Spor").forEachIndexed { i, label ->
+                        FocusBox(Modifier.padding(horizontal = 3.dp).clip(RoundedCornerShape(22.dp)).background(if (i == 0) Color(0xFFE4D4F6) else Color(0x332C2940)).border(1.dp, Color(0x447F7197), RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 8.dp), RoundedCornerShape(22.dp), onClick = {}) {
+                            Text(label, color = if (i == 0) Color(0xFF302342) else Color(0xFFD9D2E7), fontSize = 9.sp)
+                        }
+                    }
+                }
+                if (videoApps.isNotEmpty()) {
+                    LazyRow(Modifier.fillMaxWidth().height(if (narrow) 60.dp else 76.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(videoApps, key = { it.pkg }) { app -> AppTile(app, ui, size = if (narrow) 34.dp else 42.dp) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MinimalWhiteThemeHome(ui: UiCtx) {
+    val c = ui.cfg
+    val context = LocalContext.current
+    val allApps = (ui.favorites + ui.recents + ui.apps).distinctBy { it.pkg }
+    val suggestions = allApps.filter { app ->
+        val key = (app.label + " " + app.pkg).lowercase()
+        listOf("disney", "netflix", "youtube", "spotify", "prime", "amazon", "exxen", "stremio", "hulu").any(key::contains)
+    }.take(8)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFFF8F9FB))) {
+        val narrow = maxWidth < 760.dp
+        Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) 12.dp else 28.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (c.wClock.value) ClockBlock(ui, if (narrow) 20.sp else 26.sp, dateSize = 8.sp)
+                Spacer(Modifier.weight(1f))
+                listOf("Ana Ekran", "Keşfet", "Kütüphane", "Uygulamalar", "Ayarlar").forEachIndexed { i, label ->
+                    FocusBox(Modifier.padding(horizontal = 3.dp).clip(RoundedCornerShape(20.dp)).background(if (i == 0) Color(0xFFE5E8EC) else Color.Transparent).padding(horizontal = if (narrow) 5.dp else 12.dp, vertical = 7.dp), RoundedCornerShape(20.dp), onClick = {
+                        when (i) { 0 -> ui.go("home"); 1 -> ui.goApps("Tümü"); 2 -> ui.go("recent"); 3 -> ui.go("apps"); else -> ui.go("settings") }
+                    }) { focused ->
+                        Text(label, color = if (focused) Color(0xFF17202A) else Color(0xFF606A74), fontSize = if (narrow) 8.sp else 11.sp, fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+                Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE9ECEF)), contentAlignment = Alignment.Center) { Text("A", color = Color(0xFF66717B), fontSize = 11.sp) }
+            }
+            Row(Modifier.fillMaxWidth().height(if (narrow) 90.dp else 128.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (c.wWeather.value) {
+                    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Color(0xFFF0F1F3)).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Text("Hava Durumu", color = Color(0xFF707983), fontSize = 10.sp)
+                        WeatherPanel(ui, Modifier.fillMaxWidth().weight(1f), editable = false)
+                    }
+                }
+                if (!narrow) {
+                    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Color(0xFFF0F1F3)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Takvim", color = Color(0xFF707983), fontSize = 10.sp)
+                        Text(SimpleDateFormat("MMMM yyyy", Locale("tr")).format(Date()).replaceFirstChar { it.uppercase() }, color = Color(0xFF20262D), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        val today = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
+                        Text("Pzt     Sal     Çar     Per     Cum     Cmt     Paz", color = Color(0xFF7C858E), fontSize = 8.sp)
+                        Text("  1       2       3       4       5       6       7\n  8       9      10      11      12      13      14\n 15      16      17      18      19      20      21", color = Color(0xFF28313A), fontSize = 9.sp, lineHeight = 14.sp)
+                        Text("• Bugün: $today", color = Color(0xFF606A74), fontSize = 8.sp)
+                    }
+                }
+            }
+            Text("İzlemeye Devam Et", color = Color(0xFF242B32), fontSize = if (narrow) 14.sp else 18.sp, fontWeight = FontWeight.Medium)
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                repeat(if (narrow) 2 else 3) { index ->
+                    val title = when (index) {
+                        0 -> ui.live.media?.title ?: ui.live.lastMedia?.title ?: "Son izlenen içerik"
+                        1 -> ui.live.lastMedia?.title ?: ui.live.media?.title ?: "İzleme geçmişi"
+                        else -> "Medya kitaplığın"
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Color(0xFFF0F1F3)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFFDDE2E7)), contentAlignment = Alignment.Center) {
+                            val art = ui.live.media?.art
+                            if (art != null && index == 0) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else Text("▶", color = Color(0xFF77838E), fontSize = 22.sp)
+                        }
+                        Text(title, color = Color(0xFF222A31), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(if (index == 0) "Devam et" else "Kütüphaneyi aç", color = Color(0xFF69747E), fontSize = 8.sp)
+                    }
+                }
+            }
+            Text("Önerilenler", color = Color(0xFF242B32), fontSize = if (narrow) 14.sp else 18.sp, fontWeight = FontWeight.Medium)
+            if (suggestions.isNotEmpty()) {
+                LazyRow(Modifier.fillMaxWidth().height(if (narrow) 62.dp else 86.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(suggestions, key = { it.pkg }) { app ->
+                        Column(Modifier.width(if (narrow) 92.dp else 148.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF0F1F3)).clickable { ui.open(app) }.padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text(app.label, color = Color(0xFF20262D), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        }
+                    }
+                }
+            } else {
+                Text("Öneriler, cihazında yüklü uyumlu uygulamalardan oluşturulur.", color = Color(0xFF737E88), fontSize = 9.sp)
+            }
+            if (c.wDock.value) DockBar(ui, Modifier.fillMaxWidth().height(if (narrow) 48.dp else 54.dp), 34.dp)
+        }
+    }
+}
