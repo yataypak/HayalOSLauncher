@@ -577,7 +577,17 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                                     selectedItemId = item.id; editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
                                     draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode; draftCardTitles = item.cardTitles.joinToString("\n")
                                     showTemplatePicker = false
-                                }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(palette.first), contentColor = Color.White)) { Text(label, maxLines = 2, fontSize = 10.sp) }
+                                }, modifier = Modifier.weight(1f).height(62.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(palette.first), contentColor = Color.White)) {
+                                    Column(Modifier.fillMaxSize().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Box(Modifier.fillMaxWidth(if (type == "shelf" || type == "menu" || type == "image") .82f else .58f)
+                                            .height(if (type == "clock") 15.dp else 10.dp)
+                                            .clip(RoundedCornerShape((6 + templateIndex % 5 * 2).dp))
+                                            .background(Brush.horizontalGradient(listOf(Color(palette.second), Color(palette.first))))
+                                            .border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape((6 + templateIndex % 5 * 2).dp)))
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(label, maxLines = 2, fontSize = 9.sp, lineHeight = 10.sp, textAlign = TextAlign.Center)
+                                    }
+                                }
                             }
                             if (templateRow.size == 1) Spacer(Modifier.weight(1f))
                         }
