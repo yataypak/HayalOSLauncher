@@ -192,10 +192,10 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             }
                         }
                     }
-                    Column(Modifier.width(rightWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth(), forecast = true)
-                        if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.15f).fillMaxWidth())
-                        if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(if (compact) 52.dp else 72.dp))
+                    Column(Modifier.width(rightWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
+                        if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(0.92f).fillMaxWidth(), forecast = true)
+                        if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.08f).fillMaxWidth())
+                        if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(if (compact) 44.dp else 58.dp))
                     }
                 }
                 Row(Modifier.fillMaxWidth().height(if (compact) 34.dp else 42.dp).clip(RoundedCornerShape(22.dp))
@@ -203,10 +203,14 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("✦  Öne Çıkanlar", "◉  En Çok İzlenenler", "✧  Yeni Eklenenler", "🎮  Oyunlar", "▦  Uygulama Kategorileri").forEachIndexed { index, label ->
                         var focused by remember { mutableStateOf(false) }
-                        Text(label, color = if (index == 0 || focused) accentSoft else Color.White, fontSize = if (compact) 7.sp else 9.sp,
-                            fontWeight = if (index == 0 || focused) FontWeight.Bold else FontWeight.Medium,
-                            modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (index == 0 || focused) accent.copy(alpha = .16f) else Color.Transparent)
-                                .onFocusChanged { focused = it.isFocused }.clickable { when (index) { 0, 1, 2 -> ui.go("home"); 3 -> ui.go("games"); else -> ui.goApps("Tümü") } }.focusable().padding(horizontal = 5.dp, vertical = 6.dp))
+                        Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.dp).clip(RoundedCornerShape(16.dp))
+                            .background(if (index == 0 || focused) accent.copy(alpha = .19f) else Color.Transparent)
+                            .border(if (index == 0 || focused) 1.dp else .35.dp, if (index == 0 || focused) accent.copy(alpha = .8f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
+                            .onFocusChanged { focused = it.isFocused }.clickable { when (index) { 0, 1, 2 -> ui.go("home"); 3 -> ui.go("games"); else -> ui.goApps("Tümü") } }.focusable()
+                            .padding(horizontal = 3.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+                            Text(label, color = if (index == 0 || focused) accentSoft else Color.White, fontSize = if (compact) 6.sp else 8.sp,
+                                fontWeight = if (index == 0 || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, lineHeight = if (compact) 7.sp else 9.sp)
+                        }
                     }
                 }
             }
