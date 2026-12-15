@@ -452,6 +452,23 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         Icon(categoryIcon, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(18.dp))
                         Text(t, color=if(active) Color.White else Ink.muted, fontSize=10.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
+                        val count = when (t) {
+                            "Tümü" -> visible.size
+                            "Kullanıcı" -> visible.count { !it.system }
+                            "Sistem" -> visible.count { it.system }
+                            "Oyun" -> visible.count { it.kind == Kind.GAME }
+                            "Medya" -> visible.count { it.kind == Kind.VIDEO || it.kind == Kind.MUSIC }
+                            "Favoriler" -> visible.count { it.pkg in store.favorites }
+                            "Son kullanılan" -> visible.count { (store.last[it.pkg] ?: 0L) > 0L }
+                            "Son yüklenen" -> visible.size
+                            "Gizli" -> all.count { it.pkg in store.hidden }
+                            else -> 0
+                        }
+                        Box(Modifier.clip(RoundedCornerShape(50.dp))
+                            .background(if (active) h.a.copy(alpha = .24f) else Color.White.copy(alpha = .07f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)) {
+                            Text(count.toString(), color = if (active) Color.White else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -476,7 +493,11 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         .background(if (f) h.a.copy(alpha = .16f) else Color.White.copy(alpha = .045f))
                         .border(1.dp, if (f) h.a.copy(alpha = .72f) else Color.White.copy(alpha = .07f), RoundedCornerShape(18.dp))
                         .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Image(app.icon, null, Modifier.size(appIconDp))
+                        Box(Modifier.size(appIconDp + 16.dp).clip(RoundedCornerShape(20.dp))
+                            .background(Brush.radialGradient(listOf(h.a.copy(alpha = if (f) .22f else .12f), h.b.copy(alpha = .06f), Color.Transparent))),
+                            contentAlignment = Alignment.Center) {
+                            Image(app.icon, null, Modifier.size(appIconDp).clip(RoundedCornerShape(13.dp)))
+                        }
                         if (cfg.appShowLabels.value) {
                             Spacer(Modifier.height(6.dp))
                             Text(app.label, color = if (f) Ink.text else Ink.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
