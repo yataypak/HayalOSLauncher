@@ -94,8 +94,16 @@ fun GamesPage(onBack: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(selected) {
         if (selected.isNotBlank()) {
             HayTvPhoneRemote.commands.collect { action ->
-                if (action == "back" && selected != "retro_library") selected = ""
-                else HayalGameRemoteInput.emit(if (action == "back") "retro_back" else action)
+                if (selected == "retro_library") {
+                    HayalGameRemoteInput.emit(if (action == "back") "retro_back" else action)
+                } else {
+                    when (action) {
+                        "back" -> selected = ""
+                        "a" -> HayalGameRemoteInput.emit("ok")
+                        "b" -> HayalGameRemoteInput.emit("back")
+                        else -> HayalGameRemoteInput.emit(action)
+                    }
+                }
             }
         }
     }
