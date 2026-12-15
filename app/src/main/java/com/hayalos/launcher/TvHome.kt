@@ -302,13 +302,6 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
             Row(Modifier.fillMaxWidth().height(if (compact) 44.dp else 52.dp).focusGroup(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 HLogo(if (compact) 28.dp else 36.dp)
-                if (frameAppearance.imageUri.isNotBlank()) {
-                    AsyncImage(model = frameAppearance.imageUri, contentDescription = null,
-                        modifier = Modifier.matchParentSize().clip(frameShape).graphicsLayer { alpha = 1f },
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = listOf(0f, .12f, .24f, .38f, .52f)[frameAppearance.imageOverlay])))
-                }
-                if (frameAppearance.glow) Box(Modifier.matchParentSize().border(2.dp, Brush.horizontalGradient(listOf(frameBorder.copy(alpha = .65f), Color.Transparent, frameBase.copy(alpha = .65f))), frameShape))
                 HayalTopNavItem("ANA", Icons.Rounded.Home, compact = compact, ultraCompact = false, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.1f)) { ui.go("haytv") }
                 HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("store") }
@@ -3071,10 +3064,9 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         val compact = maxHeight < 760.dp || narrow
         val glassTheme = theme.id == "glass-label"
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(frameWidths[frameAppearance.widthScale]).height((if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp) * frameHeights[frameAppearance.heightScale])
-                .align(Alignment.CenterHorizontally)
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { showTopMenuActions = true }) }
-                .clip(frameShape)
+            Box(Modifier.fillMaxWidth(frameWidths[frameAppearance.widthScale])
+                .height((if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp) * frameHeights[frameAppearance.heightScale])
+                .align(Alignment.CenterHorizontally).clip(frameShape)
                 .then(if (frameAppearance.shadow) Modifier.shadow(10.dp, frameShape) else Modifier)
                 .background(if (frameAppearance.background) when (frameAppearance.gradientStyle) {
                     0 -> Brush.linearGradient(listOf(frameBase.copy(alpha = frameOpacity), frameBase.copy(alpha = frameOpacity)))
@@ -3087,8 +3079,15 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     Brush.horizontalGradient(listOf(frameBorder.copy(alpha = if (frameAppearance.outline) .96f else 0f),
                         frameBorder.copy(alpha = if (frameAppearance.outline) .55f else 0f),
                         frameBase.copy(alpha = if (frameAppearance.outline) .9f else 0f))), frameShape)
-                .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusRestorer().focusGroup(),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
+            ) {
+                if (frameAppearance.imageUri.isNotBlank()) AsyncImage(model = frameAppearance.imageUri, contentDescription = null,
+                    modifier = Modifier.fillMaxSize().clip(frameShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                if (frameAppearance.imageUri.isNotBlank()) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .12f, .24f, .38f, .52f)[frameAppearance.imageOverlay])))
+                if (frameAppearance.glow) Box(Modifier.fillMaxSize().border(2.dp, Brush.horizontalGradient(listOf(frameBorder.copy(alpha = .65f), Color.Transparent, frameBase.copy(alpha = .65f))), frameShape))
+                Row(Modifier.fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures(onLongPress = { showTopMenuActions = true }) }
+                    .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusRestorer().focusGroup(),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f),
                     onLongClick = { showTopMenuActions = true }) { ui.go("home") }
                 HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
@@ -3137,6 +3136,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     onPickImage = { topMenuImagePicker.launch(arrayOf("image/*")) }
                 )
                 CompactStatusStrip(ui, compact = compact, narrow = narrow, ultraCompact = ultraTiny)
+                }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = c.wDock.value && !LocalHideDock.current
