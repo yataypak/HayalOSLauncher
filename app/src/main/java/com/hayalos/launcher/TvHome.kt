@@ -2138,6 +2138,32 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
+        if (favoriteTvItems.isNotEmpty()) {
+            MosaicContentShelf("FAVORİ TV", favoriteTvItems, compact, accent, categoryType = "live",
+                onEntryClick = { item ->
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                    ui.go("haytv")
+                }) {
+                favoriteTvItems.firstOrNull()?.let { item ->
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                    ui.go("haytv")
+                } ?: ui.go("haytv")
+            }
+            MosaicShelfDivider()
+        }
+        if (favoriteRadioItems.isNotEmpty()) {
+            MosaicContentShelf("FAVORİ RADYO", favoriteRadioItems, compact, accent, categoryType = "live",
+                onEntryClick = { item ->
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                    ui.go("haytv")
+                }) {
+                favoriteRadioItems.firstOrNull()?.let { item ->
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                    ui.go("haytv")
+                } ?: ui.go("haytv")
+            }
+            MosaicShelfDivider()
+        }
         MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
         MosaicShelfDivider()
