@@ -2988,7 +2988,8 @@ private fun MosaicContentShelf(
             themeId = LocalTheme.current.id,
             elementId = target.first,
             title = target.second,
-            onDismiss = { categoryAppearanceTarget = null }
+            onDismiss = { categoryAppearanceTarget = null },
+            defaultRadius = shelfAppearance.categoryRadius
         )
     }
     cardAppearanceTarget?.let { target ->

@@ -119,11 +119,12 @@ fun ThemeElementAppearanceDialog(
     themeId: String,
     elementId: String,
     title: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    defaultRadius: Int = 2
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var appearance by remember(themeId, elementId) {
-        mutableStateOf(ThemeElementAppearancePrefs.get(context, themeId, elementId))
+    var appearance by remember(themeId, elementId, defaultRadius) {
+        mutableStateOf(ThemeElementAppearancePrefs.get(context, themeId, elementId, defaultRadius))
     }
     val palette = listOf(
         0xFFFFFFFF.toInt(), 0xFF111827.toInt(), 0xFF202B3D.toInt(),
@@ -204,7 +205,7 @@ fun ThemeElementAppearanceDialog(
             step("Hazır arka plan", appearance.backgroundPack, backgrounds) { update(appearance.copy(backgroundPack = it)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(8.dp),
-                    onClick = { ThemeElementAppearancePrefs.reset(context, themeId, elementId); appearance = ThemeElementAppearance(radius = if (elementId.startsWith("shelf-category.")) 0 else 2) }) {
+                    onClick = { ThemeElementAppearancePrefs.reset(context, themeId, elementId); appearance = ThemeElementAppearance(radius = defaultRadius.coerceIn(0, 5)) }) {
                     Text("Varsayılana dön", color = Color(0xFFB9C8DA), fontSize = 10.sp)
                 }
                 FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
