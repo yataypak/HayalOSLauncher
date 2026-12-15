@@ -603,9 +603,14 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onClick = { showWeatherForecast = true },
             onLongClick = { editingTopIcon = "weather" }
         )
-        FocusBox(Modifier.width(if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp).height(if (ultraCompact) 36.dp else 38.dp), TopIconAppearancePrefs.shape(context, "prayer"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = { editingTopIcon = "prayer" }, onClick = { ui.go("prayer_settings") }) { focused ->
-            Row(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "prayer"))
-                .then(if (glassTheme || !TopIconAppearancePrefs.ring(context, "prayer")) Modifier else Modifier.background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A)))
+        val prayerAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.prayer")
+        val prayerAdvancedShape = RoundedCornerShape((4 + prayerAdvanced.radius * 4).dp)
+        FocusBox(Modifier.width((if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp) * (0.85f + prayerAdvanced.width * 0.075f))
+            .height((if (ultraCompact) 36.dp else 38.dp) * (0.85f + prayerAdvanced.height * 0.075f)),
+            prayerAdvancedShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
+            onLongClick = { editingTopIcon = "prayer" }, onClick = { ui.go("prayer_settings") }) { focused ->
+            Row(Modifier.fillMaxSize().clip(prayerAdvancedShape)
+                .background(Color(prayerAdvanced.background).let { if (focused) it.copy(alpha = (it.alpha + .12f).coerceAtMost(1f)) else it })
                 .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 val prayerAppearance = TopIconAppearancePrefs.get(context, "prayer")
                 Text(prayerAppearance.customGlyph.ifBlank { "☪" },
@@ -616,9 +621,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     val prayerNames = prayerTimesToday.filter { it.name != "Güneş" }
                     val firstLine = "NAMAZ • " + prayerNames.take(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
                     val secondLine = prayerNames.drop(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
-                    Text(firstLine.ifBlank { "Namaz vakitleri yükleniyor" }, color = Color.White, fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
+                    Text(firstLine.ifBlank { "Namaz vakitleri yükleniyor" }, color = Color(prayerAdvanced.foreground), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                    Text(secondLine, color = Color(0xFFBFC8D4), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
+                    Text(secondLine, color = Color(prayerAdvanced.foreground).copy(alpha = .72f), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                 }
                 FocusBox(
@@ -689,15 +694,21 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact, tiny = true, onLongClick = { editingTopIcon = "wifi" }) { showQuickSettings = true }
                 DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true, onLongClick = { editingTopIcon = "sound" }) { showQuickSettings = true }
             }
-            FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), TopIconAppearancePrefs.shape(context, "notifications"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = { editingTopIcon = "notifications" }, onClick = { showNotifications = true }) { focused ->
-                Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "notifications"))
-                    .then(if (TopIconAppearancePrefs.ring(context, "notifications")) Modifier.background(TopIconAppearancePrefs.tint(context, "notifications", if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F)).copy(alpha = .13f)) else Modifier), contentAlignment = Alignment.Center) {
+            val notificationAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.notifications")
+            val notificationShape = RoundedCornerShape((4 + notificationAdvanced.radius * 4).dp)
+            FocusBox(Modifier.size((if (ultraCompact) 19.dp else 21.dp) * (0.85f + notificationAdvanced.width * 0.075f),
+                (if (ultraCompact) 19.dp else 21.dp) * (0.85f + notificationAdvanced.height * 0.075f)),
+                notificationShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
+                onLongClick = { editingTopIcon = "notifications" }, onClick = { showNotifications = true }) { focused ->
+                Box(Modifier.fillMaxSize().clip(notificationShape)
+                    .background(Color(notificationAdvanced.background))
+                    , contentAlignment = Alignment.Center) {
                     val notificationAppearance = TopIconAppearancePrefs.get(context, "notifications")
                     if (notificationAppearance.customGlyph.isNotBlank()) Text(notificationAppearance.customGlyph,
-                        color = TopIconAppearancePrefs.tint(context, "notifications", if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F)),
+                        color = Color(notificationAdvanced.foreground),
                         fontSize = (if (ultraCompact) 16 else 18).sp * TopIconAppearancePrefs.scale(context, "notifications"))
                     else Icon(Icons.Rounded.Notifications, null,
-                        tint = if (focused) Color.White else TopIconAppearancePrefs.tint(context, "notifications", if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F)),
+                        tint = if (focused) Color.White else Color(notificationAdvanced.foreground),
                         modifier = Modifier.size((if (ultraCompact) 16.dp else 18.dp) * TopIconAppearancePrefs.scale(context, "notifications"))
                             .rotate(notificationAppearance.rotation.toFloat()))
                     if (ui.live.notifCount > 0) {
