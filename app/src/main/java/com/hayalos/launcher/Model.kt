@@ -426,6 +426,9 @@ class Store(private val p: SharedPreferences, context: Context) {
         private set
     var hidden by mutableStateOf(p.getStringSet("hidden", emptySet())?.toSet() ?: emptySet())
         private set
+    val appGroups = mutableStateMapOf<String, String>().apply {
+        p.all.forEach { (key, value) -> if (key.startsWith("app_group.") && value is String && value.isNotBlank()) put(key.removePrefix("app_group."), value) }
+    }
     val counts = mutableStateMapOf<String, Int>()
     val last = mutableStateMapOf<String, Long>()
     val names = mutableStateMapOf<String, String>()
@@ -545,6 +548,12 @@ class Store(private val p: SharedPreferences, context: Context) {
         if (name.isBlank()) { names.remove(pkg); p.edit().remove("name.$pkg").apply() }
         else { names[pkg] = name.trim(); p.edit().putString("name.$pkg", name.trim()).apply() }
         persistRoom()
+    }
+
+    fun assignAppGroup(pkg: String, group: String) {
+        val normalized = group.trim().take(28)
+        if (normalized.isBlank()) { appGroups.remove(pkg); p.edit().remove("app_group.$pkg").apply() }
+        else { appGroups[pkg] = normalized; p.edit().putString("app_group.$pkg", normalized).apply() }
     }
 
     fun toggleFav(pkg: String) {
