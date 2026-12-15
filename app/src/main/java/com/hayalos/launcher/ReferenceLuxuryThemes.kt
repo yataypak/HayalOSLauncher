@@ -1,0 +1,153 @@
+package com.hayalos.launcher
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
+    val c = ui.cfg
+    val accent = if (noir) Color(0xFFFFD477) else Color(0xFF43C9FF)
+    val accentSoft = if (noir) Color(0xFFFFE8B0) else Color(0xFFBCEEFF)
+    val base = if (noir) Color(0xFF090806) else Color(0xFF04152C)
+    val panel = if (noir) Color(0xD916120B) else Color(0xB8072446)
+    val border = accent.copy(alpha = if (noir) .74f else .72f)
+    val apps = remember(ui.favorites, ui.top, ui.recents, ui.apps) {
+        (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(12)
+    }
+    val nav = listOf(
+        Triple("⌂", "Ana Ekran", "home"),
+        Triple("▦", "Uygulamalar", "apps"),
+        Triple("🎮", "Oyunlar", "games"),
+        Triple("▣", "Filmler ve Diziler", "iptv"),
+        Triple("▻", "TV Canlı Yayın", "haytv"),
+        Triple("⚙", "Ayarlar", "settings"),
+        Triple("●", "Profil", "profile")
+    )
+    BoxWithConstraints(Modifier.fillMaxSize().background(
+        Brush.linearGradient(if (noir) listOf(Color(0xFF080706), Color(0xFF241707), Color(0xFF080706))
+            else listOf(Color(0xFF020B1D), Color(0xFF07366A), Color(0xFF020B1D)))
+    )) {
+        val compact = maxWidth < 850.dp || maxHeight < 520.dp
+        val sideWidth = if (compact) 116.dp else 166.dp
+        val rightWidth = if (compact) 148.dp else 218.dp
+        Row(Modifier.fillMaxSize().padding(if (compact) 6.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
+            Column(Modifier.width(sideWidth).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+                .background(panel).border(1.dp, border, RoundedCornerShape(18.dp)).padding(if (compact) 6.dp else 10.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HLogo(if (compact) 26.dp else 38.dp)
+                    Column {
+                        Text("HAYALOS", color = Color.White, fontSize = if (compact) 8.sp else 11.sp, fontWeight = FontWeight.Black)
+                        Text("LAUNCHER", color = accentSoft, fontSize = 7.sp, letterSpacing = 1.2.sp)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                nav.forEachIndexed { index, item ->
+                    var focused by remember { mutableStateOf(false) }
+                    Row(Modifier.fillMaxWidth().weight(1f, fill = false).clip(RoundedCornerShape(10.dp))
+                        .background(if (index == 0 || focused) accent.copy(alpha = if (noir) .22f else .25f) else Color.Transparent)
+                        .border(if (index == 0 || focused) 1.4.dp else .3.dp, if (index == 0 || focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(10.dp))
+                        .onFocusChanged { focused = it.isFocused }.clickable { ui.go(item.third) }.focusable()
+                        .padding(horizontal = 7.dp, vertical = if (compact) 6.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(item.first, color = accentSoft, fontSize = if (compact) 12.sp else 17.sp)
+                        Text(item.second, color = Color.White, fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .08f)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("●", color = accent, fontSize = 12.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Misafir", color = Color.White, fontSize = 9.sp)
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
+                Row(Modifier.fillMaxWidth().height(if (compact) 38.dp else 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(24.dp), onClick = { ui.go("search") }) {
+                        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("⌕", color = accent, fontSize = 22.sp)
+                            Text("ARA...", color = Color.White.copy(alpha = .85f), fontSize = 11.sp)
+                        }
+                    }
+                    if (c.wClock.value) ClockBlock(ui, if (compact) 15.sp else 21.sp, dateSize = 8.sp)
+                    Text("⌁  ◖  ♧", color = accentSoft, fontSize = if (compact) 12.sp else 17.sp)
+                }
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(Brush.linearGradient(if (noir) listOf(Color(0xCC2B1D0B), Color(0x9920170C), Color(0xCC080706))
+                                else listOf(Color(0xAA0A4C83), Color(0x6636A5E8), Color(0xAA03142D))))
+                            .border(1.dp, border, RoundedCornerShape(16.dp)).padding(if (compact) 12.dp else 22.dp)) {
+                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                                Text(if (noir) "HAYALOS  •  PRIVATE CINEMA" else "HAYALOS  •  BEYOND THE SCREEN", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                Spacer(Modifier.height(8.dp))
+                                Text(if (noir) "HayalOS'a\nHoş Geldiniz" else "HayalOS'a\nHoş Geldiniz", color = accentSoft, fontSize = if (compact) 22.sp else 34.sp, fontWeight = FontWeight.Light, lineHeight = if (compact) 25.sp else 38.sp)
+                                Text(if (noir) "Seçkin içerikler, tek bir kusursuz deneyimde." else "Daha fazlası için keşfet, eğlencenin merkezine geç.", color = Color.White.copy(alpha = .88f), fontSize = if (compact) 9.sp else 12.sp)
+                                Spacer(Modifier.height(12.dp))
+                                FocusBox(Modifier.width(if (compact) 104.dp else 142.dp).height(if (compact) 30.dp else 38.dp), RoundedCornerShape(20.dp), onClick = { ui.goApps("Tümü") }) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("▶  KEŞFET", color = accentSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+                        Column(Modifier.fillMaxWidth().height(if (compact) 104.dp else 132.dp).clip(RoundedCornerShape(14.dp))
+                            .background(panel).border(1.dp, border.copy(alpha = .6f), RoundedCornerShape(14.dp)).padding(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("▦  Tüm Uygulamalar", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                Text("Tümünü gör  ›", color = accent, fontSize = 8.sp, modifier = Modifier.clickable { ui.goApps("Tümü") })
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            if (apps.isEmpty()) Text("Yüklü uygulamalar burada görünecek.", color = Color.White.copy(alpha = .65f), fontSize = 9.sp)
+                            else LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(apps, key = { it.pkg }) { app -> AppTile(app, ui, if (compact) 42.dp else 54.dp) }
+                            }
+                        }
+                    }
+                    Column(Modifier.width(rightWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(1f).fillMaxWidth(), forecast = true)
+                        if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.15f).fillMaxWidth())
+                        if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(if (compact) 52.dp else 72.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(if (compact) 34.dp else 42.dp).clip(RoundedCornerShape(22.dp))
+                    .background(panel).border(1.dp, border, RoundedCornerShape(22.dp)).padding(horizontal = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                    listOf("▣  Tümü", "▤  Kanallar", "●  Filmler", "▰  Diziler", "★  Favori TV", "♫  Favori Radyo").forEachIndexed { index, label ->
+                        var focused by remember { mutableStateOf(false) }
+                        Text(label, color = if (index == 0 || focused) accentSoft else Color.White, fontSize = if (compact) 7.sp else 9.sp,
+                            fontWeight = if (index == 0 || focused) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (index == 0 || focused) accent.copy(alpha = .16f) else Color.Transparent)
+                                .onFocusChanged { focused = it.isFocused }.clickable { ui.goApps(if (index == 0) "Tümü" else label.substringAfter("  ")) }.focusable().padding(horizontal = 5.dp, vertical = 6.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AetherGlassHome(ui: UiCtx) = ReferenceLuxuryHome(ui, noir = false)
+
+@Composable
+fun NoirLuxeHome(ui: UiCtx) = ReferenceLuxuryHome(ui, noir = true)
