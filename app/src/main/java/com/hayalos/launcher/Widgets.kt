@@ -725,6 +725,13 @@ fun StatusIcons(ui: UiCtx) {
     val h = LocalTheme.current.hues
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         StatusBtn(Icons.Rounded.Wifi, Color(0xFF55C9F5)) { ui.quick() }
+        FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = { ui.quick() }) { focused ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("ᛒ", color = if (focused) Color.White else Color(0xFF76CFFF), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
+                    .clip(RoundedCornerShape(2.dp)).background(h.a))
+            }
+        }
         StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, Color(0xFF62DDA7)) { ui.quick() }
         FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
