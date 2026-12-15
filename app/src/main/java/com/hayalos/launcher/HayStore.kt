@@ -439,7 +439,7 @@ fun HayStorePage(onBack: () -> Unit) {
                     return
                 }
                 val expectedSha = pendingDownloadSha
-                val verified = runCatching { verifyTvStoreApk(context, apkUri, expectedSha) }.getOrDefault(false)
+                val verified = runCatching { verifyTvStoreApk(context, apkUri!!, expectedSha) }.getOrDefault(false)
                 if (!verified) {
                     message = "${pendingDownloadApp.ifBlank { "Uygulama" }} için doğrulanmış geliştirici imzası bulunamadı veya eşleşmedi. Kurulum güvenlik nedeniyle durduruldu."
                     manager.remove(completedId)
@@ -625,7 +625,7 @@ fun HayStorePage(onBack: () -> Unit) {
         message = "APK yükleniyor ve güvenlik kontrolünden geçiriliyor…"
         scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { HayStoreApi.upload(context, server, token, uri, appName, appSummary) }
+                val result = withContext(Dispatchers.IO) { HayStoreApi.upload(context, server, token, uri!!, appName, appSummary) }
                 message = "Uygulama gönderildi. Durum: $result. Yönetici onayından sonra mağazada yayınlanır."
                 appName = ""; appSummary = ""; uploadUri = null
                 myApps = withContext(Dispatchers.IO) { HayStoreApi.myApps(server, token) }
