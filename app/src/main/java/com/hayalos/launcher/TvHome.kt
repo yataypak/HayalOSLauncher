@@ -743,7 +743,8 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
     val glassTheme = LocalTheme.current.id == "glass-label"
     val appearance = TopIconAppearancePrefs.get(context, iconKey)
     val elementAppearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.$iconKey")
-    val quickChipScale = 0.85f + elementAppearance.width * 0.075f
+    val quickChipWidthScale = 0.85f + elementAppearance.width * 0.075f
+    val quickChipHeightScale = 0.85f + elementAppearance.height * 0.075f
     val iconTint = when (LocalTheme.current.id) {
         "midnight" -> when (label) {
             "Wi-Fi" -> HayalMainDockPalette[2]
@@ -757,8 +758,10 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
         }
         else -> hues.a
     }
-    FocusBox(Modifier.size((if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp) * quickChipScale)
-        .then(themeElementMotion(elementAppearance)), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
+    FocusBox(Modifier.size(
+        (if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp) * quickChipWidthScale,
+        (if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp) * quickChipHeightScale
+    ).then(themeElementMotion(elementAppearance)), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
             .then(if (appearance.shadow || elementAppearance.shadow > 1 || elementAppearance.glow > 0) Modifier.shadow((if (appearance.shadow) 6 else elementAppearance.shadow * 3 + elementAppearance.glow * 2).dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
             .then(if (elementAppearance.backgroundPack > 0) Modifier.background(themeElementBackgroundBrush(elementAppearance, if (elementAppearance.background != 0x332A3548) Color(elementAppearance.background) else TopIconAppearancePrefs.background(context, iconKey, iconTint, focused), iconTint)) else if (elementAppearance.background != 0x332A3548) Modifier.background(Color(elementAppearance.background)) else if (appearance.iconBackground || appearance.ring) Modifier.background(TopIconAppearancePrefs.background(context, iconKey, iconTint, focused)) else Modifier)
