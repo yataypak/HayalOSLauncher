@@ -229,8 +229,21 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     val itemPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            val item = BlankCanvasItem(type = draftType, title = draftTitle.ifBlank { if (draftType == "video") "Video" else "Görsel" }, mediaUri = uri.toString())
-            items.add(item); BlankCanvasStore.save(context, items)
+            val existingIndex = items.indexOfFirst { it.id == editing }
+            if (existingIndex >= 0) {
+                items[existingIndex] = items[existingIndex].copy(
+                    type = draftType,
+                    title = draftTitle.ifBlank { if (draftType == "video") "Video" else "Görsel" },
+                    mediaUri = uri.toString()
+                )
+                selectedItemId = items[existingIndex].id
+            } else {
+                val item = BlankCanvasItem(type = draftType, title = draftTitle.ifBlank { if (draftType == "video") "Video" else "Görsel" }, mediaUri = uri.toString())
+                items.add(item)
+                editing = item.id
+                selectedItemId = item.id
+            }
+            BlankCanvasStore.save(context, items)
         }
     }
     LaunchedEffect(Unit) { runCatching { addFocus.requestFocus() } }
