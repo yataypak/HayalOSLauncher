@@ -59,8 +59,6 @@
 - [ ] Yeni oyun kütüphanesindeki her oyunun gerçekten açıldığını, oynanabildiğini ve geri dönüşün doğru çalıştığını doğrula.
 - [ ] Her oyunu TV kumandası/D-pad, gamepad, fare ve telefon dokunmatiğiyle kontrol edilebilir hale getir; yalnızca kartta görünmesi yeterli değil.
 - [ ] Telefonla katılan oyuncuların kendi kontrol ve oyun görünümünü sağlayan bağlantı/oda sistemini tamamla.
-- [ ] Okey'i 2/3/4 kişilik oturma düzeniyle uygula: TV oyuncusu kendi ıstakasını görmeli, telefonla bağlanan oyuncu kendi bakışını görmeli; oyuncular yer seçebilmeli.
-- [ ] Okey, Pişti ve Batak için kurallar, sıra, hamle geçerliliği ve puanlamayı doğrula.
 - [ ] Hazır açık kaynak Android/Android TV oyun projelerini araştır; lisansı uygun ve görsel kalitesi yüksek olanları kaynak koduyla launcher içine doğrudan entegre et.
 - [ ] Retro Oyun Arşivi'nde kullanıcı ROM içe aktarma, desteklenen çekirdekler, kayıt ve kaldığı yerden devam etmeyi doğrula.
 - [ ] Oyunların çözünürlük, en-boy oranı, ses, performans ve TV ekranına uyumunu test et.
