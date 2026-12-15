@@ -1,0 +1,60 @@
+package com.hayalos.launcher
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+
+/**
+ * Sessiz canlı kanal önizlemesi. Bu composable yalnızca kart odaktayken/üzerindeyken
+ * oluşturulur; odak ayrılınca oynatıcı serbest bırakılır ve arka planda yayın sürmez.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+internal fun SilentLiveCardPreview(streamUrl: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val player = remember(streamUrl) {
+        ExoPlayer.Builder(context).build().apply {
+            volume = 0f
+            repeatMode = ExoPlayer.REPEAT_MODE_OFF
+        }
+    }
+
+    LaunchedEffect(player, streamUrl) {
+        player.volume = 0f
+        player.setMediaItem(MediaItem.fromUri(streamUrl))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    DisposableEffect(player) {
+        onDispose {
+            player.playWhenReady = false
+            player.release()
+        }
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { viewContext ->
+            PlayerView(viewContext).apply {
+                useController = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                player = null
+            }
+        },
+        update = { view ->
+            view.useController = false
+            view.player = player
+        }
+    )
+}
