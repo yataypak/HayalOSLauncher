@@ -128,7 +128,7 @@ internal object HayTvPhoneRemote {
 
     private fun remotePage(token: String): String = """
         <!doctype html><html lang="tr"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-        <meta name="theme-color" content="#11131e"><title>HayTv Kumanda</title>
+        <meta name="theme-color" content="#11131e"><title>HayCast · Bağlantı Merkezi</title>
         <style>
         *{box-sizing:border-box}body{margin:0;background:#090b13;color:#fff;font:16px system-ui;display:grid;place-items:center;min-height:100vh}
         main{width:min(94vw,430px);padding:22px;background:#171a28;border:1px solid #38334c;border-radius:24px;text-align:center}
@@ -137,7 +137,7 @@ internal object HayTvPhoneRemote {
         button{border:0;border-radius:16px;background:#29243b;color:white;font-size:22px;min-height:64px;touch-action:manipulation}
         button:active{background:#754ac5;transform:scale(.97)}.wide{font-size:15px;min-height:54px}
         .status{font-size:12px;min-height:20px}.cast{margin:18px 0;padding:16px;text-align:left;background:#211d32;border:1px solid #59417b;border-radius:18px}.cast h3{margin:0;color:#c6a7ff;font-size:17px}.cast input{width:100%;min-height:50px;margin:10px 0;padding:12px;border:1px solid #65558a;border-radius:12px;background:#0d1020;color:white;font-size:15px}.cast button{width:100%;background:#7045b8;font-size:15px}
-        </style></head><body><main><h2>HayTv Kumanda</h2><p>Telefon ve TV aynı Wi-Fi ağına bağlı olmalı.</p>
+        </style></head><body><main><h2>HayCast · Bağlantı Merkezi</h2><p>Telefon ve TV aynı Wi-Fi ağına bağlı olmalı.</p>
         <section class="cast"><h3>HayCast · Player’a yansıt</h3><p>Video sayfasının bağlantısını yapıştır. HayTv Player kaynağı analiz etmeyi denesin.</p><form id="castForm"><input id="castUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://site.com/video" required><button class="wide" type="submit">Player’a gönder</button></form><div id="castStatus" class="status"></div></section>
         <div class="pad">
         <button disabled></button><button data-a="up">▲</button><button disabled></button>
