@@ -354,6 +354,7 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
     val glassTheme = LocalTheme.current.id == "glass-label"
     val hues = LocalTheme.current.hues
     val context = LocalContext.current
+    val weatherAppearance = TopIconAppearancePrefs.get(context, "weather")
     FocusBox(Modifier.width(width).height(38.dp), TopIconAppearancePrefs.shape(context, "weather"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Row(
             Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "weather"))
@@ -370,13 +371,15 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(day.label.take(3).uppercase(Locale("tr")), color = if (glassTheme) hues.a else Color(0xFFBFC8D4), fontSize = 5.sp, maxLines = 1)
-                        AnimatedWeatherGlyph(day.code, TopIconAppearancePrefs.tint(context, "weather", if (glassTheme) hues.c else Color(0xFFFFD36F)), Modifier.size(13.dp * TopIconAppearancePrefs.scale(context, "weather")), windy = (weather?.wind ?: 0) >= 25)
+                        if (weatherAppearance.customGlyph.isNotBlank()) Text(weatherAppearance.customGlyph, color = TopIconAppearancePrefs.tint(context, "weather", if (glassTheme) hues.c else Color(0xFFFFD36F)), fontSize = 13.sp * TopIconAppearancePrefs.scale(context, "weather"))
+                        else AnimatedWeatherGlyph(day.code, TopIconAppearancePrefs.tint(context, "weather", if (glassTheme) hues.c else Color(0xFFFFD36F)), Modifier.size(13.dp * TopIconAppearancePrefs.scale(context, "weather")).rotate(weatherAppearance.rotation.toFloat()), windy = (weather?.wind ?: 0) >= 25)
                         Text("${day.max}°", color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             } else {
                 if (weather != null) {
-                    AnimatedWeatherGlyph(weather.code, TopIconAppearancePrefs.tint(context, "weather", if (glassTheme) hues.c else Color(0xFFFFD36F)), Modifier.size(17.dp * TopIconAppearancePrefs.scale(context, "weather")), windy = (weather?.wind ?: 0) >= 25)
+                    if (weatherAppearance.customGlyph.isNotBlank()) Text(weatherAppearance.customGlyph, color = TopIconAppearancePrefs.tint(context, "weather", if (glassTheme) hues.c else Color(0xFFFFD36F)), fontSize = 17.sp * TopIconAppearancePrefs.scale(context, "weather"))
+                    else AnimatedWeatherGlyph(weather.code, TopIconAppearancePrefs.tint(context, "weather", if (glassTheme) hues.c else Color(0xFFFFD36F)), Modifier.size(17.dp * TopIconAppearancePrefs.scale(context, "weather")).rotate(weatherAppearance.rotation.toFloat()), windy = (weather?.wind ?: 0) >= 25)
                     Column {
                         Text("HAVA", color = Color(0xFFBFC8D4), fontSize = 6.sp)
                         Text("${weather.temp}°C", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
