@@ -56,7 +56,7 @@ internal object HayTvPhoneRemote {
                                 } else if (!mutableCastRequests.tryEmit(parsed.toString())) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV şu anda meşgul. Tekrar deneyin.\"}")
                                 } else {
-                                    newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true,\"message\":\"Bağlantı HayTv Player\u0027a gönderildi.\"}")
+                                    newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true,\"message\":\"Bağlantı HayTv Player’a gönderildi.\"}")
                                 }
                             } catch (_: Exception) {
                                 newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Bağlantı okunamadı.\"}")
@@ -138,7 +138,7 @@ internal object HayTvPhoneRemote {
         button:active{background:#754ac5;transform:scale(.97)}.wide{font-size:15px;min-height:54px}
         .status{font-size:12px;min-height:20px}.cast{margin:18px 0;padding:16px;text-align:left;background:#211d32;border:1px solid #59417b;border-radius:18px}.cast h3{margin:0;color:#c6a7ff;font-size:17px}.cast input{width:100%;min-height:50px;margin:10px 0;padding:12px;border:1px solid #65558a;border-radius:12px;background:#0d1020;color:white;font-size:15px}.cast button{width:100%;background:#7045b8;font-size:15px}
         </style></head><body><main><h2>HayTv Kumanda</h2><p>Telefon ve TV aynı Wi-Fi ağına bağlı olmalı.</p>
-        <section class="cast"><h3>HayCast · Player\u0027a yansıt</h3><p>Video sayfasının bağlantısını yapıştır. HayTv Player kaynağı analiz etmeyi denesin.</p><form id="castForm"><input id="castUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://site.com/video" required><button class="wide" type="submit">Player\u0027a gönder</button></form><div id="castStatus" class="status"></div></section>
+        <section class="cast"><h3>HayCast · Player’a yansıt</h3><p>Video sayfasının bağlantısını yapıştır. HayTv Player kaynağı analiz etmeyi denesin.</p><form id="castForm"><input id="castUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://site.com/video" required><button class="wide" type="submit">Player’a gönder</button></form><div id="castStatus" class="status"></div></section>
         <div class="pad">
         <button disabled></button><button data-a="up">▲</button><button disabled></button>
         <button data-a="left">◀</button><button data-a="ok">OK</button><button data-a="right">▶</button>
