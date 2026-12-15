@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -127,6 +129,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     var backgroundUri by remember { mutableStateOf(BlankCanvasStore.backgroundUri(context)) }
     var showAdd by remember { mutableStateOf(false) }
     var showBackground by remember { mutableStateOf(false) }
+    var showAppPicker by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) }
     var draftTitle by remember { mutableStateOf("") }
     var draftAction by remember { mutableStateOf("") }
@@ -223,8 +226,11 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             draftType = type; draftTitle = when(type) { "clock" -> "Saat"; "app" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; else -> label }
                             draftAction = when(type) { "app" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
                             showAdd = false
-                            if (type == "image" || type == "video") itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
-                            else {
+                            if (type == "app") {
+                                showAppPicker = true
+                            } else if (type == "image" || type == "video") {
+                                itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
+                            } else {
                                 val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction)
                                 items.add(newItem); BlankCanvasStore.save(context, items)
                                 editing = newItem.id
@@ -232,6 +238,35 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         }) { Text(label) }
                     }
                 } }, confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Kapat") } })
+        }
+        if (showAppPicker) {
+            AlertDialog(
+                onDismissRequest = { showAppPicker = false },
+                title = { Text("Uygulama seç") },
+                text = {
+                    Column(
+                        Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (ui.apps.isEmpty()) {
+                            Text("Yüklü uygulama bulunamadı.", color = Color.White)
+                        } else {
+                            ui.apps.sortedBy { it.label.lowercase(java.util.Locale.getDefault()) }.forEach { app ->
+                                TextButton(onClick = {
+                                    val newItem = BlankCanvasItem(type = "app", title = app.label, action = app.pkg)
+                                    items.add(newItem)
+                                    BlankCanvasStore.save(context, items)
+                                    editing = newItem.id
+                                    showAppPicker = false
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(app.label, color = Color.White, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showAppPicker = false }) { Text("Kapat") } }
+            )
         }
         if (showBackground) {
             AlertDialog(onDismissRequest = { showBackground = false }, title = { Text("Arka plan stüdyosu") },
