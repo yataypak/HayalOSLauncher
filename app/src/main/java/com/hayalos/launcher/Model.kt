@@ -569,6 +569,13 @@ class Store(private val p: SharedPreferences, context: Context) {
         persistRoom()
     }
 
+    fun clearAppUsage(pkg: String) {
+        counts.remove(pkg)
+        last.remove(pkg)
+        p.edit().remove("cnt.$pkg").remove("last.$pkg").apply()
+        persistRoom()
+    }
+
     fun clearUsage() {
         val e = p.edit()
         counts.keys.forEach { e.remove("cnt.$it") }
