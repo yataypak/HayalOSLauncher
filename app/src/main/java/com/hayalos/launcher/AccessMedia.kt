@@ -110,8 +110,94 @@ private fun mediaPermissions(): Array<String> = when {
 }
 
 @Composable
-fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
+private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
     val ctx = LocalContext.current
+    var step by remember { mutableIntStateOf(0) }
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    val steps = listOf(
+        "HayalOS'a hoş geldin",
+        "Bildirimler ve güncellemeler",
+        "Konum ve yerel bilgiler",
+        "Dosyalar ve medya",
+        "TV kumandası ve sistem erişimi",
+        "Gizlilik ve tamamla"
+    )
+    val explanations = listOf(
+        "Kurulumu birkaç kısa adımda tamamlayacağız. Hiçbir izin gizlice açılmaz. İstemediğin adımı atlayabilir, tüm izinleri daha sonra İzin ve Erişim Merkezi'nden değiştirebilirsin.",
+        "Bildirim izni, HayalOS'un güncelleme ve durum bildirimlerini gösterebilmesini sağlar. Bildirim Erişimi ise seçtiğin uygulamaların bildirimlerini ve desteklenen medya oturumlarını HayalOS içinde göstermek için ayrı bir Android ayarıdır. Bu erişim tüm bildirim içeriğini okuyabilir; yalnızca gerçekten kullanmak istiyorsan aç.",
+        "Konum yalnızca bulunduğun şehri otomatik seçmek ve yerel hava durumu bilgilerini iyileştirmek için kullanılır. Arka plan konumu istenmez. İzin vermezsen şehri ayarlardan elle seçebilirsin.",
+        "Fotoğraf, video ve müzik dosyaları için Android'in kendi dosya seçicisi kullanılır. Tüm depolamaya sınırsız erişim istemiyoruz. Seçtiğin dosya veya klasörle sınırlı erişim verilir; TV cihazlarında dosya seçici üreticiye göre farklı görünebilir.",
+        "Erişilebilirlik, ekran üstü gösterim, kesin alarm ve pil ayarları özel sistem erişimleridir. Bunlar yalnızca ilgili özelliği kullanmak istediğinde gereklidir. Android'in kendi güvenlik ekranı açılır; HayalOS bunları senin yerine etkinleştiremez. Fire TV ana ekran yönlendirmesi gibi isteğe bağlı özellikleri açmadıysan erişilebilirlik izni verme.",
+        "HayalOS izinleri özellikler için kullanır; izin vermek tek başına mikrofon kaydını veya arka plan konum takibini başlatmaz. Mikrofon yalnızca HayTv canlı altyazıyı sen başlattığında istenir. İzinleri dilediğin zaman Android Ayarları'ndan geri alabilirsin."
+    )
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 34.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("HAYALOS • İLK KURULUM", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(steps[step], color = Ink.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text("ADIM ${step + 1} / ${steps.size}", color = Ink.muted, fontSize = 10.sp)
+            }
+            GlassButton("Şimdi değil", Icons.Rounded.Settings) { onFinish() }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            steps.indices.forEach { index ->
+                Panel(Modifier.weight(1f).padding(vertical = 2.dp)) {
+                    Text(if (index < step) "✓" else "${index + 1}", color = if (index <= step) LocalTheme.current.hues.a else Ink.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Panel(Modifier.fillMaxWidth().weight(1f), "Bu adımda bilmen gerekenler") {
+            Text(explanations[step], color = Ink.text, fontSize = 15.sp, lineHeight = 23.sp)
+            when (step) {
+                1 -> {
+                    Spacer(Modifier.size(8.dp))
+                    GlassButton("Bildirim iznini iste", Icons.Rounded.Notifications) {
+                        if (Build.VERSION.SDK_INT >= 33) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                    }
+                    GlassButton("Bildirim erişimi ayarlarını aç", Icons.Rounded.Notifications) {
+                        runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                            .onFailure { Toast.makeText(ctx, "Bu cihazda bildirim erişimi ayarı açılamadı.", Toast.LENGTH_LONG).show() }
+                    }
+                }
+                2 -> GlassButton("Konum iznini iste", Icons.Rounded.LocationOn) {
+                    locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+                }
+                3 -> Text("İpucu: Medya eklemek için dosya seçiciyi açtığında yalnızca seçtiğin içeriğe erişim verilir.", color = Ink.muted, fontSize = 12.sp)
+                4 -> {
+                    GlassButton("Erişilebilirlik ayarlarını aç", Icons.Rounded.Settings) {
+                        runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    }
+                    GlassButton("Uygulama izinleri ve özel erişimler", Icons.Rounded.Settings) {
+                        runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))) }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            GlassButton("Geri", Icons.Rounded.Settings) { if (step > 0) step-- }
+            GlassButton(if (step == steps.lastIndex) "HayalOS'u kullanmaya başla" else "Devam et", Icons.Rounded.PlayArrow) {
+                if (step < steps.lastIndex) step++ else onFinish()
+            }
+        }
+    }
+}
+
+@Composable
+fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit, firstRun: Boolean = false) {
+    val ctx = LocalContext.current
+    if (firstRun) {
+        FirstRunSetupWizard(ui) {
+            ctx.getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
+                .edit().putBoolean("permission_setup_completed", true).putBoolean("permission_center_seen", true).apply()
+            onBack()
+        }
+        return
+    }
     var refresh by remember { mutableIntStateOf(0) }
     var showRestrictedHelp by remember { mutableStateOf(false) }
     var returningFromNotificationSettings by remember { mutableStateOf(false) }
