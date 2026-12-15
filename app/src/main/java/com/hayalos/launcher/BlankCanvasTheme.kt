@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -146,7 +147,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     }
     LaunchedEffect(Unit) { runCatching { addFocus.requestFocus() } }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(background))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(background)).pointerInput(Unit) { detectTapGestures(onLongPress = { showAdd = true }) }) {
         val canvasWidth = maxWidth
         val canvasHeight = maxHeight
         if (backgroundUri.isNotBlank()) {
@@ -160,10 +161,10 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         }
         items.forEach { item ->
             val selected = editing == item.id
-            val x = (canvasWidth * item.x).coerceIn(0.dp, canvasWidth - 36.dp)
-            val y = (canvasHeight * item.y).coerceIn(0.dp, canvasHeight - 36.dp)
-            val w = (canvasWidth * item.w).coerceIn(74.dp, canvasWidth)
-            val h = (canvasHeight * item.h).coerceIn(44.dp, canvasHeight)
+            val w = (canvasWidth * item.w).coerceIn(48.dp, canvasWidth)
+            val h = (canvasHeight * item.h).coerceIn(40.dp, canvasHeight)
+            val x = (canvasWidth * item.x).coerceIn(0.dp, (canvasWidth - w).coerceAtLeast(0.dp))
+            val y = (canvasHeight * item.y).coerceIn(0.dp, (canvasHeight - h).coerceAtLeast(0.dp))
             Box(Modifier.offset(x, y).width(w).height(h)
                 .pointerInput(item.id, canvasWidth, canvasHeight) {
                     detectDragGestures(onDrag = { change, drag ->
@@ -171,7 +172,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         val dx = with(density) { drag.x.toDp() } / canvasWidth
                         val dy = with(density) { drag.y.toDp() } / canvasHeight
                         val index = items.indexOfFirst { it.id == item.id }
-                        if (index >= 0) items[index] = items[index].copy(x = (items[index].x + dx).coerceIn(0f, .94f), y = (items[index].y + dy).coerceIn(0f, .90f))
+                        if (index >= 0) { val current = items[index]; items[index] = current.copy(x = (current.x + dx).coerceIn(0f, (1f - current.w).coerceAtLeast(0f)), y = (current.y + dy).coerceIn(0f, (1f - current.h).coerceAtLeast(0f))) }
                     }, onDragEnd = { BlankCanvasStore.save(context, items) })
                 }
                 .clip(RoundedCornerShape(14.dp))
