@@ -770,9 +770,12 @@ class RetroGameActivity : ComponentActivity() {
                         "down" -> KeyEvent.KEYCODE_DPAD_DOWN
                         "left" -> KeyEvent.KEYCODE_DPAD_LEFT
                         "right" -> KeyEvent.KEYCODE_DPAD_RIGHT
-                        "ok" -> KeyEvent.KEYCODE_BUTTON_B
-                        "menu" -> KeyEvent.KEYCODE_BUTTON_START
-                        "play_pause" -> KeyEvent.KEYCODE_BUTTON_SELECT
+                        "ok", "a" -> KeyEvent.KEYCODE_BUTTON_A
+                        "b" -> KeyEvent.KEYCODE_BUTTON_B
+                        "x" -> KeyEvent.KEYCODE_BUTTON_X
+                        "y" -> KeyEvent.KEYCODE_BUTTON_Y
+                        "start", "menu" -> KeyEvent.KEYCODE_BUTTON_START
+                        "select", "play_pause" -> KeyEvent.KEYCODE_BUTTON_SELECT
                         else -> null
                     }
                     if (keyCode != null) {
