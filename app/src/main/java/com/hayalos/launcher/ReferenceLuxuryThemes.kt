@@ -240,7 +240,9 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         Text("Ana Kullanıcı", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                         Text("Profil", color = accentSoft, fontSize = 7.sp)
                     }
-                } else Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                } else Box(Modifier.fillMaxWidth().padding(top = 4.dp)
+                    .pointerInput(themeId) { detectTapGestures(onLongPress = { appearanceTarget = "profile.card" to "Profil kartı" }) },
+                    contentAlignment = Alignment.Center) {
                     Box(Modifier.size(25.dp).clip(RoundedCornerShape(50)).background(Brush.linearGradient(listOf(accent, accent.copy(alpha = .35f)))).border(1.dp, accentSoft.copy(alpha = .8f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
                         Text("M", color = base, fontSize = 10.sp, fontWeight = FontWeight.Black)
                     }
