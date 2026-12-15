@@ -183,20 +183,20 @@ fun TopIconAppearanceDialog(
             if (index % 5 == 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 colorValues.drop(index).take(5).forEachIndexed { offset, swatch ->
                     val swatchIndex = index + offset
-                    FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(8.dp), selected = selected == swatchIndex, onClick = { change(swatchIndex) }) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Box(Modifier.size(13.dp).clip(CircleShape).background(swatch).border(if (selected == swatchIndex) 2.dp else 0.dp, Color.White, CircleShape))
-                            Text(if (swatchIndex == 0) "Oto" else colors[swatchIndex - 1], color = Color.White, fontSize = 7.sp, maxLines = 1)
+                    FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(8.dp), selected = selected == swatchIndex, onClick = { change(swatchIndex) }) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(19.dp).clip(CircleShape).background(swatch).border(if (selected == swatchIndex) 2.dp else 1.dp, Color.White.copy(alpha = .85f), CircleShape))
+                            Text(if (swatchIndex == 0) "Otomatik" else colors[swatchIndex - 1], color = Color.White, fontSize = 8.sp, maxLines = 1)
                         }
                     }
                 }
             }
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth(.96f).widthIn(max = 470.dp).verticalScroll(rememberScrollState())
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(.92f).widthIn(max = 760.dp).heightIn(max = 820.dp).verticalScroll(rememberScrollState())
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
-            .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp)).padding(14.dp),
+            .border(1.dp, Color(0x8875CFFF), RoundedCornerShape(18.dp)).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("$title • AYRINTILI İKON STÜDYOSU", color = Color.White)
             Text("Bu ayarlar yalnızca seçtiğin üst menü ikonuna uygulanır.", color = Color(0xFF9FB2C8))
