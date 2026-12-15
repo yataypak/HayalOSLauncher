@@ -414,6 +414,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         consumedRemoteComboKeys = emptySet()
     }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.castRequests.collect { sharedUrl ->
+            pendingSharedMedia = sharedUrl
+            page = "haytv"
+        }
+    }
     LaunchedEffect(incomingMediaSignal) {
         if (incomingMediaSignal > 0 && incomingMediaUrl.startsWith("http", ignoreCase = true)) {
             pendingSharedMedia = incomingMediaUrl
