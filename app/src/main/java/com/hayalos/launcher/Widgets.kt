@@ -1425,6 +1425,8 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
+    val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
+    val customBorderIndex = dockPrefs.getInt("customBorderColor", -1)
     val showAllButton = dockPrefs.getBoolean("showAllButton", true)
     val showBrandMark = dockPrefs.getBoolean("showBrandMark", true)
     val showBorder = dockPrefs.getBoolean("showBorder", true)
@@ -1707,3 +1709,72 @@ fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     }
 }
 
+
+
+@Composable
+private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    var revision by remember { mutableIntStateOf(0) }
+    val colors = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
+    fun setInt(key: String, value: Int) { prefs.edit().putInt(key, value).apply(); revision++; onChanged() }
+    fun setFloat(key: String, value: Float) { prefs.edit().putFloat(key, value).apply(); revision++; onChanged() }
+    fun setBool(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).apply(); revision++; onChanged() }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(.94f).widthIn(max = 460.dp).heightIn(max = 660.dp).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C)).border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("DOCK GÖRÜNÜM STÜDYOSU", color = Color.White, fontWeight = FontWeight.Black)
+            Text("Görünüm stili", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Tema", "Cam", "Neon", "Minimal", "macOS", "Aurora").forEachIndexed { i, label ->
+                    FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("visualStyle", 0) == i, onClick = { setInt("visualStyle", i) }) { Text(label, color = Color.White, fontSize = 8.sp) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Gece", "Kontur", "Prizma", "Gece Camı", "Titanyum").forEachIndexed { i, label ->
+                    val value = i + 6
+                    FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("visualStyle", 0) == value, onClick = { setInt("visualStyle", value) }) { Text(label, color = Color.White, fontSize = 8.sp) }
+                }
+            }
+            Text("Simge boyutu: " + (prefs.getFloat("iconScale", 1f) * 100).toInt() + "%", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("iconScale", (prefs.getFloat("iconScale", 1f) - .1f).coerceAtLeast(.65f)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("iconScale", (prefs.getFloat("iconScale", 1f) + .1f).coerceAtMost(2f)) }) { Text("+", color = Color.White) }
+            }
+            Text("Simge aralığı: " + prefs.getInt("itemGap", 4) + " dp", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("itemGap", (prefs.getInt("itemGap", 4) - 2).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("itemGap", (prefs.getInt("itemGap", 4) + 2).coerceAtMost(16)) }) { Text("+", color = Color.White) }
+            }
+            Text("Köşe yuvarlaklığı: " + prefs.getInt("roundness", 22) + " dp", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("roundness", (prefs.getInt("roundness", 22) - 4).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("roundness", (prefs.getInt("roundness", 22) + 4).coerceAtMost(44)) }) { Text("+", color = Color.White) }
+            }
+            Text("Dock arka plan rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("customBackgroundColor", -1) == -1, onClick = { setInt("customBackgroundColor", -1) }) { Text("Tema", color = Color.White, fontSize = 8.sp) }
+                colors.forEachIndexed { i, color -> FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = prefs.getInt("customBackgroundColor", -1) == i, onClick = { setInt("customBackgroundColor", i) }) { Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color)) } }
+            }
+            Text("Dock çerçeve rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FocusBox(Modifier.weight(1f).height(26.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("customBorderColor", -1) == -1, onClick = { setInt("customBorderColor", -1) }) { Text("Tema", color = Color.White, fontSize = 8.sp) }
+                colors.forEachIndexed { i, color -> FocusBox(Modifier.weight(1f).height(26.dp), CircleShape, selected = prefs.getInt("customBorderColor", -1) == i, onClick = { setInt("customBorderColor", i) }) { Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(color)) } }
+            }
+            listOf(Triple("Uygulama adları", "showLabels", false), Triple("Simge halkası", "showIconRing", true), Triple("Dock çerçevesi", "showBorder", true), Triple("Tümü düğmesi", "showAllButton", true), Triple("Dikey dock logosu", "showBrandMark", true)).forEach { item ->
+                val enabled = prefs.getBoolean(item.second, item.third)
+                FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), selected = enabled, onClick = { setBool(item.second, !enabled) }) { Text(item.first + ": " + if (enabled) "AÇIK" else "KAPALI", color = Color.White, fontSize = 11.sp) }
+            }
+            Text("Arka plan yoğunluğu: " + (prefs.getFloat("backgroundAlpha", .72f) * 100).toInt() + "%", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(0f, .2f, .4f, .6f, .8f, 1f).forEach { v -> FocusBox(Modifier.weight(1f).height(28.dp), RoundedCornerShape(7.dp), selected = kotlin.math.abs(prefs.getFloat("backgroundAlpha", .72f) - v) < .03f, onClick = { setFloat("backgroundAlpha", v) }) { Text((v * 100).toInt().toString(), color = Color.White, fontSize = 8.sp) } }
+            }
+            Text("Uygulama sayısı: " + prefs.getInt("maxItems", 9), color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("maxItems", (prefs.getInt("maxItems", 9) - 1).coerceAtLeast(4)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("maxItems", (prefs.getInt("maxItems", 9) + 1).coerceAtMost(16)) }) { Text("+", color = Color.White) }
+            }
+            FocusBox(Modifier.fillMaxWidth().height(36.dp), RoundedCornerShape(8.dp), onClick = onDismiss) { Text("TAMAM", color = Color.White, fontWeight = FontWeight.Bold) }
+            Text(revision.toString(), color = Color.Transparent, fontSize = 1.sp)
+        }
+    }
+}
