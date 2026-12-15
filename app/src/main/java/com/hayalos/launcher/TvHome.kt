@@ -945,6 +945,7 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
 @Composable
 private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, compact: Boolean) {
     val context = LocalContext.current
+    var appearanceTarget by remember { mutableStateOf<String?>(null) }
     // Farklı medya uygulamaları aynı içerik kimliğini kullanabilir.
     // Kart kimliğini paket + içerik kimliğiyle oluştur ve listeyi tekilleştir.
     val uniqueMediaItems = mediaItems.distinctBy { it.packageName + "|" + it.id }
@@ -954,31 +955,51 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
         LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             items(uniqueMediaItems, key = { "active-${it.packageName}-${it.id}" }) { item ->
                 val app = ui.apps.firstOrNull { it.pkg == item.packageName }
+                val elementId = "media.${item.packageName}.${item.id}"
+                val appearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, elementId)
+                val shape = RoundedCornerShape((4 + appearance.radius * 4).dp)
+                val baseWidth = if (compact) 104.dp else 124.dp
+                val baseHeight = if (compact) 132.dp else 150.dp
+                val width = baseWidth * (0.85f + appearance.width * 0.075f)
+                val height = baseHeight * (0.85f + appearance.height * 0.075f)
                 FocusBox(
-                    Modifier.width(if (compact) 104.dp else 124.dp).height(if (compact) 132.dp else 150.dp),
-                    RoundedCornerShape(12.dp),
+                    Modifier.width(width).height(height),
+                    shape,
+                    onLongClick = { appearanceTarget = elementId },
                     onClick = {
                         if (app != null) ui.open(app) else runCatching {
                             launchPkg(context, item.packageName)
                         }
                     }
                 ) { focused ->
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
-                        .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current), RoundedCornerShape(12.dp))) {
+                    val fallbackBackground = if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else themeColor(Color(0xAA34465F), LocalTheme.current)
+                    val customBackground = Color(appearance.background)
+                    val cardBackground = if (appearance.background != 0xFF202B3D.toInt()) customBackground else fallbackBackground
+                    val borderColor = if (appearance.border != 0xFF7B9CC4.toInt()) Color(appearance.border) else if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current)
+                    Box(Modifier.fillMaxSize().clip(shape)
+                        .background(Brush.linearGradient(listOf(cardBackground, themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
+                        .border(if (focused) (1 + appearance.width * .15f).dp else 1.dp, borderColor, shape)) {
                         if (app != null) Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
                         if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (item.playing) Text("ŞİMDİ OYNATIYOR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                            Text(item.title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(item.title, color = Color(appearance.foreground), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(item.appName, color = themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
         }
+    }
+    appearanceTarget?.let { elementId ->
+        ThemeElementAppearanceDialog(
+            themeId = LocalTheme.current.id,
+            elementId = elementId,
+            title = "Medya kartı görünümü",
+            onDismiss = { appearanceTarget = null }
+        )
     }
 }
 
