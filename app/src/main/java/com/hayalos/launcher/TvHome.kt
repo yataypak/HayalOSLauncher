@@ -348,9 +348,10 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
     val days = weather?.days.orEmpty().take(5)
     val glassTheme = LocalTheme.current.id == "glass-label"
     val hues = LocalTheme.current.hues
-    FocusBox(Modifier.width(width).height(38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
+    val context = LocalContext.current
+    FocusBox(Modifier.width(width).height(38.dp), TopIconAppearancePrefs.shape(context, "weather"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Row(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+            Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "weather"))
                  .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))))
                 .padding(horizontal = 3.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
@@ -364,13 +365,13 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(day.label.take(3).uppercase(Locale("tr")), color = if (glassTheme) hues.a else Color(0xFFBFC8D4), fontSize = 5.sp, maxLines = 1)
-                        AnimatedWeatherGlyph(day.code, if (glassTheme) hues.c else Color(0xFFFFD36F), Modifier.size(13.dp), windy = (weather?.wind ?: 0) >= 25)
+                        AnimatedWeatherGlyph(day.code, TopIconAppearancePrefs.tint(context, "weather", if (glassTheme) hues.c else Color(0xFFFFD36F)), Modifier.size(13.dp * TopIconAppearancePrefs.scale(context, "weather")), windy = (weather?.wind ?: 0) >= 25)
                         Text("${day.max}°", color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             } else {
                 if (weather != null) {
-                    AnimatedWeatherGlyph(weather.code, if (glassTheme) hues.c else Color(0xFFFFD36F), Modifier.size(17.dp), windy = (weather?.wind ?: 0) >= 25)
+                    AnimatedWeatherGlyph(weather.code, TopIconAppearancePrefs.tint(context, "weather", if (glassTheme) hues.c else Color(0xFFFFD36F)), Modifier.size(17.dp * TopIconAppearancePrefs.scale(context, "weather")), windy = (weather?.wind ?: 0) >= 25)
                     Column {
                         Text("HAVA", color = Color(0xFFBFC8D4), fontSize = 6.sp)
                         Text("${weather.temp}°C", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -405,6 +406,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var showWeatherForecast by remember { mutableStateOf(false) }
     var showWeatherAppearance by remember { mutableStateOf(false) }
     var showClockAppearance by remember { mutableStateOf(false) }
+    var editingTopIcon by remember { mutableStateOf<String?>(null) }
     var adhanPlaying by remember(context) { mutableStateOf(PrayerPrefs.adhanPlaying(context) || PrayerPrefs.testPlaying(context)) }
     var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
     val adhanPulse by rememberInfiniteTransition(label = "top-adhan-pulse").animateFloat(0.30f, 1f,
@@ -499,6 +501,27 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     }
     if (showClockAppearance) ClockAppearanceDialog(ui) { showClockAppearance = false }
     if (showWeatherAppearance) WeatherAppearanceDialog { showWeatherAppearance = false }
+    editingTopIcon?.let { key ->
+        TopIconAppearanceDialog(
+            iconKey = key,
+            title = when (key) {
+                "weather" -> "Hava durumu"
+                "clock" -> "Saat"
+                "prayer" -> "Namaz"
+                "adhan" -> "Ezan"
+                "wifi" -> "Wi-Fi"
+                "sound" -> "Ses"
+                "notifications" -> "Bildirim"
+                else -> key.replaceFirstChar { it.uppercase(Locale("tr")) }
+            },
+            onDismiss = { editingTopIcon = null },
+            onAdvanced = when (key) {
+                "weather" -> ({ editingTopIcon = null; showWeatherAppearance = true })
+                "clock" -> ({ editingTopIcon = null; showClockAppearance = true })
+                else -> null
+            }
+        )
+    }
     if (showWeatherForecast) {
         Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
@@ -548,13 +571,13 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             ui,
             width = when { ultraCompact -> 27.dp; narrow -> 94.dp; compact -> 112.dp; else -> 122.dp },
             onClick = { showWeatherForecast = true },
-            onLongClick = { showWeatherAppearance = true }
+            onLongClick = { editingTopIcon = "weather" }
         )
-        FocusBox(Modifier.width(if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp).height(if (ultraCompact) 36.dp else 38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onClick = { ui.go("prayer_settings") }) { focused ->
-            Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+        FocusBox(Modifier.width(if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp).height(if (ultraCompact) 36.dp else 38.dp), TopIconAppearancePrefs.shape(context, "prayer"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = { editingTopIcon = "prayer" }, onClick = { ui.go("prayer_settings") }) { focused ->
+            Row(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "prayer"))
                 .then(if (glassTheme) Modifier else Modifier.background(if (focused) hues.a.copy(alpha = .20f) else Color(0xAA22252A)))
                 .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("☪", color = hues.a, fontSize = if (ultraCompact) 12.sp else 16.sp, fontWeight = FontWeight.Bold)
+                Text("☪", color = TopIconAppearancePrefs.tint(context, "prayer", hues.a), fontSize = (if (ultraCompact) 12.sp else 16.sp) * TopIconAppearancePrefs.scale(context, "prayer"), fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     val prayerNames = prayerTimesToday.filter { it.name != "Güneş" }
                     val firstLine = "NAMAZ • " + prayerNames.take(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
@@ -567,8 +590,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 FocusBox(
                     Modifier.width(if (prayerAlert != null || adhanPlaying) if (ultraCompact) 40.dp else 57.dp else if (ultraCompact) 17.dp else 21.dp)
                         .height(if (ultraCompact) 26.dp else 30.dp),
-                    RoundedCornerShape(7.dp),
+                    TopIconAppearancePrefs.shape(context, "adhan"),
                     selected = adhanPlaying || adhanEnabled,
+                    onLongClick = { editingTopIcon = "adhan" },
                     showFocusBorder = !glassTheme,
                     bareSurface = glassTheme,
                     onClick = {
@@ -590,8 +614,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (adhanEnabled || adhanPlaying) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
                             contentDescription = if (adhanPlaying) "Ezan sesini kapat" else "Ezan sesini aç",
-                            tint = if (adhanPlaying) Color(0xFF55E3A1) else if (prayerAlert != null) Color(0xFFFF858D) else Color(0xFF9DB1C8),
-                            modifier = Modifier.size(if (ultraCompact) 3.5.dp else 4.5.dp))
+                            tint = TopIconAppearancePrefs.tint(context, "adhan", if (adhanPlaying) Color(0xFF55E3A1) else if (prayerAlert != null) Color(0xFFFF858D) else Color(0xFF9DB1C8)),
+                            modifier = Modifier.size((if (ultraCompact) 3.5.dp else 4.5.dp) * TopIconAppearancePrefs.scale(context, "adhan")))
                         if (prayerAlert != null || adhanPlaying) {
                             Text(if (adhanEnabled || adhanPlaying) "EZAN SESİNİ KAPAT" else "EZAN SESİNİ AÇ",
                                 color = Color.White.copy(alpha = pulseAlpha), fontSize = if (ultraCompact) 4.sp else 5.sp,
@@ -601,16 +625,16 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 }
             }
         }
-        FocusBox(Modifier.width(clockWidth).height(if (ultraCompact && ClockAppearancePrefs.style.intValue in 10..39) 36.dp else if (ultraCompact) 23.dp else 38.dp), RoundedCornerShape(10.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme,
-            onLongClick = { showClockAppearance = true }, onClick = { }) { focused ->
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+        FocusBox(Modifier.width(clockWidth).height(if (ultraCompact && ClockAppearancePrefs.style.intValue in 10..39) 36.dp else if (ultraCompact) 23.dp else 38.dp), TopIconAppearancePrefs.shape(context, "clock"), showFocusBorder = !glassTheme, bareSurface = glassTheme,
+            onLongClick = { editingTopIcon = "clock" }, onClick = { }) { focused ->
+            Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "clock"))
                 .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))),
                 contentAlignment = Alignment.Center
             ) {
                 ClockBlock(
                     ui,
-                    size = if (ultraCompact) 9.sp else if (narrow) 10.sp else 13.sp,
-                    dateSize = if (ultraCompact) 4.5.sp else if (narrow) 5.5.sp else 7.sp,
+                    size = (if (ultraCompact) 9.sp else if (narrow) 10.sp else 13.sp) * TopIconAppearancePrefs.scale(context, "clock"),
+                    dateSize = (if (ultraCompact) 4.5.sp else if (narrow) 5.5.sp else 7.sp) * TopIconAppearancePrefs.scale(context, "clock"),
                     editable = false,
                     forceDate = !ultraCompact,
                     compactDate = true
@@ -623,14 +647,14 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             verticalArrangement = Arrangement.Center
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
-                DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
-                DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true) { showQuickSettings = true }
+                DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact, tiny = true, onLongClick = { editingTopIcon = "wifi" }) { showQuickSettings = true }
+                DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true, onLongClick = { editingTopIcon = "sound" }) { showQuickSettings = true }
             }
-            FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), RoundedCornerShape(0.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onClick = { showNotifications = true }) { focused ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            FocusBox(Modifier.size(if (ultraCompact) 19.dp else 21.dp), TopIconAppearancePrefs.shape(context, "notifications"), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = { editingTopIcon = "notifications" }, onClick = { showNotifications = true }) { focused ->
+                Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "notifications")), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Notifications, null,
-                        tint = if (focused) Color.White else if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F),
-                        modifier = Modifier.size(if (ultraCompact) 16.dp else 18.dp))
+                        tint = if (focused) Color.White else TopIconAppearancePrefs.tint(context, "notifications", if (LocalTheme.current.id == "midnight") HayalMainDockPalette[7] else Color(0xFFFFB45F)),
+                        modifier = Modifier.size((if (ultraCompact) 16.dp else 18.dp) * TopIconAppearancePrefs.scale(context, "notifications")))
                     if (ui.live.notifCount > 0) {
                         Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[0] else themeColor(Color(0xFFFF5268), LocalTheme.current)))
                     }
@@ -643,7 +667,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
 }
 
 @Composable
-private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, compact: Boolean = false, ultraCompact: Boolean = false, tiny: Boolean = false, onClick: () -> Unit) {
+private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, compact: Boolean = false, ultraCompact: Boolean = false, tiny: Boolean = false, onLongClick: () -> Unit = {}, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val iconKey = if (label == "Wi-Fi") "wifi" else "sound"
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
     val iconTint = when (LocalTheme.current.id) {
@@ -659,11 +685,11 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
         }
         else -> hues.a
     }
-    FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), RoundedCornerShape(0.dp), showFocusBorder = !glassTheme, bareSurface = glassTheme, onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    FocusBox(Modifier.size(if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
+        Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label,
-                tint = if (focused) Color.White else iconTint,
-                modifier = Modifier.size(if (tiny) 16.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp))
+                tint = if (focused) Color.White else TopIconAppearancePrefs.tint(context, iconKey, iconTint),
+                modifier = Modifier.size((if (tiny) 16.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey)))
             if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
                 .clip(RoundedCornerShape(2.dp)).background(hues.a))
         }
