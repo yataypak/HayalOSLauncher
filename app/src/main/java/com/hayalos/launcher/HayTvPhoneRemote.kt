@@ -148,6 +148,9 @@ internal object HayTvPhoneRemote {
         <button data-a="a">A</button><button data-a="select" class="wide">SELECT</button><button data-a="start" class="wide">START</button>
         </div><div class="pad">
         <button data-a="vol_down" class="wide">Ses −</button><button data-a="play_pause" class="wide">Oynat / Duraklat</button><button data-a="vol_up" class="wide">Ses +</button>
+        </div><div class="pad">
+        <button data-a="prev" class="wide">Önceki</button><button data-a="seek_back" class="wide">−30 sn</button><button data-a="seek_forward" class="wide">+30 sn</button>
+        <button data-a="next" class="wide">Sonraki</button><button data-a="mute" class="wide">Sessiz</button><button data-a="aspect" class="wide">Görüntü</button>
         </div><div id="status" class="status">Bağlantı hazır</div></main>
         <script>
         const token=new URLSearchParams(location.search).get('token')||'';
@@ -157,5 +160,5 @@ internal object HayTvPhoneRemote {
         </script></body></html>
     """.trimIndent()
 
-    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause")
+    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
 }
