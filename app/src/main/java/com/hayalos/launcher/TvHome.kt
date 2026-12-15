@@ -1606,6 +1606,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var seriesItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var liveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var favoriteTvItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var favoriteRadioItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var availableLiveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var preferredGenres by remember { mutableStateOf(emptyList<String>()) }
     var watchedTitles by remember { mutableStateOf(emptySet<String>()) }
