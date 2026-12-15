@@ -626,7 +626,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }
     val configuredRemoteKeys = (remoteKeys + advanced.customRemoteKeys()).distinctBy { it.first }
     val rows = buildList {
-        add(SRow("Aktif profil", "Ana kullanıcı / çocuk / misafir", advanced.profile.title) {})
         HayalProfile.values().forEach { mode ->
             add(SRow(mode.title, when (mode) {
                 HayalProfile.MAIN -> "Tüm uygulamalara erişim"
@@ -644,7 +643,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 }
             })
         }
-        add(SRow("Misafir gizlilik koruması", "Misafir profili etkin olduğunda uygulama açılış sayaçları ve son kullanım zamanları kaydedilmez", if (advanced.profile == HayalProfile.GUEST) "Etkin" else "Profil seçilince etkinleşir") {})
         add(SRow("Ebeveyn PIN'i", "4–8 haneli PIN; PBKDF2 ile özetlenerek saklanır", if (advanced.hasPin) "Değiştir" else "Oluştur") { pinDialog = true })
         add(SRow("PIN hatalı deneme sınırı", "Kilitlenmeden önce izin verilen hatalı PIN sayısı", "${advanced.pinMaxAttempts()} deneme") {
             val options = listOf(3, 5, 7, 10)
@@ -656,7 +654,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             val current = advanced.pinLockSeconds()
             advanced.changePinPolicy(lockSeconds = options[(options.indexOf(current).coerceAtLeast(0) + 1) % options.size])
         })
-        add(SRow("Çocuk profili izin listesi", "İzin verilen uygulamalar: ${advanced.allowedPackages().size}", "Aşağıda") {})
         all.forEach { app ->
             val allowed = app.pkg in advanced.allowedPackages()
             add(SRow(app.label, app.pkg, if (allowed) "İzinli" else "Engelli") {
@@ -731,7 +728,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         val inSection = when (section) {
-            0 -> row.title in profileNames || row.title in setOf("Aktif profil", "Ebeveyn PIN'i", "PIN hatalı deneme sınırı", "PIN bekleme süresi", "Çocuk profili izin listesi", "Misafir gizlilik koruması") || all.any { it.label == row.title }
+            0 -> row.title in profileNames || row.title in setOf("Ebeveyn PIN'i", "PIN hatalı deneme sınırı", "PIN bekleme süresi") || all.any { it.label == row.title }
             1 -> row.title in remoteNames
             else -> row.title in securityNames || row.title.contains("HDMI")
         }
