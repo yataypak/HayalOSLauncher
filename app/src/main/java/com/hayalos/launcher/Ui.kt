@@ -11,6 +11,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -185,6 +189,9 @@ fun FocusBox(
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val pressedByPointer by interactionSource.collectIsPressedAsState()
     val remoteClick by androidx.compose.runtime.rememberUpdatedState(onClick)
     val remoteFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
     androidx.compose.runtime.LaunchedEffect(focused) {
@@ -291,8 +298,9 @@ fun FocusBox(
                 } else false
             }
             .onFocusChanged { focused = it.isFocused }
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-    ) { content(focused) }
+            .hoverable(interactionSource)
+            .combinedClickable(interactionSource = interactionSource, onClick = onClick, onLongClick = onLongClick)
+    ) { content(focused || hovered || pressedByPointer) }
 }
 
 @Composable
