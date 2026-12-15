@@ -1536,6 +1536,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     }
     Column(
         modifier.clip(shape).background(railBackground)
+            .pointerInput(Unit) { detectTapGestures(onLongPress = { showDockAppearance = true }) }
             .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && dockPrefs.getInt("borderWidth", 2) > 0) Modifier.border((dockPrefs.getInt("borderWidth", 2).coerceIn(0, 4) * .5f).dp, if (customBorderIndex in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[customBorderIndex], dockPalette[customBorderIndex].copy(alpha = .55f))) else Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
             .padding(vertical = railPadding.dp, horizontal = (railPadding / 2).dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
