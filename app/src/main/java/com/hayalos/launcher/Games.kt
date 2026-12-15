@@ -660,8 +660,6 @@ private fun GameCheckers(onExit: () -> Unit) {
     var forcedFrom by remember { mutableIntStateOf(-1) }
     var message by remember { mutableStateOf("Açık taşların sırası") }
     var gameOver by remember { mutableStateOf(false) }
-    val boardFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
-    androidx.compose.runtime.LaunchedEffect(Unit) { boardFocusRequester.requestFocus() }
 
     fun belongsTo(piece: String, white: Boolean) =
         piece.isNotEmpty() && (piece.first().lowercaseChar() == 'w') == white
