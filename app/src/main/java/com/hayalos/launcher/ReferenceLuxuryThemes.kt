@@ -37,6 +37,9 @@ private fun ReferenceLuxuryBackdrop(noir: Boolean) {
             val earthCenter = Offset(size.width * .57f, size.height * 1.16f)
             drawCircle(Brush.radialGradient(listOf(Color(0xFF8CE5FF), Color(0xFF176CB2), Color(0xFF06152E)), center = earthCenter, radius = size.height * .72f), size.height * .72f, earthCenter)
             drawCircle(Brush.radialGradient(listOf(Color(0x6637C9FF), Color.Transparent), center = Offset(size.width * .55f, size.height * .88f), radius = size.height * .82f), size.height * .82f, Offset(size.width * .55f, size.height * .88f))
+            // Atmosferik mavi aurora ve ufuk par yumuşak ışık katmanları.
+            drawCircle(Brush.radialGradient(listOf(Color(0x443DBEFF), Color(0x223A8DFF), Color.Transparent), center = Offset(size.width * .18f, size.height * .28f), radius = size.width * .52f), size.width * .52f, Offset(size.width * .18f, size.height * .28f))
+            drawCircle(Brush.radialGradient(listOf(Color(0x5545D9FF), Color.Transparent), center = Offset(size.width * .78f, size.height * .72f), radius = size.width * .38f), size.width * .38f, Offset(size.width * .78f, size.height * .72f))
             for (i in 0..42) {
                 val x = size.width * ((i * 37 % 101) / 101f)
                 val y = size.height * ((i * 19 % 83) / 100f)
@@ -44,12 +47,19 @@ private fun ReferenceLuxuryBackdrop(noir: Boolean) {
             }
             val horizon = Path().apply { moveTo(0f, size.height * .82f); quadraticTo(size.width * .5f, size.height * .61f, size.width, size.height * .78f) }
             drawPath(horizon, Color(0xFF8FEAFF).copy(alpha = .7f), style = Stroke(width = 2.2f))
+            drawPath(horizon, Color(0x5537C9FF), style = Stroke(width = 9f))
+            drawLine(Color(0x44B8F2FF), Offset(size.width * .08f, size.height * .76f), Offset(size.width * .91f, size.height * .69f), strokeWidth = 1.1f)
         } else {
             drawRect(Brush.verticalGradient(listOf(Color(0xFF050505), Color(0xFF211608), Color(0xFF070605))))
             val glow = Offset(size.width * .73f, size.height * .46f)
             drawCircle(Brush.radialGradient(listOf(Color(0x55FFD477), Color(0x1AFFB52E), Color.Transparent), center = glow, radius = size.width * .55f), size.width * .55f, glow)
             drawCircle(Color(0xFFFFE5A8).copy(alpha = .78f), size.height * .075f, Offset(size.width * .82f, size.height * .20f))
             drawCircle(Color(0xFF211608), size.height * .071f, Offset(size.width * .845f, size.height * .18f))
+            // Ay çevresinden şehre yayılan ince altın ışık huzmeleri.
+            val beamOrigin = Offset(size.width * .82f, size.height * .20f)
+            listOf(.18f, .34f, .52f, .69f, .86f).forEachIndexed { i, endX ->
+                drawLine(Color(0x18FFD477), beamOrigin, Offset(size.width * endX, size.height * (.72f + (i % 2) * .08f)), strokeWidth = if (i % 2 == 0) 2.2f else 1.2f)
+            }
             val cityBase = size.height * .86f
             val widths = listOf(.035f,.045f,.028f,.06f,.04f,.032f,.055f,.03f,.05f,.04f,.03f,.06f,.035f)
             var x = 0f
