@@ -2561,9 +2561,18 @@ private fun MosaicContentShelf(
     val railShape = RoundedCornerShape(topStart = railRadius, bottomStart = railRadius, topEnd = (railRadius - 4.dp).coerceAtLeast(0.dp), bottomEnd = (railRadius - 4.dp).coerceAtLeast(0.dp))
     val railOpacity = listOf(.08f, .14f, .20f, .28f, .38f)[shelfAppearance.opacity]
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Dikey raf plakası: ikon üstte, başlık dikey; çift kenar ve ince ışık çizgileri.
+        // Dikey raf plakası: dokunmatik uzun basışın yanında kumanda odağı da alır.
+        // Boş/etiketsiz bölümün ilk erişilebilir öğesi olarak raf düzenleyicisini açar.
+        FocusBox(
+            Modifier.width(shelfRailWidth).height(shelfContentHeight),
+            shape = railShape,
+            showFocusBorder = false,
+            bareSurface = true,
+            onLongClick = { showShelfAppearance = true },
+            onClick = { }
+        ) { _ ->
         Box(
-            Modifier.width(shelfRailWidth).height(shelfContentHeight)
+            Modifier.fillMaxSize()
                 .pointerInput(categoryType) {
                     detectTapGestures(onLongPress = { showShelfAppearance = true })
                 }
@@ -2659,6 +2668,7 @@ private fun MosaicContentShelf(
                     )
                 }
             }
+        }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
