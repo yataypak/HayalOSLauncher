@@ -346,7 +346,6 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
 
 @Composable
 fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modifier: Modifier = Modifier, size: Dp = 40.dp, action: String? = null, onAction: (() -> Unit)? = null) {
-    val context = LocalContext.current
     val theme = LocalTheme.current
     var appearanceTarget by remember(title, theme.id) { mutableStateOf<TvApp?>(null) }
     Panel(modifier, title, action, onAction) {
