@@ -535,12 +535,12 @@ class RetroLibraryActivity : ComponentActivity() {
     private fun showHomebrewGameDetails(game: RetroHomebrewGame) {
         val details = buildString {
             append(game.systemName)
-            if (game.developer.isNotBlank()) append("\\nGeliştirici: ").append(game.developer)
-            if (game.year.isNotBlank()) append("\\nYıl: ").append(game.year)
-            if (game.players.isNotBlank()) append("\\nOyuncu: ").append(game.players)
-            if (game.description.isNotBlank()) append("\\n\\n").append(game.description)
-            append("\\n\\nKaynak: Retrobrews / ").append(game.repository)
-            append("\\nPaylaşım izni: Kaynak kataloğunun homebrew paylaşım onayı.")
+            if (game.developer.isNotBlank()) append("\nGeliştirici: ").append(game.developer)
+            if (game.year.isNotBlank()) append("\nYıl: ").append(game.year)
+            if (game.players.isNotBlank()) append("\nOyuncu: ").append(game.players)
+            if (game.description.isNotBlank()) append("\n\n").append(game.description)
+            append("\n\nKaynak: Retrobrews / ").append(game.repository)
+            append("\nPaylaşım izni: Kaynak kataloğunun homebrew paylaşım onayı.")
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -800,7 +800,7 @@ class RetroGameActivity : ComponentActivity() {
         if (!rom.exists()) { finish(); return }
         window.decorView.systemUiVisibility = 4 or 1024 or 4096 or 512
         val loading = TextView(this).apply {
-            text = "HayalOS Arcade\\n\\nBu oyun için gerekli küçük konsol bileşeni ilk kullanımda indiriliyor…"
+            text = "HayalOS Arcade\n\nBu oyun için gerekli küçük konsol bileşeni ilk kullanımda indiriliyor…"
             textSize = 18f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -820,7 +820,7 @@ class RetroGameActivity : ComponentActivity() {
                     setBackgroundColor(0xFF07111F.toInt())
                 }
                 panel.addView(TextView(this@RetroGameActivity).apply {
-                    text = "Oyun bileşeni indirilemedi\\n\\n${error.message ?: "Bağlantıyı kontrol edip tekrar dene."}"
+                    text = "Oyun bileşeni indirilemedi\n\n${error.message ?: "Bağlantıyı kontrol edip tekrar dene."}"
                     textSize = 16f
                     setTextColor(Color.WHITE)
                     gravity = Gravity.CENTER
