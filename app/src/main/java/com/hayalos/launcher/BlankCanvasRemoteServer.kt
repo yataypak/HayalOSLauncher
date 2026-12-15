@@ -51,6 +51,9 @@ internal object BlankCanvasRemoteServer {
                             newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", installedApps(appContext).toString())
                         session.method == Method.POST && session.uri == "/upload" -> uploadMedia(session, appContext)
                         session.method == Method.GET && session.uri == "/media" -> serveMedia(session, appContext)
+                        session.method == Method.POST && session.uri == "/file-upload" -> uploadDocument(session, appContext)
+                        session.method == Method.GET && session.uri == "/files" -> listTransferredFiles(appContext)
+                        session.method == Method.GET && session.uri == "/file" -> serveTransferredFile(session, appContext)
                         session.method == Method.POST && session.uri == "/state" -> {
                             val files = HashMap<String, String>()
                             session.parseBody(files)
@@ -147,6 +150,78 @@ internal object BlankCanvasRemoteServer {
             "mp4" -> "video/mp4"; "webm" -> "video/webm"; else -> "video/quicktime"
         }
         return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, mime, java.io.FileInputStream(file), file.length())
+    }
+
+    private fun uploadDocument(session: NanoHTTPD.IHTTPSession, context: Context): NanoHTTPD.Response {
+        val contentType = session.headers["content-type"].orEmpty().lowercase()
+        if (!contentType.startsWith("multipart/form-data")) {
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Dosya biçimi desteklenmiyor.")
+        }
+        val files = HashMap<String, String>()
+        session.parseBody(files)
+        val temp = files["file"] ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Dosya bulunamadı.")
+        val source = java.io.File(temp)
+        if (!source.isFile || source.length() !in 1..(50L * 1024L * 1024L)) {
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Dosya 50 MB sınırını aşamaz.")
+        }
+        val mime = session.parms["file_type"].orEmpty().lowercase()
+        val extension = when (mime) {
+            "application/pdf" -> "pdf"
+            "text/plain" -> "txt"
+            "text/csv" -> "csv"
+            "application/json" -> "json"
+            "application/zip", "application/x-zip-compressed" -> "zip"
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> "xlsx"
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx"
+            "audio/mpeg" -> "mp3"
+            "audio/mp4", "audio/x-m4a" -> "m4a"
+            "video/mp4" -> "mp4"
+            "image/png" -> "png"
+            "image/jpeg" -> "jpg"
+            "image/webp" -> "webp"
+            else -> return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Bu dosya türü desteklenmiyor.")
+        }
+        val directory = java.io.File(context.filesDir, "phone-transfer").apply { mkdirs() }
+        val suffix = java.util.UUID.randomUUID().toString().replace("-", "").take(8)
+        val name = "transfer-${System.currentTimeMillis()}-$suffix.$extension"
+        val destination = java.io.File(directory, name)
+        source.copyTo(destination, overwrite = true)
+        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/json; charset=utf-8",
+            JSONObject().put("name", name).put("size", destination.length()).toString())
+    }
+
+    private fun listTransferredFiles(context: Context): NanoHTTPD.Response {
+        val directory = java.io.File(context.filesDir, "phone-transfer")
+        val files = JSONArray()
+        directory.listFiles()?.filter { it.isFile && it.name.matches(Regex("transfer-[0-9]+-[a-f0-9]{8}\\.(pdf|txt|csv|json|zip|docx|xlsx|pptx|mp3|m4a|mp4|png|jpg|webp)")) }
+            ?.sortedByDescending { it.lastModified() }?.take(100)?.forEach { file ->
+                files.put(JSONObject().put("name", file.name).put("size", file.length()))
+            }
+        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/json; charset=utf-8", files.toString())
+    }
+
+    private fun serveTransferredFile(session: NanoHTTPD.IHTTPSession, context: Context): NanoHTTPD.Response {
+        val name = session.parameters["name"]?.firstOrNull().orEmpty()
+        if (!name.matches(Regex("transfer-[0-9]+-[a-f0-9]{8}\\.(pdf|txt|csv|json|zip|docx|xlsx|pptx|mp3|m4a|mp4|png|jpg|webp)"))) {
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Dosya adı geçersiz.")
+        }
+        val directory = java.io.File(context.filesDir, "phone-transfer")
+        val file = java.io.File(directory, name)
+        if (!file.isFile || file.canonicalFile.parentFile != directory.canonicalFile) {
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Dosya bulunamadı.")
+        }
+        val mime = when (file.extension) {
+            "pdf" -> "application/pdf"; "txt" -> "text/plain"; "csv" -> "text/csv"; "json" -> "application/json"
+            "zip" -> "application/zip"; "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            "mp3" -> "audio/mpeg"; "m4a" -> "audio/mp4"; "mp4" -> "video/mp4"
+            "png" -> "image/png"; "jpg" -> "image/jpeg"; else -> "image/webp"
+        }
+        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, mime, java.io.FileInputStream(file), file.length()).apply {
+            addHeader("Content-Disposition", "attachment; filename=\"$name\"")
+        }
     }
 
     private fun installedApps(context: Context): JSONArray {
