@@ -608,9 +608,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onLongClick = { editingTopIcon = "weather" }
         )
         val prayerAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.prayer")
-        // Namaz düğmesi diğer üst menü düğmeleriyle aynı dikdörtgen formda kalır;
-        // eski kaydedilmiş oval/daire şekli de bu görünümü bozamaz.
-        val prayerAdvancedShape = RoundedCornerShape(8.dp)
+        // Eski oval/daire ayarı dikdörtgene dönüştürülür; kullanıcı yine de
+        // uzun basma stüdyosundan farklı köşe ölçülerini seçebilir.
+        val prayerAdvancedShape = TopIconAppearancePrefs.shape(context, "prayer")
         FocusBox(Modifier.width((if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp) * (0.85f + prayerAdvanced.width * 0.075f))
             .height((if (ultraCompact) 36.dp else 38.dp) * (0.85f + prayerAdvanced.height * 0.075f))
             .then(themeElementMotion(prayerAdvanced)),
