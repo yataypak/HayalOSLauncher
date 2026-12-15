@@ -81,9 +81,7 @@ fun GamesPage(onBack: () -> Unit) {
         HayalGameInfo("chess", "Satranç", "Strateji", "2 oyuncu", "Klasik satranç, kumanda ve gamepad kontrolü.", "♟"),
         HayalGameInfo("checkers", "Dama", "Strateji", "2 oyuncu", "Taşlarını ilerlet, rakibini mat et.", "◉"),
         HayalGameInfo("backgammon", "Tavla", "Strateji", "2 oyuncu", "Zarını at, pullarını topla.", "🎲"),
-        HayalGameInfo("retro_redox", "RedoX Retro", "Retro", "Tek / çok oyuncu", "Klasik konsol ve arcade oyunları için retro merkez.", "👾"),
-        HayalGameInfo("retro_lemuroid", "Lemuroid", "Retro", "Tek / çok oyuncu", "Çoklu konsol emülatörü ve gamepad desteği.", "🕹"),
-        HayalGameInfo("retro_picoplay", "PicoPlay", "Retro", "1 oyuncu", "8-bit PICO tarzı oyun dünyası.", "🟪")
+        HayalGameInfo("retro_library", "Retro Oyunlar", "Retro", "1–4 oyuncu", "NES, SNES, Game Boy, Sega, PlayStation ve daha fazlası tek kütüphanede.", "🕹")
     )
     val categories = listOf("Hepsi", "Arcade", "Strateji", "Retro")
     val visible = games.filter { category == "Hepsi" || it.category == category }
@@ -174,7 +172,7 @@ fun GamesPage(onBack: () -> Unit) {
                 FocusBox(Modifier.fillMaxWidth().aspectRatio(if (screenWidth >= 900) 1.38f else 1.08f),
                     RoundedCornerShape(20.dp), onClick = {
                         when (game.id) {
-                            "retro_redox", "retro_lemuroid", "retro_picoplay" -> context.startActivity(android.content.Intent(context, RetroLibraryActivity::class.java))
+                            "retro_library" -> context.startActivity(android.content.Intent(context, RetroLibraryActivity::class.java))
                             else -> selected = game.id
                         }
                     }) { focused ->
