@@ -512,9 +512,9 @@ fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, 
 }
 
 @Composable
-fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, forecastDays: Int = 5, editable: Boolean = true, title: String? = null) {
+fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, forecastDays: Int = 5, editable: Boolean = true, title: String? = null, accentOverride: Color? = null) {
     WidgetLongPressHost("weather", ui, modifier, editable) {
-        val h = LocalTheme.current.hues
+        val weatherAccent = accentOverride ?: LocalTheme.current.hues.a
         val w = ui.live.weather
         Panel(Modifier.fillMaxSize(), title?.takeIf { it.isNotBlank() }) {
             if (w == null) {
@@ -528,7 +528,7 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AnimatedWeatherGlyph(w.code, h.a, Modifier.size(38.dp), windy = w.wind >= 25)
+                    AnimatedWeatherGlyph(w.code, weatherAccent, Modifier.size(38.dp), windy = w.wind >= 25)
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -558,7 +558,7 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Text(d.label.replaceFirstChar { it.uppercase(Locale("tr")) }, color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
-                                AnimatedWeatherGlyph(d.code, h.a, Modifier.size(if (forecastDays <= 5) 25.dp else 20.dp), windy = w.wind >= 25)
+                                AnimatedWeatherGlyph(d.code, weatherAccent, Modifier.size(if (forecastDays <= 5) 25.dp else 20.dp), windy = w.wind >= 25)
                                 Text(d.max.toString() + "°", color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Text(d.min.toString() + "°", color = Ink.muted, fontSize = 8.sp)
                             }
@@ -639,9 +639,9 @@ fun SystemPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tr
 
 // ───────────────────────── Medya ─────────────────────────
 @Composable
-fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = true) {
+fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = true, accentOverride: Color? = null) {
     WidgetLongPressHost("media", ui, modifier, editable) {
-    val h = LocalTheme.current.hues
+    val mediaAccent = accentOverride ?: LocalTheme.current.hues.a
     val m = ui.live.media
     Panel(Modifier.fillMaxSize(), "Şu an çalıyor") {
         when {
@@ -655,18 +655,18 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(Ink.glass)) {
                         if (m.art != null) Image(m.art, null, Modifier.fillMaxSize())
-                        else Icon(Icons.Rounded.ViewInAr, null, tint = h.a, modifier = Modifier.align(Alignment.Center).size(22.dp))
+                        else Icon(Icons.Rounded.ViewInAr, null, tint = mediaAccent, modifier = Modifier.align(Alignment.Center).size(22.dp))
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(m.title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (m.artist.isBlank()) m.app else m.artist + " • " + m.app, color = Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            MiniIcon(Icons.Rounded.SkipPrevious) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
-                            MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) {
+                            MiniIcon(Icons.Rounded.SkipPrevious, tintOverride = mediaAccent) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
+                            MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, tintOverride = mediaAccent) {
                                 try { if (m.playing) m.controller.transportControls.pause() else m.controller.transportControls.play() } catch (_: Exception) {}
                             }
-                            MiniIcon(Icons.Rounded.SkipNext) { try { m.controller.transportControls.skipToNext() } catch (_: Exception) {} }
+                            MiniIcon(Icons.Rounded.SkipNext, tintOverride = mediaAccent) { try { m.controller.transportControls.skipToNext() } catch (_: Exception) {} }
                         }
                     }
                 }
@@ -683,11 +683,11 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
 }
 
 @Composable
-fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, tintOverride: Color? = null, onClick: () -> Unit) {
     val h = LocalTheme.current.hues
     FocusBox(Modifier.size(26.dp), CircleShape, onClick = onClick) { f ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(15.dp))
+            Icon(icon, null, tint = if (f) Color.White else (tintOverride ?: h.a), modifier = Modifier.size(15.dp))
         }
     }
 }
