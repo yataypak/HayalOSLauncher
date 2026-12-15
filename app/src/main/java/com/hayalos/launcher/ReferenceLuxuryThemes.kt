@@ -124,9 +124,14 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                 }
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .08f)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("●", color = accent, fontSize = 12.sp)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Misafir", color = Color.White, fontSize = 9.sp)
+                    Box(Modifier.size(27.dp).clip(RoundedCornerShape(50)).background(Brush.linearGradient(listOf(accent, accent.copy(alpha = .35f)))), contentAlignment = Alignment.Center) {
+                        Text("M", color = base, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    }
+                    Spacer(Modifier.width(7.dp))
+                    Column {
+                        Text("Misafir", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Profil", color = accentSoft, fontSize = 7.sp)
+                    }
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
@@ -169,7 +174,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             Spacer(Modifier.height(5.dp))
                             if (apps.isEmpty()) Text("Yüklü uygulamalar burada görünecek.", color = Color.White.copy(alpha = .65f), fontSize = 9.sp)
                             else LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(apps, key = { it.pkg }) { app -> AppTile(app, ui, if (compact) 42.dp else 54.dp) }
+                                items(apps, key = { it.pkg }) { app -> AppTile(app, ui, if (compact) 42.dp else 54.dp, shapeKind = 2, labelColorOverride = Color.White, tileAccentOverride = accent) }
                             }
                         }
                     }
