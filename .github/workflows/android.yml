@@ -3,6 +3,8 @@ name: HayalOS
 on:
   push:
     branches: [ "**" ]
+  pull_request:
+    branches: [ "main" ]
     paths:
       - "app/**"
       - "updater/**"
@@ -48,6 +50,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Configure persistent release signing
+        if: ${{ github.event_name != 'pull_request' }}
         id: signing
         env:
           KEYSTORE_B64: ${{ secrets.HAYALOS_KEYSTORE_BASE64 }}
