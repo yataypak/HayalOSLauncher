@@ -2627,7 +2627,7 @@ private fun MosaicContentShelf(
                     RoundedCornerShape(6.dp), onClick = onAction) { focused ->
                     val actionAccent = if (glassTheme) HayalDockAccentPalette[7] else HayalMainDockPalette[7]
                     Box(Modifier.fillMaxSize()
-                        .background(if (LocalTheme.current.id == "midnight") actionAccent.copy(alpha = .16f) else themeColor(Color(0xFF171D28), LocalTheme.current), RoundedCornerShape(6.dp))
+                        .background(actionAccent.copy(alpha = if (glassTheme) .20f else .16f), RoundedCornerShape(6.dp))
                         .border(1.dp, if (focused) actionAccent else actionAccent.copy(alpha = .42f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
                         Text(actionLabel, color = if (focused) Color.White else actionAccent, fontSize = 6.sp, fontWeight = FontWeight.Bold)
@@ -2737,7 +2737,7 @@ private fun MosaicContentShelf(
                     }
                     if (index < filteredEntries.lastIndex) {
                         Box(Modifier.width(1.dp).height(if (compact) 50.dp else 76.dp)
-                            .background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[index % HayalMainDockPalette.size].copy(alpha = .55f) else themeColor(Color(0x66D5A62A), LocalTheme.current)))
+                            .background((if (glassTheme) HayalDockAccentPalette[index % HayalDockAccentPalette.size] else HayalMainDockPalette[index % HayalMainDockPalette.size]).copy(alpha = .55f)))
                     }
                     }
                 }
