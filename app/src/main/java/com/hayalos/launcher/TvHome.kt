@@ -2439,7 +2439,10 @@ private fun MosaicContentShelf(
     val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
     val glassTheme = LocalTheme.current.id == "glass-label"
     val themeHues = LocalTheme.current.hues
-    val shelfAccent = when (LocalTheme.current.id) {
+    val shelfContext = androidx.compose.ui.platform.LocalContext.current
+    val shelfAppearance = ShelfTitleAppearancePrefs.get(shelfContext, categoryType)
+    var showShelfAppearance by remember(categoryType) { mutableStateOf(false) }
+    val shelfAccentBase = when (LocalTheme.current.id) {
         "glass-label" -> when (categoryType) {
             "movie" -> HayalDockAccentPalette[7]
             "series" -> HayalDockAccentPalette[6]
@@ -2452,6 +2455,14 @@ private fun MosaicContentShelf(
             "live" -> HayalMainDockPalette[4]
             else -> HayalMainDockPalette[7]
         }
+    }
+    val shelfAccent = when {
+        shelfAppearance.accent >= 0 -> listOf(
+            Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA),
+            Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4),
+            Color(0xFFFFB86B), Color(0xFFE6EDF7)
+        )[shelfAppearance.accent]
+        else -> shelfAccentBase
     }
     var selectedCategory by rememberSaveable(categoryType) { mutableStateOf("Tümü") }
     val filteredEntries = remember(entries, selectedCategory, categoryType) {
@@ -2493,23 +2504,29 @@ private fun MosaicContentShelf(
         "live" -> Icons.Rounded.LiveTv
         else -> Icons.Rounded.Movie
     }
-    val railShape = RoundedCornerShape(topStart = 11.dp, bottomStart = 11.dp, topEnd = 7.dp, bottomEnd = 7.dp)
+    val railRadius = listOf(4.dp, 8.dp, 12.dp, 18.dp, 24.dp)[shelfAppearance.radius]
+    val railShape = RoundedCornerShape(topStart = railRadius, bottomStart = railRadius, topEnd = (railRadius - 4.dp).coerceAtLeast(0.dp), bottomEnd = (railRadius - 4.dp).coerceAtLeast(0.dp))
+    val railOpacity = listOf(.08f, .14f, .20f, .28f, .38f)[shelfAppearance.opacity]
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
         // Dikey raf plakası: ikon üstte, başlık dikey; çift kenar ve ince ışık çizgileri.
         Box(
             Modifier.width(shelfRailWidth).height(shelfContentHeight)
+                .pointerInput(categoryType) {
+                    detectTapGestures(onLongPress = { showShelfAppearance = true })
+                }
                 .clip(railShape)
                 .background(
-                    Brush.verticalGradient(
+                    if (shelfAppearance.background) Brush.verticalGradient(
                         listOf(
-                            shelfAccent.copy(alpha = if (glassTheme) .32f else .24f),
-                            Color(0xD9141D2A),
-                            Color(0xEE0B111A),
-                            shelfAccent.copy(alpha = if (glassTheme) .20f else .12f)
+                            shelfAccent.copy(alpha = railOpacity),
+                            Color(0xD9141D2A).copy(alpha = railOpacity.coerceAtLeast(.08f)),
+                            Color(0xEE0B111A).copy(alpha = railOpacity.coerceAtLeast(.08f)),
+                            shelfAccent.copy(alpha = (railOpacity * .72f).coerceAtLeast(.06f))
                         )
-                    )
+                    ) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                 )
-                .border(1.dp, shelfAccent.copy(alpha = .62f), railShape)
+                .border(if (shelfAppearance.outline) 1.dp else 0.dp,
+                    if (shelfAppearance.outline) shelfAccent.copy(alpha = .62f) else Color.Transparent, railShape)
                 .padding(horizontal = 4.dp, vertical = 5.dp)
         ) {
             // İç çerçeve, dış çerçeveyi bastırmadan derinlik verir.
@@ -2537,11 +2554,12 @@ private fun MosaicContentShelf(
                         .size(if (compact) 20.dp else 28.dp)
                         .clip(HayalCategoryRibbonShape())
                         .background(
-                            Brush.linearGradient(
+                            if (shelfAppearance.iconBackground) Brush.linearGradient(
                                 listOf(shelfAccent.copy(alpha = .98f), shelfAccent.copy(alpha = .48f))
-                            )
+                            ) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
                         )
-                        .border(1.dp, Color.White.copy(alpha = .50f), HayalCategoryRibbonShape()),
+                        .border(if (shelfAppearance.iconBackground) 1.dp else 0.dp,
+                            if (shelfAppearance.iconBackground) Color.White.copy(alpha = .50f) else Color.Transparent, HayalCategoryRibbonShape()),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -2773,6 +2791,13 @@ private fun MosaicContentShelf(
             }
         }
         }
+    }
+    if (showShelfAppearance) {
+        ShelfTitleAppearanceDialog(
+            shelfKey = categoryType,
+            title = title,
+            onDismiss = { showShelfAppearance = false }
+        )
     }
 }
 
