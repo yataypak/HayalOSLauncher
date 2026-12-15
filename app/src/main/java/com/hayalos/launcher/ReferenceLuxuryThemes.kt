@@ -1,5 +1,6 @@
 package com.hayalos.launcher
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,9 +21,50 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+@Composable
+private fun ReferenceLuxuryBackdrop(noir: Boolean) {
+    Canvas(Modifier.fillMaxSize()) {
+        if (!noir) {
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF010817), Color(0xFF062B59), Color(0xFF020A18))))
+            val earthCenter = Offset(size.width * .57f, size.height * 1.16f)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF8CE5FF), Color(0xFF176CB2), Color(0xFF06152E)), center = earthCenter, radius = size.height * .72f), size.height * .72f, earthCenter)
+            drawCircle(Brush.radialGradient(listOf(Color(0x6637C9FF), Color.Transparent), center = Offset(size.width * .55f, size.height * .88f), radius = size.height * .82f), size.height * .82f, Offset(size.width * .55f, size.height * .88f))
+            for (i in 0..42) {
+                val x = size.width * ((i * 37 % 101) / 101f)
+                val y = size.height * ((i * 19 % 83) / 100f)
+                drawCircle(Color.White.copy(alpha = if (i % 4 == 0) .75f else .35f), if (i % 5 == 0) 2.1f else 1.1f, Offset(x, y))
+            }
+            val horizon = Path().apply { moveTo(0f, size.height * .82f); quadraticTo(size.width * .5f, size.height * .61f, size.width, size.height * .78f) }
+            drawPath(horizon, Color(0xFF8FEAFF).copy(alpha = .7f), style = Stroke(width = 2.2f))
+        } else {
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF050505), Color(0xFF211608), Color(0xFF070605))))
+            val glow = Offset(size.width * .73f, size.height * .46f)
+            drawCircle(Brush.radialGradient(listOf(Color(0x55FFD477), Color(0x1AFFB52E), Color.Transparent), center = glow, radius = size.width * .55f), size.width * .55f, glow)
+            val cityBase = size.height * .86f
+            val widths = listOf(.035f,.045f,.028f,.06f,.04f,.032f,.055f,.03f,.05f,.04f,.03f,.06f,.035f)
+            var x = 0f
+            widths.forEachIndexed { i, w ->
+                val h = size.height * (.12f + ((i * 17) % 19) / 100f)
+                drawRect(Color(0xFF090806), Offset(x, cityBase-h), androidx.compose.ui.geometry.Size(size.width*w, h))
+                for (row in 0..3) for (col in 0..1) {
+                    drawRect(Color(0xFFFFD477).copy(alpha=.55f), Offset(x+size.width*w*(.2f+col*.42f), cityBase-h+8f+row*9f), androidx.compose.ui.geometry.Size(2.5f,3.5f))
+                }
+                x += size.width*w
+            }
+            val arc = Path().apply { moveTo(size.width*.08f,size.height*.94f); cubicTo(size.width*.3f,size.height*.38f,size.width*.72f,size.height*.34f,size.width*.98f,size.height*.84f) }
+            drawPath(arc, Color(0xFFFFD477).copy(alpha=.4f), style=Stroke(width=2.4f))
+            val arc2 = Path().apply { moveTo(size.width*.2f,size.height); cubicTo(size.width*.4f,size.height*.58f,size.width*.8f,size.height*.5f,size.width,size.height*.91f) }
+            drawPath(arc2, Color(0xFFFFE7A3).copy(alpha=.2f), style=Stroke(width=1.4f))
+        }
+    }
+}
 
 @Composable
 private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
@@ -44,10 +86,8 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         Triple("⚙", "Ayarlar", "settings"),
         Triple("●", "Profil", "profile")
     )
-    BoxWithConstraints(Modifier.fillMaxSize().background(
-        Brush.linearGradient(if (noir) listOf(Color(0xFF080706), Color(0xFF241707), Color(0xFF080706))
-            else listOf(Color(0xFF020B1D), Color(0xFF07366A), Color(0xFF020B1D)))
-    )) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(base)) {
+        ReferenceLuxuryBackdrop(noir)
         val compact = maxWidth < 850.dp || maxHeight < 520.dp
         val sideWidth = if (compact) 116.dp else 166.dp
         val rightWidth = if (compact) 148.dp else 218.dp
