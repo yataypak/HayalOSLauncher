@@ -459,35 +459,48 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(22.dp)).padding(horizontal = 5.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("✦  Tüm Uygulamalar", "◉  Son Kullanılan", "✧  Son Yüklenen", "🎮  Oyunlar", "▦  Kategoriler").forEachIndexed { index, label ->
-                        var focused by remember { mutableStateOf(false) }
-                        Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.dp).clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.verticalGradient(
+                        val elementId = "bottom.category.$index"
+                        val categoryAppearance = ThemeElementAppearancePrefs.get(appearanceContext, themeId, elementId)
+                        val categoryShape = RoundedCornerShape((categoryAppearance.radius.coerceIn(0, 5) * 4).dp)
+                        FocusBox(
+                            Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.dp).then(themeElementMotion(categoryAppearance)),
+                            categoryShape,
+                            selected = index == selectedCategory,
+                            showFocusBorder = false,
+                            onLongClick = { appearanceTarget = elementId to label },
+                            onClick = { selectedCategory = index; when (index) { 0 -> ui.goApps("Tümü"); 1 -> ui.goApps("Son kullanılan"); 2 -> ui.goApps("Son yüklenen"); 3 -> ui.goApps("Oyun"); else -> ui.goApps("Tümü") } }
+                        ) { focused ->
+                            val categoryBase = if (categoryAppearance.background != 0x332A3548) Color(categoryAppearance.background) else accent
+                            val categoryBrush = if (categoryAppearance.backgroundPack > 0) themeElementBackgroundBrush(categoryAppearance, categoryBase, accent)
+                                else if (categoryAppearance.background != 0x332A3548) Brush.verticalGradient(listOf(categoryBase, categoryBase.copy(alpha = .82f)))
+                                else Brush.verticalGradient(
                                     if (focused) listOf(accent.copy(alpha = .42f), accent.copy(alpha = .16f))
                                     else if (index == selectedCategory) listOf(accent.copy(alpha = .25f), accent.copy(alpha = .10f))
                                     else listOf(Color.White.copy(alpha = .045f), Color.Transparent)
-                                ), RoundedCornerShape(16.dp)
-                            )
-                            .border(
-                                if (focused) 1.4.dp else if (index == selectedCategory) 1.dp else .35.dp,
-                                if (focused) accent else if (index == selectedCategory) accent.copy(alpha = .82f) else Color.White.copy(alpha = .12f),
-                                RoundedCornerShape(16.dp)
-                            )
-                            .onFocusChanged { focused = it.isFocused }.clickable { selectedCategory = index; when (index) { 0 -> ui.goApps("Tümü"); 1 -> ui.goApps("Son kullanılan"); 2 -> ui.goApps("Son yüklenen"); 3 -> ui.goApps("Oyun"); else -> ui.goApps("Tümü") } }.focusable()
-                            .padding(horizontal = 3.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text(label, color = if (index == selectedCategory || focused) accentSoft else Color.White.copy(alpha = .82f), fontSize = if (portrait) 7.sp else if (compact) 6.sp else 8.sp,
-                                    fontWeight = if (index == selectedCategory || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, lineHeight = if (compact) 7.sp else 9.sp)
-                                Spacer(Modifier.height(2.dp))
-                                Box(
-                                    Modifier.width(if (focused) 22.dp else if (index == selectedCategory) 14.dp else 4.dp)
+                                )
+                            Box(Modifier.fillMaxSize().clip(categoryShape).background(categoryBrush, categoryShape)
+                                .border(
+                                    if (focused) 1.4.dp else if (index == selectedCategory) 1.dp else .35.dp,
+                                    if (categoryAppearance.border != 0x667E9AB8) Color(categoryAppearance.border)
+                                    else if (focused) accent else if (index == selectedCategory) accent.copy(alpha = .82f) else Color.White.copy(alpha = .12f),
+                                    categoryShape
+                                ).padding(horizontal = 3.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                    Text(label,
+                                        color = if (categoryAppearance.foreground != 0xFFFFFFFF.toInt()) Color(categoryAppearance.foreground) else if (index == selectedCategory || focused) accentSoft else Color.White.copy(alpha = .82f),
+                                        fontSize = if (portrait) 7.sp else if (compact) 6.sp else 8.sp,
+                                        fontFamily = themeElementFontFamily(categoryAppearance),
+                                        fontWeight = if (index == selectedCategory || focused) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 2, lineHeight = if (compact) 7.sp else 9.sp)
+                                    Spacer(Modifier.height(2.dp))
+                                    Box(Modifier.width(if (focused) 22.dp else if (index == selectedCategory) 14.dp else 4.dp)
                                         .height(if (focused || index == selectedCategory) 2.dp else 1.dp)
                                         .clip(RoundedCornerShape(3.dp))
-                                        .background(if (focused || index == selectedCategory) accentSoft else Color.White.copy(alpha = .22f))
-                                )
+                                        .background(if (focused || index == selectedCategory) accentSoft else Color.White.copy(alpha = .22f)))
+                                }
                             }
                         }
-                    }
+                    }                    }
                 }
             }
         }
