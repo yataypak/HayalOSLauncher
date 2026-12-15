@@ -227,14 +227,16 @@ fun ThemeElementAppearanceDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxWidth(.94f).heightIn(max = 720.dp).background(Color(0xF2111826), RoundedCornerShape(18.dp))
-                .padding(18.dp).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth(.92f).widthIn(max = 900.dp).heightIn(max = 820.dp)
+                .clip(RoundedCornerShape(18.dp)).background(Color(0xF2111826), RoundedCornerShape(18.dp))
+                .border(1.dp, Color(0x8875D8FF), RoundedCornerShape(18.dp))
+                .padding(20.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("$title · Görünüm ayarları", color = Color.White, fontSize = 17.sp)
             Text("Alan: $elementLabel  •  Tema: $themeId", color = Color(0xFF91A6C0), fontSize = 10.sp)
             Text("Bu penceredeki değişiklikler yalnızca seçili öğeye uygulanır. Renk, boyut ve efektleri aşağıdaki önizlemeden takip edebilirsin.", color = Color(0xFFB9C8DA), fontSize = 10.sp)
-            Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp)
+            Text("CANLI ÖNİZLEME • DEĞİŞİKLİKLER ANINDA UYGULANIR", color = Color(0xFF75D8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             val previewShape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
             val previewFont = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[appearance.font.coerceIn(0, 4)]
             Box(Modifier.fillMaxWidth().height(62.dp)
@@ -251,10 +253,15 @@ fun ThemeElementAppearanceDialog(
                 palette.chunked(6).forEach { rowColors ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         rowColors.forEach { color ->
-                            FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(6.dp),
+                            FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(7.dp),
                                 selected = selected == color, onClick = { change(color) }) {
-                                Box(Modifier.fillMaxWidth().height(22.dp)
-                                    .background(Color(color), RoundedCornerShape(5.dp)))
+                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center) {
+                                    Box(Modifier.fillMaxWidth(.86f).height(22.dp)
+                                        .background(Color(color), RoundedCornerShape(5.dp))
+                                        .border(1.dp, Color.White.copy(alpha = .45f), RoundedCornerShape(5.dp)))
+                                    Text("#" + color.toUInt().toString(16).uppercase().takeLast(6), color = Color.White, fontSize = 7.sp)
+                                }
                             }
                         }
                         repeat(6 - rowColors.size) { Spacer(Modifier.weight(1f)) }
