@@ -1158,7 +1158,10 @@ private fun ReferenceThemeBrandAndClock(ui: UiCtx, accent: Color, compact: Boole
             Text("HayalOS", color = Color.White, fontSize = if (compact) 16.sp else 19.sp, fontWeight = FontWeight.SemiBold)
             Text(tagline, color = Color(0xFFCDD2DC), fontSize = 8.sp, maxLines = 1)
         }
-        if (ui.cfg.wClock.value) ClockBlock(ui, if (compact) 23.sp else 34.sp, dateSize = if (compact) 8.sp else 10.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("⌁ ᛒ  ⚙  ♧", color = accent.copy(alpha = .9f), fontSize = if (compact) 10.sp else 13.sp)
+            if (ui.cfg.wClock.value) ClockBlock(ui, if (compact) 23.sp else 34.sp, dateSize = if (compact) 8.sp else 10.sp)
+        }
     }
 }
 
@@ -1201,6 +1204,15 @@ private fun ReferenceThemeAppShelf(ui: UiCtx, apps: List<TvApp>, accent: Color, 
                         verticalArrangement = Arrangement.Center) {
                         Image(rememberAppIcon(app), app.label, Modifier.size(if (compact) 30.dp else 42.dp).clip(RoundedCornerShape(9.dp)))
                         Text(app.label, color = Color.White, fontSize = if (compact) 7.sp else 9.sp, maxLines = 1)
+                    }
+                }
+                item {
+                    Column(Modifier.width(if (compact) 66.dp else 90.dp).fillMaxHeight().clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xAA111722)).border(1.dp, accent.copy(alpha = .55f), RoundedCornerShape(13.dp))
+                        .clickable { ui.go("apps") }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center) {
+                        Icon(Icons.Rounded.Apps, null, tint = accent, modifier = Modifier.size(if (compact) 30.dp else 42.dp))
+                        Text("Tüm Uygulamalar", color = Color.White, fontSize = if (compact) 7.sp else 9.sp, maxLines = 1)
                     }
                 }
             }
