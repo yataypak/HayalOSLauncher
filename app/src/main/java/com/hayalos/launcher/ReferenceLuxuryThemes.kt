@@ -181,14 +181,41 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             .background(Brush.linearGradient(if (noir) listOf(Color(0xEE38260F), Color(0xBB1A1209), Color(0xEE080706))
                                 else listOf(Color(0xCC17649A), Color(0x8836A5E8), Color(0xEE03142D))))
                             .border(1.2.dp, glassEdgeBrush, RoundedCornerShape(16.dp)).padding(if (compact) 12.dp else 22.dp)) {
+                            // Temaya özel banner imzası: fotoğraf kullanmadan referanstaki ışıklı çerçeve hissini güçlendirir.
+                            Box(
+                                Modifier.align(Alignment.TopEnd)
+                                    .padding(if (compact) 8.dp else 16.dp)
+                                    .size(if (portrait) 38.dp else if (compact) 62.dp else 104.dp)
+                                    .border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(50))
+                                    .padding(if (portrait) 5.dp else 9.dp)
+                                    .border(.7.dp, accentSoft.copy(alpha = .25f), RoundedCornerShape(50)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(if (noir) "N° 01" else "A • 01", color = accentSoft.copy(alpha = .72f),
+                                    fontSize = if (portrait) 6.sp else if (compact) 8.sp else 11.sp,
+                                    fontWeight = FontWeight.Light, letterSpacing = 1.2.sp)
+                            }
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                                 Text(if (noir) "HAYALOS  •  PRIVATE CINEMA" else "HAYALOS  •  BEYOND THE SCREEN", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                                 Spacer(Modifier.height(8.dp))
                                 Text(if (noir) "HayalOS'a\nHoş Geldiniz" else "HayalOS'a\nHoş Geldiniz", color = accentSoft, fontSize = if (portrait) 15.sp else if (compact) 22.sp else 34.sp, fontWeight = FontWeight.Light, lineHeight = if (portrait) 18.sp else if (compact) 25.sp else 38.sp)
                                 Text(if (noir) "Seçkin içerikler, tek bir kusursuz deneyimde." else "Daha fazlası için keşfet, eğlencenin merkezine geç.", color = Color.White.copy(alpha = .88f), fontSize = if (compact) 9.sp else 12.sp)
                                 Spacer(Modifier.height(12.dp))
-                                FocusBox(Modifier.width(if (compact) 104.dp else 142.dp).height(if (compact) 30.dp else 38.dp), RoundedCornerShape(20.dp), onClick = { ui.goApps("Tümü") }) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("▶  KEŞFET", color = accentSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                FocusBox(Modifier.width(if (compact) 104.dp else 142.dp).height(if (compact) 30.dp else 38.dp), RoundedCornerShape(20.dp), onClick = { ui.goApps("Tümü") }) { focused ->
+                                    Box(
+                                        Modifier.fillMaxSize()
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    if (focused) listOf(accent.copy(alpha = .62f), accent.copy(alpha = .28f))
+                                                    else listOf(accent.copy(alpha = .28f), accent.copy(alpha = .10f))
+                                                ), RoundedCornerShape(20.dp)
+                                            )
+                                            .border(if (focused) 1.5.dp else .8.dp, accent.copy(alpha = if (focused) 1f else .72f), RoundedCornerShape(20.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(if (focused) "✦  KEŞFET" else "▶  KEŞFET", color = Color.White,
+                                            fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = if (focused) 1.sp else .4.sp)
+                                    }
                                 }
                                 Spacer(Modifier.height(if (compact) 7.dp else 11.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
