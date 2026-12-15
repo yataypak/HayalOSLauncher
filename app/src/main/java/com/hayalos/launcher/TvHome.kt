@@ -3440,7 +3440,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 if (frameAppearance.imageUri.isNotBlank()) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .12f, .24f, .38f, .52f)[frameAppearance.imageOverlay])))
                 if (frameAppearance.glow) Box(Modifier.fillMaxSize().border(2.dp, Brush.horizontalGradient(listOf(frameBorder.copy(alpha = .65f), Color.Transparent, frameBase.copy(alpha = .65f))), frameShape))
                 Row(Modifier.fillMaxSize()
-                    .pointerInput(Unit) { detectTapGestures(onLongPress = { showTopMenuActions = true }) }
+                    .pointerInput(Unit) { detectTapGestures(onLongPress = { showTopMenuAppearance = true }) }
                     .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusRestorer().focusGroup(),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f),
