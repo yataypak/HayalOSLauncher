@@ -164,7 +164,7 @@ class RetroGameActivity : ComponentActivity() {
         if (stateFile.exists()) {
             lifecycleScope.launch {
                 runCatching {
-                    retroView.getGLRetroEvents().first { it == com.swordfish.libretrodroid.GLRetroEvents.SurfaceCreated }
+                    retroView.getGLRetroEvents().first { it == GLRetroView.GLRetroEvents.SurfaceCreated }
                     retroView.unserializeState(stateFile.readBytes())
                 }
             }
