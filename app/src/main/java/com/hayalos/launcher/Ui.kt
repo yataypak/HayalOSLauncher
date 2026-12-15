@@ -313,12 +313,14 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
     val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 3)
     val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else RoundedCornerShape(if (mobile) 11.dp else 14.dp)
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
+    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 ||
+        appearance.backgroundPack > 0 || appearance.radius != 3
     FocusBox(
         modifier.then(themeElementMotion(appearance)),
         shape,
         selected,
-        showFocusBorder = false,
-        bareSurface = true,
+        showFocusBorder = !customSurface,
+        bareSurface = customSurface,
         onLongClick = { showAppearance = true },
         onClick = onClick
     ) { focused ->
@@ -331,8 +333,9 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
         }
         val border = if (appearance.border != 0x667E9AB8) Color(appearance.border) else if (focused || selected) h.a.copy(alpha = .72f) else Ink.line
         Row(
-            Modifier.fillMaxSize().clip(shape).background(fill, shape)
-                .border(if (appearance.border != 0x667E9AB8 || focused || selected) 1.dp else .5.dp, border, shape)
+            Modifier.fillMaxSize()
+                .then(if (customSurface) Modifier.clip(shape).background(fill, shape)
+                    .border(1.dp, border, shape) else Modifier)
                 .padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -366,14 +369,16 @@ fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
     val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 5)
     val shape = if (appearance.radius != 5) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else CircleShape
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
+    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 ||
+        appearance.backgroundPack > 0 || appearance.radius != 5
     FocusBox(Modifier.size(if (mobile) 34.dp else 40.dp).then(themeElementMotion(appearance)), shape,
-        showFocusBorder = false, bareSurface = true,
+        showFocusBorder = !customSurface, bareSurface = customSurface,
         onLongClick = { showAppearance = true }, onClick = onClick) { focused ->
         val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
-        Box(Modifier.fillMaxSize().clip(shape)
+        Box(Modifier.fillMaxSize().then(if (customSurface) Modifier.clip(shape)
             .then(if (appearance.backgroundPack > 0) Modifier.background(themeElementBackgroundBrush(appearance, base, h.a), shape)
                 else if (appearance.background != 0x332A3548) Modifier.background(base, shape) else Modifier)
-            .then(if (appearance.border != 0x667E9AB8) Modifier.border(1.dp, Color(appearance.border), shape) else Modifier),
+            .then(if (appearance.border != 0x667E9AB8) Modifier.border(1.dp, Color(appearance.border), shape) else Modifier) else Modifier),
             contentAlignment = Alignment.Center) {
             Icon(icon, null,
                 tint = themeElementIconTint(appearance, if (focused) h.a else Ink.text, h.a),
