@@ -177,6 +177,10 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         Text("Misafir", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                         Text("Profil", color = accentSoft, fontSize = 7.sp)
                     }
+                } else Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(25.dp).clip(RoundedCornerShape(50)).background(Brush.linearGradient(listOf(accent, accent.copy(alpha = .35f)))).border(1.dp, accentSoft.copy(alpha = .8f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                        Text("M", color = base, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    }
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
@@ -195,11 +199,13 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("⌕", color = if (focused) Color.White else accent, fontSize = 22.sp)
-                            Spacer(Modifier.width(7.dp))
-                            Text("Ara veya keşfet...", color = Color.White.copy(alpha = if (focused) 1f else .82f), fontSize = 11.sp)
-                            Spacer(Modifier.weight(1f))
-                            Text("🎙", color = if (focused) Color.White else accentSoft, fontSize = 13.sp)
+                            Text("⌕", color = if (focused) Color.White else accent, fontSize = if (portrait) 17.sp else 22.sp)
+                            if (!portrait) {
+                                Spacer(Modifier.width(7.dp))
+                                Text("Ara veya keşfet...", color = Color.White.copy(alpha = if (focused) 1f else .82f), fontSize = 11.sp, maxLines = 1)
+                                Spacer(Modifier.weight(1f))
+                                Text("🎙", color = if (focused) Color.White else accentSoft, fontSize = 13.sp)
+                            }
                         }
                     }
                     if (c.wClock.value) {
