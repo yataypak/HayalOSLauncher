@@ -95,7 +95,9 @@ val Themes = listOf(
     AppTheme("mosaic-violet", "ZÜMRÜT YEŞİLİ", "Canlı zümrüt ve koyu yeşil tonları", Hues("Yeşil", Color(0xFF078B78), Color(0xFF06483F), Color(0xFF8FE3D3)), Color(0xCC151D2B), Color(0x66078B78), Color(0x3306483F), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("horizon", "BORDO", "Derin bordo ve yakut tonları", Hues("Kızıl", Color(0xFFB71936), Color(0xFF651020), Color(0xFFF19AAA)), Color(0xCC151D2B), Color(0x66B71936), Color(0x33651020), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("atlas", "TURKUAZ", "Turkuaz ve deniz camı tonları", Hues("Deniz", Color(0xFF267C9B), Color(0xFF123F52), Color(0xFF9AD7E8)), Color(0xCC151D2B), Color(0x66267C9B), Color(0x33123F52), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("glass-label", "CAM ETİKET", "Ana tema görünümü ve cam efektli kategori etiketleri", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2)
+    AppTheme("glass-label", "CAM ETİKET", "Ana tema görünümü ve cam efektli kategori etiketleri", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("orbit", "ORBIT", "Uzay atmosferli sinematik merkez arayüzü", Hues("Nebula", Color(0xFFC99BFF), Color(0xFF45CFC5), Color(0xFFFF91D7)), Color(0xCC101020), Color(0x66C99BFF), Color(0x3345CFC5), 24.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
+    AppTheme("minimal-white", "MİNİMAL BEYAZ", "Aydınlık, sade ve kart tabanlı ana ekran", Hues("Buz", Color(0xFF58799B), Color(0xFF9BB4C9), Color(0xFF263746)), Color(0xFFF0F1F3), Color(0x3395A2AF), Color(0x2295A2AF), 18.dp, false, FontWeight.Medium, false, light = true, tile = 1, dockStyle = 1)
 )
 
 val HayalMainDockPalette = listOf(
