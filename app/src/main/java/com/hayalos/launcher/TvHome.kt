@@ -2971,7 +2971,7 @@ private fun HayalTopNavItem(
         }
         Column(
             Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
-                .then(if (iconAppearance.shadow || elementAppearance.shadow > 1) Modifier.shadow((if (iconAppearance.shadow) 8 else elementAppearance.shadow * 3).dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
+                .then(if (iconAppearance.shadow || elementAppearance.shadow > 1 || elementAppearance.glow > 0) Modifier.shadow((if (iconAppearance.shadow) 8 else elementAppearance.shadow * 3 + elementAppearance.glow * 2).dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
                 .then(if (iconAppearance.backgroundColor > 0 || !iconAppearance.iconBackground) {
                     Modifier.background(if (elementAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(elementAppearance.background), Color(elementAppearance.background))) else TopIconAppearancePrefs.background(context, iconKey, iconAccent, active))
                 } else if (glassTheme) Modifier else Modifier.background(
@@ -3026,6 +3026,12 @@ private fun HayalTopNavItem(
             if (iconAppearance.labelVisible && !iconAppearance.iconOnly) Text(displayLabel,
                 color = if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else if (suStyle) Color(0xFF9FF5E7) else if (themedGlass) (if (active) hues.a else Color.White.copy(alpha = .88f)) else if (LocalTheme.current.id == "midnight" && active) iconAccent else if (active) themeColor(Color(0xFFFFD65A), LocalTheme.current) else Color.White.copy(alpha = .88f),
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.5.sp else 11.sp,
+                fontFamily = when (elementAppearance.font) {
+                    2 -> androidx.compose.ui.text.font.FontFamily.Serif
+                    3 -> androidx.compose.ui.text.font.FontFamily.Monospace
+                    4 -> androidx.compose.ui.text.font.FontFamily.Cursive
+                    else -> androidx.compose.ui.text.font.FontFamily.SansSerif
+                },
                 fontWeight = if (active || suStyle) FontWeight.Black else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
             Box(Modifier.fillMaxWidth(if (active) .72f else 0f).height(2.dp)
                 .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
@@ -3037,7 +3043,7 @@ private fun HayalTopNavItem(
         }
     }
     if (showIconAppearance) {
-        TopIconAppearanceDialog(iconKey, label, onDismiss = { showIconAppearance = false }, onAdvanced = { showAdvancedAppearance = true })
+        TopIconAppearanceDialog(iconKey, label, onDismiss = { showIconAppearance = false }, onAdvanced = { showIconAppearance = false; showAdvancedAppearance = true })
     }
     if (showAdvancedAppearance) {
         ThemeElementAppearanceDialog(themeId = LocalTheme.current.id, elementId = iconKey, title = label, onDismiss = { showAdvancedAppearance = false })
