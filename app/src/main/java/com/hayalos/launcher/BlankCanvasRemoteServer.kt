@@ -233,7 +233,7 @@ internal object BlankCanvasRemoteServer {
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#090e19"><title>HayalOS • Boş Stüdyo</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#090e19;color:#eef4ff;font:14px system-ui,sans-serif}header{position:sticky;top:0;background:#101a2a;padding:12px 14px;z-index:5;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #293a53}header b{letter-spacing:.5px}button,select,input{font:inherit}button{border:0;border-radius:10px;background:#7657ff;color:white;padding:10px 13px;font-weight:650}main{padding:12px;max-width:900px;margin:auto}.stageWrap{background:#111c2c;border:1px solid #2a3b54;border-radius:16px;padding:8px}.stage{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#080d17;touch-action:none}.node{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;border:1px solid #70d8ff;border-radius:9px;padding:4px;touch-action:none;user-select:none}.node.sel{outline:2px solid #70d8ff;z-index:4}.resizeHandle{position:absolute;width:18px;height:18px;min-width:18px;padding:0;border:2px solid #08111f;border-radius:50%;background:#70d8ff;z-index:8;touch-action:none}.panel{margin-top:12px;padding:14px;border:1px solid #293a53;border-radius:15px;background:#111b2a}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:flex;flex-direction:column;gap:5px;color:#b9c8db;font-size:12px}input,select{width:100%;min-width:0;background:#0b1422;color:#fff;border:1px solid #3b506c;border-radius:8px;padding:9px}input[type=range]{padding:0}input[type=color]{height:38px;padding:3px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.muted{color:#9eb0c7;font-size:12px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}h3{font-size:15px;margin:0 0 12px}.status{color:#7ee0b2;font-size:12px}#items{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#items button{background:#25364e;font-size:12px}#items button.active{background:#7657ff} .templateGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.templateCard{background:#17263b;border:1px solid #354b68;border-radius:12px;padding:9px;text-align:left;min-height:92px;color:#eef4ff}.templateCard.active{border:2px solid #70d8ff;background:#203754}.templateCard small{display:block;color:#a9bdd5;font-size:10px;margin-top:4px}.templatePreview{height:34px;display:flex;gap:3px;margin-bottom:6px;overflow:hidden}.templatePreview i{display:block;border:1px solid #8bb9e8;border-radius:3px;background:linear-gradient(145deg,#536b91,#263b59);opacity:.9}.templateMeta{display:flex;justify-content:space-between;gap:6px;font-size:11px}.templateActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}@media(min-width:760px){main{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}.stageWrap{grid-column:1}.tools{grid-column:2;grid-row:1 / span 3}.panel{margin-top:0}.stage{aspect-ratio:16/9}}
+*{box-sizing:border-box}body{margin:0;background:#090e19;color:#eef4ff;font:14px system-ui,sans-serif}header{position:sticky;top:0;background:#101a2a;padding:12px 14px;z-index:5;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #293a53}header b{letter-spacing:.5px}button,select,input{font:inherit}button{border:0;border-radius:10px;background:#7657ff;color:white;padding:10px 13px;font-weight:650}main{padding:12px;max-width:900px;margin:auto}.stageWrap{background:#111c2c;border:1px solid #2a3b54;border-radius:16px;padding:8px}.stage{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#080d17;touch-action:none}.node{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;border:1px solid #70d8ff;border-radius:9px;padding:4px;touch-action:none;user-select:none}.node.sel{outline:2px solid #70d8ff;z-index:4}.resizeHandle{position:absolute;width:18px;height:18px;min-width:18px;padding:0;border:2px solid #08111f;border-radius:50%;background:#70d8ff;z-index:8;touch-action:none}.panel{margin-top:12px;padding:14px;border:1px solid #293a53;border-radius:15px;background:#111b2a}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:flex;flex-direction:column;gap:5px;color:#b9c8db;font-size:12px}input,select{width:100%;min-width:0;background:#0b1422;color:#fff;border:1px solid #3b506c;border-radius:8px;padding:9px}input[type=range]{padding:0}input[type=color]{height:38px;padding:3px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.muted{color:#9eb0c7;font-size:12px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}h3{font-size:15px;margin:0 0 12px}.status{color:#7ee0b2;font-size:12px}#items{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#items button{background:#25364e;font-size:12px}#items button.active{background:#7657ff} .templateGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.templateCard{background:#17263b;border:1px solid #354b68;border-radius:12px;padding:9px;text-align:left;min-height:92px;color:#eef4ff}.templateCard.active{border:2px solid #70d8ff;background:#203754}.templateCard small{display:block;color:#a9bdd5;font-size:10px;margin-top:4px}.templatePreview{height:58px;display:block;position:relative;margin-bottom:7px;overflow:hidden;border-radius:7px;background:#0b1422;border:1px solid #30445f}.templatePreview i{position:absolute;display:block;border:1px solid #8bb9e8;border-radius:3px;background:linear-gradient(145deg,#536b91,#263b59);opacity:.92}.templateMeta{display:flex;justify-content:space-between;gap:6px;font-size:11px}.templateActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}@media(min-width:760px){main{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}.stageWrap{grid-column:1}.tools{grid-column:2;grid-row:1 / span 3}.panel{margin-top:0}.stage{aspect-ratio:16/9}}
 </style></head><body><header><b>HAYALOS · BOŞ STÜDYO</b><span class="status" id="status">Bağlanıyor…</span></header>
 <main><section class="stageWrap"><div class="row" style="margin:8px 0"><label>Önizleme ekranı<select id="aspect"><option value="16/9">TV · 16:9</option><option value="16/10">Tablet · 16:10</option><option value="4/3">Klasik ekran · 4:3</option><option value="9/16">Dikey · 9:16</option></select></label></div><div class="stage" id="stage"></div><p class="muted">Bu alan yerleşim önizlemesidir; gerçek widget verileri TV üzerinde kendi kaynaklarından çalışır.</p></section>
 <section class="tools"><div class="panel"><h3>Bileşenler</h3><div id="items"></div><div class="row"><select id="newType"><option value="text">Metin</option><option value="button">Buton</option><option value="link">Bağlantı</option><option value="app">Uygulama</option><option value="shortcut">Kısayol</option><option value="icon">İkon</option><option value="menu">Menü</option><option value="image">Görsel</option><option value="video">Video</option><option value="widget">Araç / widget</option><option value="shelf">Raf / kart</option><option value="clock">Saat</option><option value="weather">Hava durumu</option><option value="prayer">Namaz</option><option value="calendar">Takvim</option><option value="custom">Kod bileşeni</option></select><button id="add">+ Ekle</button></div></div>
@@ -284,38 +284,61 @@ $('delete').onclick=()=>{state.items=state.items.filter(x=>x.id!==selected);sele
 $('save').onclick=save;$('aspect').onchange=draw;setInterval(()=>{if(state&&state.items.some(x=>x.type==='clock'||x.type==='calendar'))draw()},15000);
 $('chooseApp').onclick=()=>{const it=state.items.find(x=>x.id===selected);if(it&&$('appPicker').value){it.type='app';it.action=$('appPicker').value;it.title=$('appPicker').selectedOptions[0].textContent;fill();draw();schedule()}};
 $('chooseTarget').onclick=()=>{const it=state.items.find(x=>x.id===selected);if(it&&$('targetPicker').value){it.type='link';it.action='page:'+$('targetPicker').value;it.title=$('targetPicker').selectedOptions[0].textContent;fill();draw();schedule()}};
-const templateNames=[
-['Salon','Açık Sinema','Köşe Koltuk','Panoramik Salon','Aile Merkezi','Sıcak Oturma Odası'],
-['Sinema','Sinematik Hero','Karanlık Salon','Film Galerisi','Premiere','Geniş Perde'],
-['Minimal','Saf Minimal','Dengeli Boşluk','Tipografi','Sade Izgara','Zen Panel'],
-['Dashboard','Kontrol Merkezi','Veri Panosu','Akıllı Ev','Durum Ekranı','Komuta Masası'],
-['Oyun','Oyuncu Arenası','Neon Arcade','Konsol Merkezi','E-Spor Paneli','Retro Oyun Odası'],
-['Bilgi','Günlük Bilgi','Hava & Saat','Namaz & Takvim','Haber Merkezi','Bilgi İstasyonu'],
-['Fotoğraf','Fotoğraf Duvarı','Mozaik Galeri','Tam Ekran Görsel','Anı Panosu','Sanat Koleksiyonu'],
-['Editoryal','Dergi Düzeni','Haber Manşeti','Bölümlü Hikâye','Kültür Rehberi','Okuma Alanı'],
-['Çocuk','Renkli Dünya','Aile Eğlencesi','Çocuk Köşesi','Eğitim Alanı','Masal Dünyası'],
-['Premium','Aurora Premium','Lüks Lounge','Kristal Panel','Gece Modu Pro','Signature Studio']
+const templateGroups=[
+{category:'Salon',names:['Açık Sinema','Köşe Koltuk','Panoramik Salon','Aile Merkezi','Sıcak Oturma Odası'],labels:['Karşılama','Öne çıkan','İzlemeye devam','Kısayollar','Favori rafı']},
+{category:'Sinema',names:['Sinematik Hero','Karanlık Salon','Film Galerisi','Premiere','Geniş Perde'],labels:['Vitrin','Yeni çıkanlar','Fragman','Film koleksiyonu','Oyuncu bilgisi']},
+{category:'Minimal',names:['Saf Minimal','Dengeli Boşluk','Tipografi','Sade Izgara','Zen Panel'],labels:['Başlık','Ana alan','İkincil alan','Saat','Alt gezinme']},
+{category:'Dashboard',names:['Kontrol Merkezi','Veri Panosu','Akıllı Ev','Durum Ekranı','Komuta Masası'],labels:['Navigasyon','Sistem durumu','Ana gösterge','Hızlı kontroller','Etkinlik akışı']},
+{category:'Oyun',names:['Oyuncu Arenası','Neon Arcade','Konsol Merkezi','E-Spor Paneli','Retro Oyun Odası'],labels:['Oyuncu profili','Öne çıkan oyun','Görevler','Oyun kütüphanesi','Başarımlar']},
+{category:'Bilgi',names:['Günlük Bilgi','Hava & Saat','Namaz & Takvim','Haber Merkezi','Bilgi İstasyonu'],labels:['Günün özeti','Saat ve hava','Namaz vakitleri','Takvim','Haber akışı']},
+{category:'Fotoğraf',names:['Fotoğraf Duvarı','Mozaik Galeri','Tam Ekran Görsel','Anı Panosu','Sanat Koleksiyonu'],labels:['Kapak fotoğrafı','Albüm','Kareler','Açıklama','Anılar']},
+{category:'Editoryal',names:['Dergi Düzeni','Haber Manşeti','Bölümlü Hikâye','Kültür Rehberi','Okuma Alanı'],labels:['Manşet','Öne çıkan','Dosya konusu','Kısa haberler','Editör notu']},
+{category:'Çocuk',names:['Renkli Dünya','Aile Eğlencesi','Çocuk Köşesi','Eğitim Alanı','Masal Dünyası'],labels:['Hoş geldin','Eğlence alanı','Öğrenme','Favori oyunlar','Masal saati']},
+{category:'Premium',names:['Aurora Premium','Lüks Lounge','Kristal Panel','Gece Modu Pro','Signature Studio'],labels:['Premium başlık','Büyük vitrin','Özel koleksiyon','Durum kartı','Alt kontrol']}
 ];
-const templateBases=[
-[{n:'Üst başlık',x:0,y:0,w:1,h:.16},{n:'Ana içerik',x:0,y:.19,w:.66,h:.56},{n:'Yan raf',x:.69,y:.19,w:.31,h:.56},{n:'Alt dock',x:0,y:.79,w:1,h:.17}],
-[{n:'Hero görsel',x:0,y:0,w:1,h:.58},{n:'Film kartları',x:0,y:.62,w:.72,h:.34},{n:'Bilgi kartı',x:.76,y:.62,w:.24,h:.34}],
-[{n:'Saat',x:.04,y:.06,w:.28,h:.2},{n:'Başlık',x:.38,y:.06,w:.58,h:.2},{n:'Ana kart',x:.04,y:.32,w:.58,h:.58},{n:'Mini kart',x:.66,y:.32,w:.3,h:.26},{n:'Alt kart',x:.66,y:.64,w:.3,h:.26}],
-[{n:'Sol menü',x:0,y:0,w:.18,h:1},{n:'Üst durum',x:.22,y:0,w:.78,h:.16},{n:'Ana panel',x:.22,y:.2,w:.48,h:.48},{n:'Yan panel',x:.74,y:.2,w:.26,h:.48},{n:'Alt grafik',x:.22,y:.73,w:.78,h:.23}],
-[{n:'Oyun hero',x:.02,y:.04,w:.62,h:.5},{n:'Profil',x:.68,y:.04,w:.3,h:.22},{n:'Görevler',x:.68,y:.32,w:.3,h:.22},{n:'Oyun rafı',x:.02,y:.6,w:.96,h:.34}],
-[{n:'Saat & hava',x:.03,y:.05,w:.3,h:.25},{n:'Namaz & takvim',x:.36,y:.05,w:.61,h:.25},{n:'Ana bilgi',x:.03,y:.36,w:.61,h:.55},{n:'Kısa yollar',x:.68,y:.36,w:.29,h:.55}],
-[{n:'Büyük fotoğraf',x:0,y:0,w:.7,h:.72},{n:'Dikey galeri',x:.74,y:0,w:.26,h:.72},{n:'Alt açıklama',x:0,y:.77,w:1,h:.2}],
-[{n:'Manşet',x:0,y:0,w:.68,h:.3},{n:'Öne çıkan',x:.72,y:0,w:.28,h:.3},{n:'Hikâye 1',x:0,y:.36,w:.31,h:.56},{n:'Hikâye 2',x:.345,y:.36,w:.31,h:.56},{n:'Hikâye 3',x:.69,y:.36,w:.31,h:.56}],
-[{n:'Karşılama',x:.05,y:.06,w:.9,h:.22},{n:'Eğlence',x:.05,y:.34,w:.42,h:.52},{n:'Öğrenme',x:.53,y:.34,w:.42,h:.24},{n:'Oyunlar',x:.53,y:.62,w:.42,h:.24}],
-[{n:'Premium hero',x:.03,y:.04,w:.94,h:.44},{n:'Sol kart',x:.03,y:.54,w:.29,h:.4},{n:'Orta kart',x:.355,y:.54,w:.29,h:.4},{n:'Sağ kart',x:.68,y:.54,w:.29,h:.4}]
-];
-const templateTransforms=[
-(p)=>({...p}),
-(p)=>({...p,x:1-p.x-p.w}),
-(p)=>({...p,y:1-p.y-p.h}),
-(p)=>({...p,x:p.y,y:p.x,w:p.h,h:p.w}),
-(p,i)=>({...p,x:clamp(.5+(p.x-.5)*.88,0,1-p.w*.88),y:clamp(.5+(p.y-.5)*.88,0,1-p.h*.88),w:p.w*.88,h:p.h*.88})
-];
-const templates=templateBases.flatMap((slots,fi)=>templateTransforms.map((transform,vi)=>({id:'layout-'+fi+'-'+vi,name:templateNames[fi][vi+1],category:templateNames[fi][0],slots:slots.map((p,i)=>{const q=transform(p,i);return {...q,n:p.n}})})));
+const makeSlot=(n,x,y,w,h,type)=>({n:n,x:clamp(x,0,.92),y:clamp(y,0,.92),w:clamp(w,.08,.96),h:clamp(h,.06,.92),type:type||'widget'});
+function buildLayout(groupIndex,variant){
+ const g=groupIndex,labels=templateGroups[g].labels,d=(g-4.5)*.004,L=[];
+ if(variant===0){
+  L.push(makeSlot(labels[0],.035,.035,.93,.105,'text'));
+  L.push(makeSlot(labels[1],.035,.18,.565+d,.56,'image'));
+  L.push(makeSlot(labels[2],.635+d,.18,.33-d,.265,'shelf'));
+  L.push(makeSlot(labels[3],.635+d,.485,.33-d,.255,'widget'));
+  L.push(makeSlot(labels[4],.035,.79,.93,.17,'shelf'));
+ }else if(variant===1){
+  L.push(makeSlot(labels[0],.025,.025,.95,.075,'text'));
+  L.push(makeSlot(labels[1],.025,.13,.95,.47+(d*.4),'video'));
+  L.push(makeSlot(labels[2],.025,.66,.295,.29,'shelf'));
+  L.push(makeSlot(labels[3],.352,.66,.295,.29,'shelf'));
+  L.push(makeSlot(labels[4],.679,.66,.296,.29,'widget'));
+ }else if(variant===2){
+  L.push(makeSlot(labels[0],.02,.02,.145,.96,'menu'));
+  L.push(makeSlot(labels[1],.195,.02,.785,.135,'widget'));
+  L.push(makeSlot(labels[2],.195,.205,.49+d,.47,'widget'));
+  L.push(makeSlot(labels[3],.725+d,.205,.255-d,.47,'menu'));
+  L.push(makeSlot(labels[4],.195,.725,.785,.245,'shelf'));
+ }else if(variant===3){
+  L.push(makeSlot(labels[0],.025,.025,.61+d,.61,'image'));
+  L.push(makeSlot(labels[1],.685+d,.025,.29-d,.285,'widget'));
+  L.push(makeSlot(labels[2],.685+d,.36,.29-d,.275,'shelf'));
+  L.push(makeSlot(labels[3],.025,.685,.295,.29,'shelf'));
+  L.push(makeSlot(labels[4],.352,.685,.623,.29,'text'));
+ }else{
+  L.push(makeSlot(labels[0],.025,.025,.95,.105,'text'));
+  L.push(makeSlot(labels[1],.025,.17,.19,.70,'menu'));
+  L.push(makeSlot(labels[2],.245,.17,.49+d,.70,'shelf'));
+  L.push(makeSlot(labels[3],.785+d,.17,.19-d,.32,'widget'));
+  L.push(makeSlot(labels[4],.785+d,.55,.19-d,.32,'menu'));
+  L.push(makeSlot('Alt durum şeridi',.025,.91,.95,.065,'widget'));
+ }
+ const scale=1+(g-4.5)*.009;
+ return L.map(p=>{
+  const cx=p.x+p.w/2,cy=p.y+p.h/2,w=clamp(p.w*scale,.08,.96),h=clamp(p.h*(2-scale),.06,.92);
+  return makeSlot(p.n,clamp(cx-w/2,0,1-w),clamp(cy-h/2,0,1-h),w,h,p.type);
+ });
+}
+const templates=templateGroups.flatMap((group,g)=>group.names.map((name,v)=>({id:'layout-'+g+'-'+v,name:name,category:group.category,slots:buildLayout(g,v)})));
+
 let chosenTemplate=null;
 function renderTemplates(){
  const host=$('templateCards');host.innerHTML='';
@@ -323,7 +346,7 @@ function renderTemplates(){
  templates.filter(t=>category==='all'||t.category===category).forEach(t=>{
   const b=document.createElement('button');b.className='templateCard'+(chosenTemplate?.id===t.id?' active':'');
   const preview=document.createElement('div');preview.className='templatePreview';
-  t.slots.slice(0,5).forEach(s=>{const block=document.createElement('i');block.style.flex=(s.w*s.h).toFixed(2);block.style.minWidth='8px';preview.appendChild(block)});
+  t.slots.forEach((s,i)=>{const block=document.createElement('i');block.style.left=(s.x*100)+'%';block.style.top=(s.y*100)+'%';block.style.width=(s.w*100)+'%';block.style.height=(s.h*100)+'%';block.style.background=i===0?'linear-gradient(145deg,#8068d8,#405d88)':(i%2?'linear-gradient(145deg,#536b91,#263b59)':'linear-gradient(145deg,#347f8c,#263b59)');preview.appendChild(block)});
   const meta=document.createElement('div');meta.className='templateMeta';meta.innerHTML='<b>'+t.name+'</b><span>'+t.slots.length+' yuva</span>';
   const small=document.createElement('small');small.textContent=t.category+' · Düzen '+(templates.indexOf(t)+1);
   b.append(preview,meta,small);b.onclick=()=>{chosenTemplate=t;$('templateName').value=t.name;renderTemplates()};host.appendChild(b);
@@ -333,7 +356,7 @@ $('templateCategory').onchange=renderTemplates;
 $('applyTemplate').onclick=()=>{
  if(!chosenTemplate){$('templateHint').textContent='Önce bir şablon seç.';return}
  if(state.items.length&&!confirm('Mevcut bileşenler bu şablonla değiştirilsin mi?'))return;
- state.items=chosenTemplate.slots.map((s,i)=>({id:'slot-'+chosenTemplate.id+'-'+i,type:'widget',title:'＋ '+s.n,action:'template-slot:'+s.n,mediaUri:'',htmlCode:'',cssCode:'',jsCode:'',x:s.x,y:s.y,w:s.w,h:s.h,color:0xff172b43,textColor:0xffeaf4ff,fontSize:15,opacity:.94,corner:14,frameColor:0x668bb9e8,frameWidth:1,shadow:8}));
+ state.items=chosenTemplate.slots.map((s,i)=>({id:'slot-'+chosenTemplate.id+'-'+i,type:s.type||'widget',title:'＋ '+s.n,action:'template-slot:'+s.n,mediaUri:'',htmlCode:'',cssCode:'',jsCode:'',x:s.x,y:s.y,w:s.w,h:s.h,color:0xff172b43,textColor:0xffeaf4ff,fontSize:15,opacity:.94,corner:14,frameColor:0x668bb9e8,frameWidth:1,shadow:8}));
  selected=state.items[0]?.id||null;editing=true;draw();fill();schedule();
  $('templateHint').textContent=chosenTemplate.name+' uygulandı. Her yuvayı seçip türünü değiştir veya taşıyıp boyutlandır.';
 };
