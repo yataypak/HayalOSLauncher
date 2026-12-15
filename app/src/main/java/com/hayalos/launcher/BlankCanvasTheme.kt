@@ -590,7 +590,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 "KOD" to readyTemplates.filter { it.first == "custom" },
                 "KISAYOL" to readyTemplates.filter { it.first == "link" }
             )
-            AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("100 hazır tasarım • 13 kategori") },
+            AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("100 hazır tasarım • 10 kategori") },
                 text = { Column(Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Her kategoride 10 farklı başlangıç tasarımı var. Ekledikten sonra konum, boyut, renk, çerçeve ve içerik ayarlarını değiştirebilirsin.", color = Color(0xFFB8C7D9), fontSize = 11.sp)
                     templateSections.forEachIndexed { sectionIndex, section ->
