@@ -70,6 +70,7 @@ import android.widget.Toast
 internal object HayalGameRemoteInput {
     private val stream = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 64)
     val actions = stream.asSharedFlow()
+    @Volatile var focusNavigation: Boolean = true
     fun emit(action: String) { stream.tryEmit(action) }
 }
 
@@ -88,7 +89,9 @@ fun GamesPage(onBack: () -> Unit) {
     }
     androidx.compose.runtime.LaunchedEffect(selected) {
         if (selected.isNotBlank()) {
-            HayTvPhoneRemote.commands.collect { action -> HayalGameRemoteInput.emit(action) }
+            HayTvPhoneRemote.commands.collect { action ->
+                if (action == "back") selected = "" else HayalGameRemoteInput.emit(action)
+            }
         }
     }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
@@ -547,6 +550,17 @@ private fun GameCheckers(onExit: () -> Unit) {
     var forcedFrom by remember { mutableIntStateOf(-1) }
     var message by remember { mutableStateOf("Açık taşların sırası") }
     var gameOver by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        HayalGameRemoteInput.actions.collect { action ->
+            when (action) {
+                "up" -> turn(0)
+                "right" -> turn(1)
+                "down" -> turn(2)
+                "left" -> turn(3)
+                "ok" -> if (gameOver) restart()
+            }
+        }
+    }
 
     fun belongsTo(piece: String, white: Boolean) =
         piece.isNotEmpty() && (piece.first().lowercaseChar() == 'w') == white
@@ -915,6 +929,10 @@ private fun GameBackgammon(onExit: () -> Unit) {
 
 @Composable
 private fun Game2048(onExit: () -> Unit) {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        HayalGameRemoteInput.focusNavigation = false
+        onDispose { HayalGameRemoteInput.focusNavigation = true }
+    }
     val context = LocalContext.current
     val fourTileChance = 10
     var board by remember { mutableStateOf(List(16) { if (it == 5) 2 else 0 }) }
@@ -922,6 +940,17 @@ private fun Game2048(onExit: () -> Unit) {
     fun move(direction: Int) {
         val (next, mergeScore) = move2048(board, direction, fourTileChance)
         if (next != board) { score += mergeScore; board = next }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        HayalGameRemoteInput.actions.collect { action ->
+            when (action) {
+                "up" -> move(0)
+                "right" -> move(1)
+                "down" -> move(2)
+                "left" -> move(3)
+                "ok" -> { board = List(16) { if (it == 5) 2 else 0 }; score = 0 }
+            }
+        }
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameBoardHeader("2048", "Puan: $score  •  Ok tuşları veya ekrandaki yönler", onExit)
@@ -1056,6 +1085,10 @@ private fun GameMemory(onExit: () -> Unit) {
 
 @Composable
 private fun GamePongTv(onExit: () -> Unit) {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        HayalGameRemoteInput.focusNavigation = false
+        onDispose { HayalGameRemoteInput.focusNavigation = true }
+    }
     var ballX by remember { mutableStateOf(.5f) }
     var ballY by remember { mutableStateOf(.5f) }
     var velocityX by remember { mutableStateOf(.009f) }
@@ -1064,6 +1097,15 @@ private fun GamePongTv(onExit: () -> Unit) {
     var cpuY by remember { mutableStateOf(.5f) }
     var score by remember { mutableIntStateOf(0) }
     var misses by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        HayalGameRemoteInput.actions.collect { action ->
+            when (action) {
+                "up" -> playerY = (playerY - .075f).coerceIn(.14f, .86f)
+                "down" -> playerY = (playerY + .075f).coerceIn(.14f, .86f)
+                "ok" -> { ballX=.5f; ballY=.5f; velocityX=.009f; velocityY=.006f; playerY=.5f; cpuY=.5f; score=0; misses=0 }
+            }
+        }
+    }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
@@ -1130,6 +1172,10 @@ private fun GamePongTv(onExit: () -> Unit) {
 
 @Composable
 private fun GameSnakeTv(onExit: () -> Unit) {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        HayalGameRemoteInput.focusNavigation = false
+        onDispose { HayalGameRemoteInput.focusNavigation = true }
+    }
     val cols = 20
     val rows = 12
     var snake by remember { mutableStateOf(listOf(105, 104, 103)) }
