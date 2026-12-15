@@ -83,6 +83,8 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
     val panel = if (noir) Color(0xD916120B) else Color(0xB8072446)
     val border = accent.copy(alpha = if (noir) .74f else .72f)
     var showQuickSettings by remember { mutableStateOf(false) }
+    var selectedNav by remember { mutableStateOf(0) }
+    var selectedCategory by remember { mutableStateOf(0) }
     val apps = remember(ui.favorites, ui.top, ui.recents, ui.apps) {
         (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(12)
     }
@@ -116,13 +118,13 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                 nav.forEachIndexed { index, item ->
                     var focused by remember { mutableStateOf(false) }
                     Row(Modifier.fillMaxWidth().weight(1f, fill = false).clip(RoundedCornerShape(10.dp))
-                        .background(if (index == 0 || focused) accent.copy(alpha = if (noir) .22f else .25f) else Color.Transparent)
-                        .border(if (index == 0 || focused) 1.4.dp else .3.dp, if (index == 0 || focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(10.dp))
-                        .onFocusChanged { focused = it.isFocused }.clickable { ui.go(item.third) }.focusable()
+                        .background(if (index == selectedNav || focused) accent.copy(alpha = if (noir) .22f else .25f) else Color.Transparent)
+                        .border(if (index == selectedNav || focused) 1.4.dp else .3.dp, if (index == selectedNav || focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(10.dp))
+                        .onFocusChanged { focused = it.isFocused }.clickable { selectedNav = index; ui.go(item.third) }.focusable()
                         .padding(horizontal = 7.dp, vertical = if (compact) 6.dp else 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(item.first, color = accentSoft, fontSize = if (compact) 12.sp else 17.sp)
-                        if (!portrait) Text(item.second, color = Color.White, fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        if (!portrait) Text(item.second, color = Color.White, fontSize = if (compact) 8.sp else 10.sp, fontWeight = if (index == selectedNav) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -220,12 +222,12 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     listOf("✦  Öne Çıkanlar", "◉  En Çok İzlenenler", "✧  Yeni Eklenenler", "🎮  Oyunlar", "▦  Uygulama Kategorileri").forEachIndexed { index, label ->
                         var focused by remember { mutableStateOf(false) }
                         Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.dp).clip(RoundedCornerShape(16.dp))
-                            .background(if (index == 0 || focused) accent.copy(alpha = .19f) else Color.Transparent)
-                            .border(if (index == 0 || focused) 1.dp else .35.dp, if (index == 0 || focused) accent.copy(alpha = .8f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
-                            .onFocusChanged { focused = it.isFocused }.clickable { when (index) { 0, 1, 2 -> ui.go("home"); 3 -> ui.go("games"); else -> ui.goApps("Tümü") } }.focusable()
+                            .background(if (index == selectedCategory || focused) accent.copy(alpha = .19f) else Color.Transparent)
+                            .border(if (index == selectedCategory || focused) 1.dp else .35.dp, if (index == selectedCategory || focused) accent.copy(alpha = .8f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
+                            .onFocusChanged { focused = it.isFocused }.clickable { selectedCategory = index; when (index) { 0 -> ui.go("home"); 1 -> ui.goApps("Popüler"); 2 -> ui.goApps("Yeni Eklenenler"); 3 -> ui.go("games"); else -> ui.goApps("Tümü") } }.focusable()
                             .padding(horizontal = 3.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-                            Text(label, color = if (index == 0 || focused) accentSoft else Color.White, fontSize = if (compact) 6.sp else 8.sp,
-                                fontWeight = if (index == 0 || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, lineHeight = if (compact) 7.sp else 9.sp)
+                            Text(label, color = if (index == selectedCategory || focused) accentSoft else Color.White, fontSize = if (compact) 6.sp else 8.sp,
+                                fontWeight = if (index == selectedCategory || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, lineHeight = if (compact) 7.sp else 9.sp)
                         }
                     }
                 }
