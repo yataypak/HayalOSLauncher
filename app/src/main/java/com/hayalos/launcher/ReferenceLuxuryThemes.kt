@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -101,7 +102,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
         val sideWidth = when { portrait -> 48.dp; compact -> 116.dp; else -> 166.dp }
         val rightWidth = when { portrait -> 92.dp; compact -> 148.dp; else -> 218.dp }
         Row(Modifier.fillMaxSize().padding(if (compact) 6.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
-            Column(Modifier.width(sideWidth).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+            Column(Modifier.width(sideWidth).fillMaxHeight().focusGroup().clip(RoundedCornerShape(18.dp))
                 .background(panel).border(1.dp, border, RoundedCornerShape(18.dp)).padding(if (compact) 6.dp else 10.dp),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -136,8 +137,8 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                     }
                 }
             }
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
-                Row(Modifier.fillMaxWidth().height(if (compact) 38.dp else 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
+                Row(Modifier.fillMaxWidth().height(if (compact) 38.dp else 48.dp).focusGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(24.dp), onClick = { ui.go("search") }) {
                         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("⌕", color = accent, fontSize = 22.sp)
@@ -213,7 +214,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                         if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(if (compact) 44.dp else 58.dp))
                     }
                 }
-                Row(Modifier.fillMaxWidth().height(if (portrait) 28.dp else if (compact) 34.dp else 42.dp).clip(RoundedCornerShape(22.dp))
+                Row(Modifier.fillMaxWidth().height(if (portrait) 28.dp else if (compact) 34.dp else 42.dp).focusGroup().clip(RoundedCornerShape(22.dp))
                     .background(panel).border(1.dp, border, RoundedCornerShape(22.dp)).padding(horizontal = 5.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("✦  Öne Çıkanlar", "◉  En Çok İzlenenler", "✧  Yeni Eklenenler", "🎮  Oyunlar", "▦  Uygulama Kategorileri").forEachIndexed { index, label ->
