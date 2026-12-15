@@ -290,7 +290,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 Modifier.fillMaxSize().clip(clockShape)
                                     .background(if (clockAppearance.backgroundPack > 0) themeElementBackgroundBrush(clockAppearance, clockBase, accent) else glassBrush, clockShape)
                                     .border(if (clockAppearance.border != 0x667E9AB8) 1.dp else .8.dp,
-                                        if (clockAppearance.border != 0x667E9AB8) Color(clockAppearance.border) else if (focused) accentSoft else glassEdgeBrush, clockShape)
+                                        if (clockAppearance.border != 0x667E9AB8) Color(clockAppearance.border) else if (focused) accentSoft else border, clockShape)
                                     .padding(horizontal = if (compact) 8.dp else 12.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -342,7 +342,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             .clip(heroShape)
                             .pointerInput(themeId) { detectTapGestures(onLongPress = { appearanceTarget = "hero.banner" to "Karşılama bannerı" }) }
                             .background(heroBrush, heroShape)
-                            .border(1.2.dp, if (heroAppearance.border != 0x667E9AB8) Color(heroAppearance.border) else glassEdgeBrush, heroShape)
+                            .border(1.2.dp, if (heroAppearance.border != 0x667E9AB8) Color(heroAppearance.border) else border, heroShape)
                             .padding(if (compact) 12.dp else 22.dp)) {
                             // Banner yüzeyinde temaya özel ışık katmanları; içerik ve tıklama alanları korunur.
                             Box(
@@ -488,7 +488,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 Box(Modifier.fillMaxSize().clip(weatherShape)
                                     .background(if (weatherAppearance.backgroundPack > 0) themeElementBackgroundBrush(weatherAppearance, weatherBase, accent) else glassBrush, weatherShape)
                                     .border(if (weatherAppearance.border != 0x667E9AB8) 1.dp else if (focused) 1.4.dp else 1.dp,
-                                        if (weatherAppearance.border != 0x667E9AB8) Color(weatherAppearance.border) else if (focused) accentSoft else glassEdgeBrush, weatherShape).padding(3.dp)) {
+                                        if (weatherAppearance.border != 0x667E9AB8) Color(weatherAppearance.border) else if (focused) accentSoft else border, weatherShape).padding(3.dp)) {
                                     WeatherPanel(ui, Modifier.fillMaxSize(), forecast = true, accentOverride = accent)
                                     Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
                                         .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
@@ -505,7 +505,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 Box(Modifier.fillMaxSize().clip(prayerShape)
                                     .background(if (prayerAppearance.backgroundPack > 0) themeElementBackgroundBrush(prayerAppearance, prayerBase, accent) else glassBrush, prayerShape)
                                     .border(if (prayerAppearance.border != 0x667E9AB8) 1.dp else if (focused) 1.4.dp else 1.dp,
-                                        if (prayerAppearance.border != 0x667E9AB8) Color(prayerAppearance.border) else if (focused) accentSoft else glassEdgeBrush, prayerShape).padding(3.dp)) {
+                                        if (prayerAppearance.border != 0x667E9AB8) Color(prayerAppearance.border) else if (focused) accentSoft else border, prayerShape).padding(3.dp)) {
                                     PrayerPanel(ui, Modifier.fillMaxSize(), accentOverride = accent)
                                     Box(Modifier.align(Alignment.CenterStart).padding(vertical = 9.dp).width(2.dp).fillMaxHeight(.72f)
                                         .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
@@ -522,7 +522,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                 Box(Modifier.fillMaxSize().clip(mediaShape)
                                     .background(if (mediaAppearance.backgroundPack > 0) themeElementBackgroundBrush(mediaAppearance, mediaBase, accent) else glassBrush, mediaShape)
                                     .border(if (mediaAppearance.border != 0x667E9AB8) 1.dp else if (focused) 1.4.dp else 1.dp,
-                                        if (mediaAppearance.border != 0x667E9AB8) Color(mediaAppearance.border) else if (focused) accentSoft else glassEdgeBrush, mediaShape).padding(3.dp)) {
+                                        if (mediaAppearance.border != 0x667E9AB8) Color(mediaAppearance.border) else if (focused) accentSoft else border, mediaShape).padding(3.dp)) {
                                     MediaPanel(ui, Modifier.fillMaxSize(), accentOverride = accent)
                                     Box(Modifier.align(Alignment.CenterStart).padding(vertical = 7.dp).width(2.dp).fillMaxHeight(.72f)
                                         .clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(accentSoft.copy(alpha = .9f), accent.copy(alpha = .22f)))))
