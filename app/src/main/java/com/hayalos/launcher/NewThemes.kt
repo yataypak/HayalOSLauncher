@@ -1276,6 +1276,8 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
     val c = ui.cfg
     val context = LocalContext.current
     val media = ui.live.media
+    val catalog = remember(context) { IptvHomeContentRepository.read(context) }
+    val continueItems = catalog.filter { it.kind == "movie" || it.kind == "series" }.distinctBy { it.id }.take(3)
     val posterTitle = media?.title ?: ui.live.lastMedia?.title
     val posterUrl by produceState<String?>(null, posterTitle) {
         value = withContext(Dispatchers.IO) { posterTitle?.let { HayalPosterRepository.findPoster(context, it) } }
@@ -1304,7 +1306,25 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
                 if (c.wWeather.value) {
                     Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Color(0xFFF0F1F3)).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                         Text("Hava Durumu", color = Color(0xFF707983), fontSize = 10.sp)
-                        WeatherPanel(ui, Modifier.fillMaxWidth().weight(1f), editable = false)
+                        val weather = ui.live.weather
+                        if (weather != null) {
+                            Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("${weather.temp}°", color = Color(0xFF343A40), fontSize = if (narrow) 25.sp else 38.sp, fontWeight = FontWeight.Light)
+                                    Text(wxText(weather.code), color = Color(0xFF343A40), fontSize = 9.sp)
+                                    Text(ui.city.name, color = Color(0xFF69737D), fontSize = 8.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text("Y: ${weather.days.firstOrNull()?.max ?: weather.temp}°", color = Color(0xFF5C6670), fontSize = 7.sp)
+                                        Text("D: ${weather.days.firstOrNull()?.min ?: weather.temp}°", color = Color(0xFF5C6670), fontSize = 7.sp)
+                                    }
+                                }
+                                AnimatedWeatherGlyph(weather.code, Color(0xFF7D8790), Modifier.size(if (narrow) 36.dp else 58.dp))
+                            }
+                        } else {
+                            Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = Color(0xFF606A74), fontSize = 10.sp)
+                            }
+                        }
                     }
                 }
                 if (!narrow) {
@@ -1340,26 +1360,30 @@ fun MinimalWhiteThemeHome(ui: UiCtx) {
             Text("İzlemeye Devam Et", color = Color(0xFF242B32), fontSize = if (narrow) 14.sp else 18.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 repeat(if (narrow) 2 else 3) { index ->
+                    val catalogItem = continueItems.getOrNull(index)
                     val title = when (index) {
-                        0 -> ui.live.media?.title ?: ui.live.lastMedia?.title ?: "Son izlenen içerik"
-                        1 -> ui.live.lastMedia?.title ?: ui.live.media?.title ?: "İzleme geçmişi"
-                        else -> "Medya kitaplığın"
+                        0 -> ui.live.media?.title ?: ui.live.lastMedia?.title ?: catalogItem?.title ?: "Son izlenen içerik"
+                        else -> catalogItem?.title ?: suggestions.getOrNull(index - 1)?.label ?: "Medya kitaplığın"
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Color(0xFFF0F1F3))
                         .clickable {
                             if (index == 0 && ui.live.media != null) runCatching { ui.live.media!!.controller.transportControls.play() }
-                            else suggestions.getOrNull(index)?.let(ui.open) ?: ui.go("recent")
+                            else if (catalogItem != null) {
+                                IptvHomeContentRepository.requestOpen(context, catalogItem.sourceId, catalogItem.id)
+                                ui.go("iptv")
+                            } else suggestions.getOrNull(index)?.let(ui.open) ?: ui.go("recent")
                         }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFFDDE2E7)), contentAlignment = Alignment.Center) {
                             val art = ui.live.media?.art
                             val fallbackApp = suggestions.getOrNull(index)
                             if (art != null && index == 0) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else if (catalogItem?.logo?.startsWith("http") == true) AsyncImage(model = catalogItem.logo, contentDescription = catalogItem.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             else if (index == 0 && posterUrl != null) AsyncImage(model = posterUrl, contentDescription = posterTitle, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             else if (fallbackApp != null) Image(rememberAppIcon(fallbackApp), fallbackApp.label, Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
                             else Text("▶", color = Color(0xFF77838E), fontSize = 22.sp)
                         }
                         Text(title, color = Color(0xFF222A31), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        Text(if (index == 0) "Devam et" else "Kütüphaneyi aç", color = Color(0xFF69747E), fontSize = 8.sp)
+                        Text(if (index == 0 && media != null) "Devam et" else listOf(catalogItem?.releaseYear, catalogItem?.genre).filterNotNull().filter { it.isNotBlank() }.joinToString(" • ").ifBlank { if (index == 0) "Devam et" else "Kütüphaneyi aç" }, color = Color(0xFF69747E), fontSize = 8.sp, maxLines = 1)
                     }
                 }
             }
