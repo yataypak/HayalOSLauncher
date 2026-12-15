@@ -3386,6 +3386,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     var showTopMenuActions by remember { mutableStateOf(false) }
     var showHomeIconAppearance by remember { mutableStateOf(false) }
     var showBackgroundAppearance by remember { mutableStateOf(false) }
+    var showDockContainerAppearance by remember { mutableStateOf(false) }
     val backgroundAppearance = ThemeElementAppearancePrefs.get(homeContext, theme.id, "background.main")
     val frameAppearance = TopMenuFramePrefs.get(homeContext)
     val frameRadii = listOf(0.dp, 8.dp, 16.dp, 30.dp, 40.dp)
@@ -3534,7 +3535,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 if (showDock && !verticalDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
                         .fillMaxWidth(.94f).height(58.dp)
-                        ,
+                        .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockContainerAppearance = true }) },
                         36.dp, angledTiles = true)
                 }
                 if (verticalDock) {
@@ -3549,6 +3550,12 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
             elementId = "background.main",
             title = "Ana sayfa arka planı",
             onDismiss = { showBackgroundAppearance = false }
+        )
+        if (showDockContainerAppearance) ThemeElementAppearanceDialog(
+            themeId = theme.id,
+            elementId = "dock.container",
+            title = "Dock menüsü • Genel görünüm",
+            onDismiss = { showDockContainerAppearance = false }
         )
     }
 }
