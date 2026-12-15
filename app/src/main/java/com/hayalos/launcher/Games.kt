@@ -66,6 +66,7 @@ import kotlin.random.Random
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.widget.Toast
+import kotlinx.coroutines.flow.asSharedFlow
 
 internal object HayalGameRemoteInput {
     private val stream = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 64)
