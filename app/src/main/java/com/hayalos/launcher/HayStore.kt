@@ -345,6 +345,8 @@ fun HayStorePage(onBack: () -> Unit) {
     val context = LocalContext.current
     val screenWidth = LocalConfiguration.current.screenWidthDp
     val tvLayout = screenWidth >= 900
+    HayalComingSoonPage(isGames = false, onBack = onBack)
+    return
     val prefs = remember(context) { context.getSharedPreferences("haystore", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     var server by rememberSaveable { mutableStateOf(prefs.getString("server", "").orEmpty()) }
