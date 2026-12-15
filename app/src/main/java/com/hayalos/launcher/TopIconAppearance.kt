@@ -636,8 +636,15 @@ fun ShelfTitleAppearanceDialog(
                 }
             }
             
-            adjustRow("Kart köşe yuvarlaklığı", a.cardRadius) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardRadius = it)) }
-            adjustRow("Kategori köşe yuvarlaklığı", a.categoryRadius) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryRadius = it)) }
+            @Composable fun radiusRow(label: String, value: Int, labels: List<String>, update: (Int) -> Unit) {
+                Text("$label: ${labels[value.coerceIn(0, labels.lastIndex)]}", color = Color(0xFFB8C7D9), fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp), onClick = { update((value - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                    FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp), onClick = { update((value + 1).coerceAtMost(labels.lastIndex)) }) { Text("+", color = Color.White) }
+                }
+            }
+            radiusRow("Kart köşe biçimi", a.cardRadius, listOf("Dikdörtgen • 0 dp", "Hafif • 4 dp", "Yumuşak • 7 dp", "Yuvarlak • 12 dp", "Belirgin • 18 dp")) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardRadius = it)) }
+            radiusRow("Kategori köşe biçimi", a.categoryRadius, listOf("Dikdörtgen • 0 dp", "Hafif • 4 dp", "Yumuşak • 8 dp", "Yuvarlak • 12 dp", "Belirgin • 18 dp")) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryRadius = it)) }
             FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.categoryBackground, onClick = {
                 ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryBackground = !a.categoryBackground))
             }) { Text(if (a.categoryBackground) "Kategori arka planı: AÇIK" else "Kategori arka planı: KAPALI", color = Color.White) }

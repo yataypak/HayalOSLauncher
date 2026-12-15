@@ -2,10 +2,13 @@ package com.hayalos.launcher
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -150,53 +153,48 @@ fun ThemeElementAppearanceDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxWidth(.88f).background(Color(0xF2111826), RoundedCornerShape(18.dp))
+            Modifier.fillMaxWidth(.94f).heightIn(max = 720.dp).background(Color(0xF2111826), RoundedCornerShape(18.dp))
                 .padding(18.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("$title · Gelişmiş görünüm", color = Color.White, fontSize = 17.sp)
             Text("Tema: $themeId  •  Bileşen: $elementId", color = Color(0xFF91A6C0), fontSize = 9.sp)
-            Text("Arka plan rengi", color = Color(0xFFEAF1FA), fontSize = 11.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                palette.forEach { color ->
-                    FocusBox(Modifier.weight(1f).height(28.dp), RoundedCornerShape(6.dp),
-                        selected = appearance.background == color,
-                        onClick = { update(appearance.copy(background = color)) }) { focused ->
-                        androidx.compose.foundation.layout.Box(
-                            Modifier.fillMaxWidth().height(20.dp)
-                                .background(Color(color), RoundedCornerShape(5.dp))
-                        )
+            Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp)
+            val previewShape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
+            Box(Modifier.fillMaxWidth().height(62.dp)
+                .background(Color(appearance.background), previewShape)
+                .border(1.dp, Color(appearance.border), previewShape)
+                .padding(10.dp), contentAlignment = Alignment.Center) {
+                Text(title, color = Color(appearance.foreground), fontSize = 14.sp)
+            }
+            @Composable fun colorOptions(label: String, selected: Int, change: (Int) -> Unit) {
+                Text(label, color = Color(0xFFEAF1FA), fontSize = 11.sp)
+                palette.chunked(6).forEach { rowColors ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowColors.forEach { color ->
+                            FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(6.dp),
+                                selected = selected == color, onClick = { change(color) }) {
+                                Box(Modifier.fillMaxWidth().height(22.dp)
+                                    .background(Color(color), RoundedCornerShape(5.dp)))
+                            }
+                        }
+                        repeat(6 - rowColors.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
-            Text("Yazı / ikon rengi", color = Color(0xFFEAF1FA), fontSize = 11.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                palette.forEach { color ->
-                    FocusBox(Modifier.weight(1f).height(28.dp), RoundedCornerShape(6.dp),
-                        selected = appearance.foreground == color,
-                        onClick = { update(appearance.copy(foreground = color)) }) {
-                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(20.dp)
-                            .background(Color(color), RoundedCornerShape(5.dp)))
-                    }
-                }
-            }
-            Text("Çerçeve rengi", color = Color(0xFFEAF1FA), fontSize = 11.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                palette.forEach { color ->
-                    FocusBox(Modifier.weight(1f).height(28.dp), RoundedCornerShape(6.dp),
-                        selected = appearance.border == color,
-                        onClick = { update(appearance.copy(border = color)) }) {
-                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(20.dp)
-                            .background(Color(color), RoundedCornerShape(5.dp)))
-                    }
-                }
-            }
+            Text("RENKLER", color = Color(0xFF75D8FF), fontSize = 10.sp)
+            colorOptions("Arka plan rengi", appearance.background) { update(appearance.copy(background = it)) }
+            colorOptions("Yazı / ikon rengi", appearance.foreground) { update(appearance.copy(foreground = it)) }
+            colorOptions("Çerçeve rengi", appearance.border) { update(appearance.copy(border = it)) }
+            Text("BOYUT VE ŞEKİL", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Köşe / şekil", appearance.radius, listOf("Keskin", "Az yuvarlak", "Yuvarlak", "Oval", "Hap", "Tam yuvarlak")) { update(appearance.copy(radius = it)) }
             step("Genişlik", appearance.width, listOf("Çok dar", "Dar", "Normal", "Geniş", "Çok geniş")) { update(appearance.copy(width = it)) }
             step("Yükseklik", appearance.height, listOf("Çok kısa", "Kısa", "Normal", "Uzun", "Çok uzun")) { update(appearance.copy(height = it)) }
+            Text("DERİNLİK VE HAREKET", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Gölge", appearance.shadow, listOf("Kapalı", "Hafif", "Orta", "Belirgin")) { update(appearance.copy(shadow = it)) }
             step("Işıma", appearance.glow, listOf("Kapalı", "Hafif", "Orta", "Güçlü")) { update(appearance.copy(glow = it)) }
             step("Animasyon", appearance.animation, animations) { update(appearance.copy(animation = it)) }
+            Text("YAZI VE HAZIR PAKETLER", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Yazı tipi", appearance.font, fonts) { update(appearance.copy(font = it)) }
             step("Hazır ikon paketi", appearance.iconPack, icons) { update(appearance.copy(iconPack = it)) }
             step("Hazır arka plan", appearance.backgroundPack, backgrounds) { update(appearance.copy(backgroundPack = it)) }
