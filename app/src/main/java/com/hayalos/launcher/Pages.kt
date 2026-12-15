@@ -1268,8 +1268,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "Oyunlar", "Ağ ve gizlilik", "Telefondan Düzenle")
-    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" }
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "İçerik merkezi", "Oyunlar", "Ağ ve gizlilik", "Telefondan Düzenle")
+    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" && it.second != "İçerik merkezi" }
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
     val settingsGroups = listOf(
         "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
@@ -1797,12 +1797,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 ui.go("network_privacy")
             }
         )
-        else -> emptyList()
         18 -> listOf(
             SRow("Telefondan Düzenle", "QR kodla telefon veya tableti HayalOS'a bağla; tema ve launcher düzenleme merkezini aç.", "Bağlan") { ui.go("phone_edit") },
             SRow("Bağlantı güvenliği", "Eşleştirme yalnızca kullanıcı başlattığında açılır; erişim anahtarı QR kodun içindedir. İşin bitince bağlantıyı kapat.", "Bilgi")
         )
-
+        else -> emptyList()
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
