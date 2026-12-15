@@ -80,7 +80,11 @@ private data class BlankCanvasItem(
     val y: Float = .38f,
     val w: Float = .22f,
     val h: Float = .15f,
-    val color: Long = 0xFF17243A
+    val color: Long = 0xFF17243A,
+    val textColor: Long = 0xFFFFFFFF,
+    val fontSize: Float = 15f,
+    val opacity: Float = .88f,
+    val corner: Float = 14f
 )
 
 private object BlankCanvasStore {
@@ -100,7 +104,11 @@ private object BlankCanvasStore {
                 y = o.optDouble("y", .38).toFloat().coerceIn(0f, .90f),
                 w = o.optDouble("w", .22).toFloat().coerceIn(.08f, .8f),
                 h = o.optDouble("h", .15).toFloat().coerceIn(.06f, .6f),
-                color = o.optLong("color", 0xFF17243A)
+                color = o.optLong("color", 0xFF17243A),
+                textColor = o.optLong("textColor", 0xFFFFFFFF),
+                fontSize = o.optDouble("fontSize", 15.0).toFloat().coerceIn(8f, 48f),
+                opacity = o.optDouble("opacity", .88).toFloat().coerceIn(.15f, 1f),
+                corner = o.optDouble("corner", 14.0).toFloat().coerceIn(0f, 36f)
             )
         }
     }.getOrDefault(emptyList())
@@ -109,7 +117,8 @@ private object BlankCanvasStore {
         items.forEach { item ->
             a.put(JSONObject().put("id", item.id).put("type", item.type).put("title", item.title)
                 .put("action", item.action).put("mediaUri", item.mediaUri)
-                .put("x", item.x).put("y", item.y).put("w", item.w).put("h", item.h).put("color", item.color))
+                .put("x", item.x).put("y", item.y).put("w", item.w).put("h", item.h).put("color", item.color)
+                .put("textColor", item.textColor).put("fontSize", item.fontSize).put("opacity", item.opacity).put("corner", item.corner))
         }
         context.getSharedPreferences(PREFS, 0).edit().putString(ITEMS, a.toString()).apply()
     }
@@ -178,22 +187,22 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         if (index >= 0) { val current = items[index]; items[index] = current.copy(x = (current.x + dx).coerceIn(0f, (1f - current.w).coerceAtLeast(0f)), y = (current.y + dy).coerceIn(0f, (1f - current.h).coerceAtLeast(0f))) }
                     }, onDragEnd = { BlankCanvasStore.save(context, items) })
                 }
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(item.color).copy(alpha = .88f))
-                .border(if (selected) 2.dp else 1.dp, if (selected) Color(0xFF70D8FF) else Color(0x558CB9E8), RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(item.corner.dp))
+                .background(Color(item.color).copy(alpha = item.opacity))
+                .border(if (selected) 2.dp else 1.dp, if (selected) Color(0xFF70D8FF) else Color(0x558CB9E8), RoundedCornerShape(item.corner.dp))
                 .combinedClickable(onClick = { runBlankAction(context, ui, item) }, onLongClick = {
                     editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
                 }).focusable(), contentAlignment = Alignment.Center) {
                 when (item.type) {
                     "image" -> if (item.mediaUri.isNotBlank()) AsyncImage(model = Uri.parse(item.mediaUri), contentDescription = item.title, modifier = Modifier.fillMaxSize())
                     "video" -> if (item.mediaUri.isNotBlank()) AndroidView(factory = { ctx -> VideoView(ctx).apply { setVideoURI(Uri.parse(item.mediaUri)); setOnPreparedListener { it.isLooping = true; start() } } }, modifier = Modifier.fillMaxSize())
-                    "clock" -> Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White, fontSize = 30.sp)
+                    "clock" -> Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "weather" -> WeatherPanel(ui, Modifier.fillMaxSize(), editable = false)
                     "prayer" -> PrayerPanel(ui, Modifier.fillMaxSize(), editable = false)
                     "calendar" -> CalendarPanel(Modifier.fillMaxSize())
-                    "menu" -> Text("☷  ${item.title}", color = Color.White, fontSize = 14.sp)
+                    "menu" -> Text("☷  ${item.title}", color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "widget" -> Text("▣  ${item.title}", color = Color.White, fontSize = 14.sp)
-                    "app" -> Text("▣  ${item.title}", color = Color.White, fontSize = 15.sp)
+                    "app" -> Text("▣  ${item.title}", color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "button", "link" -> Text("●  ${item.title}", color = Color.White, fontSize = 14.sp)
                     "shelf" -> Text("▤  ${item.title}", color = Color.White, fontSize = 14.sp)
                     else -> Text(item.title, color = Color.White, fontSize = 15.sp)
@@ -302,6 +311,29 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                                 if (i >= 0) items[i] = items[i].copy(x = (items[i].x + delta.first).coerceIn(0f, .94f), y = (items[i].y + delta.second).coerceIn(0f, .90f))
                                 BlankCanvasStore.save(context, items)
                             }) { Text(label) }
+                        }
+                    }
+                    Text("Yazı boyutu: ${item.fontSize.toInt()} sp", fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(fontSize = (items[i].fontSize - 2f).coerceAtLeast(8f)); BlankCanvasStore.save(context, items) }) { Text("A−") }
+                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(fontSize = (items[i].fontSize + 2f).coerceAtMost(48f)); BlankCanvasStore.save(context, items) }) { Text("A+") }
+                    }
+                    Text("Saydamlık: ${(item.opacity * 100).toInt()}%", fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(.35f, .55f, .75f, .88f, 1f).forEach { value ->
+                            TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(opacity = value); BlankCanvasStore.save(context, items) }) { Text("${(value * 100).toInt()}") }
+                        }
+                    }
+                    Text("Köşe yuvarlaklığı: ${item.corner.toInt()} dp", fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(corner = (items[i].corner - 4f).coerceAtLeast(0f)); BlankCanvasStore.save(context, items) }) { Text("−") }
+                        TextButton(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(corner = (items[i].corner + 4f).coerceAtMost(36f)); BlankCanvasStore.save(context, items) }) { Text("+") }
+                    }
+                    Text("Yazı rengi", fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf(0xFFFFFFFF, 0xFFFFD166, 0xFF70D8FF, 0xFFFF8A80, 0xFFB9F6CA, 0xFF20242A).forEach { c ->
+                            Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Color(c)).border(1.dp, Color.Gray, RoundedCornerShape(7.dp))
+                                .combinedClickable(onClick = { val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(textColor = c); BlankCanvasStore.save(context, items) }, onLongClick = { }))
                         }
                     }
                     Text("Kart rengi", fontSize = 11.sp)
