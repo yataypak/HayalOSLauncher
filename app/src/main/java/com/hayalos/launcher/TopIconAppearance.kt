@@ -228,3 +228,120 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit) {
         }
     }
 }
+
+
+data class ShelfTitleAppearance(
+    val background: Boolean = true,
+    val outline: Boolean = true,
+    val iconBackground: Boolean = true,
+    val radius: Int = 2,
+    val opacity: Int = 2,
+    val accent: Int = -1
+)
+
+object ShelfTitleAppearancePrefs {
+    private const val FILE = "hayalos_shelf_title_appearance"
+    private val cache = mutableStateMapOf<String, ShelfTitleAppearance>()
+    private val loaded = mutableSetOf<String>()
+    fun get(context: Context, key: String): ShelfTitleAppearance {
+        if (loaded.add(key)) {
+            val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            cache[key] = ShelfTitleAppearance(
+                p.getBoolean("${key}_background", true),
+                p.getBoolean("${key}_outline", true),
+                p.getBoolean("${key}_iconBackground", true),
+                p.getInt("${key}_radius", 2).coerceIn(0, 4),
+                p.getInt("${key}_opacity", 2).coerceIn(0, 4),
+                p.getInt("${key}_accent", -1).coerceIn(-1, 9)
+            )
+        }
+        return cache[key] ?: ShelfTitleAppearance()
+    }
+    fun set(context: Context, key: String, a: ShelfTitleAppearance) {
+        cache[key] = a
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean("${key}_background", a.background)
+            .putBoolean("${key}_outline", a.outline)
+            .putBoolean("${key}_iconBackground", a.iconBackground)
+            .putInt("${key}_radius", a.radius)
+            .putInt("${key}_opacity", a.opacity)
+            .putInt("${key}_accent", a.accent).apply()
+    }
+    fun reset(context: Context, key: String) {
+        set(context, key, ShelfTitleAppearance())
+    }
+}
+
+@Composable
+fun ShelfTitleAppearanceDialog(
+    shelfKey: String,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val a = ShelfTitleAppearancePrefs.get(context, shelfKey)
+    val radii = listOf(4, 8, 12, 18, 24)
+    val opacities = listOf(8, 14, 20, 28, 38)
+    val swatches = listOf(
+        Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA),
+        Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4),
+        Color(0xFFFFB86B), Color(0xFFE6EDF7)
+    )
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth(.94f).widthIn(max = 430.dp)
+            .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
+            .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp))
+            .padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("$title RAF BAŞLIK AYARLARI", color = Color.White)
+            FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(8.dp),
+                selected = a.background, onClick = {
+                    ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(background = !a.background))
+                }) { Text(if (a.background) "Başlık zemini: AÇIK" else "Başlık zemini: KAPALI", color = Color.White) }
+            FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(8.dp),
+                selected = a.outline, onClick = {
+                    ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(outline = !a.outline))
+                }) { Text(if (a.outline) "Dış çerçeve: AÇIK" else "Dış çerçeve: KAPALI", color = Color.White) }
+            FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(8.dp),
+                selected = a.iconBackground, onClick = {
+                    ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(iconBackground = !a.iconBackground))
+                }) { Text(if (a.iconBackground) "İkon arka planı: AÇIK" else "İkon arka planı: KAPALI", color = Color.White) }
+            Text("Köşe yuvarlaklığı: ${radii[a.radius]} dp", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = {
+                    ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(radius = (a.radius - 1).coerceAtLeast(0)))
+                }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = {
+                    ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(radius = (a.radius + 1).coerceAtMost(4)))
+                }) { Text("+", color = Color.White) }
+            }
+            Text("Zemin opaklığı: ${opacities[a.opacity]}%", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = {
+                    ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(opacity = (a.opacity - 1).coerceAtLeast(0)))
+                }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = {
+                    ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(opacity = (a.opacity + 1).coerceAtMost(4)))
+                }) { Text("+", color = Color.White) }
+            }
+            Text("Başlık rengi", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).size(26.dp), CircleShape, selected = a.accent == -1, onClick = {
+                    ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(accent = -1))
+                }) { Text("O", color = Color.White) }
+                swatches.forEachIndexed { index, color ->
+                    FocusBox(Modifier.weight(1f).size(26.dp), CircleShape, selected = a.accent == index, onClick = {
+                        ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(accent = index))
+                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = {
+                    ShelfTitleAppearancePrefs.reset(context, shelfKey)
+                }) { Text("Sıfırla", color = Color(0xFFB8C7D9)) }
+                FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
+                    Text("Tamam", color = Color.White)
+                }
+            }
+        }
+    }
+}
