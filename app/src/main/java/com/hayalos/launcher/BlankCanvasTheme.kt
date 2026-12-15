@@ -248,7 +248,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 .onPreviewKeyEvent { event ->
             val selectedId = selectedItemId
             if (selectedId == null || remoteEditMode == "off" || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            val step = if (event.isShiftPressed) .025f else .01f
+            val step = .01f
             val index = items.indexOfFirst { it.id == selectedId }
             if (index < 0) return@onPreviewKeyEvent false
             val current = items[index]
@@ -264,7 +264,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
             items[index] = changed
             BlankCanvasStore.save(context, items)
             true
-        } {
+        }) {
         Row(Modifier.align(Alignment.TopEnd).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { remoteEditMode = when (remoteEditMode) { "off" -> "move"; "move" -> "resize"; else -> "off" } },
                 colors = ButtonDefaults.buttonColors(containerColor = if (remoteEditMode == "off") Color(0xCC17243A) else Color(0xFF245B78))) {
