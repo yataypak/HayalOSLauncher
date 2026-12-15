@@ -1723,7 +1723,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Namaz ve Kur'an ayarlarını yedekle", "Şehir, vakit ve ilgili tercihleri yedeğe ekler", onOff(backupPrayer)) { toggleBackupOption("include_prayer", backupPrayer) },
             SRow("Haber ve RSS kaynaklarını yedekle", "Kullanıcının eklediği haber akışı kaynaklarını yedeğe ekler", onOff(backupFeeds)) { toggleBackupOption("include_feeds", backupFeeds) },
             SRow("Güncelleme tercihlerini yedekle", "Otomatik kontrol ve güncelleme tercihlerini yedeğe ekler", onOff(backupUpdates)) { toggleBackupOption("include_updates", backupUpdates) },
-            SRow("Dock görünümünü yedekle", "Dock stili, logo ve kısayol tercihlerini yedeğe ekler", onOff(backupDock)) { toggleBackupOption("include_dock", backupDock) },
+            SRow("Ana ekran ve kişiselleştirme ayarlarını yedekle", "Dock, raflar, üst menü, simge halkaları, kumanda odağı, bildirim görünümü ve HayTv Player tercihlerini yedeğe ekler", onOff(backupDock)) { toggleBackupOption("include_dock", backupDock) },
             SRow("Özel simgeleri yedekle", "Icon Studio ile kaydedilen simge görsellerini ve eşleştirmelerini yedeğe ekler", onOff(backupIcons)) { toggleBackupOption("include_icons", backupIcons) },
             SRow("Devam et medya tercihlerini yedekle", "Kaldığın yerden devam et kartının desteklenen kayıtlarını yedeğe ekler", onOff(backupContinue)) { toggleBackupOption("include_continue", backupContinue) },
             SRow("İçerik güncelleme tercihlerini yedekle", "Akış kataloglarının yerel kontrol tercihlerini yedeğe ekler; indirilen medya dosyaları eklenmez", onOff(backupContentUpdates)) { toggleBackupOption("include_content_updates", backupContentUpdates) },
