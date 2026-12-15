@@ -1,83 +1,68 @@
-# HayalOS Launcher — Kalıcı Proje Durumu
+# HayalOS Launcher — Açık İşler ve Sohbet Devam Kaydı
 
-> Ana gereksinimler ve tüm modüllerin görev havuzu: [docs/ROADMAP_MASTER.md](docs/ROADMAP_MASTER.md)
-> Bu dosya sohbetler arasında devam noktasıdır. Yeni oturumda önce ana yol haritasını, sonra bu dosyayı, ardından GitHub'daki güncel `main` HEAD ve Actions sonuçlarını oku.
->
-> **Hedef repo:** `yataypak/HayalOSLauncher`  
-> **Çalışma dalı:** `main` (GitHub deposunun varsayılan dalı `4.2.0`; bu projede kullanıcı tercihiyle `main` kullanılır.)  
-> **Kapsam:** Launcher, ana ekran/temalar, HayTv/IPTV, HayStore, Oyun Merkezi, ayarlar, güncelleme ve yayın. Ayrı repo olan HayTube kapsam dışıdır.
+> **Yalnızca açık/eksik/iyileştirme bekleyen işler tutulur.** Tamamlanan işler bu dosyanın görev listesinden çıkarılır; yalnızca gerektiğinde kısa doğrulama geçmişinde tutulur.
+> Ana açık işler listesi: [docs/ROADMAP_MASTER.md](docs/ROADMAP_MASTER.md)
+> Repo: `yataypak/HayalOSLauncher` · Çalışma dalı: `main`
 
-## Çalışma protokolü
+## Yeni sohbet için talimat
 
-1. Yeni sohbette `docs/ROADMAP_MASTER.md` ve bu dosyayı oku; kullanıcıdan aynı gereksinimleri tekrar isteme.
-2. `main` dalının HEAD commit'ini, son commit mesajını ve en son GitHub Actions çalışmasını kontrol et.
-3. "Şu anki sıra" bölümündeki ilk açık ve güvenli görevden devam et.
-4. Bir işi tamamlandı saymadan önce değişikliği, commit'i ve ilgili Actions sonucunu doğrula.
-5. Derleme başarısı ile gerçek cihaz testini ayrı kaydet.
-6. Her çalışma sonunda bu dosyayı güncelle: durum, commit SHA, Actions run, APK/ZIP ve cihaz testi.
-7. Büyük/riski yüksek değişiklikleri önce ayrı dalda yap; doğrulamadan main'e alma.
-8. Ana ekran/tema gibi onaylı tasarımı kullanıcı istemeden değiştirme.
-9. Açık kaynak lisanslarına uy; lisanssız oyun ROM'u/varlığı ekleme.
-10. Kullanıcı "Devam et" dediğinde tamamlanmış işi tekrarlama; sıradaki açık işe geç.
+Kullanıcı "HayalOS Launcher projesine kaldığımız yerden devam et" dediğinde:
+1. Önce `docs/ROADMAP_MASTER.md` ve bu dosyayı oku.
+2. GitHub'da güncel `main` HEAD'ini ve son Actions sonuçlarını kontrol et.
+3. Açık listede zaten tamamlanmış bir işi tekrar yapma; gerçek duruma göre listeden çıkar.
+4. Öncelik bölümündeki ilk açık ve güvenli işe geç.
+5. Kullanıcıdan daha önce verdiği gereksinimleri yeniden isteme.
+6. Her oturum sonunda bu dosyayı güncelle; tamamlanan işi açık listeden kaldır ve yeni sohbet için net devam noktası bırak.
 
-## Durum anahtarı
+## Şu anki devam noktası
 
-- [ ] Bekliyor
-- [~] Üzerinde çalışılıyor
-- [x] Kod/inceleme tamamlandı (CI ve cihaz durumu ayrıca belirtilir)
-- [!] Hata/engel
-- [>] Sıradaki görev
+**Öncelik 1 — Oyun Merkezi'nin gerçek oynanış ve kontrol uyumluluğu**
 
-## Şu anki sıra
+- [ ] Yeni Oyun Merkezi'ndeki her oyunun açılış, oynanış, geri dönüş ve durum kaydetme davranışını denetle.
+- [ ] TV kumandası/D-pad, gamepad, fare ve telefon dokunmatiğiyle tüm oyunları kontrol edilebilir hale getir.
+- [ ] Hazır, lisansı uygun Android/Android TV oyun projelerini kaynak kodlarıyla incele ve launcher içine doğrudan entegre edilebilecekleri seç.
+- [ ] Telefonla katılım ve çok oyunculu oda/koltuk sistemi için teknik uygulamayı tamamla.
+- [ ] Okey'in 2/3/4 kişilik TV + telefon oyuncu görünümünü ve yer seçimini uygula.
 
-**Aşama 1 — Oyun Merkezi'nin yeni tasarımını doğrulama ve entegrasyon planı**
+## Modül bazında açık durum
 
-- [x] Oyun Merkezi ana ekranı TV-first kütüphane düzeniyle yeniden oluşturuldu.
-  - Commit: `0aa44e960b3c49a440d8cde204cb726418d0a9ec`
-  - Dosya: `app/src/main/java/com/hayalos/launcher/Games.kt`
-  - İçerik: Retro Oyun Arşivi, Pong, Snake, 2048, XOX, Dört Sırada, Hafıza, Satranç, Dama ve Tavla kartları; TV/telefon uyumlu kategori düzeni.
-- [x] Build #3642 başarılı: Debug ve imzalı Release APK artifact'leri üretildi.
-  - Run: https://github.com/yataypak/HayalOSLauncher/actions/runs/49495623412
-  - Run ID: `49495623412`
-  - Release artifact: `HayalOS-signed-release-APK-3642`
-  - Debug artifact: `HayalOS-debug-APK-3642`
-  - Release SHA-256: `0f010bacc7605c458883a674d645f2789b1842291c517311cfe09da7e0bc70b4`
-  - Gerçek TV/telefon cihaz testi: yapılmadı.
-- [>] Oyun Merkezi'ndeki her oyunu TV kumandası, gamepad, fare ve telefon kontrolü açısından denetle.
-- [ ] Hazır açık kaynak Android TV oyun projelerini lisans ve kaynak kodu açısından incele; uygun olanları launcher içine doğrudan entegre et.
-- [ ] Okey ve çok oyunculu telefon bağlantısı tasarımını yeniden uygulama planına dahil et.
-- [ ] Oyun Merkezi testlerinden sonra HayTv Player, HayStore, ana ekran, ayarlar ve güncelleme bölümlerine sırayla geç.
+| Modül | Açık kalan işler |
+|---|---|
+| Oyun Merkezi | Oynanış/kontrol testleri, açık kaynak oyun entegrasyonu, telefon bağlantısı ve Okey çok oyunculu |
+| HayTv Player / IPTV | Gerçek kaynaklarla mod, kontrol, EPG, kaynak merkezi ve cihaz testleri |
+| HayStore | Katalog/indirme/kurulum akışı, imza doğrulama ve cihaz testi |
+| Ana ekran | Poster doğruluğu, desteklenen uygulama içerikleri, raf ayrımı, dock/odak ve cihaz regresyonu |
+| Temalar | Kalan renk/odak tutarsızlıkları ve tema kalıcılığı |
+| Ayarlar | Eksik veya çalışmayan kontrollerin denetimi ve düzeltilmesi |
+| Güncelleme / yayın | En yeni sürüm keşfi, kurulum, imza ve APK/ZIP doğrulaması |
+| Genel kalite | Android 8+, Android 13 cihaz, TV/Box/tablet/telefon, performans ve hata testleri |
 
-## Modül bazında takip
+Detaylı maddeler ve öncelik sırası `docs/ROADMAP_MASTER.md` dosyasındadır. Tamamlanan işler burada tekrar listelenmez.
 
-Detaylı ve değişmez gereksinimler `docs/ROADMAP_MASTER.md` içindedir. Burada yalnızca ilerleme özeti tutulur.
+## Son doğrulanmış uygulama durumu
 
-| Modül | Durum | Sonraki kontrol |
-|---|---|---|
-| Ana ekran / raflar | Açık | İçerik kaynakları, poster eşleşmeleri, dock, D-pad ve gerçek cihaz testi |
-| Tema sistemi | Korunacak ve denetlenecek | İlk 5 tema ve dock paleti; tasarım regresyonu |
-| HayTv Player / IPTV | Açık | Tam ekran oynatıcı, kumanda/dokunmatik, EPG, kaynak merkezi ve gerçek IPTV testi |
-| HayStore | Açık | Katalog, indirme, imza doğrulama, kurulum ve TV gezinmesi |
-| Oyun Merkezi | Yeni tasarım commit edildi; cihaz testi bekliyor | Kontrol şemaları, açık kaynak oyun entegrasyonu, çok oyunculu Okey |
-| Ayarlar | Açık | Tüm ayarların gerçek işlevi ve kalıcı kaydı |
-| Güncelleme / yayın | Açık | Kanal keşfi, 404/geriden gelme, imza, kurulum ve APK/ZIP |
-| Kalite / uyumluluk | Sürekli | Android 8+, Android 13, TV/box/tablet/telefon testleri |
-
-## Son doğrulanmış kaynak ve derleme
-
-- Son uygulama kaynak commit'i: `0aa44e960b3c49a440d8cde204cb726418d0a9ec`
-- Son doğrulanmış uygulama derlemesi: Build #3642, başarılı.
+- Oyun Merkezi'nin yeni TV-first kütüphane arayüzü commit edildi.
+- Kaynak commit: `0aa44e960b3c49a440d8cde204cb726418d0a9ec`
+- Build #3642: başarılı.
 - Actions: https://github.com/yataypak/HayalOSLauncher/actions/runs/49495623412
-- İmzalı Release APK artifact'i mevcut; artifact bağlantısı Actions sayfasında, son kullanma tarihi 14.01.2027.
-- Debug APK artifact'i mevcut; son kullanma tarihi 22.12.2026.
-- Cihaz kurulum/görsel test: henüz yapılmadı.
-- Bu takip belgeleri commit'i uygulama kaynak kodunu değiştirmez; APK derlemesi uygulama kodu değişiklikleriyle ayrıca doğrulanır.
+- Üretilen artifact'ler:
+  - `HayalOS-signed-release-APK-3642`
+  - `HayalOS-debug-APK-3642`
+- İmzalı Release artifact SHA-256: `0f010bacc7605c458883a674d645f2789b1842291c517311cfe09da7e0bc70b4`
+- Gerçek cihazda kurulum ve görsel/oynanış testi: henüz yapılmadı.
+- Sonraki kod değişikliğinden önce güncel `main` HEAD'i ve Actions durumu tekrar kontrol edilmelidir.
 
-## Sohbetler arası devam kuralı
+## Otomatik takip
 
-Yeni sohbet açıldığında kullanıcı yalnızca "HayalOS Launcher projesine kaldığımız yerden devam et" dediğinde:
-1. Bu dosyayı ve `docs/ROADMAP_MASTER.md` dosyasını oku.
-2. `main` HEAD'ini ve son Actions run'ını canlı olarak kontrol et.
-3. Buradaki "Şu anki sıra" maddesini güncel durumla karşılaştır.
-4. Bitmiş işleri tekrar yapma; sıradaki açık işi başlat.
-5. Her anlamlı değişiklikten sonra bu dosyayı ve ana yol haritasındaki görev durumlarını güncelle.
+- Otomasyon: **HayalOS Proje Takibi**
+- Durum: etkin, haftalık Pazartesi sabahı (Europe/Istanbul).
+- Görevi: ana yol haritası ve bu devam kaydını okuyup main commit/Actions/artifact durumunu izlemek; açık işler ve sıradaki görevi raporlamak.
+- Otomasyon kaynak kodunu kendiliğinden değiştirmez, PR birleştirmez ve geri alınması zor işlemler yapmaz. Geliştirme ve kod değişiklikleri ayrıca yürütülür.
+
+## Güncelleme kuralları
+
+- Tamamlanan maddeyi `docs/ROADMAP_MASTER.md` açık görev listesinden kaldır.
+- Yeni bulunan gerçek eksikliği ilgili bölüme ekle.
+- Tamamlanan işi açık görev olarak tutma.
+- Her kapanış için commit SHA, Actions run, APK/ZIP ve cihaz testini ayrı kaydet.
+- Build başarılı olsa bile cihaz testi yapılmadıysa açık cihaz doğrulamasını koru.
