@@ -1767,6 +1767,7 @@ private data class MosaicMediaEntry(
     val intentUri: String = "",
     val sourceId: String = "",
     val sourceItemId: String = "",
+    val streamUrl: String = "",
     val genres: String = "",
     val artworkBitmap: android.graphics.Bitmap? = null
 )
