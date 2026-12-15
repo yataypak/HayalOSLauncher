@@ -24,7 +24,7 @@ internal fun SilentLiveCardPreview(streamUrl: String, modifier: Modifier = Modif
     val player = remember(streamUrl) {
         ExoPlayer.Builder(context).build().apply {
             volume = 0f
-            repeatMode = ExoPlayer.REPEAT_MODE_OFF
+            repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
         }
     }
 
