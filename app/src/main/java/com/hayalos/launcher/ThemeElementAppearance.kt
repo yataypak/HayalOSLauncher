@@ -133,6 +133,7 @@ fun ThemeElementAppearanceDialog(
         appearance = value
         ThemeElementAppearancePrefs.set(context, themeId, elementId, value)
     }
+    @Composable
     fun step(label: String, value: Int, names: List<String>, change: (Int) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(label, color = Color(0xFFEAF1FA), fontSize = 11.sp)
