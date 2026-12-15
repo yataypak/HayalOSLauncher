@@ -105,10 +105,10 @@ internal object BlankCanvasRemoteServer {
         } catch (_: Exception) { null }
     }
 
-    private fun uploadMedia(session: IHTTPSession, context: Context): NanoHTTPD.Response {
+    private fun uploadMedia(session: NanoHTTPD.IHTTPSession, context: Context): NanoHTTPD.Response {
         val contentType = session.headers["content-type"].orEmpty().lowercase()
         if (!contentType.startsWith("multipart/form-data")) {
-            return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya biçimi desteklenmiyor.")
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Dosya biçimi desteklenmiyor.")
         }
         val files = HashMap<String, String>()
         session.parseBody(files)
