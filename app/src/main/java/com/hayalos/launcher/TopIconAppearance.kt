@@ -207,7 +207,7 @@ fun TopIconAppearanceDialog(
                 .background(if (a.iconBackground) iconPreviewColor.copy(alpha = listOf(.04f, .08f, .14f, .22f, .32f, .46f)[a.backgroundOpacity.coerceIn(0, 5)]) else Color.Transparent)
                 .border(if (a.outline) (a.outlineWidth + 1).dp else 0.dp, if (a.outline) TopIconAppearancePrefs.palette[(a.outlineColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)] else Color.Transparent, iconPreviewShape), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(a.customGlyph.ifBlank { "✦" }, color = TopIconAppearancePrefs.tint(a.color, Color.White), fontSize = 18.sp)
+                    Text(a.customGlyph.ifBlank { "✦" }, color = TopIconAppearancePrefs.tint(context, iconKey, Color.White), fontSize = 18.sp)
                     if (!a.iconOnly && a.labelVisible) Text(a.customLabel.ifBlank { title }, color = Color.White, fontSize = 11.sp)
                 }
             }
