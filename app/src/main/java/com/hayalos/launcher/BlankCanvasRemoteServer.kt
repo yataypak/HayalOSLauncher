@@ -237,6 +237,7 @@ internal object BlankCanvasRemoteServer {
 </style></head><body><header><b>HAYALOS · BOŞ STÜDYO</b><span class="status" id="status">Bağlanıyor…</span></header>
 <main><section class="stageWrap"><div class="row" style="margin:8px 0"><label>Önizleme ekranı<select id="aspect"><option value="16/9">TV · 16:9</option><option value="16/10">Tablet · 16:10</option><option value="4/3">Klasik ekran · 4:3</option><option value="9/16">Dikey · 9:16</option></select></label></div><div class="stage" id="stage"></div><p class="muted">Bu alan yerleşim önizlemesidir; gerçek widget verileri TV üzerinde kendi kaynaklarından çalışır.</p></section>
 <section class="tools"><div id="studioTabs" class="studioTabs" role="tablist" aria-label="Tasarım bölümleri"><button type="button" data-tab="tasarim" class="active">Şablon & Yerleşim</button><button type="button" data-tab="ekle">Bileşenler</button><button type="button" data-tab="gorunum">Görünüm</button><button type="button" data-tab="arka">Arka Plan</button><button type="button" data-tab="gelismis">Gelişmiş</button></div><div class="panel"><h3>Bileşenler</h3><div id="items"></div><p class="muted">Çoklu seçim düğmesini açıp bileşenlere dokunarak birden fazla öğeyi seç. Shift + tık da desteklenir.</p><div class="actions" id="componentTools"><button id="multiSelectToggle" type="button" aria-pressed="false">Çoklu seçim: Kapalı</button><button id="gridToggle" type="button" aria-pressed="true">Izgara: Açık</button><button id="duplicateItem">Çoğalt</button><button id="layerUp">Öne al</button><button id="layerDown">Arkaya al</button><button id="alignLeft">Sola hizala</button><button id="alignCenter">Ortala yatay</button><button id="alignRight">Sağa hizala</button><button id="alignTop">Üste hizala</button><button id="alignMiddle">Ortala dikey</button><button id="alignBottom">Alta hizala</button><button id="distributeX">Yatay dağıt</button><button id="distributeY">Dikey dağıt</button></div><div class="row"><select id="newType"><option value="text">Metin</option><option value="button">Buton</option><option value="link">Bağlantı</option><option value="app">Uygulama</option><option value="shortcut">Kısayol</option><option value="icon">İkon</option><option value="menu">Menü</option><option value="image">Görsel</option><option value="video">Video</option><option value="widget">Araç / widget</option><option value="shelf">Raf / kart</option><option value="clock">Saat</option><option value="weather">Hava durumu</option><option value="prayer">Namaz</option><option value="calendar">Takvim</option><option value="custom">Kod bileşeni</option></select><button id="add">+ Ekle</button></div></div>
+<div class="panel"><h3>Hazır şablon ekle</h3><p class="muted">Bileşen ekleme alanından 150 hazır launcher tasarımını kategoriye göre bul, önizle ve düzenleme alanına uygula.</p><div class="grid"><label>Şablon kategorisi<select id="addTemplateCategory"></select></label><label>Seçili şablon<input id="addTemplateSelected" value="Şablon seçilmedi" readonly></label></div><div id="addTemplateCards" class="templateGrid"></div><div class="templateActions"><button id="applyAddedTemplate">Seçili hazır şablonu ekle</button></div><p class="muted" id="addTemplateHint">Hazır tasarım mevcut yerleşimin yerine uygulanır; istersen önce mevcut düzenini kaydet.</p></div>
 <div class="panel"><h3>150 Hazır Launcher Şablonu</h3><p class="muted">30 kategori, her grupta 5 farklı Android TV ana ekranı sunar. Menü, dock, uygulama alanı, içerik rafı, kart ve widget yerleşimleri hazır gelir; her parçayı ayrı ayrı değiştirebilirsin.</p><div class="grid"><label>Kategori<select id="templateCategory"><option value="all">Tüm kategoriler</option><option value="Doğa">Doğa</option><option value="Manzara">Manzara</option><option value="Sanat">Sanat</option><option value="Tablo">Tablo</option><option value="Tarih">Tarih</option><option value="Ülkeler">Ülkeler</option><option value="Takımlar">Takımlar</option><option value="Duygular">Duygular</option><option value="Müzik">Müzik</option><option value="Anime">Anime</option><option value="Sinema">Sinema</option><option value="Kültür">Kültür</option><option value="Standart">Standart</option><option value="Oyun">Oyun</option><option value="Bitkiler">Bitkiler</option><option value="Uzay">Uzay</option><option value="Mimari">Mimari</option><option value="Hayvanlar">Hayvanlar</option><option value="Bilim">Bilim</option><option value="Mevsimler">Mevsimler</option><option value="Neon">Neon</option><option value="Minimal">Minimal</option><option value="Lüks">Lüks</option><option value="Retro">Retro</option><option value="Okyanus">Okyanus</option><option value="Çöl">Çöl</option><option value="Aurora">Aurora</option><option value="Monokrom">Monokrom</option><option value="Kristal">Kristal</option><option value="Teknoloji">Teknoloji</option></select></label><label>Seçili şablon<input id="templateName" value="Şablon seçilmedi" readonly></label></div><div id="templateCards" class="templateGrid"></div><div class="templateActions"><button id="applyTemplate">Şablonu uygula</button><button id="slotApply" style="background:#245b78">Seçili yuvayı dönüştür</button></div><p class="muted" id="templateHint">Bir şablon seç. Ardından bir yuvayı seçip türünü değiştirerek kendi içeriğini yerleştir.</p></div>
 <div class="panel"><h3>Uygulama / kısayol hedefi</h3><div class="row"><select id="appPicker"><option value="">Yüklü uygulama seç…</option></select><button id="chooseApp">Uygula</button></div><p class="muted">Seçilen uygulama TV cihazında kurulu olmalıdır.</p></div><div class="panel"><h3>Launcher bölümü seç</h3><div class="row"><select id="targetPicker"><option value="">Bölüm seç…</option><option value="home">Ana sayfa</option><option value="haytv">HayTv Player</option><option value="iptv">Canlı TV / IPTV</option><option value="store">HayStore</option><option value="games">Oyunlar</option><option value="search">Arama</option><option value="notif">Bildirimler</option><option value="settings">Ayarlar</option><option value="prayer_settings">Namaz ayarları</option><option value="nowplaying">Şimdi oynatılıyor</option></select><button id="chooseTarget">Uygula</button></div></div>
 <div class="panel"><h3>Hazır ikon galerisi</h3><div id="iconGallery" class="actions"></div></div>
@@ -266,7 +267,8 @@ function initStudioTabs(){
  panels.forEach(panel=>{
   const heading=(panel.querySelector('h3')?.textContent||'').toLocaleLowerCase('tr-TR');
   let tab='ekle';
-  if(heading.includes('şablon'))tab='tasarim';
+  if(heading.includes('şablon ekle'))tab='ekle';
+  else if(heading.includes('şablon'))tab='tasarim';
   else if(heading.includes('seçili bileşen'))tab='gorunum';
   else if(heading.includes('arka plan'))tab='arka';
   else if(heading.includes('özel bileşen'))tab='gelismis';
@@ -380,25 +382,38 @@ function buildLayout(groupIndex,variant){
 const templates=templateGroups.flatMap((group,g)=>group.names.map((name,v)=>({id:'layout-'+g+'-'+v,name:name,category:group.category,palette:{base:group.base,accent:group.accent},slots:buildLayout(g,v)})));
 
 let chosenTemplate=null;
-function renderTemplates(){
- const host=$('templateCards');host.innerHTML='';
- const category=$('templateCategory').value;
+function renderTemplateCards(hostId,categoryId){
+ const host=$(hostId);if(!host)return;host.innerHTML='';
+ const category=$(categoryId).value;
  templates.filter(t=>category==='all'||t.category===category).forEach(t=>{
-  const b=document.createElement('button');b.className='templateCard'+(chosenTemplate?.id===t.id?' active':'');
+  const b=document.createElement('button');b.type='button';b.className='templateCard'+(chosenTemplate?.id===t.id?' active':'');
   const preview=document.createElement('div');preview.className='templatePreview';
   t.slots.forEach((s,i)=>{const block=document.createElement('i');block.style.left=(s.x*100)+'%';block.style.top=(s.y*100)+'%';block.style.width=(s.w*100)+'%';block.style.height=(s.h*100)+'%';block.style.background=i===0?'linear-gradient(145deg,#8068d8,#405d88)':(i%2?'linear-gradient(145deg,#536b91,#263b59)':'linear-gradient(145deg,#347f8c,#263b59)');preview.appendChild(block)});
   const meta=document.createElement('div');meta.className='templateMeta';meta.innerHTML='<b>'+t.name+'</b><span>'+t.slots.length+' yuva</span>';
   const small=document.createElement('small');small.textContent=t.category+' · Düzen '+(templates.indexOf(t)+1);
-  b.append(preview,meta,small);b.onclick=()=>{chosenTemplate=t;$('templateName').value=t.name;renderTemplates()};host.appendChild(b);
+  b.append(preview,meta,small);b.onclick=()=>{chosenTemplate=t;$('templateName').value=t.name;$('addTemplateSelected').value=t.name;renderTemplates()};
+  host.appendChild(b);
  });
 }
+function renderTemplates(){
+ renderTemplateCards('templateCards','templateCategory');
+ renderTemplateCards('addTemplateCards','addTemplateCategory');
+ if(chosenTemplate){$('templateName').value=chosenTemplate.name;$('addTemplateSelected').value=chosenTemplate.name}
+}
 $('templateCategory').onchange=renderTemplates;
+$('addTemplateCategory').onchange=renderTemplates;
+$('templateCategory').querySelectorAll('option').forEach(option=>$('addTemplateCategory').appendChild(option.cloneNode(true)));
 $('applyTemplate').onclick=()=>{
  if(!chosenTemplate){$('templateHint').textContent='Önce bir şablon seç.';return}
  if(state.items.length&&!confirm('Mevcut bileşenler bu şablonla değiştirilsin mi?'))return;
  const baseHex=chosenTemplate.palette.base,accentHex=chosenTemplate.palette.accent;const toArgb=(hex,alpha)=>{const n=parseInt(hex.replace('#',''),16);return ((alpha<<24)|(n&0xffffff))>>>0};state.items=chosenTemplate.slots.map((s,i)=>({id:'slot-'+chosenTemplate.id+'-'+i,type:s.type||'widget',title:'＋ '+s.n,action:'template-slot:'+s.n,mediaUri:'',htmlCode:'',cssCode:'',jsCode:'',x:s.x,y:s.y,w:s.w,h:s.h,color:toArgb(baseHex,238),textColor:0xfff5f7ff,fontSize:15,opacity:.96,corner:18,frameColor:toArgb(accentHex,190),frameWidth:2,shadow:12,accentColor:accentHex,motion:'soft-fade',focusScale:1.045}));
  selected=state.items[0]?.id||null;editing=true;draw();fill();schedule();
  $('templateHint').textContent=chosenTemplate.name+' uygulandı. Her yuvayı seçip türünü değiştir veya taşıyıp boyutlandır.';
+if($('addTemplateHint'))$('addTemplateHint').textContent=chosenTemplate.name+' eklendi. Yuva bileşenlerini düzenleyebilirsin.';
+};
+$('applyAddedTemplate').onclick=()=>{
+ if(!chosenTemplate){$('addTemplateHint').textContent='Önce bir hazır şablon seç.';return}
+ $('applyTemplate').click();
 };
 $('slotApply').onclick=()=>{
  const it=state.items.find(x=>x.id===selected);if(!it)return;
