@@ -299,7 +299,7 @@ fun FocusBox(
             }
             .onFocusChanged { focused = it.isFocused }
             .hoverable(interactionSource)
-            .combinedClickable(interactionSource = interactionSource, onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick)
     ) { content(focused || hovered || pressedByPointer) }
 }
 
