@@ -1102,7 +1102,7 @@ fun ControlRoomHome(ui: UiCtx) {
 
 /* Orbit'in yörüngesindeki kartlar gerçek film/dizi kataloğundan beslenir. */
 @Composable
-private @Composable
+@Composable
 private fun ReferenceThemeSidebar(ui: UiCtx, accent: Color, compact: Boolean, minimal: Boolean) {
     val labels = listOf("Ana Ekran", "Uygulamalar", "Ayarlar", "Profil")
     val icons = listOf("⌂", "▦", "⚙", "♙")
@@ -1348,7 +1348,6 @@ fun OrbitFloatingMediaCard(item: IptvHomeItem, ui: UiCtx, accent: Color, compact
 }
 
 /* Orbit ve Minimal Beyaz: diğer temalardan bağımsız, tema kimliğine özel ana ekranlar. */
-@Composable
 @Composable
 fun OrbitThemeHome(ui: UiCtx) {
     val allApps = (ui.favorites + ui.recents + ui.apps).distinctBy { it.pkg }
