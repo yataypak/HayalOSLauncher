@@ -253,7 +253,7 @@ fun HayalCategoryChip(
 
 /** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
-fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true) {
+fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 9.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null) {
     FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
             targetValue = if (focused) focusScaleFactor.coerceIn(1f, 1.3f) else 1f,
@@ -270,7 +270,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         val activeTheme = LocalTheme.current
         // Ana Mosaic görünümü korunur; diğer temalarda ikonun çevresindeki kartın içi de
         // seçili temanın ana/ikincil renginden türetilir.
-        val tileFill = if (activeTheme.id == "midnight") {
+        val tileFill = if (tileAccentOverride != null) Brush.linearGradient(listOf(tileAccentOverride.copy(alpha = if (focused) .95f else .42f), tileAccentOverride.copy(alpha = if (focused) .78f else .22f))) else if (activeTheme.id == "midnight") {
             if (focused) Brush.linearGradient(
                 if (angledDockTile) listOf(Color(0xFFFFD978), Color(0xFF8E6414))
                 else listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232))
@@ -288,6 +288,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             )
         }
         val tileBorder = if (focused) activeTheme.hues.a.copy(alpha = 1f)
+            else if (tileAccentOverride != null) tileAccentOverride.copy(alpha = .78f)
             else activeTheme.hues.a.copy(alpha = if (activeTheme.id == "midnight") .18f else if (angledDockTile) .92f else .72f)
         Column(
             Modifier.width(if (angledDockTile) size + 14.dp else size + 26.dp)
@@ -316,8 +317,8 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             )
             if (label) Text(
                 app.label,
-                color = if (focused) Color.White else Ink.muted,
-                fontSize = if (angledDockTile) 7.sp else 11.sp,
+                color = if (focused) Color.White else (labelColorOverride ?: Ink.muted),
+                fontSize = if (angledDockTile) 7.sp else labelSize,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
@@ -1296,6 +1297,13 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val showIconRing = if (themedGlass) false else dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
+    val dockWidthScale = dockPrefs.getFloat("dockWidthScale", 1f).coerceIn(.7f, 1.3f)
+    val dockHeightScale = dockPrefs.getFloat("dockHeightScale", 1f).coerceIn(.7f, 1.3f)
+    val customLabelColorIndex = dockPrefs.getInt("customLabelColor", -1)
+    val customTileColorIndex = dockPrefs.getInt("customTileColor", -1)
+    val dockLabelSize = (7 + dockPrefs.getInt("labelSize", 2).coerceIn(0, 6)).sp
+    val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else null
+    val dockTileColor = if (customTileColorIndex in dockPalette.indices) dockPalette[customTileColorIndex] else null
     val itemGap = if (angledTiles) 0.dp else dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
@@ -1358,7 +1366,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             .padding(
                 horizontal = if (angledTiles) 2.dp else if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
                 vertical = if (angledTiles) 1.dp else if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
-            )
+            ).graphicsLayer { scaleX = dockWidthScale; scaleY = dockHeightScale }
     ) {
         val uniqueDockItems = dockItems.distinctBy { it.pkg }
         val tilesPerRow = if (dockRows == 1) uniqueDockItems.size else
@@ -1374,7 +1382,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                     GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
                 } else {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
-                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing) }
+                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor) }
                     }
                     if (showAllButton) {
                         if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size)
@@ -1394,7 +1402,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             itemsIndexed(uniqueDockItems.drop(rowIndex * perRow).take(perRow), key = { _, app -> app.pkg }) { index, app ->
-                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing)
+                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor)
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) {
@@ -1421,6 +1429,11 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val showIconRing = dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
+    val customLabelColorIndex = dockPrefs.getInt("customLabelColor", -1)
+    val customTileColorIndex = dockPrefs.getInt("customTileColor", -1)
+    val dockLabelSize = (7 + dockPrefs.getInt("labelSize", 2).coerceIn(0, 6)).sp
+    val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else null
+    val dockTileColor = if (customTileColorIndex in dockPalette.indices) dockPalette[customTileColorIndex] else null
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
@@ -1466,7 +1479,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
-                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing) }
+                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor) }
             }
         }
         if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
