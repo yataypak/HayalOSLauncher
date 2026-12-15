@@ -352,15 +352,31 @@ internal object HayalUpdateManager {
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı." }
         destination.parentFile?.let { parent -> require(parent.exists() || parent.mkdirs()) { "Güncelleme klasörü oluşturulamadı." } }
         var attempt = 0
+        var integrityRetries = 0
         var useAssetApi = false
         while (true) {
             try {
                 val downloadRelease = if (useAssetApi) release.copy(apkUrl = release.assetApiUrl) else release
                 downloadToFile(downloadRelease, destination, onProgress)
                 return
-            } catch (error: IllegalStateException) {
+            } catch (error: Exception) {
                 val message = error.message.orEmpty()
                 when {
+                    message.contains("sha-256", ignoreCase = true) ||
+                        message.contains("bütünlük", ignoreCase = true) ||
+                        message.contains("digest", ignoreCase = true) -> {
+                        // A resumed partial file can be damaged by vendor TV download/storage
+                        // stacks. Never keep appending to a file that failed its digest:
+                        // discard it and retry from byte zero. On the second retry, switch
+                        // to GitHub's immutable asset API URL when it is available.
+                        if (integrityRetries >= 2) throw error
+                        destination.delete()
+                        integrityRetries++
+                        if (integrityRetries == 2 && isTrustedAsset(release.assetApiUrl)) {
+                            useAssetApi = true
+                        }
+                        Thread.sleep(1200L)
+                    }
                     message.contains("HTTP 416") && destination.length() > 0L -> {
                         destination.delete()
                     }
