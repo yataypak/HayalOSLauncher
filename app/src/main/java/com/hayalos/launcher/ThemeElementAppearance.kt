@@ -52,7 +52,7 @@ object ThemeElementAppearancePrefs {
     private fun key(themeId: String, elementId: String) =
         "${themeId.ifBlank { "default" }}::${elementId.ifBlank { "element" }}"
 
-    fun get(context: Context, themeId: String, elementId: String): ThemeElementAppearance {
+    fun get(context: Context, themeId: String, elementId: String, defaultRadius: Int = 2): ThemeElementAppearance {
         val key = key(themeId, elementId)
         return cache.getOrPut(key) {
             val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -61,7 +61,7 @@ object ThemeElementAppearancePrefs {
                 background = p.getInt(prefix + "background", 0x332A3548),
                 foreground = p.getInt(prefix + "foreground", 0xFFFFFFFF.toInt()),
                 border = p.getInt(prefix + "border", 0x667E9AB8),
-                radius = p.getInt(prefix + "radius", 2),
+                radius = p.getInt(prefix + "radius", defaultRadius.coerceIn(0, 5)),
                 width = p.getInt(prefix + "width", 2),
                 height = p.getInt(prefix + "height", 2),
                 shadow = p.getInt(prefix + "shadow", 1),
@@ -202,7 +202,7 @@ fun ThemeElementAppearanceDialog(
             step("Hazır arka plan", appearance.backgroundPack, backgrounds) { update(appearance.copy(backgroundPack = it)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(8.dp),
-                    onClick = { ThemeElementAppearancePrefs.reset(context, themeId, elementId); appearance = ThemeElementAppearance() }) {
+                    onClick = { ThemeElementAppearancePrefs.reset(context, themeId, elementId); appearance = ThemeElementAppearance(radius = if (elementId.startsWith("shelf-category.")) 0 else 2) }) {
                     Text("Varsayılana dön", color = Color(0xFFB9C8DA), fontSize = 10.sp)
                 }
                 FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {

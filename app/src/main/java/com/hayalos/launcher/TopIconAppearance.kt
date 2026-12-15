@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
@@ -42,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 data class TopIconAppearance(
-    val shape: Int = 1,
+    val shape: Int = 2,
     val color: Int = 0,
     val size: Int = 2,
     val ring: Boolean = true,
@@ -61,7 +62,7 @@ data class TopIconAppearance(
     val customGlyph: String = "",
     val horizontalPadding: Int = 2,
     val verticalPadding: Int = 2,
-    val cornerRadius: Int = 2
+    val cornerRadius: Int = 0
 )
 
 object TopIconAppearancePrefs {
@@ -75,14 +76,14 @@ object TopIconAppearancePrefs {
     )
     private val scales = listOf(.62f, .76f, .88f, 1f, 1.14f, 1.28f, 1.42f)
     private val shapes = listOf<Shape>(
-        CircleShape, RoundedCornerShape(10.dp), RoundedCornerShape(2.dp),
+        CircleShape, RoundedCornerShape(10.dp), RectangleShape,
         CutCornerShape(7.dp), RoundedCornerShape(3.dp), RoundedCornerShape(18.dp)
     )
     fun get(context: Context, key: String): TopIconAppearance {
         if (loaded.add(key)) {
             val p = context.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE)
             cache[key] = TopIconAppearance(
-                shape = p.getInt("${key}_shape", 1).coerceIn(0, shapes.lastIndex),
+                shape = p.getInt("${key}_shape", 2).coerceIn(0, shapes.lastIndex),
                 color = p.getInt("${key}_color", 0).coerceIn(0, palette.size),
                 size = p.getInt("${key}_size", 3).coerceIn(0, scales.lastIndex),
                 ring = p.getBoolean("${key}_ring", true),
@@ -101,7 +102,7 @@ object TopIconAppearancePrefs {
                 customGlyph = p.getString("${key}_customGlyph", "") ?: "",
                 horizontalPadding = p.getInt("${key}_horizontalPadding", 2).coerceIn(0, 5),
                 verticalPadding = p.getInt("${key}_verticalPadding", 2).coerceIn(0, 5),
-                cornerRadius = p.getInt("${key}_cornerRadius", 2).coerceIn(0, 5)
+                cornerRadius = p.getInt("${key}_cornerRadius", 0).coerceIn(0, 5)
             )
         }
         return cache[key] ?: TopIconAppearance()
@@ -161,7 +162,7 @@ fun TopIconAppearanceDialog(
     val colors = listOf("Otomatik", "Altın", "Buz mavisi", "Mor", "Yeşil", "Mercan", "Beyaz", "Pembe", "Mavi", "Turkuaz", "Turuncu")
     val colorValues = listOf(Color(0xFF9EACC0)) + TopIconAppearancePrefs.palette
     val sizes = listOf("Minik", "Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük", "Dev")
-    val shapes = listOf("Daire", "Yuvarlak kare", "Kare", "Kesik köşe", "Yumuşak kare", "Oval")
+    val shapes = listOf("Daire", "Yuvarlak kare", "Dikdörtgen", "Kesik köşe", "Yumuşak kare", "Oval")
     val opacities = listOf(4, 8, 14, 22, 32, 46)
     @Composable fun toggle(label: String, value: Boolean, change: (Boolean) -> Unit) {
         FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(8.dp), selected = value, onClick = { change(!value) }) {
@@ -256,10 +257,10 @@ fun TopIconAppearanceDialog(
 data class TopMenuFrameAppearance(
     val background: Boolean = true,
     val outline: Boolean = true,
-    val radius: Int = 2,
+    val radius: Int = 0,
     val opacity: Int = 2,
     val outlineWidth: Int = 1,
-    val shape: Int = 1,
+    val shape: Int = 0,
     val backgroundColor: Int = 0,
     val outlineColor: Int = 1,
     val gradientStyle: Int = 1,
@@ -279,10 +280,10 @@ object TopMenuFramePrefs {
         return TopMenuFrameAppearance(
             background = p.getBoolean("background", true),
             outline = p.getBoolean("outline", true),
-            radius = p.getInt("radius", 2).coerceIn(0, 4),
+            radius = p.getInt("radius", 0).coerceIn(0, 4),
             opacity = p.getInt("opacity", 2).coerceIn(0, 4),
             outlineWidth = p.getInt("outlineWidth", 1).coerceIn(0, 3),
-            shape = p.getInt("shape", 1).coerceIn(0, 5),
+            shape = p.getInt("shape", 0).coerceIn(0, 5),
             backgroundColor = p.getInt("backgroundColor", 0).coerceIn(0, 10),
             outlineColor = p.getInt("outlineColor", 0).coerceIn(0, 10),
             gradientStyle = p.getInt("gradientStyle", 1).coerceIn(0, 4),
@@ -386,7 +387,7 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit 
             toggle("Çerçeve gölgesi", a.shadow) { TopMenuFramePrefs.set(context, a.copy(shadow = it)) }
             toggle("Dış parlama", a.glow) { TopMenuFramePrefs.set(context, a.copy(glow = it)) }
             stepper("Çerçeve şekli", a.shape, shapeNames) { TopMenuFramePrefs.set(context, a.copy(shape = it)) }
-            stepper("Köşe yuvarlaklığı", a.radius, listOf("8 dp", "16 dp", "24 dp", "30 dp", "40 dp")) { TopMenuFramePrefs.set(context, a.copy(radius = it)) }
+            stepper("Köşe yuvarlaklığı", a.radius, listOf("0 dp • Dikdörtgen", "8 dp", "16 dp", "30 dp", "40 dp")) { TopMenuFramePrefs.set(context, a.copy(radius = it)) }
             stepper("Arka plan stili", a.gradientStyle, gradientNames) { TopMenuFramePrefs.set(context, a.copy(gradientStyle = it)) }
             swatches("Arka plan rengi", a.backgroundColor) { TopMenuFramePrefs.set(context, a.copy(backgroundColor = it)) }
             swatches("Çerçeve rengi", a.outlineColor) { TopMenuFramePrefs.set(context, a.copy(outlineColor = it)) }
@@ -430,7 +431,7 @@ data class ShelfTitleAppearance(
     val iconColor: Int = 9,
     val categoryBackground: Boolean = true,
     val categoryOutline: Boolean = true,
-    val categoryRadius: Int = 2,
+    val categoryRadius: Int = 0,
     val cardRadius: Int = 2,
     val cardOverlay: Boolean = true,
     val cardOutline: Boolean = true,
@@ -471,7 +472,7 @@ object ShelfTitleAppearancePrefs {
                 p.getInt("${key}_iconColor", 9).coerceIn(0, 9),
                 p.getBoolean("${key}_categoryBackground", true),
                 p.getBoolean("${key}_categoryOutline", true),
-                p.getInt("${key}_categoryRadius", 2).coerceIn(0, 4),
+                p.getInt("${key}_categoryRadius", 0).coerceIn(0, 4),
                 p.getInt("${key}_cardRadius", 2).coerceIn(0, 4),
                 p.getBoolean("${key}_cardOverlay", true),
                 p.getBoolean("${key}_cardOutline", true),

@@ -2786,7 +2786,7 @@ private fun MosaicContentShelf(
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
                 val categoryElementId = "shelf-category.$categoryType.$category"
-                val categoryAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, categoryElementId)
+                val categoryAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, categoryElementId, defaultRadius = shelfAppearance.categoryRadius)
                 val categoryShape = RoundedCornerShape(listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp)[shelfAppearance.categoryRadius])
                 val categoryElementShape = RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[categoryAppearance.radius.coerceIn(0, 5)])
                 FocusBox(Modifier.height(shelfCategoryHeight * (0.85f + categoryAppearance.height * 0.075f))
@@ -3181,9 +3181,9 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     var showTopMenuActions by remember { mutableStateOf(false) }
     var showHomeIconAppearance by remember { mutableStateOf(false) }
     val frameAppearance = TopMenuFramePrefs.get(homeContext)
-    val frameRadii = listOf(8.dp, 16.dp, 24.dp, 30.dp, 40.dp)
+    val frameRadii = listOf(0.dp, 8.dp, 16.dp, 30.dp, 40.dp)
     val frameShape = when (frameAppearance.shape) {
-        0 -> RoundedCornerShape(2.dp)
+        0 -> RoundedCornerShape(0.dp)
         1 -> RoundedCornerShape(frameRadii[frameAppearance.radius])
         2 -> RoundedCornerShape(22.dp)
         3 -> RoundedCornerShape(50.dp)
