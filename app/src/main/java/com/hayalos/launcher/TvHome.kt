@@ -613,11 +613,11 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             prayerAdvancedShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
             onLongClick = { editingTopIcon = "prayer" }, onClick = { ui.go("prayer_settings") }) { focused ->
             Row(Modifier.fillMaxSize().clip(prayerAdvancedShape)
-                .background(Color(prayerAdvanced.background).let { if (focused) it.copy(alpha = (it.alpha + .12f).coerceAtMost(1f)) else it })
+                .background(if (prayerAdvanced.backgroundPack > 0) themeElementBackgroundBrush(prayerAdvanced, Color(prayerAdvanced.background), hues.a) else Brush.linearGradient(listOf(Color(prayerAdvanced.background).let { if (focused) it.copy(alpha = (it.alpha + .12f).coerceAtMost(1f)) else it }, Color(prayerAdvanced.background).let { if (focused) it.copy(alpha = (it.alpha + .12f).coerceAtMost(1f)) else it })))
                 .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 val prayerAppearance = TopIconAppearancePrefs.get(context, "prayer")
                 Text(prayerAppearance.customGlyph.ifBlank { "☪" },
-                    color = TopIconAppearancePrefs.tint(context, "prayer", hues.a),
+                    color = themeElementIconTint(prayerAdvanced, TopIconAppearancePrefs.tint(context, "prayer", hues.a), hues.a),
                     fontSize = (if (ultraCompact) 12.sp else 16.sp) * TopIconAppearancePrefs.scale(context, "prayer"),
                     fontWeight = FontWeight.Bold, modifier = Modifier.rotate(prayerAppearance.rotation.toFloat()))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -704,14 +704,14 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 notificationShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
                 onLongClick = { editingTopIcon = "notifications" }, onClick = { showNotifications = true }) { focused ->
                 Box(Modifier.fillMaxSize().clip(notificationShape)
-                    .background(Color(notificationAdvanced.background))
+                    .background(if (notificationAdvanced.backgroundPack > 0) themeElementBackgroundBrush(notificationAdvanced, Color(notificationAdvanced.background), hues.a) else Brush.linearGradient(listOf(Color(notificationAdvanced.background), Color(notificationAdvanced.background))))
                     , contentAlignment = Alignment.Center) {
                     val notificationAppearance = TopIconAppearancePrefs.get(context, "notifications")
                     if (notificationAppearance.customGlyph.isNotBlank()) Text(notificationAppearance.customGlyph,
-                        color = Color(notificationAdvanced.foreground),
+                        color = themeElementIconTint(notificationAdvanced, Color(notificationAdvanced.foreground), hues.a),
                         fontSize = (if (ultraCompact) 16 else 18).sp * TopIconAppearancePrefs.scale(context, "notifications"))
                     else Icon(Icons.Rounded.Notifications, null,
-                        tint = if (focused) Color.White else Color(notificationAdvanced.foreground),
+                        tint = if (focused) Color.White else themeElementIconTint(notificationAdvanced, Color(notificationAdvanced.foreground), hues.a),
                         modifier = Modifier.size((if (ultraCompact) 16.dp else 18.dp) * TopIconAppearancePrefs.scale(context, "notifications"))
                             .rotate(notificationAppearance.rotation.toFloat()))
                     if (ui.live.notifCount > 0) {
