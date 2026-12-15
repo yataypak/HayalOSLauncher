@@ -671,7 +671,6 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         })
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
-        add(SRow("Tuş eşleştirme", "Her tuşa kısa, uzun, çift veya üç kez basma işlemi ata", "Aşağıda") {})
         add(SRow("Eşlemeleri varsayılana döndür", "Özel komutları ve kombinasyonları temizler; seçili kumandanın varsayılanlarını yükler", "Sıfırla") { resetRemoteMappingsDialog = true })
         configuredRemoteKeys.forEach { (key, label) ->
             listOf("short", "long", "double", "triple").forEach { pressType ->
@@ -724,7 +723,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val profileNames = HayalProfile.values().map { it.title }.toSet()
     val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
         advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet() +
-        setOf("Tuş eşleştirme", "Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür")
+        setOf("Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         val inSection = when (section) {
