@@ -95,11 +95,10 @@ fun GamesPage(onBack: () -> Unit) {
         if (phoneRemoteActive) {
             HayTvPhoneRemote.commands.collect { action ->
                 when {
-                    action == "back" && selected.isNotBlank() && selected != "retro_library" -> selected = ""
-                    action == "back" -> HayalGameRemoteInput.emit("retro_back")
+                    (action == "back" || action == "b") && selected.isNotBlank() && selected != "retro_library" -> selected = ""
+                    (action == "back" || action == "b") && selected == "retro_library" -> HayalGameRemoteInput.emit("retro_back")
                     selected == "retro_library" -> HayalGameRemoteInput.emit(action)
                     action == "a" -> HayalGameRemoteInput.emit("ok")
-                    action == "b" -> HayalGameRemoteInput.emit("back")
                     else -> HayalGameRemoteInput.emit(action)
                 }
             }
