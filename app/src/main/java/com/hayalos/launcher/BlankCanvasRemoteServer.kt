@@ -112,41 +112,41 @@ internal object BlankCanvasRemoteServer {
         }
         val files = HashMap<String, String>()
         session.parseBody(files)
-        val temp = files["media"] ?: return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya bulunamadı.")
+        val temp = files["media"] ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Dosya bulunamadı.")
         val source = java.io.File(temp)
         if (!source.isFile || source.length() !in 1..(20L * 1024L * 1024L)) {
-            return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya 20 MB sınırını aşamaz.")
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Dosya 20 MB sınırını aşamaz.")
         }
         val mime = session.parms["media_type"].orEmpty().lowercase()
         if (!(mime.startsWith("image/") || mime.startsWith("video/"))) {
-            return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Yalnızca görsel ve video yüklenebilir.")
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Yalnızca görsel ve video yüklenebilir.")
         }
         val extension = when (mime) {
             "image/png" -> "png"; "image/jpeg" -> "jpg"; "image/webp" -> "webp"; "image/gif" -> "gif"
             "video/mp4" -> "mp4"; "video/webm" -> "webm"; "video/quicktime" -> "mov"
-            else -> return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya türü desteklenmiyor.")
+            else -> return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Dosya türü desteklenmiyor.")
         }
         val directory = java.io.File(context.filesDir, "blank-studio").apply { mkdirs() }
         val name = "media-" + System.currentTimeMillis() + "." + extension
         val destination = java.io.File(directory, name)
         source.copyTo(destination, overwrite = true)
         val uri = android.net.Uri.fromFile(destination).toString()
-        return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
+        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/json; charset=utf-8",
             JSONObject().put("uri", uri).put("name", name).toString())
     }
 
-    private fun serveMedia(session: IHTTPSession, context: Context): NanoHTTPD.Response {
+    private fun serveMedia(session: NanoHTTPD.IHTTPSession, context: Context): NanoHTTPD.Response {
         val name = session.parameters["name"]?.firstOrNull().orEmpty()
         if (!name.matches(Regex("media-[0-9]+\\.(png|jpg|webp|gif|mp4|webm|mov)"))) {
-            return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Dosya adı geçersiz.")
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Dosya adı geçersiz.")
         }
         val file = java.io.File(java.io.File(context.filesDir, "blank-studio"), name)
-        if (!file.isFile) return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Dosya bulunamadı.")
+        if (!file.isFile) return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Dosya bulunamadı.")
         val mime = when (file.extension) {
             "png" -> "image/png"; "jpg" -> "image/jpeg"; "webp" -> "image/webp"; "gif" -> "image/gif"
             "mp4" -> "video/mp4"; "webm" -> "video/webm"; else -> "video/quicktime"
         }
-        return newFixedLengthResponse(Response.Status.OK, mime, java.io.FileInputStream(file), file.length())
+        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, mime, java.io.FileInputStream(file), file.length())
     }
 
     private fun installedApps(context: Context): JSONArray {
