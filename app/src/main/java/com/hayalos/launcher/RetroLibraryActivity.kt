@@ -128,58 +128,60 @@ private object RetroHomebrewCatalog {
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) error("Katalog HTTP ${connection.responseCode}")
             val parser = android.util.Xml.newPullParser()
-            connection.inputStream.use { parser.setInput(it, "UTF-8") }
             val games = mutableListOf<RetroHomebrewGame>()
-            var event = parser.eventType
-            var inGame = false
-            val fields = mutableMapOf<String, String>()
-            while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
-                when (event) {
-                    org.xmlpull.v1.XmlPullParser.START_TAG -> {
-                        when (parser.name) {
-                            "game" -> { inGame = true; fields.clear() }
-                            else -> if (inGame && parser.name in setOf("path", "name", "desc", "developer", "releasedate", "players", "image")) {
-                                val key = parser.name
-                                fields[key] = runCatching { parser.nextText() }.getOrDefault("")
+            connection.inputStream.use { input ->
+                parser.setInput(input, "UTF-8")
+                var event = parser.eventType
+                var inGame = false
+                val fields = mutableMapOf<String, String>()
+                while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                    when (event) {
+                        org.xmlpull.v1.XmlPullParser.START_TAG -> {
+                            when (parser.name) {
+                                "game" -> { inGame = true; fields.clear() }
+                                else -> if (inGame && parser.name in setOf("path", "name", "desc", "developer", "releasedate", "players", "image")) {
+                                    val key = parser.name
+                                    fields[key] = runCatching { parser.nextText() }.getOrDefault("")
+                                }
                             }
                         }
-                    }
-                    org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name == "game" && inGame) {
-                        val path = fields["path"].orEmpty().trim().removePrefix("./")
-                        val ext = path.substringAfterLast('.', "").lowercase()
-                        val accepted = when (system.id) {
-                            "nes" -> ext in setOf("nes", "fds", "unf")
-                            "snes" -> ext in setOf("sfc", "smc")
-                            "gbc" -> ext == "gb" || ext == "gbc"
-                            "gba" -> ext == "gba"
-                            "md" -> ext in setOf("bin", "gen", "md", "smd")
-                            "sms" -> ext == "sms"
-                            "a26" -> ext == "a26"
-                            else -> false
+                        org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name == "game" && inGame) {
+                            val path = fields["path"].orEmpty().trim().removePrefix("./")
+                            val ext = path.substringAfterLast('.', "").lowercase()
+                            val accepted = when (system.id) {
+                                "nes" -> ext in setOf("nes", "fds", "unf")
+                                "snes" -> ext in setOf("sfc", "smc")
+                                "gbc" -> ext == "gb" || ext == "gbc"
+                                "gba" -> ext == "gba"
+                                "md" -> ext in setOf("bin", "gen", "md", "smd")
+                                "sms" -> ext == "sms"
+                                "a26" -> ext == "a26"
+                                else -> false
+                            }
+                            if (path.isNotBlank() && !path.contains("..") && accepted) {
+                                val encoded = path.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                                val image = fields["image"].orEmpty().trim().removePrefix("./")
+                                val imageEncoded = image.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                                val date = fields["releasedate"].orEmpty()
+                                games.add(RetroHomebrewGame(
+                                    title = fields["name"]?.trim().takeUnless { it.isNullOrBlank() } ?: File(path).nameWithoutExtension,
+                                    fileName = File(path).name,
+                                    description = fields["desc"].orEmpty().trim(),
+                                    developer = fields["developer"].orEmpty().trim(),
+                                    year = date.take(4).takeIf { it.length == 4 && it.all(Char::isDigit) }.orEmpty(),
+                                    players = fields["players"].orEmpty().trim(),
+                                    systemName = system.display,
+                                    coreFile = system.core,
+                                    downloadUrl = "https://raw.githubusercontent.com/retrobrews/${system.repository}/master/$encoded",
+                                    coverUrl = if (image.isBlank()) "" else "https://raw.githubusercontent.com/retrobrews/${system.repository}/master/$imageEncoded",
+                                    repository = system.repository
+                                ))
+                            }
+                            inGame = false
                         }
-                        if (path.isNotBlank() && !path.contains("..") && accepted) {
-                            val encoded = path.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-                            val image = fields["image"].orEmpty().trim().removePrefix("./")
-                            val imageEncoded = image.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-                            val date = fields["releasedate"].orEmpty()
-                            games.add(RetroHomebrewGame(
-                                title = fields["name"]?.trim().takeUnless { it.isNullOrBlank() } ?: File(path).nameWithoutExtension,
-                                fileName = File(path).name,
-                                description = fields["desc"].orEmpty().trim(),
-                                developer = fields["developer"].orEmpty().trim(),
-                                year = date.take(4).takeIf { it.length == 4 && it.all(Char::isDigit) }.orEmpty(),
-                                players = fields["players"].orEmpty().trim(),
-                                systemName = system.display,
-                                coreFile = system.core,
-                                downloadUrl = "https://raw.githubusercontent.com/retrobrews/${system.repository}/master/$encoded",
-                                coverUrl = if (image.isBlank()) "" else "https://raw.githubusercontent.com/retrobrews/${system.repository}/master/$imageEncoded",
-                                repository = system.repository
-                            ))
-                        }
-                        inGame = false
                     }
+                    event = parser.next()
                 }
-                event = parser.next()
             }
             return games.distinctBy { it.fileName }.sortedBy { it.title.lowercase() }
         } finally {
