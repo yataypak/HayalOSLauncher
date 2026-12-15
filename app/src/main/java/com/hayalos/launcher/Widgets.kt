@@ -521,11 +521,11 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
             Panel(Modifier.fillMaxSize(), title?.takeIf { it.isNotBlank() }) {
             if (w == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Public, null, tint = Ink.muted, modifier = Modifier.size(28.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Rounded.Public, null, tint = Ink.muted, modifier = Modifier.size(if (narrow) 20.dp else 28.dp))
+                    Spacer(Modifier.width(if (narrow) 4.dp else 8.dp))
                     Column {
-                        Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Text(ui.city.name + " • internet gerekir", color = Ink.muted, fontSize = 9.sp)
+                        Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = Ink.text, fontSize = if (narrow) 9.sp else 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(ui.city.name + " • internet gerekir", color = Ink.muted, fontSize = if (narrow) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             } else {
@@ -667,11 +667,11 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
                         Text(m.title, color = Ink.text, fontSize = if (narrow) 8.sp else 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (m.artist.isBlank()) m.app else m.artist + " • " + m.app, color = Ink.muted, fontSize = if (narrow) 6.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            MiniIcon(Icons.Rounded.SkipPrevious, tintOverride = mediaAccent) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
-                            MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, tintOverride = mediaAccent) {
+                            MiniIcon(Icons.Rounded.SkipPrevious, size = if (narrow) 20.dp else 26.dp, tintOverride = mediaAccent) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
+                            MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, size = if (narrow) 20.dp else 26.dp, tintOverride = mediaAccent) {
                                 try { if (m.playing) m.controller.transportControls.pause() else m.controller.transportControls.play() } catch (_: Exception) {}
                             }
-                            MiniIcon(Icons.Rounded.SkipNext, tintOverride = mediaAccent) { try { m.controller.transportControls.skipToNext() } catch (_: Exception) {} }
+                            MiniIcon(Icons.Rounded.SkipNext, size = if (narrow) 20.dp else 26.dp, tintOverride = mediaAccent) { try { m.controller.transportControls.skipToNext() } catch (_: Exception) {} }
                         }
                     }
                 }
