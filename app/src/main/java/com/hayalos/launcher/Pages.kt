@@ -1607,27 +1607,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Açılış animasyonu", "İsteğe bağlı kısa HayalOS animasyonu; kapalıyken ana ekran gecikmeden açılır", onOff(advanced.bootAnimation)) { advanced.changeBootAnimation(!advanced.bootAnimation) },
         )
         10 -> listOf(
-            SRow("İzin ve erişim merkezi", "Mikrofon, bildirim, konum, medya ve özel sistem erişimlerini tek ekrandan yönet", "Yönet") { ui.go("permissions") },
-            SRow("Mikrofon izni", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Canlı altyazı için mikrofon izni verildi" else "Canlı altyazı için mikrofon izni gerekiyor", if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
-                val activity = ctx.findActivity()
-                if (activity != null) activity.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4311)
-                else ui.go("permissions")
-            },
+            SRow("İzin ve erişim merkezi", "Mikrofon, bildirim, konum, medya ve özel sistem izinlerini tek yerden görüntüle ve yönet", "Yönet") { ui.go("permissions") },
             SRow("Bildirim merkezi", "${ui.live.notifCount} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
-            SRow("Bildirim köprüsü erişimi", if (HayalNotificationListener.connected) "Bildirim dinleme erişimi etkin" else "Android'de HayalOS Bildirim Köprüsü izni bekleniyor", if (HayalNotificationListener.connected) "Etkin" else "İzin ver") {
-                ui.system(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            },
-            SRow("Android bildirim izni", if (Build.VERSION.SDK_INT < 33) "Bu Android sürümünde ayrı bildirim izni gerekmiyor" else if (ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Bildirim izni verildi" else "Yeni bildirimleri göstermek için izin gerekiyor", if (Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
-                val activity = ctx.findActivity()
-                if (Build.VERSION.SDK_INT >= 33 && activity != null) activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4302)
-                else ui.system(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            },
-            SRow("Rahatsız Etmeyin erişimi", "Sessiz mod ve öncelikli bildirim izinlerini yönetir", "Ayarlar") { ui.system(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
-            SRow("Uygulama bildirim kanalları", "HayalOS bildirim kategorilerini ve uygulama bildirim iznini açar", "Yönet") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Cihazın tüm bildirim ayarları", "TV'deki diğer uygulamaların bildirim davranışlarını Android üzerinden yönetir", "Android ayarları") { ui.system("android.settings.NOTIFICATION_SETTINGS") },
             SRow("Ekran üstü bildirim kartı", "Yeni bildirim geldiğinde TV ve mobil ekranda kısa önizleme gösterir", onOff(headsUpEnabled)) {
                 notificationPrefs.edit().putBoolean("heads_up_enabled", !headsUpEnabled).apply()
                 notificationSettingsRevision++
@@ -1668,35 +1649,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 notificationPrefs.edit().putInt("body_max_lines", next).apply()
                 notificationSettingsRevision++
             },
-            SRow("TV içerik ve poster erişimi", if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "TV içerik erişimi açık" else "Destekleyen TV uygulamalarının yayınladığı kartları okur", if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_TV_LISTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED) "Açık" else "İzin ver") {
-                val activity = ctx.findActivity()
-                if (activity != null) activity.requestPermissions(arrayOf("android.permission.READ_TV_LISTINGS"), 4310)
-                else Toast.makeText(ctx, "İzin isteği açılamadı. TV ayarlarından HayalOS izinlerini kontrol et.", Toast.LENGTH_LONG).show()
+            SRow("Uygulama bildirim kanalları", "HayalOS bildirim kategorilerini ve uygulama bildirim iznini Android üzerinden yönet", "Yönet") {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                    .onFailure { ui.go("permissions") }
             },
-            SRow("Erişilebilirlik erişimi", "Sistem uygulama değiştirici ve desteklenen TV kısayollarını yönetir", "Aç") { ui.system(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-            SRow("Konum erişimi", "Hava durumu ve konum kullanan hizmetleri yönetir", "Aç") { ui.system(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
-            SRow("Pil optimizasyonu", "Android'in arka plan kısıtlamalarını ve pil optimizasyonu istisnalarını görüntüler", "Aç") { ui.system(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
-            SRow("Kesin alarm erişimi", "Namaz vakti ve zamanlanmış bildirimlerin kesin zamanlamasını yönetir", "İzinleri aç") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + ctx.packageName))) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Dosya erişimi", "Yedek ve yerel dosya işlemleri için Android özel dosya erişimini yönetir", "İzinleri aç") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Diğer uygulamaların üzerinde gösterme", "Desteklenen kayan paneller ve ekran üstü bildirimler için erişimi yönetir", if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(ctx)) "Açık" else "İzinleri aç") {
-                if (Build.VERSION.SDK_INT >= 23) runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${ctx.packageName}"))) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Sistem ayarlarını değiştirme", "Desteklenen cihazlarda parlaklık ve sistem tercihlerini değiştirme erişimini yönetir", if (Build.VERSION.SDK_INT >= 23 && Settings.System.canWrite(ctx)) "Açık" else "İzinleri aç") {
-                if (Build.VERSION.SDK_INT >= 23) runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }
-                    .onFailure { ui.system(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-            },
-            SRow("Uygulama kullanım erişimi", "Son kullanılan uygulamalar ve kullanım istatistikleri için erişimi yönetir", "Ayarları aç") { ui.system(Settings.ACTION_USAGE_ACCESS_SETTINGS) },
-            SRow("HayalOS uygulama bilgisi", "Android uygulama izinleri, depolama ve bildirim ayarlarını açar", "Uygulama bilgisi") {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }
-                    .onFailure { ui.system(Settings.ACTION_SETTINGS) }
-            }
+            SRow("Cihazın tüm bildirim ayarları", "TV'deki diğer uygulamaların bildirim davranışlarını Android üzerinden yönetir", "Android ayarları") { ui.system("android.settings.NOTIFICATION_SETTINGS") }
         )
         11 -> emptyList()
         12 -> listOf(
