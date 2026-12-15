@@ -2482,6 +2482,7 @@ private fun MosaicContentShelf(
     val shelfDisplayTitle = shelfAppearance.titleOverride.ifBlank { title }
     var showShelfAppearance by remember(categoryType) { mutableStateOf(false) }
     var categoryToRename by remember(categoryType) { mutableStateOf<String?>(null) }
+    var categoryAppearanceTarget by remember(categoryType) { mutableStateOf<Pair<String, String>?>(null) }
     var cardAppearanceTarget by remember(categoryType) { mutableStateOf<Pair<String, String>?>(null) }
     val shelfAccentBase = when (LocalTheme.current.id) {
         "glass-label" -> when (categoryType) {
@@ -2698,12 +2699,14 @@ private fun MosaicContentShelf(
                     (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
+                val categoryElementId = "shelf-category.$categoryType.$category"
+                val categoryAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, categoryElementId)
                 val categoryShape = RoundedCornerShape(listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp)[shelfAppearance.categoryRadius])
-                FocusBox(Modifier.height(shelfCategoryHeight).width(categoryWidth.dp)
-                    .pointerInput(categoryType, category) {
-                        detectTapGestures(onLongPress = { categoryToRename = category })
-                    },
-                    categoryShape,
+                val categoryElementShape = RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[categoryAppearance.radius.coerceIn(0, 5)])
+                FocusBox(Modifier.height(shelfCategoryHeight * (0.85f + categoryAppearance.height * 0.075f))
+                    .width((categoryWidth * (0.85f + categoryAppearance.width * 0.075f)).dp),
+                    categoryElementShape,
+                    onLongClick = { categoryAppearanceTarget = categoryElementId to categoryLabel },
                     onClick = { selectedCategory = category }) { focused ->
                     val activeGradient = if (selected || focused) {
                         Brush.linearGradient(listOf(categoryColor, categoryColor.copy(alpha = .94f), categoryColor.copy(alpha = .72f), Color(0xF00B1420)))
@@ -2712,12 +2715,12 @@ private fun MosaicContentShelf(
                         categoryColor.copy(alpha = .38f), Color(0xD9101A28)
                     ))
                     Box(
-                        Modifier.fillMaxSize().clip(categoryShape)
-                            .background(if (shelfAppearance.categoryBackground) activeGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                        Modifier.fillMaxSize().clip(categoryElementShape)
+                            .background(if (categoryAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(categoryAppearance.background), Color(categoryAppearance.background))) else if (shelfAppearance.categoryBackground) activeGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                             .border(
-                                if (!shelfAppearance.categoryOutline) 0.dp else if (focused) 1.7.dp else if (selected) 1.2.dp else .7.dp,
-                                if (shelfAppearance.categoryOutline && focused) Color.White else if (shelfAppearance.categoryOutline && glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else if (shelfAppearance.categoryOutline) dockHues.a.copy(alpha = if (selected) .72f else .32f) else Color.Transparent,
-                                categoryShape
+                                if (!shelfAppearance.categoryOutline) 0.dp else if (focused) 1.7.dp else if (selected) 1.2.dp else (0.5f + categoryAppearance.width * 0.25f).dp,
+                                if (shelfAppearance.categoryOutline && focused) Color.White else if (categoryAppearance.border != 0x667E9AB8) Color(categoryAppearance.border) else if (shelfAppearance.categoryOutline && glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else if (shelfAppearance.categoryOutline) dockHues.a.copy(alpha = if (selected) .72f else .32f) else Color.Transparent,
+                                categoryElementShape
                             )
                             .padding(horizontal = if (compact) 7.dp else 9.dp),
                         contentAlignment = Alignment.Center
@@ -2727,7 +2730,7 @@ private fun MosaicContentShelf(
                                 Box(Modifier.size(if (compact) 4.dp else 5.dp).clip(RoundedCornerShape(50))
                                     .background(if (selected || focused) Color.White else categoryColor))
                             }
-                            Text(categoryLabel, color = titleTextPalette[shelfAppearance.categoryTextColor],
+                            Text(categoryLabel, color = if (categoryAppearance.foreground != 0xFFFFFFFF.toInt()) Color(categoryAppearance.foreground) else titleTextPalette[shelfAppearance.categoryTextColor],
                                 fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)],
                                 fontSize = (if (compact) 9.5.sp else 11.sp) * categoryTextScale,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
@@ -2874,6 +2877,14 @@ private fun MosaicContentShelf(
             }
         }
         }
+    }
+    categoryAppearanceTarget?.let { target ->
+        ThemeElementAppearanceDialog(
+            themeId = LocalTheme.current.id,
+            elementId = target.first,
+            title = target.second,
+            onDismiss = { categoryAppearanceTarget = null }
+        )
     }
     cardAppearanceTarget?.let { target ->
         ThemeElementAppearanceDialog(
