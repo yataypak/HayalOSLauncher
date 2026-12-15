@@ -212,16 +212,41 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                                         Text("Yüklü uygulamalar burada görünecek.", color = Color.White.copy(alpha = .65f), fontSize = 9.sp)
                                     }
-                                } else LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    items(apps, key = { it.pkg }) { app -> AppTile(app, ui, if (portrait) 30.dp else if (compact) 42.dp else 54.dp, shapeKind = 2, labelColorOverride = Color.White, tileAccentOverride = accent) }
+                                } else LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(if (portrait) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, contentPadding = PaddingValues(horizontal = 3.dp)) {
+                                    items(apps, key = { it.pkg }) { app ->
+                                        AppTile(
+                                            app, ui,
+                                            if (portrait) 30.dp else if (compact) 42.dp else 54.dp,
+                                            focusScaleFactor = 1.07f,
+                                            shapeKind = 2,
+                                            labelSize = if (portrait) 6.sp else if (compact) 7.sp else 9.sp,
+                                            labelColorOverride = Color.White,
+                                            tileAccentOverride = accent
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                     Column(Modifier.width(rightWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
-                        if (c.wWeather.value) WeatherPanel(ui, Modifier.weight(0.92f).fillMaxWidth(), forecast = true)
-                        if (c.wPrayer.value) PrayerPanel(ui, Modifier.weight(1.08f).fillMaxWidth())
-                        if (c.wMedia.value) MediaPanel(ui, Modifier.fillMaxWidth().height(if (compact) 44.dp else 58.dp))
+                        if (c.wWeather.value) {
+                            Box(Modifier.weight(0.92f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(2.dp)) {
+                                WeatherPanel(ui, Modifier.fillMaxSize(), forecast = true)
+                            }
+                        }
+                        if (c.wPrayer.value) {
+                            Box(Modifier.weight(1.08f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(14.dp)).padding(2.dp)) {
+                                PrayerPanel(ui, Modifier.fillMaxSize())
+                            }
+                        }
+                        if (c.wMedia.value) {
+                            Box(Modifier.fillMaxWidth().height(if (compact) 44.dp else 58.dp).clip(RoundedCornerShape(12.dp))
+                                .background(glassBrush).border(1.dp, glassEdgeBrush, RoundedCornerShape(12.dp)).padding(2.dp)) {
+                                MediaPanel(ui, Modifier.fillMaxSize())
+                            }
+                        }
                     }
                 }
                 Row(Modifier.fillMaxWidth().height(if (portrait) 28.dp else if (compact) 34.dp else 42.dp).focusGroup().clip(RoundedCornerShape(22.dp))
