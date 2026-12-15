@@ -136,9 +136,13 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(themeColor(Color(0x99000000), LocalTheme.current)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }) {
-            val panelMaxHeight = ((maxHeight - 32.dp).coerceAtLeast(200.dp) * 0.56f).coerceAtLeast(190.dp)
+            val phoneLayout = maxWidth < 600.dp
+            val panelMaxHeight = (maxHeight - 24.dp).coerceAtLeast(240.dp)
             Column(
-                Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp).fillMaxWidth(0.56f).widthIn(max = 320.dp)
+                Modifier.align(if (phoneLayout) Alignment.Center else Alignment.TopEnd)
+                    .padding(if (phoneLayout) 8.dp else 12.dp)
+                    .fillMaxWidth(if (phoneLayout) 0.94f else 0.48f)
+                    .widthIn(max = if (phoneLayout) 520.dp else 430.dp)
                     .heightIn(max = panelMaxHeight).verticalScroll(rememberScrollState()).focusRestorer().focusGroup()
                     .clip(RoundedCornerShape(24.dp)).background(themeColor(Color(0xF0121A2E), LocalTheme.current))
                     .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = 0.7f), h.b.copy(alpha = 0.4f))), RoundedCornerShape(24.dp))
