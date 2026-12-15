@@ -198,8 +198,20 @@ fun NetworkPrivacyPage(onBack: () -> Unit) {
             onClick = {
                 HayalNetworkPrefs.reset(context)
                 selectedHost = HayalNetworkPrefs.defaults.first().host
-                val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
-                openNetworkSettings(context, action, Settings.ACTION_WIFI_SETTINGS)
+                val canWriteSecureSettings = Build.VERSION.SDK_INT >= 28 &&
+                    context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED
+                val resetSystemDns = canWriteSecureSettings && runCatching {
+                    Settings.Global.putString(context.contentResolver, "private_dns_mode", "opportunistic")
+                    Settings.Global.putString(context.contentResolver, "private_dns_specifier", "")
+                    true
+                }.getOrDefault(false)
+                if (resetSystemDns) {
+                    Toast.makeText(context, "Özel DNS otomatik moda döndürüldü.", Toast.LENGTH_LONG).show()
+                } else {
+                    val action = if (Build.VERSION.SDK_INT >= 28) "android.settings.PRIVATE_DNS_SETTINGS" else Settings.ACTION_WIRELESS_SETTINGS
+                    Toast.makeText(context, "Android ayarlarında Özel DNS seçeneğini Otomatik yap.", Toast.LENGTH_LONG).show()
+                    openNetworkSettings(context, action, Settings.ACTION_WIFI_SETTINGS)
+                }
             },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = .08f), contentColor = Ink.text)
