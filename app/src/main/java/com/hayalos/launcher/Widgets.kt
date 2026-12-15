@@ -1287,7 +1287,8 @@ private fun ReferenceDockTile(
                 )
                 .border(
                     if (focused) 2.dp else 1.2.dp,
-                    if (customBorder) Color(appearance.border) else Brush.horizontalGradient(
+                    if (customBorder) Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border)))
+                    else Brush.horizontalGradient(
                         if (focused) listOf(Color.White.copy(alpha = .95f), accent, Color.White.copy(alpha = .95f))
                         else listOf(accent, secondary.copy(alpha = .92f), accent)
                     ),
