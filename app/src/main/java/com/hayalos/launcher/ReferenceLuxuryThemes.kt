@@ -168,10 +168,10 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
                             RoundedCornerShape(10.dp)
                         )
                         .onFocusChanged { focused = it.isFocused }.clickable { selectedNav = index; ui.go(item.third) }.focusable()
-                        .padding(horizontal = 7.dp, vertical = if (compact) 6.dp else 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        .padding(horizontal = if (portrait) 2.dp else 7.dp, vertical = if (compact) 6.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (portrait) 0.dp else 7.dp)) {
                         Box(
-                            Modifier.size(if (compact) 25.dp else 30.dp)
+                            Modifier.size(if (portrait) 20.dp else if (compact) 25.dp else 30.dp)
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(accent.copy(alpha = if (focused) .24f else if (index == selectedNav) .16f else .035f))
                                 .border(.6.dp, accent.copy(alpha = if (focused) .72f else if (index == selectedNav) .42f else .08f), RoundedCornerShape(9.dp)),
