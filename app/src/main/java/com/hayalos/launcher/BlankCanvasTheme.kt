@@ -647,10 +647,28 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         } else {
                             ui.apps.sortedBy { it.label.lowercase(java.util.Locale.getDefault()) }.forEach { app ->
                                 TextButton(onClick = {
-                                    val newItem = BlankCanvasItem(type = "app", title = app.label, action = app.pkg)
-                                    items.add(newItem)
+                                    val existingIndex = items.indexOfFirst { it.id == editing }
+                                    if (existingIndex >= 0) {
+                                        val targetType = if (draftType == "custom") "custom" else "app"
+                                        items[existingIndex] = items[existingIndex].copy(
+                                            type = targetType,
+                                            title = if (targetType == "app") app.label else items[existingIndex].title,
+                                            action = app.pkg
+                                        )
+                                        selectedItemId = items[existingIndex].id
+                                        draftTitle = if (targetType == "app") app.label else draftTitle
+                                        draftAction = app.pkg
+                                        draftType = targetType
+                                    } else {
+                                        val newItem = BlankCanvasItem(type = "app", title = app.label, action = app.pkg)
+                                        items.add(newItem)
+                                        editing = newItem.id
+                                        selectedItemId = newItem.id
+                                        draftTitle = newItem.title
+                                        draftAction = newItem.action
+                                        draftType = newItem.type
+                                    }
                                     BlankCanvasStore.save(context, items)
-                                    editing = newItem.id
                                     showAppPicker = false
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text(app.label, color = Color.White, maxLines = 1)
