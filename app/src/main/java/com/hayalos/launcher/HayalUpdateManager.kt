@@ -1,5 +1,7 @@
 package com.hayalos.launcher
 
+import com.android.apksig.ApkVerifier
+
 import android.Manifest
 import android.app.DownloadManager
 import android.app.NotificationChannel
@@ -495,8 +497,12 @@ internal object HayalUpdateManager {
         val candidateVersion = if (Build.VERSION.SDK_INT >= 28) candidate.longVersionCode else candidate.versionCode.toLong()
         val installedVersion = if (Build.VERSION.SDK_INT >= 28) installed.longVersionCode else installed.versionCode.toLong()
         require(candidateVersion > installedVersion) { "İndirilen sürüm yüklü sürümden yeni değil." }
-        val candidateSigners = signerDigests(candidate).ifEmpty {
-            signerDigests(pm.getPackageArchiveInfo(file.absolutePath, legacyFlags) ?: candidate)
+        // Parse the APK signing block directly instead of relying on vendor PackageManager.
+        // Several Android TV / Mi Box ROMs return a valid PackageInfo but omit archive signatures.
+        val candidateSigners = apkSignerDigests(file).ifEmpty {
+            signerDigests(candidate).ifEmpty {
+                signerDigests(pm.getPackageArchiveInfo(file.absolutePath, legacyFlags) ?: candidate)
+            }
         }
         val installedSigners = signerDigests(installed).ifEmpty {
             signerDigests(pm.getPackageInfo(context.packageName, legacyFlags))
@@ -510,6 +516,18 @@ internal object HayalUpdateManager {
                     "İndirilen APK imza SHA-256: $candidateFingerprint. Kurulum engellendi."
             )
         }
+    }
+
+    private fun apkSignerDigests(file: File): Set<String> {
+        val result = ApkVerifier.Builder(file).build().verify()
+        require(result.isVerified) {
+            "İndirilen APK imzası doğrulanamadı: " +
+                result.errors.take(3).joinToString("; ").ifBlank { "APK imza doğrulaması başarısız." }
+        }
+        return result.signerCertificates.map { certificate ->
+            MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }.toSet()
     }
 
     @Suppress("DEPRECATION")
