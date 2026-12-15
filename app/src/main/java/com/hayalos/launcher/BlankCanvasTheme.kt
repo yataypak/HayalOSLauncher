@@ -527,17 +527,27 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 0xFF202A3BL to 0xFFA6BFFF, 0xFF28313BL to 0xFFE4EAF2, 0xFF3A2020L to 0xFFFFA078,
                 0xFF152F3AL to 0xFF73E6E0
             )
+            val templateSections = listOf(
+                "RAF VE MEDYA" to readyTemplates.filter { it.first == "shelf" },
+                "SAAT" to readyTemplates.filter { it.first == "clock" },
+                "HAVA DURUMU" to readyTemplates.filter { it.first == "weather" },
+                "NAMAZ" to readyTemplates.filter { it.first == "prayer" },
+                "TAKVİM" to readyTemplates.filter { it.first == "calendar" },
+                "MENÜ" to readyTemplates.filter { it.first == "menu" },
+                "BUTON" to readyTemplates.filter { it.first == "button" },
+                "WIDGET" to readyTemplates.filter { it.first == "widget" },
+                "GÖRSEL" to readyTemplates.filter { it.first == "image" },
+                "ÖZEL BİLEŞEN" to readyTemplates.filter { it.first == "custom" }
+            )
             AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("50 hazır tasarım • 10 kategori") },
                 text = { Column(Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Her kategoride 5 farklı başlangıç tasarımı var. Ekledikten sonra konum, boyut, renk, çerçeve ve içerik ayarlarını değiştirebilirsin.", color = Color(0xFFB8C7D9), fontSize = 11.sp)
-                    readyTemplates.chunked(2).forEachIndexed { rowIndex, templateRow ->
-                        if (rowIndex % 5 == 0) {
-                            val section = listOf("RAF VE MEDYA", "SAAT", "HAVA DURUMU", "NAMAZ", "TAKVİM", "MENÜ", "BUTON", "WIDGET", "GÖRSEL", "ÖZEL BİLEŞEN")[rowIndex / 5]
-                            Text(section, color = Color(0xFF70D8FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        }
+                    templateSections.forEachIndexed { sectionIndex, section ->
+                        Text(section.first, color = Color(0xFF70D8FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        section.second.chunked(2).forEachIndexed { rowIndex, templateRow ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             templateRow.forEachIndexed { columnIndex, (type, label) ->
-                                val templateIndex = rowIndex * 2 + columnIndex
+                                val templateIndex = sectionIndex * 5 + rowIndex * 2 + columnIndex
                                 val palette = templatePalettes[templateIndex % templatePalettes.size]
                                 Button(onClick = {
                                     val (w, h) = when (type) {
@@ -571,6 +581,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             }
                             if (templateRow.size == 1) Spacer(Modifier.weight(1f))
                         }
+                        }
+                    }
                     }
                 } }, confirmButton = { TextButton(onClick = { showTemplatePicker = false }) { Text("Kapat") } })
         }
