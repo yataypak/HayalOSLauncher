@@ -516,7 +516,9 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
     WidgetLongPressHost("weather", ui, modifier, editable) {
         val weatherAccent = accentOverride ?: LocalTheme.current.hues.a
         val w = ui.live.weather
-        Panel(Modifier.fillMaxSize(), title?.takeIf { it.isNotBlank() }) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val narrow = maxWidth < 180.dp
+            Panel(Modifier.fillMaxSize(), title?.takeIf { it.isNotBlank() }) {
             if (w == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Public, null, tint = Ink.muted, modifier = Modifier.size(28.dp))
@@ -528,12 +530,12 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AnimatedWeatherGlyph(w.code, weatherAccent, Modifier.size(38.dp), windy = w.wind >= 25)
+                    AnimatedWeatherGlyph(w.code, weatherAccent, Modifier.size(if (narrow) 25.dp else 38.dp), windy = w.wind >= 25)
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                        Text(wxText(w.code), color = Ink.text, fontSize = 10.sp)
-                        Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind.toString() + " km/sa", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                        Text(w.temp.toString() + "°C", color = Ink.text, fontSize = if (narrow) 17.sp else 24.sp, fontWeight = FontWeight.Bold)
+                        Text(wxText(w.code), color = Ink.text, fontSize = if (narrow) 8.sp else 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind.toString() + " km/sa", color = Ink.muted, fontSize = if (narrow) 6.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 val updatedMinutes = ((System.currentTimeMillis() - w.fetchedAt).coerceAtLeast(0L) / 60_000L).toInt()
@@ -565,6 +567,7 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -643,6 +646,8 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
     WidgetLongPressHost("media", ui, modifier, editable) {
     val mediaAccent = accentOverride ?: LocalTheme.current.hues.a
     val m = ui.live.media
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val narrow = maxWidth < 180.dp
     Panel(Modifier.fillMaxSize(), "Şu an çalıyor") {
         when {
             !ui.live.mediaPermission -> {
@@ -650,18 +655,18 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
                 Spacer(Modifier.height(4.dp))
                 GlassButton("İzin ver", Icons.Rounded.Notifications) { ui.go("permissions") }
             }
-            m == null -> Text("Çalan medya yok.", color = Ink.muted, fontSize = 10.sp)
+            m == null -> Text("Çalan medya yok.", color = Ink.muted, fontSize = if (narrow) 8.sp else 10.sp, maxLines = 1)
             else -> Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(Ink.glass)) {
+                    Box(Modifier.size(if (narrow) 30.dp else 46.dp).clip(RoundedCornerShape(10.dp)).background(Ink.glass)) {
                         if (m.art != null) Image(m.art, null, Modifier.fillMaxSize())
                         else Icon(Icons.Rounded.ViewInAr, null, tint = mediaAccent, modifier = Modifier.align(Alignment.Center).size(22.dp))
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(m.title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (m.artist.isBlank()) m.app else m.artist + " • " + m.app, color = Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(m.title, color = Ink.text, fontSize = if (narrow) 8.sp else 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (m.artist.isBlank()) m.app else m.artist + " • " + m.app, color = Ink.muted, fontSize = if (narrow) 6.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             MiniIcon(Icons.Rounded.SkipPrevious, tintOverride = mediaAccent) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
                             MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, tintOverride = mediaAccent) {
                                 try { if (m.playing) m.controller.transportControls.pause() else m.controller.transportControls.play() } catch (_: Exception) {}
@@ -680,12 +685,13 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
         }
     }
     }
+    }
 }
 
 @Composable
-fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, tintOverride: Color? = null, onClick: () -> Unit) {
+fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, size: Dp = 26.dp, tintOverride: Color? = null, onClick: () -> Unit) {
     val h = LocalTheme.current.hues
-    FocusBox(Modifier.size(26.dp), CircleShape, onClick = onClick) { f ->
+    FocusBox(Modifier.size(size), CircleShape, onClick = onClick) { f ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = if (f) Color.White else (tintOverride ?: h.a), modifier = Modifier.size(15.dp))
         }
