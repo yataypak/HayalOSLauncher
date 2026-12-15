@@ -1731,11 +1731,26 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 val series = (catalog("series") + publishedSeries + customCards.filter { it.kind == "series" })
                     .distinctBy { it.id }
                     .sortedByDescending { it.timestamp }.take(100)
-                val allLive = snapshot.third.filter { it.kind == "live" && it.title.isNotBlank() }
-                    .distinctBy { it.sourceId + "|" + it.id }
-                // Favoriler listenin başında yer alır; raf tüm kanalları korur.
+                val radioSourceId = HAYALOS_BUILTIN_IPTV_SOURCES.last().id
+                val allLive = snapshot.third.filter {
+                    it.kind == "live" && it.title.isNotBlank() &&
+                        it.sourceId != radioSourceId &&
+                        !it.group.contains("radio", true) && !it.group.contains("radyo", true)
+                }.distinctBy { it.sourceId + "|" + it.id }
+                val allRadio = snapshot.third.filter {
+                    it.kind == "live" && it.title.isNotBlank() &&
+                        (it.sourceId == radioSourceId || it.group.contains("radio", true) || it.group.contains("radyo", true))
+                }.distinctBy { it.sourceId + "|" + it.id }
                 val favoriteIds = IptvVault.favorites(context)
                 val shownLive = allLive.sortedByDescending { item -> IptvVault.isFavorite(favoriteIds, item.id, item.sourceId) }
+                favoriteTvItems = allLive.filter { IptvVault.isFavorite(favoriteIds, it.id, it.sourceId) }
+                    .map { item -> MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title,
+                        item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
+                        sourceId = item.sourceId, sourceItemId = item.id) }
+                favoriteRadioItems = allRadio.filter { IptvVault.isFavorite(favoriteIds, it.id, it.sourceId) }
+                    .map { item -> MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title,
+                        item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
+                        sourceId = item.sourceId, sourceItemId = item.id) }
                 // Öneri sinyali yalnızca Android TV Provider'ın gerçek Watch Next
                 // kayıtlarından ve yayımladığı tür bilgisinden çıkarılır; uygulama adı,
                 // sanatçı veya IPTV grup adları film türüymüş gibi yorumlanmaz.
