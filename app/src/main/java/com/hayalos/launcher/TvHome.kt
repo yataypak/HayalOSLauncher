@@ -1041,7 +1041,8 @@ private fun IptvCatalogRail(
                 val baseHeight = if (poster) if (compact) 92.dp else 106.dp else if (compact) 66.dp else 76.dp
                 FocusBox(
                     Modifier.width(baseWidth * (0.85f + appearance.width * 0.075f))
-                        .height(baseHeight * (0.85f + appearance.height * 0.075f)),
+                        .height(baseHeight * (0.85f + appearance.height * 0.075f))
+                        .then(if (appearance.shadow > 0 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, shape) else Modifier),
                     shape,
                     onLongClick = { appearanceTarget = elementId },
                     onClick = { ui.go("iptv") }
@@ -1065,7 +1066,7 @@ private fun IptvCatalogRail(
                         }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(entry.title, color = Color(appearance.foreground), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(entry.title, color = Color(appearance.foreground), fontSize = 8.sp, fontWeight = FontWeight.Bold, fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[appearance.font.coerceIn(0, 4)], maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(entry.group.ifBlank { entry.sourceName }, color = themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
