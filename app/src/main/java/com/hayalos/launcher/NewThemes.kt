@@ -1110,12 +1110,13 @@ fun ControlRoomHome(ui: UiCtx) {
 /* Orbit'in yörüngesindeki kartlar gerçek film/dizi kataloğundan beslenir. */
 @Composable
 private fun ReferenceThemeSidebar(ui: UiCtx, accent: Color, compact: Boolean, minimal: Boolean) {
+    val light = LocalTheme.current.id == "minimal-white"
     val labels = listOf("Ana Ekran", "Uygulamalar", "Ayarlar", "Profil")
     val icons = listOf("⌂", "▦", "⚙", "♙")
     val shape = RoundedCornerShape(18.dp)
     if (compact) {
         Row(Modifier.fillMaxWidth().height(46.dp).clip(shape)
-            .background(Color(0xAA090D18)).border(1.dp, accent.copy(alpha = .35f), shape).padding(horizontal = 5.dp),
+            .background(if (light) Color(0xFFF0F2F5) else Color(0xAA090D18)).border(1.dp, accent.copy(alpha = .22f), shape).padding(horizontal = 5.dp),
             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             labels.forEachIndexed { i, label ->
                 FocusBox(Modifier.weight(1f).height(38.dp).padding(horizontal = 2.dp), RoundedCornerShape(12.dp), onClick = {
@@ -1124,21 +1125,21 @@ private fun ReferenceThemeSidebar(ui: UiCtx, accent: Color, compact: Boolean, mi
                     Column(Modifier.fillMaxSize().background(if (focused || i == 0) accent.copy(alpha = .24f) else Color.Transparent, RoundedCornerShape(12.dp)),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Text(icons[i], color = accent, fontSize = 16.sp)
-                        Text(label, color = Color(0xFFE5E5E5), fontSize = 7.sp, maxLines = 1)
+                        Text(label, color = if (light) Color(0xFF354252) else Color(0xFFE5E5E5), fontSize = 7.sp, maxLines = 1)
                     }
                 }
             }
         }
     } else {
         Column(Modifier.width(116.dp).fillMaxHeight().clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xCC111827), Color(0xCC080A12))))
+            .background(if (light) Brush.verticalGradient(listOf(Color(0xFFF8F9FB), Color(0xFFE9EDF2))) else Brush.verticalGradient(listOf(Color(0xCC111827), Color(0xCC080A12))))
             .border(1.dp, accent.copy(alpha = .38f), shape).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp), horizontalAlignment = Alignment.Start) {
             Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(accent.copy(alpha = .18f)), contentAlignment = Alignment.Center) {
-                Text("H", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Light)
+                Text("H", color = if (light) Color(0xFF354252) else Color.White, fontSize = 23.sp, fontWeight = FontWeight.Light)
             }
-            Text("HayalOS", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text("Hayallerinizin Ötesinde...", color = Color(0xFFBFC3CC), fontSize = 7.sp, maxLines = 2)
+            Text("HayalOS", color = if (light) Color(0xFF253242) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Hayallerinizin Ötesinde...", color = if (light) Color(0xFF778392) else Color(0xFFBFC3CC), fontSize = 7.sp, maxLines = 2)
             Spacer(Modifier.height(4.dp))
             labels.forEachIndexed { i, label ->
                 FocusBox(Modifier.fillMaxWidth().height(39.dp), RoundedCornerShape(12.dp), onClick = {
@@ -1147,7 +1148,7 @@ private fun ReferenceThemeSidebar(ui: UiCtx, accent: Color, compact: Boolean, mi
                     Row(Modifier.fillMaxSize().background(if (focused || i == 0) accent.copy(alpha = .22f) else Color.Transparent, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text(icons[i], color = accent, fontSize = 17.sp)
-                        Text(label, color = Color(0xFFE8E8E8), fontSize = 9.sp, maxLines = 1)
+                        Text(label, color = if (light) Color(0xFF354252) else Color(0xFFE8E8E8), fontSize = 9.sp, maxLines = 1)
                     }
                 }
             }
@@ -1159,10 +1160,11 @@ private fun ReferenceThemeSidebar(ui: UiCtx, accent: Color, compact: Boolean, mi
 
 @Composable
 private fun ReferenceThemeBrandAndClock(ui: UiCtx, accent: Color, compact: Boolean, tagline: String) {
+    val light = LocalTheme.current.id == "minimal-white"
     Row(Modifier.fillMaxWidth().height(if (compact) 58.dp else 74.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("HayalOS", color = Color.White, fontSize = if (compact) 16.sp else 19.sp, fontWeight = FontWeight.SemiBold)
-            Text(tagline, color = Color(0xFFCDD2DC), fontSize = 8.sp, maxLines = 1)
+            Text("HayalOS", color = if (light) Color(0xFF253242) else Color.White, fontSize = if (compact) 16.sp else 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(tagline, color = if (light) Color(0xFF778392) else Color(0xFFCDD2DC), fontSize = 8.sp, maxLines = 1)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("⌁ ᛒ  ⚙  ♧", color = accent.copy(alpha = .9f), fontSize = if (compact) 10.sp else 13.sp)
@@ -1173,17 +1175,18 @@ private fun ReferenceThemeBrandAndClock(ui: UiCtx, accent: Color, compact: Boole
 
 @Composable
 private fun ReferenceThemeInfoColumn(ui: UiCtx, accent: Color, compact: Boolean) {
+    val light = LocalTheme.current.id == "minimal-white"
     Column(Modifier.width(if (compact) 112.dp else 168.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         if (ui.cfg.wWeather.value) {
             Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(17.dp))
-                .background(Color(0xAA101722)).border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(17.dp)).padding(8.dp)) {
+                .background(if (light) Color(0xFFE9EDF2) else Color(0xAA101722)).border(1.dp, accent.copy(alpha = .22f), RoundedCornerShape(17.dp)).padding(8.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("HAVA DURUMU", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                     val weather = ui.live.weather
                     if (weather != null) {
                         Text("☀  ${weather.temp}°", color = Color.White, fontSize = if (compact) 20.sp else 27.sp, fontWeight = FontWeight.Light)
-                        Text(wxText(weather.code), color = Color(0xFFE2E5EC), fontSize = 8.sp, maxLines = 1)
-                        Text(ui.city.name, color = Color(0xFFB8C1D0), fontSize = 8.sp)
+                        Text(wxText(weather.code), color = if (light) Color(0xFF536171) else Color(0xFFE2E5EC), fontSize = 8.sp, maxLines = 1)
+                        Text(ui.city.name, color = if (light) Color(0xFF778392) else Color(0xFFB8C1D0), fontSize = 8.sp)
                     } else Text(if (ui.live.weatherFailed) "Veri alınamadı" else "Yükleniyor…", color = Color.White, fontSize = 9.sp)
                 }
             }
@@ -1197,28 +1200,29 @@ private fun ReferenceThemeInfoColumn(ui: UiCtx, accent: Color, compact: Boolean)
 
 @Composable
 private fun ReferenceThemeAppShelf(ui: UiCtx, apps: List<TvApp>, accent: Color, compact: Boolean) {
+    val light = LocalTheme.current.id == "minimal-white"
     Column(Modifier.fillMaxWidth().height(if (compact) 82.dp else 112.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("UYGULAMALAR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         if (apps.isEmpty()) {
-            Text("Yüklü uygulamalar burada gösterilir.", color = Color(0xFFB9C1D0), fontSize = 8.sp)
+            Text("Yüklü uygulamalar burada gösterilir.", color = if (light) Color(0xFF778392) else Color(0xFFB9C1D0), fontSize = 8.sp)
         } else {
             LazyRow(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(apps, key = { it.pkg }) { app ->
                     Column(Modifier.width(if (compact) 66.dp else 90.dp).fillMaxHeight().clip(RoundedCornerShape(13.dp))
-                        .background(Color(0xAA111722)).border(1.dp, accent.copy(alpha = .30f), RoundedCornerShape(13.dp))
+                        .background(if (light) Color(0xFFE9EDF2) else Color(0xAA111722)).border(1.dp, accent.copy(alpha = .20f), RoundedCornerShape(13.dp))
                         .clickable { ui.open(app) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
                         Image(rememberAppIcon(app), app.label, Modifier.size(if (compact) 30.dp else 42.dp).clip(RoundedCornerShape(9.dp)))
-                        Text(app.label, color = Color.White, fontSize = if (compact) 7.sp else 9.sp, maxLines = 1)
+                        Text(app.label, color = if (light) Color(0xFF354252) else Color.White, fontSize = if (compact) 7.sp else 9.sp, maxLines = 1)
                     }
                 }
                 item {
                     Column(Modifier.width(if (compact) 66.dp else 90.dp).fillMaxHeight().clip(RoundedCornerShape(13.dp))
-                        .background(Color(0xAA111722)).border(1.dp, accent.copy(alpha = .55f), RoundedCornerShape(13.dp))
+                        .background(if (light) Color(0xFFE9EDF2) else Color(0xAA111722)).border(1.dp, accent.copy(alpha = .30f), RoundedCornerShape(13.dp))
                         .clickable { ui.go("apps") }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
                         Icon(Icons.Rounded.Apps, null, tint = accent, modifier = Modifier.size(if (compact) 30.dp else 42.dp))
-                        Text("Tüm Uygulamalar", color = Color.White, fontSize = if (compact) 7.sp else 9.sp, maxLines = 1)
+                        Text("Tüm Uygulamalar", color = if (light) Color(0xFF354252) else Color.White, fontSize = if (compact) 7.sp else 9.sp, maxLines = 1)
                     }
                 }
             }
