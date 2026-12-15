@@ -268,7 +268,7 @@ class RetroLibraryActivity : ComponentActivity() {
     private fun showHomebrewSystemPicker() {
         val systems = RetroHomebrewCatalog.systems
         AlertDialog.Builder(this)
-            .setTitle("Ücretsiz Homebrew Mağazası")
+            .setTitle("HayalOS Arcade • Konsol seç")
             .setItems(systems.map { it.label }.toTypedArray()) { _, index ->
                 loadHomebrewSystem(systems[index])
             }
@@ -277,29 +277,160 @@ class RetroLibraryActivity : ComponentActivity() {
     }
 
     private fun loadHomebrewSystem(system: RetroHomebrewCatalog.System) {
-        Toast.makeText(this, "${system.label} oyun kataloğu yükleniyor…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "${system.label} kataloğu yükleniyor…", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
-            val games = runCatching { withContext(Dispatchers.IO) { RetroHomebrewCatalog.load(system) } }
-                .onFailure { Toast.makeText(this@RetroLibraryActivity, "Katalog açılamadı: ${it.message}", Toast.LENGTH_LONG).show() }
-                .getOrDefault(emptyList())
-            if (games.isEmpty()) {
-                Toast.makeText(this@RetroLibraryActivity, "Bu sistem için şu anda oyun bulunamadı.", Toast.LENGTH_LONG).show()
-                return@launch
+            val result = runCatching { withContext(Dispatchers.IO) { RetroHomebrewCatalog.load(system) } }
+            result.onFailure {
+                Toast.makeText(this@RetroLibraryActivity, "Katalog açılamadı: ${it.message}", Toast.LENGTH_LONG).show()
             }
-            val labels = games.map { game ->
-                buildString {
-                    append(game.title)
-                    if (game.players.isNotBlank()) append("  •  ${game.players} oyuncu")
-                    if (game.year.isNotBlank()) append("  •  ${game.year}")
-                    if (game.developer.isNotBlank()) append("\\n").append(game.developer)
-                }
-            }.toTypedArray()
-            AlertDialog.Builder(this@RetroLibraryActivity)
-                .setTitle("${system.label} • ${games.size} ücretsiz oyun")
-                .setItems(labels) { _, index -> showHomebrewGameDetails(games[index]) }
-                .setNegativeButton("Geri", null)
-                .show()
+            renderHomebrewStore(system, result.getOrDefault(emptyList()))
         }
+    }
+
+    private fun renderHomebrewStore(system: RetroHomebrewCatalog.System, games: List<RetroHomebrewGame>) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(16), dp(22), dp(16))
+            setBackgroundColor(0xFF07111F.toInt())
+            isFocusableInTouchMode = true
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val heading = TextView(this).apply {
+            text = "HAYALOS ARCADE"
+            textSize = 23f
+            setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+        }
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(Button(this).apply {
+            text = "KONSOL DEĞİŞTİR"
+            setOnClickListener { showHomebrewSystemPicker() }
+        })
+        root.addView(header)
+        root.addView(TextView(this).apply {
+            text = "${system.label}  •  ${games.size} katalog kaydı"
+            textSize = 14f
+            setTextColor(0xFF9DB5D2.toInt())
+            setPadding(0, dp(5), 0, dp(12))
+        })
+        val search = android.widget.EditText(this).apply {
+            hint = "Oyun ara…"
+            setSingleLine(true)
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xFF8EA3BC.toInt())
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = GradientDrawable().apply {
+                setColor(0xFF14243A.toInt())
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFF294666.toInt())
+            }
+        }
+        root.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(12) })
+        val scroll = android.widget.ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val filtered = games.toMutableList()
+        fun drawCards(query: String) {
+            content.removeAllViews()
+            filtered.clear()
+            filtered.addAll(games.filter {
+                query.isBlank() || it.title.contains(query, true) ||
+                    it.developer.contains(query, true) || it.description.contains(query, true)
+            })
+            if (filtered.isEmpty()) {
+                content.addView(TextView(this).apply {
+                    text = "Aramana uygun oyun bulunamadı."
+                    textSize = 17f
+                    setTextColor(0xFFB9C9DC.toInt())
+                    setPadding(dp(12), dp(24), dp(12), dp(24))
+                })
+                return
+            }
+            val columns = if (resources.configuration.smallestScreenWidthDp >= 600) 3 else 2
+            filtered.chunked(columns).forEach { rowGames ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.TOP
+                }
+                rowGames.forEach { game ->
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        isClickable = true
+                        isFocusable = true
+                        setPadding(dp(14), dp(13), dp(14), dp(13))
+                        background = GradientDrawable(
+                            GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(0xFF1A3150.toInt(), 0xFF102238.toInt())
+                        ).apply {
+                            cornerRadius = dp(14).toFloat()
+                            setStroke(dp(1), 0xFF315477.toInt())
+                        }
+                        setOnClickListener { showHomebrewGameDetails(game) }
+                    }
+                    card.addView(TextView(this).apply {
+                        text = "🎮"
+                        textSize = 25f
+                        setPadding(0, 0, 0, dp(5))
+                    })
+                    card.addView(TextView(this).apply {
+                        text = game.title
+                        textSize = 16f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        setTextColor(Color.WHITE)
+                        maxLines = 2
+                    })
+                    card.addView(TextView(this).apply {
+                        text = buildString {
+                            append(game.systemName)
+                            if (game.players.isNotBlank()) append(" • ${game.players} oyuncu")
+                            if (game.year.isNotBlank()) append(" • ${game.year}")
+                        }
+                        textSize = 11f
+                        setTextColor(0xFF9FB8D5.toInt())
+                        setPadding(0, dp(5), 0, dp(8))
+                        maxLines = 2
+                    })
+                    card.addView(TextView(this).apply {
+                        text = "DETAYLAR  ›"
+                        textSize = 11f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        setTextColor(0xFFFFD27A.toInt())
+                    })
+                    row.addView(card, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
+                        setMargins(dp(4), dp(4), dp(4), dp(8))
+                    })
+                }
+                if (rowGames.size < columns) {
+                    repeat(columns - rowGames.size) {
+                        row.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f))
+                    }
+                }
+                content.addView(row)
+            }
+        }
+        drawCards("")
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                drawCards(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
+        root.addView(Button(this).apply {
+            text = "‹  OYUN KÜTÜPHANESİNE DÖN"
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
+        setContentView(root)
+        root.requestFocus()
     }
 
     private fun showHomebrewGameDetails(game: RetroHomebrewGame) {
