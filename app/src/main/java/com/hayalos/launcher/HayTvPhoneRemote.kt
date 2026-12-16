@@ -9,6 +9,7 @@ import fi.iki.elonen.NanoHTTPD
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import org.json.JSONObject
+import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.security.MessageDigest
@@ -41,6 +42,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var screenSnapshot: ByteArray? = null
     @Volatile private var screenError: String = ""
     @Volatile private var contentCatalog: List<HayCastRemoteItem> = emptyList()
+    @Volatile private var transferStore: HayCastFileTransferStore? = null
 
     @Volatile private var server: NanoHTTPD? = null
     @Volatile private var accessToken: String = ""
@@ -57,7 +59,13 @@ internal object HayTvPhoneRemote {
     @Volatile private var nowPlaying: Boolean = false
     @Volatile private var focusedElement: String = ""
     private const val SESSION_TTL_MS = 10 * 60 * 1000L
-    private const val MAX_REQUEST_BODY_BYTES = 8 * 1024L
+    private const val MAX_REQUEST_BODY_BYTES = 800 * 1024L
+    private const val MAX_TRANSFER_CHUNK_BYTES = 512 * 1024
+
+    @Synchronized
+    fun configureTransferStore(cacheDirectory: File) {
+        transferStore = HayCastFileTransferStore(File(cacheDirectory, "haycast-transfers"))
+    }
 
     @Synchronized
     fun start(): Pair<String, String> {
@@ -153,6 +161,62 @@ internal object HayTvPhoneRemote {
                                 newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Bağlantı okunamadı.\"}")
                             }
                         }
+                    }
+                    path == "/transfer/status" && session.method == Method.GET -> {
+                        if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_MEDIA)) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
+                        else {
+                            val store = transferStore
+                            if (store == null) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Dosya aktarım alanı hazır değil.\"}")
+                            else {
+                                val active = org.json.JSONArray()
+                                store.activeTransfers().forEach { item -> active.put(JSONObject().put("id", item.id).put("name", item.fileName).put("total", item.totalBytes).put("received", item.receivedBytes)) }
+                                val completed = org.json.JSONArray()
+                                store.completedFiles().forEach { file -> completed.put(JSONObject().put("name", file.name.substringAfter('-')).put("bytes", file.length())) }
+                                newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("active", active).put("completed", completed).toString()).apply { addHeader("Cache-Control", "no-store") }
+                            }
+                        }
+                    }
+                    path == "/transfer/start" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
+                        else if (!allowCommand()) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı istek gönderildi.\"}")
+                        else try {
+                            val fields = HashMap<String, String>(); session.parseBody(fields)
+                            val body = JSONObject(fields["postData"].orEmpty())
+                            val transfer = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).begin(body.optString("name"), body.optString("type", "application/octet-stream"), body.optLong("size", -1L))
+                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("id", transfer.id).put("offset", transfer.receivedBytes).toString())
+                        } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım başlatılamadı.").toString()) }
+                    }
+                    path == "/transfer/chunk" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
+                        else if (!allowCommand()) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı istek gönderildi.\"}")
+                        else try {
+                            val fields = HashMap<String, String>(); session.parseBody(fields)
+                            val body = JSONObject(fields["postData"].orEmpty())
+                            val encoded = body.optString("data")
+                            require(encoded.length <= 700_000) { "Aktarım parçası çok büyük." }
+                            val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                            require(bytes.size in 1..MAX_TRANSFER_CHUNK_BYTES) { "Aktarım parçası boyutu geçersiz." }
+                            val transfer = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).append(body.optString("id"), body.optLong("offset", -1L), bytes)
+                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("received", transfer.receivedBytes).put("total", transfer.totalBytes).toString())
+                        } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım parçası reddedildi.").toString()) }
+                    }
+                    path == "/transfer/complete" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
+                        else try {
+                            val fields = HashMap<String, String>(); session.parseBody(fields)
+                            val id = JSONObject(fields["postData"].orEmpty()).optString("id")
+                            val file = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).complete(id)
+                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("name", file.name.substringAfter('-')).put("bytes", file.length()).toString())
+                        } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Dosya tamamlanamadı.").toString()) }
+                    }
+                    path == "/transfer/cancel" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
+                        else try {
+                            val fields = HashMap<String, String>(); session.parseBody(fields)
+                            val id = JSONObject(fields["postData"].orEmpty()).optString("id")
+                            val removed = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).cancel(id)
+                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("cancelled", removed).toString())
+                        } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım iptal edilemedi.").toString()) }
                     }
                     path == "/screen" && session.method == Method.GET -> {
                         if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_SCREEN)) {
@@ -559,7 +623,7 @@ internal object HayTvPhoneRemote {
           <div id="screenStatus" class="status">TV ekranı bekleniyor…</div><div class="media"><button id="toggleScreen" class="wide">Önizlemeyi duraklat</button><button id="refreshScreen" class="wide">Ekranı yenile</button></div></section>
         <section class="panel" role="tabpanel" id="contentPanel"><h2>TV içerik kütüphanesi</h2><p class="hint">TV'de yüklü kaynaklardan gelen kanal, film, dizi ve bölüm listesi. Bir içerik seçtiğinde TV ekranında oynatma onayı istenir.</p>
           <input id="contentSearch" type="search" placeholder="İçerik ara…" autocomplete="off"><select id="contentKind" aria-label="İçerik türü"><option value="">Tüm türler</option><option value="live">Canlı TV</option><option value="radio">Radyo</option><option value="movie">Filmler</option><option value="series">Diziler</option><option value="episode">Bölümler</option></select><div id="contentList" class="media" style="grid-template-columns:1fr">İçerikler yükleniyor…</div><button id="refreshContent" class="wide" style="width:100%;margin-top:10px">Listeyi yenile</button><div id="contentStatus" class="status"></div></section>
-        <section class="panel" role="tabpanel" id="connectionPanel"><h2>Bağlantı bilgisi</h2><p class="hint">Bu kontrol oturumu geçicidir. QR kodu yenilendiğinde eski oturum kapanır. Telefon ve TV aynı yerel Wi-Fi ağında olmalıdır.</p><p class="hint" id="grantedPermissions">Verilen izinler bekleniyor…</p><div id="mediaTransfer" hidden><h3>Medya bağlantısı gönder</h3><input id="mediaUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://…"><button class="wide" id="sendMediaUrl" style="width:100%">Player'a gönder</button><p class="hint" id="mediaStatus">TV'de oynatma başlamadan önce ayrıca onay istenir.</p></div><button class="wide" id="disconnect" style="width:100%">Bağlantıyı kes</button><div id="connectionStatus" class="status"></div></section>
+        <section class="panel" role="tabpanel" id="connectionPanel"><h2>Bağlantı bilgisi</h2><p class="hint">Bu kontrol oturumu geçicidir. QR kodu yenilendiğinde eski oturum kapanır. Telefon ve TV aynı yerel Wi-Fi ağında olmalıdır.</p><p class="hint" id="grantedPermissions">Verilen izinler bekleniyor…</p><div id="mediaTransfer" hidden><h3>Medya bağlantısı gönder</h3><input id="mediaUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://…"><button class="wide" id="sendMediaUrl" style="width:100%">Player'a gönder</button><div class="divider"></div><h3>Dosya aktarım kuyruğu</h3><p class="hint">Video, ses ve görseller TV'nin özel alanına aktarılır. Tek dosya en fazla 512 MB. Player otomatik başlatılmaz.</p><input id="mediaFiles" type="file" accept="video/*,audio/*,image/*" multiple><button class="wide" id="sendFiles" style="width:100%">Seçilen dosyaları aktar</button><button class="wide" id="cancelFiles" style="width:100%" disabled>Aktarımı iptal et</button><div id="transferProgress" class="status" aria-live="polite">Kuyruk boş.</div><div id="transferLibrary" class="hint"></div><p class="hint" id="mediaStatus">TV'de oynatma başlamadan önce ayrıca onay istenir.</p></div><button class="wide" id="disconnect" style="width:100%">Bağlantıyı kes</button><div id="connectionStatus" class="status"></div></section>
         <div id="status" class="status" role="status" aria-live="polite">Komut bekleniyor</div></main>
         <div id="pairingWait" class="pairing"><div class="paircard"><h2>TV'den bağlantı onayı bekleniyor</h2><p id="pairingMessage" class="hint">Telefon kontrolünü kullanabilmek için TV ekranındaki isteği onaylayın.</p></div></div>
         <script>
@@ -571,10 +635,10 @@ internal object HayTvPhoneRemote {
         function haptic(){if(hapticToggle.checked&&'vibrate' in navigator)navigator.vibrate(12);}
         let pairingLoading=false,grantedScopes=new Set();
         function applyGrantedScopes(scopes){grantedScopes=new Set(scopes||[]);const scopeLabels={remote:'Temel kumanda',screen:'TV ekranı',apps:'Uygulamalar',player:'Player kontrolü',content:'İçerik seçimi',media:'Medya aktarımı'};document.getElementById('grantedPermissions').textContent='Verilen izinler: '+(Array.from(grantedScopes).map(s=>scopeLabels[s]).filter(Boolean).join(', ')||'Aktif izin yok');document.getElementById('mediaTransfer').hidden=!grantedScopes.has('media');const visibility={'screen':'screenPanel','content':'contentPanel','player':'player'};Object.entries(visibility).forEach(([scope,id])=>{const tab=document.querySelector('[data-tab="'+id+'"]');if(tab)tab.hidden=!grantedScopes.has(scope);});const remoteTab=document.querySelector('[data-tab="remote"]');if(remoteTab)remoteTab.hidden=!(grantedScopes.has('remote')||grantedScopes.has('apps'));const remoteAllowed=grantedScopes.has('remote');const remotePanel=document.getElementById('remote');remotePanel.querySelector('.pad').hidden=!remoteAllowed;document.getElementById('textForm').hidden=!remoteAllowed;remotePanel.querySelector('.setting').hidden=!remoteAllowed;const playerActions=new Set(['epg','pip','sources','tools','library','settings','search','vol_up','vol_down','play_pause','prev','next','seek_back','seek_forward','mute','aspect']);document.querySelectorAll('button[data-a]').forEach(b=>{const action=b.dataset.a;if(action==='apps'||action==='recent')b.hidden=!grantedScopes.has('apps');else if(playerActions.has(action))b.hidden=!grantedScopes.has('player');else b.hidden=!remoteAllowed;});}
-        async function checkPairing(){if(document.hidden||pairingLoading)return;pairingLoading=true;try{const r=await fetch('/pairing-status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('QR kodunun süresi doldu veya bağlantı kapatıldı.');const data=await r.json();paired=!!data.approved;applyGrantedScopes(data.scopes||[]);document.getElementById('pairingWait').hidden=paired;document.getElementById('connection').textContent=paired?'Bağlı':'Onay bekleniyor';if(paired&&!window.contentLoaded){window.contentLoaded=true;if(grantedScopes.has('content'))refreshContent();if(grantedScopes.has('player'))refreshPlayerStatus();}}catch(e){paired=false;applyGrantedScopes([]);document.getElementById('connection').textContent='Bağlantı yok';document.getElementById('pairingWait').hidden=false;document.getElementById('pairingMessage').textContent=e.message;}finally{pairingLoading=false;}}
+        async function checkPairing(){if(document.hidden||pairingLoading)return;pairingLoading=true;try{const r=await fetch('/pairing-status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('QR kodunun süresi doldu veya bağlantı kapatıldı.');const data=await r.json();paired=!!data.approved;applyGrantedScopes(data.scopes||[]);document.getElementById('pairingWait').hidden=paired;document.getElementById('connection').textContent=paired?'Bağlı':'Onay bekleniyor';if(paired&&!window.contentLoaded){window.contentLoaded=true;if(grantedScopes.has('content'))refreshContent();if(grantedScopes.has('player'))refreshPlayerStatus();if(grantedScopes.has('media'))refreshTransferStatus();}}catch(e){paired=false;applyGrantedScopes([]);document.getElementById('connection').textContent='Bağlantı yok';document.getElementById('pairingWait').hidden=false;document.getElementById('pairingMessage').textContent=e.message;}finally{pairingLoading=false;}}
         checkPairing();setInterval(checkPairing,1200);
         const tabButtons=Array.from(document.querySelectorAll('[data-tab]'));
-        function activateTab(button){tabButtons.forEach(x=>{const active=x===button;x.classList.toggle('active',active);x.setAttribute('aria-selected',active?'true':'false');x.tabIndex=active?0:-1;});document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===button.dataset.tab));if(button.dataset.tab==='screenPanel')refreshScreen();if(button.dataset.tab==='contentPanel')refreshContent();if(button.dataset.tab==='player')refreshPlayerStatus();}
+        function activateTab(button){tabButtons.forEach(x=>{const active=x===button;x.classList.toggle('active',active);x.setAttribute('aria-selected',active?'true':'false');x.tabIndex=active?0:-1;});document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===button.dataset.tab));if(button.dataset.tab==='screenPanel')refreshScreen();if(button.dataset.tab==='contentPanel')refreshContent();if(button.dataset.tab==='player')refreshPlayerStatus();if(button.dataset.tab==='connectionPanel')refreshTransferStatus();}
         tabButtons.forEach((b,index)=>{b.addEventListener('click',()=>activateTab(b));b.addEventListener('keydown',e=>{let next=index;if(e.key==='ArrowRight')next=(index+1)%tabButtons.length;else if(e.key==='ArrowLeft')next=(index-1+tabButtons.length)%tabButtons.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabButtons.length-1;else return;e.preventDefault();tabButtons[next].focus();activateTab(tabButtons[next]);});});
         async function post(path,data){const r=await fetch(path+'?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});let result={};try{result=await r.json()}catch(e){}if(!r.ok)throw new Error(result.error||'İstek reddedildi');return result;}
         document.getElementById('sendMediaUrl').addEventListener('click',async()=>{const out=document.getElementById('mediaStatus');let parsed;try{parsed=new URL(document.getElementById('mediaUrl').value.trim());if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)throw new Error('Yalnızca kullanıcı bilgisi içermeyen http/https adresleri desteklenir.');}catch(e){out.textContent=e.message||'Geçerli bir medya veya web adresi girin.';return;}if(!window.confirm('Bu bağlantı TV’ye gönderilecek. TV’de de oynatma onayı istenecek. Devam edilsin mi?'))return;out.textContent='Bağlantı TV’ye gönderiliyor…';try{const result=await post('/cast',{url:parsed.toString()});out.textContent=result.message||'TV onayı bekleniyor.';}catch(e){out.textContent=e.message||'Bağlantı gönderilemedi.';}});
