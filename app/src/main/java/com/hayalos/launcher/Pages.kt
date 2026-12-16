@@ -716,6 +716,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         )
     }
     if (folderManagerDialog) {
+        val folderContext = LocalContext.current
         val (folderEditing, folderKeyboardGate) = rememberTvKeyboardGate()
         AlertDialog(
             onDismissRequest = { folderManagerDialog = false; folderRenameTarget = ""; folderDraft = "" },
@@ -730,10 +731,11 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         label = { Text(if (folderRenameTarget.isBlank()) "Yeni klasör adı" else "Yeni klasör adı") }
                     )
                     TvTextEditActions(folderDraft, onValueChange = { folderDraft = it.take(32) })
-                    GlassButton(if (folderRenameTarget.isBlank()) "Klasör oluştur" else "Adı kaydet", Icons.Rounded.Add, Modifier.fillMaxWidth(), enabled = folderDraft.isNotBlank()) {
-                        if (folderRenameTarget.isBlank()) {
-                            if (!store.createAppFolder(folderDraft)) Toast.makeText(LocalContext.current, "Bu klasör adı zaten kullanılıyor.", Toast.LENGTH_SHORT).show()
-                        } else store.renameAppFolder(folderRenameTarget, folderDraft)
+                    GlassButton(if (folderRenameTarget.isBlank()) "Klasör oluştur" else "Adı kaydet", Icons.Rounded.Add, Modifier.fillMaxWidth()) {
+                        if (folderDraft.isNotBlank() && folderRenameTarget.isBlank()) {
+                            val created = store.createAppFolder(folderDraft)
+                            if (!created) Toast.makeText(folderContext, "Bu klasör adı zaten kullanılıyor.", Toast.LENGTH_SHORT).show()
+                        } else if (folderDraft.isNotBlank()) store.renameAppFolder(folderRenameTarget, folderDraft)
                         folderDraft = ""; folderRenameTarget = ""
                     }
                     (store.appFolderNames + store.appFolders.values).distinct().sorted().forEach { folder ->
