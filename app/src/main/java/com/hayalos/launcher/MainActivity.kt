@@ -64,6 +64,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
+    "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
+    "advanced", "advanced_remote", "advanced_security", "network_privacy",
+    "modules", "phone_edit", "prayer_settings", "studio"
+)
+
 class MainActivity : ComponentActivity() {
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
@@ -512,7 +518,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             sheet != null -> sheet = null
             page == "perf" -> page = perfReturnPage
             page == "permissions" -> page = permissionReturnPage
-            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "icons", "advanced", "advanced_remote", "advanced_security", "network_privacy", "modules", "phone_edit", "prayer_settings", "studio") -> page = "settings"
+            isSettingsSubpage(page) -> page = "settings"
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
