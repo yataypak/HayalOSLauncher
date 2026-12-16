@@ -668,7 +668,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onLongClick = { editingTopIcon = "weather" }
         )
         val prayerAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.prayer")
-        val prayerAdvancedShape = RoundedCornerShape((8 + prayerAdvanced.radius * 3).dp)
+        val prayerAppearance = TopIconAppearancePrefs.get(context, "prayer")
+        val prayerAdvancedShape = TopIconAppearancePrefs.shape(context, "prayer")
         val prayerNames = prayerTimesToday.filter { it.name != "Güneş" }
         val imsakTime = prayerNames.firstOrNull { it.name.equals("İmsak", true) }?.millis
         FocusBox(
@@ -681,21 +682,46 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             Column(
                 Modifier.fillMaxSize().clip(prayerAdvancedShape)
                     .background(
-                        if (prayerAdvanced.backgroundPack > 0) themeElementBackgroundBrush(prayerAdvanced, Color(prayerAdvanced.background), hues.a)
-                        else Brush.linearGradient(listOf(Color(prayerAdvanced.background), Color(prayerAdvanced.background)))
+                        if (prayerAppearance.ring) {
+                            if (prayerAdvanced.backgroundPack > 0) themeElementBackgroundBrush(prayerAdvanced, Color(prayerAdvanced.background), hues.a)
+                            else Brush.linearGradient(listOf(
+                                Color(prayerAdvanced.background).copy(alpha = listOf(.04f, .08f, .14f, .22f, .32f, .46f)[prayerAppearance.backgroundOpacity.coerceIn(0, 5)]),
+                                Color(prayerAdvanced.background).copy(alpha = listOf(.04f, .08f, .14f, .22f, .32f, .46f)[prayerAppearance.backgroundOpacity.coerceIn(0, 5)])
+                            ))
+                        } else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                    )
+                    .border(
+                        if (prayerAppearance.outline) (prayerAppearance.outlineWidth + 1).dp else 0.dp,
+                        if (prayerAppearance.outline) TopIconAppearancePrefs.outlineColor(context, "prayer", hues.a) else Color.Transparent,
+                        prayerAdvancedShape
                     )
                     .padding(horizontal = 5.dp, vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Row(Modifier.fillMaxWidth().height(if (ultraCompact) 15.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val prayerAppearance = TopIconAppearancePrefs.get(context, "prayer")
-                    Text(
-                        prayerAppearance.customGlyph.ifBlank { "☪" },
-                        color = themeElementIconTint(prayerAdvanced, TopIconAppearancePrefs.tint(context, "prayer", hues.a), hues.a),
-                        fontSize = (if (ultraCompact) 9.sp else 11.sp) * TopIconAppearancePrefs.scale(context, "prayer"),
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.rotate(prayerAppearance.rotation.toFloat())
-                    )
+                    Box(
+                        Modifier.size(if (ultraCompact) 13.dp else 16.dp)
+                            .clip(TopIconAppearancePrefs.shape(context, "prayer"))
+                            .background(
+                                if (prayerAppearance.iconBackground)
+                                    TopIconAppearancePrefs.background(context, "prayer", hues.a, focused)
+                                else Color.Transparent
+                            )
+                            .border(
+                                if (prayerAppearance.outline && prayerAppearance.iconBackground) (prayerAppearance.outlineWidth + 1).dp else 0.dp,
+                                if (prayerAppearance.outline && prayerAppearance.iconBackground) TopIconAppearancePrefs.outlineColor(context, "prayer", hues.a) else Color.Transparent,
+                                TopIconAppearancePrefs.shape(context, "prayer")
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            prayerAppearance.customGlyph.ifBlank { "☪" },
+                            color = themeElementIconTint(prayerAdvanced, TopIconAppearancePrefs.tint(context, "prayer", hues.a), hues.a),
+                            fontSize = (if (ultraCompact) 9.sp else 11.sp) * TopIconAppearancePrefs.scale(context, "prayer"),
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.rotate(prayerAppearance.rotation.toFloat())
+                        )
+                    }
                     Spacer(Modifier.width(4.dp))
                     val adhanAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.adhan")
                     val alertNow = prayerAlert != null || adhanPlaying
@@ -3111,6 +3137,7 @@ private fun MosaicContentShelf(
     val shelfContext = androidx.compose.ui.platform.LocalContext.current
     val mobilePreviewInput = !shelfContext.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     var touchPreviewItemId by remember(categoryType) { mutableStateOf<String?>(null) }
+    var lastTouchTapAt by remember(categoryType) { mutableStateOf(0L) }
     val previewPrefs = remember(shelfContext) { CardPreviewPrefs(shelfContext) }
     val previewsEnabled = previewPrefs.trailersEnabled() && !previewPrefs.lowDataMode()
     val livePreviewsEnabled = previewPrefs.liveEnabled() && !previewPrefs.lowDataMode()
@@ -3438,10 +3465,19 @@ private fun MosaicContentShelf(
                     FocusBox(Modifier.width((if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }) * dimensionScale[shelfAppearance.cardWidth] * itemWidthScale).height(shelfCardHeight * itemHeightScale),
                         elementShape, onLongClick = { cardAppearanceTarget = itemAppearanceKey to item.title },
                         onClick = {
-                            if (mobilePreviewInput && touchPreviewItemId != item.id) {
-                                touchPreviewItemId = item.id
+                            if (mobilePreviewInput) {
+                                val tapNow = android.os.SystemClock.elapsedRealtime()
+                                val isDoubleTap = touchPreviewItemId == item.id &&
+                                    tapNow - lastTouchTapAt <= 420L
+                                if (isDoubleTap) {
+                                    touchPreviewItemId = null
+                                    lastTouchTapAt = 0L
+                                    onEntryClick?.invoke(item) ?: onAction()
+                                } else {
+                                    touchPreviewItemId = item.id
+                                    lastTouchTapAt = tapNow
+                                }
                             } else {
-                                touchPreviewItemId = null
                                 onEntryClick?.invoke(item) ?: onAction()
                             }
                         }) { focused ->
@@ -3453,7 +3489,7 @@ private fun MosaicContentShelf(
                             trailerVideoId = null
                             livePreviewUrl = null
                             if (previewFocused && previewsEnabled && item.kind in setOf("movie", "series")) {
-                                delay(previewDelay)
+                                delay(if (mobilePreviewInput && touchPreviewItemId == item.id) 0L else previewDelay)
                                 trailerVideoId = withContext(Dispatchers.IO) {
                                     HayalTrailerRepository.findLatestTrailer(shelfContext, item.title, item.kind)
                                 }
