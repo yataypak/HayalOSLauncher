@@ -155,7 +155,7 @@ class HayCastFileTransferStoreTest {
                 setProperty("totalBytes", "not-a-number")
                 setProperty("receivedBytes", "3")
                 // Missing createdAt also makes the metadata invalid.
-            }.store(metadata.outputStream(), "malformed test metadata")
+            }.let { properties -> metadata.outputStream().use { output -> properties.store(output, "malformed test metadata") } }
 
             val restored = HayCastFileTransferStore(root)
 
