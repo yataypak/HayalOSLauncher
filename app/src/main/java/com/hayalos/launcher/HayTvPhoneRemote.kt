@@ -297,7 +297,7 @@ internal object HayTvPhoneRemote {
         </style></head><body><main>
         <header class="head"><div><h1>HAYALOS · HAYCAST</h1><p class="sub">TV telefon kontrol merkezi</p></div><span class="pill" id="connection">Bağlı</span></header>
         <nav aria-label="Kontrol bölümleri">
-          <button class="active" data-tab="remote">Kumanda</button><button data-tab="player">Player</button><button data-tab="send">Gönder</button><button data-tab="connectionPanel">Bağlantı</button>
+          <button class="active" data-tab="remote">Kumanda</button><button data-tab="contentPanel">İçerik</button><button data-tab="player">Player</button><button data-tab="connectionPanel">Bağlantı</button>
         </nav>
         <section class="panel active" id="remote"><h2>Dokunmatik kumanda</h2>
           <div class="pad">
@@ -313,8 +313,8 @@ internal object HayTvPhoneRemote {
           <button data-a="seek_back">−30 saniye</button><button data-a="seek_forward">+30 saniye</button><button data-a="mute">Sessiz</button>
           <button data-a="vol_down">Ses −</button><button data-a="vol_up">Ses +</button><button data-a="aspect">Görüntü</button>
         </div><p class="hint">Komutlar TV'deki açık Player'a iletilir. Bu kumanda kendi başına kanal veya içerik seçmez.</p></section>
-        <section class="panel" id="send"><h2>URL gönder</h2><p class="hint">Desteklenen açık medya bağlantısını TV'ye gönder. HayCast gerçek medya kaynağını çözümlemeyi dener.</p>
-          <form id="castForm"><div class="formrow"><input id="castUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://ornek.com/video" required></div><button class="wide" type="submit" style="width:100%;background:#65449a">Player'a gönder</button></form><div id="castStatus" class="status"></div></section>
+        <section class="panel" id="contentPanel"><h2>TV içerik kütüphanesi</h2><p class="hint">TV'de yüklü kaynaklardan gelen kanal, film, dizi ve bölüm listesi. Bir içerik seçtiğinde TV ekranında oynatma onayı istenir.</p>
+          <input id="contentSearch" type="search" placeholder="İçerik ara…" autocomplete="off"><div id="contentList" class="media" style="grid-template-columns:1fr">İçerikler yükleniyor…</div><button id="refreshContent" class="wide" style="width:100%;margin-top:10px">Listeyi yenile</button><div id="contentStatus" class="status"></div></section>
         <section class="panel" id="connectionPanel"><h2>Bağlantı bilgisi</h2><p class="hint">Bu kontrol oturumu geçicidir. QR kodu yenilendiğinde eski oturum kapanır. Telefon ve TV aynı yerel Wi-Fi ağında olmalıdır.</p><button class="wide" id="disconnect" style="width:100%">Bağlantıyı kes</button><div id="connectionStatus" class="status"></div></section>
         <div id="status" class="status" role="status" aria-live="polite">Komut bekleniyor</div></main>
         <script>
@@ -332,7 +332,12 @@ internal object HayTvPhoneRemote {
         });
         window.addEventListener('pointerup',stopHold);
         document.getElementById('textForm').addEventListener('submit',async e=>{e.preventDefault();const input=document.getElementById('remoteText');if(!input.value.trim())return;try{const result=await post('/text',{text:input.value});status.textContent=result.message||'Metin gönderildi';input.value='';}catch(err){status.textContent=err.message||'Metin gönderilemedi';}});
-        document.getElementById('castForm').addEventListener('submit',async e=>{e.preventDefault();const url=document.getElementById('castUrl').value.trim();const out=document.getElementById('castStatus');out.textContent='TV’ye gönderiliyor…';try{const result=await post('/cast',{url});out.textContent=result.message||'Gönderildi';document.getElementById('castUrl').value='';}catch(err){out.textContent=err.message||'Gönderilemedi';}});
+        let contentItems=[];
+        function renderContent(){const q=document.getElementById('contentSearch').value.trim().toLocaleLowerCase('tr');const list=document.getElementById('contentList');list.replaceChildren();const shown=contentItems.filter(x=>(x.title+' '+x.kind+' '+x.group).toLocaleLowerCase('tr').includes(q));if(!shown.length){list.textContent='TV’de listelenecek içerik bulunamadı.';return;}shown.forEach(item=>{const b=document.createElement('button');b.className='wide';b.style.textAlign='left';b.style.padding='10px 12px';b.textContent=({live:'CANLI TV',radio:'RADYO',movie:'FİLM',series:'DİZİ',episode:'BÖLÜM'}[item.kind]||'İÇERİK')+' · '+item.title+(item.group?' — '+item.group:'');b.addEventListener('click',async()=>{if(!window.confirm('“'+item.title+'” içeriği TV’de açılsın mı? Mevcut oynatma değişebilir.'))return;const out=document.getElementById('contentStatus');out.textContent='TV’den onay bekleniyor…';try{const result=await post('/play',{sourceId:item.sourceId,id:item.id});out.textContent=result.message||'TV’ye iletildi';}catch(e){out.textContent=e.message||'İçerik gönderilemedi';}});list.appendChild(b);});}
+        async function refreshContent(){const out=document.getElementById('contentStatus');out.textContent='TV içerikleri alınıyor…';try{const r=await fetch('/content?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('TV içerik listesine erişilemiyor');const data=await r.json();contentItems=data.items||[];renderContent();out.textContent=contentItems.length+' içerik bulundu.';}catch(e){out.textContent=e.message;document.getElementById('contentList').textContent='TV içerikleri yüklenemedi.';}}
+        document.getElementById('contentSearch').addEventListener('input',renderContent);
+        document.getElementById('refreshContent').addEventListener('click',refreshContent);
+        refreshContent();
         async function refreshPlayerStatus(){try{const r=await fetch('/status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('Bağlantı yok');const s=await r.json();const kind={live:'Canlı TV',movie:'Film',series:'Dizi',episode:'Bölüm',radio:'Radyo'}[s.kind]||s.kind||'Player';document.getElementById('nowPlaying').textContent=s.title?(kind+' · '+s.title+(s.program?'\\n'+s.program:'')+' · '+(s.playing?'Oynatılıyor':'Duraklatıldı')):'TV’de aktif içerik bilgisi yok.';}catch(e){document.getElementById('nowPlaying').textContent='Player bilgisi alınamadı.';}}
         refreshPlayerStatus();setInterval(refreshPlayerStatus,3000);
         document.getElementById('disconnect').addEventListener('click',async()=>{const out=document.getElementById('connectionStatus');try{await post('/disconnect',{});out.textContent='Bağlantı sonlandırıldı.';document.querySelectorAll('button').forEach(b=>b.disabled=true);document.getElementById('connection').textContent='Kesildi';}catch(e){out.textContent=e.message||'Bağlantı sonlandırılamadı.';}});
