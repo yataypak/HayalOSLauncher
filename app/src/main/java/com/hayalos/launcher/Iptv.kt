@@ -517,7 +517,8 @@ data class IptvHomeItem(
     val genre: String = "",
     val releaseYear: String = "",
     val rating: String = "",
-    val imdbId: String = ""
+    val imdbId: String = "",
+    val cast: String = ""
 )
 
 object IptvHomeContentRepository {
@@ -730,7 +731,8 @@ object IptvHomeContentRepository {
                     genre = item.optString("genre"),
                     releaseYear = item.optString("releaseYear"),
                     rating = item.optString("rating"),
-                    imdbId = item.optString("imdbId")
+                    imdbId = item.optString("imdbId"),
+                    cast = item.optString("cast")
                 ))
             }
         }
@@ -757,7 +759,8 @@ object IptvHomeContentRepository {
                         rating = entry.imdbRating,
                         imdbId = entry.imdbId.ifBlank {
                             entry.seriesId.takeIf { it.startsWith("tt") }.orEmpty()
-                        }
+                        },
+                        cast = entry.cast
                     ))
                 }
             val json = JSONArray()
@@ -774,7 +777,8 @@ object IptvHomeContentRepository {
                     .put("genre", item.genre)
                     .put("releaseYear", item.releaseYear)
                     .put("rating", item.rating)
-                    .put("imdbId", item.imdbId))
+                    .put("imdbId", item.imdbId)
+                    .put("cast", item.cast))
             }
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putString(KEY_ITEMS, json.toString()).apply()
@@ -1618,6 +1622,10 @@ private object IptvRepository {
                     releaseYear = year,
                     genre = genres,
                     imdbId = id.takeIf { it.startsWith("tt") }.orEmpty(),
+                    cast = meta.optJSONArray("cast")?.let { castArray ->
+                        (0 until castArray.length()).map { castArray.optString(it).trim() }
+                            .filter { it.isNotBlank() }.distinct().joinToString(", ")
+                    }.orEmpty(),
                     seriesId = id,
                     epgId = contentType
                 ))
