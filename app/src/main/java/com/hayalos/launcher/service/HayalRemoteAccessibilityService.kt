@@ -169,7 +169,18 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         runCatching { dispatchGesture(gesture, null, null) }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null || (event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED &&
+                    event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) return
+        val node = runCatching { event.source }.getOrNull()
+        val label = if (node?.isPassword == true) {
+            "Parola alanı"
+        } else {
+            val text = node?.text?.toString().orEmpty().ifBlank { node?.contentDescription?.toString().orEmpty() }
+            text.ifBlank { node?.className?.toString()?.substringAfterLast('.')?.take(48).orEmpty() }
+        }
+        HayTvPhoneRemote.publishRemoteFocus(label)
+    }
 
     override fun onInterrupt() = Unit
 
