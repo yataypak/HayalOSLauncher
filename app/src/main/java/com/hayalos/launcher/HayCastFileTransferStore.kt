@@ -48,6 +48,34 @@ internal class HayCastFileTransferStore(
     }
 
     @Synchronized
+    fun importGeneratedFile(source: File): File {
+        require(source.isFile && source.length() in 1..maxFileBytes) { "Kayıt dosyası aktarım sınırının dışında." }
+        val mime = when (source.extension.lowercase()) {
+            "mp4" -> "video/mp4"
+            "wav" -> "audio/wav"
+            else -> "application/octet-stream"
+        }
+        val transfer = begin(source.name, mime, source.length())
+        try {
+            source.inputStream().use { input ->
+                val buffer = ByteArray(maxChunkBytes.coerceAtMost(512 * 1024))
+                var offset = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) continue
+                    append(transfer.id, offset, buffer.copyOf(count))
+                    offset += count
+                }
+            }
+            return complete(transfer.id)
+        } catch (error: Exception) {
+            cancel(transfer.id)
+            throw error
+        }
+    }
+
+    @Synchronized
     fun begin(fileName: String, mimeType: String, totalBytes: Long): Transfer {
         require(totalBytes in 1..maxFileBytes) { "Dosya boyutu izin verilen sınırın dışında." }
         require(entries.size < MAX_ACTIVE_TRANSFERS) { "Aynı anda en fazla $MAX_ACTIVE_TRANSFERS aktarım kuyruğa alınabilir." }
