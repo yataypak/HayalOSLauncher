@@ -383,3 +383,20 @@
 - [ ] Büyük dosya, kesilen Wi-Fi, uygulama yeniden başlatma, depolama dolması ve bozuk parça testlerini gerçek cihazlarda tamamla.
 
 > Not: İlk yedi madde kod deposu ve test olarak eklendi; henüz HTTP aktarım uç noktasına veya telefon arayüzüne bağlanmadı. Bu nedenle uçtan uca dosya aktarımı tamamlandı sayılmaz.
+
+
+### HayCast telefon → TV dosya aktarımı — entegrasyon (16.12.2026)
+
+- [x] Telefon eşleştirmesinde verilen `media` iznini tüm dosya aktarım uç noktalarında sunucu tarafında zorunlu tut.
+- [x] QR oturum token'ı, eşleştirilmiş tarayıcı oturumu, Host/Origin doğrulaması ve istek boyutu sınırını koru.
+- [x] Telefon web arayüzüne çoklu dosya seçimi, sırayla aktarım kuyruğu, yüzde ilerleme ve iptal kontrolü ekle.
+- [x] Dosyaları 512 KB parçalar halinde Base64 JSON üzerinden gönder; tek istek gövdesini 800 KB ile sınırla.
+- [x] Dosya başlatma, parça ekleme, tamamla, iptal ve aktarım durumu API uç noktalarını ekle.
+- [x] Aynı ad ve boyuttaki yarım dosya yeniden seçildiğinde sunucudaki doğrulanmış offset'ten devam et.
+- [x] Aktarılan dosyaları yalnızca uygulama özel önbelleğindeki `received` klasöründe tut; Player'ı otomatik başlatma veya mevcut oynatmayı değiştirme.
+- [x] TV'de tamamlanan dosya adlarını ve boyutlarını telefon bağlantı panelinde listele.
+- [ ] Tamamlanan dosyaları HayTv Player'ın yerel medya kitaplığına kontrollü biçimde ekle; kullanıcı onayı olmadan oynatmayı başlatma.
+- [ ] İptal, Wi-Fi kesintisi, tarayıcı yenileme ve yeniden eşleştirme senaryolarını gerçek telefon/TV cihazlarında test et.
+- [ ] Depolama doluluğu, çoklu büyük dosya ve uzun süreli aktarım yük testlerini tamamla.
+
+> Not: Uç noktalar ve telefon kuyruğu eklendi; Actions derlemesi ve cihaz testi sonucu görülmeden uçtan uca aktarımın çalıştığı kesin kabul edilmez.
