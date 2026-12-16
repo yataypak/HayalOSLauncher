@@ -2974,13 +2974,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                             if (allowMedia) add("media")
                         }
                         HayTvPhoneRemote.approvePairing(pairing.id, scopes)
-                        phonePairingDevice = null
+                        phonePairingDevices = phonePairingDevices.filterNot { it.id == pairing.id }
                     }) { Text("Seçilen izinlerle bağlan") }
                 },
                 dismissButton = {
                     TextButton(onClick = {
                         HayTvPhoneRemote.rejectPairing(pairing.id)
-                        phonePairingDevice = null
+                        phonePairingDevices = phonePairingDevices.filterNot { it.id == pairing.id }
                     }) { Text("Reddet") }
                 }
             )
