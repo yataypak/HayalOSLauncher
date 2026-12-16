@@ -1578,6 +1578,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                         val itemAppearanceId = "media.content.${item.id}"
                         val itemAppearance = ThemeElementAppearancePrefs.get(context, itemTheme.id, itemAppearanceId)
                         val itemCustomized = ThemeElementAppearancePrefs.isCustomized(context, itemTheme.id, itemAppearanceId)
+                        val itemOverlayCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, itemTheme.id, itemAppearanceId, "overlay")
                         val itemShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[itemAppearance.radius.coerceIn(0, 5)].dp)
                         FocusBox(
                             Modifier.width((if (compact) 128.dp else 154.dp) * (if (itemCustomized) 0.70f + itemAppearance.width * 0.15f else 1f))
@@ -1755,7 +1756,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                 )
                             }
                             if (itemCustomized && itemAppearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[itemAppearance.overlay.coerceIn(0, 4)])))
-                            if (!overlayCustomized) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
+                            if (!itemOverlayCustomized) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(program.title, color = if (itemCustomized) Color(itemAppearance.foreground) else Color.White, fontSize = if (itemCustomized) listOf(6, 7, 8, 9, 10)[itemAppearance.textSize.coerceIn(0, 4)].sp else 8.sp, fontFamily = if (itemCustomized) themeElementFontFamily(itemAppearance) else androidx.compose.ui.text.font.FontFamily.Default, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(app?.label ?: program.packageName.substringAfterLast('.'), color = if (itemCustomized) Color(itemAppearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = if (itemCustomized) listOf(5, 6, 7, 8, 9)[itemAppearance.textSize.coerceIn(0, 4)].sp else 7.sp, fontFamily = if (itemCustomized) themeElementFontFamily(itemAppearance) else androidx.compose.ui.text.font.FontFamily.Default, maxLines = 1, overflow = TextOverflow.Ellipsis)
