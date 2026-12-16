@@ -59,7 +59,10 @@ data class ThemeElementAppearance(
     val animation: Int = 0,
     val font: Int = 0,
     val iconPack: Int = 0,
-    val backgroundPack: Int = 0
+    val backgroundPack: Int = 0,
+    val borderWidth: Int = 1,
+    val textSize: Int = 2,
+    val overlay: Int = 2
 )
 
 fun themeElementBackgroundBrush(appearance: ThemeElementAppearance, base: Color, accent: Color): Brush =
@@ -144,7 +147,10 @@ object ThemeElementAppearancePrefs {
                 animation = p.getInt(prefix + "animation", 0),
                 font = p.getInt(prefix + "font", 0),
                 iconPack = p.getInt(prefix + "iconPack", 0),
-                backgroundPack = p.getInt(prefix + "backgroundPack", 0)
+                backgroundPack = p.getInt(prefix + "backgroundPack", 0),
+                borderWidth = p.getInt(prefix + "borderWidth", 1),
+                textSize = p.getInt(prefix + "textSize", 2),
+                overlay = p.getInt(prefix + "overlay", 2)
             )
         }
     }
@@ -153,7 +159,7 @@ object ThemeElementAppearancePrefs {
         val prefix = key(themeId, elementId) + "."
         val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         return listOf("background", "foreground", "border", "radius", "width", "height",
-            "shadow", "glow", "animation", "font", "iconPack", "backgroundPack")
+            "shadow", "glow", "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay")
             .any { preferences.contains(prefix + it) }
     }
 
@@ -173,6 +179,9 @@ object ThemeElementAppearancePrefs {
             .putInt(prefix + "font", value.font.coerceIn(0, 4))
             .putInt(prefix + "iconPack", value.iconPack.coerceIn(0, 5))
             .putInt(prefix + "backgroundPack", value.backgroundPack.coerceIn(0, 5))
+            .putInt(prefix + "borderWidth", value.borderWidth.coerceIn(0, 4))
+            .putInt(prefix + "textSize", value.textSize.coerceIn(0, 4))
+            .putInt(prefix + "overlay", value.overlay.coerceIn(0, 4))
             .apply()
         cache[key] = value
     }
@@ -181,7 +190,7 @@ object ThemeElementAppearancePrefs {
         val key = key(themeId, elementId)
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
             listOf("background", "foreground", "border", "radius", "width", "height",
-                "shadow", "glow", "animation", "font", "iconPack", "backgroundPack")
+                "shadow", "glow", "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay")
                 .forEach { remove(key + "." + it) }
         }.apply()
         cache.remove(key)
@@ -336,6 +345,10 @@ fun ThemeElementAppearanceDialog(
             step("Köşe / şekil", appearance.radius, listOf("Keskin", "Az yuvarlak", "Yuvarlak", "Oval", "Hap", "Tam yuvarlak")) { update(appearance.copy(radius = it)) }
             step("Genişlik", appearance.width, listOf("Çok dar", "Dar", "Normal", "Geniş", "Çok geniş")) { update(appearance.copy(width = it)) }
             step("Yükseklik", appearance.height, listOf("Çok kısa", "Kısa", "Normal", "Uzun", "Çok uzun")) { update(appearance.copy(height = it)) }
+            Text("ÇERÇEVE VE YAZI", color = Color(0xFF75D8FF), fontSize = 10.sp)
+            step("Çerçeve kalınlığı", appearance.borderWidth, listOf("Kapalı", "İnce", "Normal", "Kalın", "Çok kalın")) { update(appearance.copy(borderWidth = it)) }
+            step("Yazı boyutu", appearance.textSize, listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")) { update(appearance.copy(textSize = it)) }
+            step("Kapak karartma", appearance.overlay, listOf("Yok", "Çok hafif", "Hafif", "Orta", "Sinematik")) { update(appearance.copy(overlay = it)) }
             Text("DERİNLİK VE HAREKET", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Gölge", appearance.shadow, listOf("Kapalı", "Hafif", "Orta", "Belirgin")) { update(appearance.copy(shadow = it)) }
             step("Işıma", appearance.glow, listOf("Kapalı", "Hafif", "Orta", "Güçlü")) { update(appearance.copy(glow = it)) }
