@@ -170,38 +170,54 @@ internal object HayTvPhoneRemote {
     }.getOrNull()
 
     private fun remotePage(token: String): String = """
-        <!doctype html><html lang="tr"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-        <meta name="theme-color" content="#11131e"><title>HayCast · Bağlantı Merkezi</title>
+        <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+        <meta name="theme-color" content="#10131b"><meta name="color-scheme" content="dark"><title>HayalOS · Telefon Kumandası</title>
         <style>
-        *{box-sizing:border-box}body{margin:0;background:#090b13;color:#fff;font:16px system-ui;display:grid;place-items:center;min-height:100vh}
-        main{width:min(94vw,430px);padding:22px;background:#171a28;border:1px solid #38334c;border-radius:24px;text-align:center}
-        h2{margin:0 0 6px;color:#c6a7ff}p{color:#aeb4c7;font-size:13px}
-        .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px auto;max-width:290px}
-        button{border:0;border-radius:16px;background:#29243b;color:white;font-size:22px;min-height:64px;touch-action:manipulation}
-        button:active{background:#754ac5;transform:scale(.97)}.wide{font-size:15px;min-height:54px}
-        .status{font-size:12px;min-height:20px}.cast{margin:18px 0;padding:16px;text-align:left;background:#211d32;border:1px solid #59417b;border-radius:18px}.cast h3{margin:0;color:#c6a7ff;font-size:17px}.cast input{width:100%;min-height:50px;margin:10px 0;padding:12px;border:1px solid #65558a;border-radius:12px;background:#0d1020;color:white;font-size:15px}.cast button{width:100%;background:#7045b8;font-size:15px}
-        </style></head><body><main><h2>HayCast · Bağlantı Merkezi</h2><p>Telefon ve TV aynı Wi-Fi ağında olmalı. Güvenlik için bu bağlantı 10 dakika geçerlidir.</p>
-        <section class="cast"><h3>HayCast · Player’a yansıt</h3><p>Video sayfasının bağlantısını yapıştır. HayTv Player kaynağı analiz etmeyi denesin.</p><form id="castForm"><input id="castUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://site.com/video" required><button class="wide" type="submit">Player’a gönder</button></form><div id="castStatus" class="status"></div></section>
-        <div class="pad">
-        <button disabled></button><button data-a="up">▲</button><button disabled></button>
-        <button data-a="left">◀</button><button data-a="ok">OK</button><button data-a="right">▶</button>
-        <button data-a="back" class="wide">Geri</button><button data-a="down">▼</button><button data-a="menu" class="wide">Menü</button>
-        <div class="pad">
-        <button data-a="y">Y</button><button data-a="x">X</button><button data-a="b">B</button>
-        <button data-a="a">A</button><button data-a="select" class="wide">SELECT</button><button data-a="start" class="wide">START</button>
-        </div><div class="pad">
-        <button data-a="vol_down" class="wide">Ses −</button><button data-a="play_pause" class="wide">Oynat / Duraklat</button><button data-a="vol_up" class="wide">Ses +</button>
-        </div><div class="pad">
-        <button data-a="prev" class="wide">Önceki</button><button data-a="seek_back" class="wide">−30 sn</button><button data-a="seek_forward" class="wide">+30 sn</button>
-        <button data-a="next" class="wide">Sonraki</button><button data-a="mute" class="wide">Sessiz</button><button data-a="aspect" class="wide">Görüntü</button>
-        </div><div id="status" class="status">Bağlantı hazır</div></main>
+        *{box-sizing:border-box}body{margin:0;background:#090c12;color:#f5f6fa;font:15px system-ui,sans-serif;min-height:100vh}
+        main{width:min(100%,560px);margin:auto;padding:16px 14px 28px}.head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px 16px}
+        h1{font-size:19px;margin:0;color:#d4b8ff}.sub{font-size:12px;color:#aab1bf;margin:4px 0 0}.pill{font-size:11px;border:1px solid #3b554a;border-radius:20px;padding:6px 10px;color:#8de0b1}
+        nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 14px}nav button{min-height:42px;font-size:12px;border-radius:12px;background:#1a202b;color:#aeb8c8;border:1px solid #2a3341}nav button.active{background:#35284b;color:#e8d8ff;border-color:#7554a0}
+        section.panel{display:none;background:#141a24;border:1px solid #283342;border-radius:20px;padding:16px;margin-bottom:12px}section.panel.active{display:block}
+        h2{font-size:15px;margin:0 0 12px;color:#d8c4ff}.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-width:330px;margin:16px auto}
+        button{border:1px solid #343d4d;border-radius:15px;background:#252d3a;color:#fff;min-height:58px;font-size:20px;touch-action:manipulation;user-select:none}
+        button:active{background:#68469b;transform:scale(.97)}button:disabled{opacity:.18}.wide{font-size:14px;min-height:48px}.media{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+        .media button{font-size:13px;min-height:50px}.formrow input{width:100%;min-height:48px;margin:8px 0;padding:12px;border:1px solid #4b5364;border-radius:12px;background:#0b1019;color:white;font-size:15px}
+        .formrow button{font-size:13px;padding:0 14px;background:#65449a}.hint,.status{font-size:12px;color:#aeb8c8;line-height:1.5}.status{min-height:22px;margin-top:12px}.divider{height:1px;background:#2a3341;margin:14px 0}
+        @media(min-width:500px){main{padding-top:24px}.pad{gap:12px}.pad button{min-height:68px}}
+        </style></head><body><main>
+        <header class="head"><div><h1>HAYALOS · HAYCAST</h1><p class="sub">TV telefon kontrol merkezi</p></div><span class="pill" id="connection">Bağlı</span></header>
+        <nav aria-label="Kontrol bölümleri">
+          <button class="active" data-tab="remote">Kumanda</button><button data-tab="player">Player</button><button data-tab="send">Gönder</button><button data-tab="connectionPanel">Bağlantı</button>
+        </nav>
+        <section class="panel active" id="remote"><h2>Dokunmatik kumanda</h2>
+          <div class="pad">
+            <button disabled aria-hidden="true"></button><button data-a="up" aria-label="Yukarı">▲</button><button disabled aria-hidden="true"></button>
+            <button data-a="left" aria-label="Sol">◀</button><button data-a="ok" aria-label="Tamam">OK</button><button data-a="right" aria-label="Sağ">▶</button>
+            <button data-a="back" class="wide">Geri</button><button data-a="down" aria-label="Aşağı">▼</button><button data-a="menu" class="wide">Menü</button>
+          </div><div class="media">
+            <button data-a="home">Ana Sayfa</button><button data-a="apps">Uygulamalar</button><button data-a="select">Seç</button>
+          </div><p class="hint">Yön tuşları ve OK ile TV arayüzünde gezin. Telefon bağlantısı kesilse de fiziksel TV kumandası çalışır.</p>
+        </section>
+        <section class="panel" id="player"><h2>HayTv Player kumandası</h2><div class="media">
+          <button data-a="prev">Önceki</button><button data-a="play_pause">Oynat / Duraklat</button><button data-a="next">Sonraki</button>
+          <button data-a="seek_back">−30 saniye</button><button data-a="seek_forward">+30 saniye</button><button data-a="mute">Sessiz</button>
+          <button data-a="vol_down">Ses −</button><button data-a="vol_up">Ses +</button><button data-a="aspect">Görüntü</button>
+        </div><p class="hint">Komutlar TV'deki açık Player'a iletilir. Bu kumanda kendi başına kanal veya içerik seçmez.</p></section>
+        <section class="panel" id="send"><h2>URL gönder</h2><p class="hint">Desteklenen açık medya bağlantısını TV'ye gönder. HayCast gerçek medya kaynağını çözümlemeyi dener.</p>
+          <form id="castForm"><div class="formrow"><input id="castUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://ornek.com/video" required></div><button class="wide" type="submit" style="width:100%;background:#65449a">Player'a gönder</button></form><div id="castStatus" class="status"></div></section>
+        <section class="panel" id="connectionPanel"><h2>Bağlantı bilgisi</h2><p class="hint">Bu kontrol oturumu geçicidir. QR kodu yenilendiğinde eski oturum kapanır. Telefon ve TV aynı yerel Wi-Fi ağında olmalıdır.</p><button class="wide" id="disconnect" style="width:100%">Bağlantıyı kes</button><div id="connectionStatus" class="status"></div></section>
+        <div id="status" class="status" role="status" aria-live="polite">Komut bekleniyor</div></main>
         <script>
         const token=new URLSearchParams(location.search).get('token')||'';
-        async function send(action){try{const r=await fetch('/command?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});document.getElementById('status').textContent=r.ok?'Komut gönderildi':'Bağlantı reddedildi';}catch(e){document.getElementById('status').textContent='TV bağlantısı kesildi';}}
-        document.querySelectorAll('button[data-a]').forEach(b=>{b.addEventListener('click',()=>send(b.dataset.a));b.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});});
-        document.getElementById('castForm').addEventListener('submit',async e=>{e.preventDefault();const url=document.getElementById('castUrl').value.trim();const status=document.getElementById('castStatus');status.textContent='Bağlantı TV’ye gönderiliyor…';try{const r=await fetch('/cast?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});const data=await r.json();status.textContent=data.message||data.error||(r.ok?'Gönderildi':'Gönderilemedi');if(r.ok)document.getElementById('castUrl').value='';}catch(err){status.textContent='TV bağlantısı kesildi. Aynı Wi-Fi ağında olduğunuzu kontrol edin.';}});
+        const status=document.getElementById('status');
+        document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));}));
+        async function post(path,data){const r=await fetch(path+'?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});let result={};try{result=await r.json()}catch(e){}if(!r.ok)throw new Error(result.error||'İstek reddedildi');return result;}
+        async function send(action){try{await post('/command',{action});status.textContent='Komut TV’ye iletildi';}catch(e){status.textContent=e.message||'TV bağlantısı kesildi';document.getElementById('connection').textContent='Bağlantı yok';}}
+        document.querySelectorAll('button[data-a]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.a)));
+        document.getElementById('castForm').addEventListener('submit',async e=>{e.preventDefault();const url=document.getElementById('castUrl').value.trim();const out=document.getElementById('castStatus');out.textContent='TV’ye gönderiliyor…';try{const result=await post('/cast',{url});out.textContent=result.message||'Gönderildi';document.getElementById('castUrl').value='';}catch(err){out.textContent=err.message||'Gönderilemedi';}});
+        document.getElementById('disconnect').addEventListener('click',()=>{document.getElementById('connectionStatus').textContent='Sayfayı kapatabilirsiniz. Oturum TV’de QR yenilendiğinde veya süresi dolduğunda geçersiz olur.';});
         </script></body></html>
     """.trimIndent()
 
-    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
+    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "apps", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
 }
