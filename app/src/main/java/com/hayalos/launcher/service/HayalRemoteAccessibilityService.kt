@@ -61,6 +61,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         connected = true
+        serviceScope?.cancel()
         serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope ->
             scope.launch { HayTvPhoneRemote.screenCaptureRequests.collect { captureTvScreen() } }
             scope.launch { HayTvPhoneRemote.tapRequests.collect { performRemoteTap(it) } }
