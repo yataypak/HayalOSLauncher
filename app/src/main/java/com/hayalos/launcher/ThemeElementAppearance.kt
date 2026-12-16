@@ -457,7 +457,7 @@ fun ThemeElementAppearanceDialog(
                         model = previewModel,
                         contentDescription = title,
                         modifier = Modifier.fillMaxSize(),
-                        alignment = androidx.compose.ui.Alignment(
+                        alignment = androidx.compose.ui.BiasAlignment(
                             (appearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f,
                             (appearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f
                         ),
