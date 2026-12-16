@@ -81,6 +81,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     }
 
     private fun captureTvScreen() {
+        refreshPasswordFocus()
         if (passwordFieldFocused) {
             HayTvPhoneRemote.publishScreenError("Gizlilik için parola alanı açıkken TV ekranı paylaşılmıyor.")
             return
@@ -174,12 +175,22 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         runCatching { dispatchGesture(gesture, null, null) }
     }
 
+    private fun refreshPasswordFocus() {
+        val focusedInput = runCatching {
+            rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        }.getOrNull()
+        // If Android temporarily exposes no focused node, keep the last secure state (fail closed).
+        if (focusedInput != null) passwordFieldFocused = focusedInput.isPassword
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || (event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED &&
                     event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) return
         val node = runCatching { event.source }.getOrNull()
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
-            passwordFieldFocused = node?.isPassword == true
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED && node != null) {
+            passwordFieldFocused = node.isPassword
+        } else if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            refreshPasswordFocus()
         }
         val label = if (node?.isPassword == true) {
             "Parola alanı"
