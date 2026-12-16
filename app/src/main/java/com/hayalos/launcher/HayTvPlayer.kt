@@ -309,6 +309,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var phoneRemoteUrl by remember { mutableStateOf("") }
     var phoneRemoteError by remember { mutableStateOf("") }
     var keyCaptureAction by remember { mutableStateOf<String?>(null) }
+    var capturedRemoteKeyCode by remember { mutableIntStateOf(-1) }
     var remoteKeyMappings by remember { mutableStateOf<Map<String, Int>>(runCatching {
         prefs.getString("remote_key_mappings", "").orEmpty().split(";")
             .mapNotNull { part ->
@@ -1316,8 +1317,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             .focusRequester(playerRootFocusRequester)
             .focusable()
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
+                if (event.type == KeyEventType.KeyUp && pressedKeyCode == capturedRemoteKeyCode) {
+                    capturedRemoteKeyCode = -1
+                    return@onPreviewKeyEvent true
+                }
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (pressedKeyCode == capturedRemoteKeyCode) return@onPreviewKeyEvent true
                 val captureAction = keyCaptureAction
                 if (captureAction != null) {
                     val reservedCodes = setOf(
@@ -1333,6 +1339,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                         playbackError = "Yön, geri, ana ekran, ses ve güç tuşları sistem gezinmesi için korunur. Başka bir tuş deneyin."
                         return@onPreviewKeyEvent true
                     }
+                    capturedRemoteKeyCode = pressedKeyCode
                     remoteKeyMappings = remoteKeyMappings.filterValues { it != pressedKeyCode } + (captureAction to pressedKeyCode)
                     prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
                     keyCaptureAction = null
