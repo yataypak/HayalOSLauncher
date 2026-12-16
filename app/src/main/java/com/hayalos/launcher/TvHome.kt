@@ -964,9 +964,10 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
 private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, compact: Boolean) {
     val context = LocalContext.current
     val previewPrefs = remember(context) { CardPreviewPrefs(context) }
-    val trailersEnabled = previewPrefs.trailersEnabled()
-    val livePreviewEnabled = previewPrefs.liveEnabled()
-    val previewDelayMs = if (previewPrefs.lowDataMode()) maxOf(previewPrefs.delayMs(), 1_200L) else previewPrefs.delayMs()
+    val lowDataPreviewMode = previewPrefs.lowDataMode()
+    val trailersEnabled = previewPrefs.trailersEnabled() && !lowDataPreviewMode
+    val livePreviewEnabled = previewPrefs.liveEnabled() && !lowDataPreviewMode
+    val previewDelayMs = previewPrefs.delayMs()
     var appearanceTarget by remember { mutableStateOf<String?>(null) }
     // Farklı medya uygulamaları aynı içerik kimliğini kullanabilir.
     // Kart kimliğini paket + içerik kimliğiyle oluştur ve listeyi tekilleştir.
