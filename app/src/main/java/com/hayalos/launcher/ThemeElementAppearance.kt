@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -217,6 +218,7 @@ object ThemeElementAppearancePrefs {
         "subtitleTextSize" -> 2
         "shadowColor" -> 0xFF000000.toInt()
         "glowColor" -> 0xFF75D8FF.toInt()
+        "titlePositionY", "subtitlePositionY" -> 2
         else -> 0
     }
 
@@ -520,7 +522,9 @@ fun ThemeElementAppearanceDialog(
                 if (appearance.overlay > 0) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
                 }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .72f)))))
+                if (!ThemeElementAppearancePrefs.isPropertyCustomized(context, themeId, elementId, "overlay")) {
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .72f)))))
+                }
                 Box(
                     Modifier.fillMaxSize(),
                     contentAlignment = when (appearance.textPositionY.coerceIn(0, 2)) {
@@ -539,9 +543,16 @@ fun ThemeElementAppearanceDialog(
                         }
                     ) {
                         if (previewModel == null) Text("✦", color = themeElementIconTint(appearance, Color(appearance.foreground), Color(0xFF75D8FF)), fontSize = 18.sp)
-                        Text(title, color = Color(appearance.foreground),
-                            fontSize = listOf(7, 8, 9, 10, 11)[appearance.textSize.coerceIn(0, 4)].sp,
-                            fontFamily = previewFont, maxLines = 1)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(title, color = Color(appearance.foreground),
+                                fontSize = listOf(7, 8, 9, 10, 11)[appearance.titleTextSize.coerceIn(0, 4)].sp,
+                                fontFamily = previewFont, maxLines = 1, modifier = Modifier.fillMaxWidth().offset(y = ((appearance.titlePositionY.coerceIn(0, 4) - 2) * 3).dp),
+                                textAlign = when (appearance.titleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start })
+                            Text("Alt başlık", color = Color(appearance.foreground).copy(alpha = .78f),
+                                fontSize = listOf(6, 7, 8, 9, 10)[appearance.subtitleTextSize.coerceIn(0, 4)].sp,
+                                fontFamily = previewFont, maxLines = 1, modifier = Modifier.fillMaxWidth().offset(y = ((appearance.subtitlePositionY.coerceIn(0, 4) - 2) * 3).dp),
+                                textAlign = when (appearance.subtitleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start })
+                        }
                     }
                 }
             }
