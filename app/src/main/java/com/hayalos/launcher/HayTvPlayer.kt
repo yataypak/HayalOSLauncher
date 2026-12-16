@@ -283,7 +283,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
     var channelIndex by remember { mutableIntStateOf(0) }
     var remotePendingEntry by remember { mutableStateOf<IptvEntry?>(null) }
-    var phonePairingDevice by remember { mutableStateOf<HayCastPairingRequest?>(null) }
+    var phonePairingDevices by remember { mutableStateOf<List<HayCastPairingRequest>>(emptyList()) }
     var mediaMode by remember { mutableStateOf("live") }
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var category by remember { mutableStateOf("Tümü") }
@@ -1221,8 +1221,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         }
     }
     LaunchedEffect(Unit) {
-        HayTvPhoneRemote.pairingRequests.collect { request ->
-            phonePairingDevice = request
+        launch {
+            HayTvPhoneRemote.pairingRequests.collect { request ->
+                phonePairingDevices = (phonePairingDevices + request).distinctBy { it.id }
+            }
+        }
+        while (true) {
+            val currentPending = HayTvPhoneRemote.pendingPairings()
+            val currentIds = currentPending.map { it.id }.toSet()
+            phonePairingDevices = (phonePairingDevices.filter { it.id in currentIds } + currentPending).distinctBy { it.id }
+            delay(1200)
         }
     }
     LaunchedEffect(allEntries) {
@@ -2909,7 +2917,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 }
             }
         )
-        phonePairingDevice?.let { pairing ->
+        phonePairingDevices.firstOrNull()?.let { pairing ->
             val deviceName = pairing.deviceName
             var allowRemote by remember(pairing.id) { mutableStateOf(true) }
             var allowScreen by remember(pairing.id) { mutableStateOf(false) }
@@ -2920,7 +2928,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             AlertDialog(
                 onDismissRequest = {
                     HayTvPhoneRemote.rejectPairing(pairing.id)
-                    phonePairingDevice = null
+                    phonePairingDevices = phonePairingDevices.filterNot { it.id == pairing.id }
                 },
                 title = { Text("Telefon bağlantı izinleri") },
                 text = {
