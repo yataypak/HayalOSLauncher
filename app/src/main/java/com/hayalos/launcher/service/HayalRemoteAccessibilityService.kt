@@ -6,10 +6,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.graphics.Bitmap
+import android.hardware.HardwareBuffer
+import android.view.Display
+import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
+import com.hayalos.launcher.HayTvPhoneRemote
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Opens the device's own recent-task switcher. Android decides which task cards are exposed
@@ -18,6 +28,8 @@ import android.widget.Toast
 class HayalRemoteAccessibilityService : AccessibilityService() {
 
     private var receiverRegistered = false
+    private var serviceScope: CoroutineScope? = null
+    @Volatile private var captureInProgress = false
 
     private val commandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -46,6 +58,9 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         connected = true
+        serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope ->
+            scope.launch { HayTvPhoneRemote.screenCaptureRequests.collect { captureTvScreen() } }
+        }
         if (!receiverRegistered) {
             val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_INSERT_TEXT) }
             if (Build.VERSION.SDK_INT >= 33) {
@@ -58,12 +73,64 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun captureTvScreen() {
+        if (captureInProgress) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            HayTvPhoneRemote.publishScreenError("TV ekranını telefonda gösterme için Android 11 veya üzeri gerekir.")
+            return
+        }
+        captureInProgress = true
+        runCatching {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    try {
+                        val hardwareBuffer: HardwareBuffer = screenshot.hardwareBuffer
+                        val hardwareBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
+                        hardwareBuffer.close()
+                        val softwareBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        if (softwareBitmap == null) {
+                            HayTvPhoneRemote.publishScreenError("TV ekran görüntüsü dönüştürülemedi.")
+                        } else {
+                            val scaled = if (softwareBitmap.width > 960) {
+                                val height = (softwareBitmap.height * (960f / softwareBitmap.width)).toInt().coerceAtLeast(1)
+                                Bitmap.createScaledBitmap(softwareBitmap, 960, height, true)
+                            } else softwareBitmap
+                            ByteArrayOutputStream().use { output ->
+                                scaled.compress(Bitmap.CompressFormat.JPEG, 62, output)
+                                HayTvPhoneRemote.publishScreenSnapshot(output.toByteArray())
+                            }
+                            if (scaled !== softwareBitmap) scaled.recycle()
+                            softwareBitmap.recycle()
+                        }
+                    } catch (_: Exception) {
+                        HayTvPhoneRemote.publishScreenError("TV ekran görüntüsü işlenemedi.")
+                    } finally {
+                        captureInProgress = false
+                    }
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    captureInProgress = false
+                    HayTvPhoneRemote.publishScreenError(
+                        if (errorCode == ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) "Güvenli/DRM ekran Android tarafından gizlendi."
+                        else "Ekran görüntüsü alınamadı. Erişilebilirlik hizmetini ve cihaz desteğini kontrol edin."
+                    )
+                }
+            })
+        }.onFailure {
+            captureInProgress = false
+            HayTvPhoneRemote.publishScreenError("Ekran paylaşımı başlatılamadı.")
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
         connected = false
+        serviceScope?.cancel()
+        serviceScope = null
         if (receiverRegistered) {
             runCatching { unregisterReceiver(commandReceiver) }
             receiverRegistered = false
