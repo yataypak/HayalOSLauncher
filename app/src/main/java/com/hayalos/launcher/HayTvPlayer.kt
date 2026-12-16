@@ -232,6 +232,9 @@ object HayTvRemoteActionBus {
 @Composable
 fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApps: (() -> Unit)? = null) {
     val context = LocalContext.current
+    DisposableEffect(Unit) {
+        onDispose { HayTvRemoteActionBus.capturingKey = false }
+    }
     val playerActivity = context as? Activity
     val originalScreenBrightness = remember(context) { playerActivity?.window?.attributes?.screenBrightness ?: -1f }
     val keyboardController = LocalSoftwareKeyboardController.current
