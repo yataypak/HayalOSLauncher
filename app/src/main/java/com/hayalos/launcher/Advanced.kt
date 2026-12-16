@@ -785,13 +785,16 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             RemoteControlVisual(advanced.remoteProfile(), configuredRemoteKeys) { code ->
                 remoteActionTarget = code to "short"
             }
+            val (remoteSearchEditing, remoteSearchGate) = rememberTvKeyboardGate()
             OutlinedTextField(
                 value = remoteSearchQuery,
                 onValueChange = { remoteSearchQuery = it },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                readOnly = !remoteSearchEditing,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).then(remoteSearchGate),
                 label = { Text("Kumanda tuşu veya işlem ara") },
                 singleLine = true
             )
+            TvTextEditActions(remoteSearchQuery, onValueChange = { remoteSearchQuery = it })
         }
         SettingsList(visibleRows, Modifier.weight(1f))
     }
