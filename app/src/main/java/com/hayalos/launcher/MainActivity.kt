@@ -574,8 +574,17 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "volume_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
                     "volume_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
                     "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
+                    "media_toggle" -> runCatching {
+                        val controller = ui.live.media?.controller ?: return@runCatching
+                        val state = controller.playbackState?.state
+                        if (state == 3 || state == 6) controller.transportControls?.pause()
+                        else controller.transportControls?.play()
+                    }
                     "media_play" -> runCatching { ui.live.media?.controller?.transportControls?.play() }
                     "media_pause" -> runCatching { ui.live.media?.controller?.transportControls?.pause() }
+                    "media_stop" -> runCatching { ui.live.media?.controller?.transportControls?.stop() }
+                    "media_rewind" -> runCatching { ui.live.media?.controller?.transportControls?.rewind() }
+                    "media_fast_forward" -> runCatching { ui.live.media?.controller?.transportControls?.fastForward() }
                     "media_next" -> runCatching { ui.live.media?.controller?.transportControls?.skipToNext() }
                     "media_previous" -> runCatching { ui.live.media?.controller?.transportControls?.skipToPrevious() }
                     "open_apps" -> {
