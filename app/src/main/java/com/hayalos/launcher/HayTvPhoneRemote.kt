@@ -314,6 +314,8 @@ internal object HayTvPhoneRemote {
         pendingBrowserSession = ""
         pairedBrowserSession = ""
         lastCommandAt = 0L
+        screenSnapshot = null
+        screenError = ""
     }
 
     fun publishScreenSnapshot(bytes: ByteArray) {
