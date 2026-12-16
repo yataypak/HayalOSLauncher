@@ -1247,7 +1247,11 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                             borderColor, shape)) {
                         if (app != null) Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
-                        if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = when (appearance.artworkFit) {
+                            2 -> androidx.compose.ui.layout.ContentScale.Fit
+                            3 -> androidx.compose.ui.layout.ContentScale.FillBounds
+                            else -> androidx.compose.ui.layout.ContentScale.Crop
+                        })
                         if (previewFocused && trailerVideoId != null) SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                         if (overlayCustomized && appearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
@@ -1377,7 +1381,12 @@ private fun IptvCatalogRail(
                                 model = entry.logo,
                                 contentDescription = entry.title,
                                 modifier = Modifier.fillMaxSize(),
-                                contentScale = if (poster) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit
+                                contentScale = when (appearance.artworkFit) {
+                                    1 -> androidx.compose.ui.layout.ContentScale.Crop
+                                    2 -> androidx.compose.ui.layout.ContentScale.Fit
+                                    3 -> androidx.compose.ui.layout.ContentScale.FillBounds
+                                    else -> if (poster) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit
+                                }
                             )
                         }
                         if (previewFocused && kind in setOf("live", "series") && livePreviewUrl != null) {
@@ -3699,7 +3708,12 @@ private fun MosaicContentShelf(
                                 elementShape
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
-                                modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
+                                modifier = Modifier.fillMaxSize(), contentScale = when (itemAppearance.artworkFit) {
+                                    1 -> androidx.compose.ui.layout.ContentScale.Crop
+                                    2 -> androidx.compose.ui.layout.ContentScale.Fit
+                                    3 -> androidx.compose.ui.layout.ContentScale.FillBounds
+                                    else -> if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop
+                                })
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = themeElementIconTint(if (iconPackCustomized) itemAppearance else itemAppearance.copy(iconPack = 0), Color.White.copy(alpha = .55f), cardAccent),
                                 modifier = Modifier.align(Alignment.Center).size(24.dp))
