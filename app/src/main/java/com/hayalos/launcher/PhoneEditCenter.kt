@@ -127,9 +127,12 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
         }
         while (true) {
             pairedDevices = HayTvPhoneRemote.pairedDevices()
-            pendingPairings = (pendingPairings + HayTvPhoneRemote.pendingPairings()).distinctBy { it.id }
+            val currentPending = HayTvPhoneRemote.pendingPairings()
+            val currentPendingIds = currentPending.map { it.id }.toSet()
+            pendingPairings = (pendingPairings.filter { it.id in currentPendingIds } + currentPending).distinctBy { it.id }
             relayRunning = HayCastRelayClient.isConnected()
-            if (relayRunning) relayStatus = HayCastRelayClient.status()
+            relayStatus = HayCastRelayClient.status()
+            if (!relayRunning) relayUrl = ""
             delay(1200)
         }
     }
@@ -211,7 +214,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Text("GÜVENLİ HTTPS • CLOUDFLARE İNTERNET RÖLESİ", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("TV ile telefon farklı Wi-Fi ağlarında veya mobil internetteyken de bağlantı kurabilmek için HTTPS rölesi. Her telefon/tablet TV ekranında ayrı ayrı onaylanır ve izinleri ayrı yönetilir.", color = Color(0xFFB5C3D8), fontSize = 11.sp, lineHeight = 17.sp)
+            Text("TV ile telefon farklı Wi-Fi ağlarında veya mobil internetteyken de bağlantı kurabilmek için HTTPS rölesi. QR kodu 10 dakika geçerlidir; her telefon/tablet ayrı istek ve izinlerle eşleştirilir.", color = Color(0xFFB5C3D8), fontSize = 11.sp, lineHeight = 17.sp)
             Text(relayStatus, color = if (relayRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
@@ -259,7 +262,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                     }
                 }
             }
-            Text("Not: Röle TLS üzerinden bağlantı sağlar; Android'in izin vermediği DRM ses/video, mikrofon veya Bluetooth donanım özelliklerini aşamaz. Büyük dosya indirme aktarımı henüz röle üzerinden parçalara ayrılmadı.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
+            Text("Not: Dosyalar HTTPS üzerinden parça parça aktarılır. DRM koruması, Android izinleri ve desteklenmeyen Bluetooth donanımı aşılamaz; çok yavaş ağlarda uzun aktarımlar kesilebilir.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
         }
         Column(
             Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
