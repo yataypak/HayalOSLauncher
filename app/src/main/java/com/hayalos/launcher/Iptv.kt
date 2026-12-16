@@ -671,8 +671,11 @@ object IptvHomeContentRepository {
                 else IptvRepository.loadEpisodes(source, series.seriesId).lastOrNull()
             }.getOrNull() ?: return@withContext null
             val stream = runCatching {
-                if (source.type.equals("stremio", true)) IptvRepository.resolveStremioStream(source, latestEpisode).streamUrl.trim()
-                else latestEpisode.streamUrl.trim()
+                when {
+                    source.type.equals("stremio", true) -> IptvRepository.resolveStremioStream(source, latestEpisode).streamUrl.trim()
+                    source.type.equals("stalker", true) -> IptvRepository.resolvePortalStream(source, latestEpisode).streamUrl.trim()
+                    else -> latestEpisode.streamUrl.trim()
+                }
             }.getOrDefault("")
             val safeStream = stream.takeIf {
                 val uri = runCatching { Uri.parse(it) }.getOrNull()
