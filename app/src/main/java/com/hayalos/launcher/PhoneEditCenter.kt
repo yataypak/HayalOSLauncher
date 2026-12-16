@@ -162,7 +162,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                     OutlinedButton(onClick = {
                         HayTvPhoneRemote.stop()
                         connectionUrl = ""
-                        pendingDeviceName = null
+                        pendingPairings = emptyList()
                         errorMessage = ""
                     }, enabled = connectionUrl.isNotBlank()) {
                         Text("Bağlantıyı Kapat")
@@ -407,7 +407,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                     } else {
                         HayTvPhoneRemote.approvePairing(pairing.id, scopes)
                     }
-                    pendingPairing = null
+                    pendingPairings = pendingPairings.filterNot { it.id == pairing.id }
                 }) { Text("Seçilen izinlerle bağlan") }
             },
             dismissButton = {
