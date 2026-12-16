@@ -78,7 +78,7 @@ internal object HayCastMediaResolver {
         return null
     }
 
-    private fun isPublicDestination(raw: String): Boolean = runCatching {
+    internal fun isPublicDestination(raw: String): Boolean = runCatching {
         val uri = URI(raw)
         val host = uri.host?.lowercase(Locale.ROOT) ?: return@runCatching false
         if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return@runCatching false
