@@ -322,6 +322,8 @@
 - [ ] Telefon dikey/yatay, tablet ve masaüstü web düzenlerini destekle.
 - [ ] Koyu/açık görünüm ve HayalOS görsel kimliğini uygula; TV launcher temalarını değiştirme.
 - [ ] Dokunma geri bildirimi, bağlantı yükleniyor, komut gönderildi, onay bekliyor ve hata durumlarını anlaşılır göster.
+- [x] Telefon kumandası için isteğe bağlı titreşim geri bildirimi ekle; tarayıcı/cihaz desteklemiyorsa sessizce normal çalış.
+- [x] Alt gezinme sekmelerine tab/tabpanel rolleri ve seçili durum ARIA bildirimi ekle.
 - [ ] Web sayfası bağlantı kesilince yeniden bağlanma ve QR ile tekrar eşleştirme yolunu açıkça göster.
 - [ ] Erişilebilir etiketler, klavye ile web gezinme ve ekran okuyucu desteğini doğrula.
 
