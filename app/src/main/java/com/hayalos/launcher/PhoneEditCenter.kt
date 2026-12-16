@@ -54,13 +54,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     val context = LocalContext.current
     var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
     var errorMessage by remember { mutableStateOf("") }
-    var pendingPairing by remember { mutableStateOf<HayCastPairingRequest?>(null) }
+    var pendingPairings by remember { mutableStateOf<List<HayCastPairingRequest>>(emptyList()) }
+    var pairedDevices by remember { mutableStateOf(HayTvPhoneRemote.pairedDevices()) }
     var allowLivePreview by remember { mutableStateOf(true) }
     var previewQuality by remember { mutableStateOf(62f) }
     var previewInterval by remember { mutableStateOf(2f) }
@@ -109,8 +112,14 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        HayTvPhoneRemote.pairingRequests.collect { request ->
-            pendingPairing = request
+        launch {
+            HayTvPhoneRemote.pairingRequests.collect { request ->
+                pendingPairings = (pendingPairings + request).distinctBy { it.id }
+            }
+        }
+        while (true) {
+            pairedDevices = HayTvPhoneRemote.pairedDevices()
+            delay(1200)
         }
     }
 
@@ -137,7 +146,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         errorMessage = ""
-                        pendingDeviceName = null
+                        pendingPairings = emptyList()
                         runCatching {
                             HayTvPhoneRemote.configureTransferStore(context.cacheDir)
                             HayTvPhoneRemote.start(context).first
@@ -307,10 +316,37 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                 color = Color(0xFF9EACC1), fontSize = 11.sp, lineHeight = 17.sp
             )
         }
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("EŞLEŞTİRİLMİŞ CİHAZLAR", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (pairedDevices.isEmpty()) {
+                Text("Henüz izin verilmiş telefon veya tablet yok.", color = Color(0xFF9EACC1), fontSize = 12.sp)
+            } else {
+                pairedDevices.forEach { device ->
+                    Row(
+                        Modifier.fillMaxWidth().background(Color(0xFF17243A), RoundedCornerShape(12.dp)).padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(device.deviceName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("İzinler: " + device.scopes.sorted().joinToString(", "), color = Color(0xFF9EACC1), fontSize = 10.sp)
+                        }
+                        TextButton(onClick = {
+                            HayTvPhoneRemote.revokePairedDevice(device.id)
+                            pairedDevices = HayTvPhoneRemote.pairedDevices()
+                        }) { Text("İzni kaldır") }
+                    }
+                }
+            }
+            Text("Bir cihazın iznini kaldırmak yalnızca o cihazın bağlantısını kapatır; diğer eşleştirilmiş cihazlar çalışmaya devam eder.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
+        }
         Spacer(Modifier.height(4.dp))
     }
 
-    pendingPairing?.let { pairing ->
+    pendingPairings.firstOrNull()?.let { pairing ->
         val deviceName = pairing.deviceName
         var allowRemote by remember(deviceName) { mutableStateOf(true) }
         var allowScreen by remember(deviceName) { mutableStateOf(false) }
@@ -321,7 +357,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = {
                 HayTvPhoneRemote.rejectPairing(pairing.id)
-                pendingPairing = null
+                pendingPairings = pendingPairings.filterNot { it.id == pairing.id }
             },
             title = { Text("HayCast telefon bağlantı izinleri") },
             text = {
