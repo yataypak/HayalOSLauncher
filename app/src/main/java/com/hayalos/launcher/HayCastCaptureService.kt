@@ -11,6 +11,10 @@ import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.MediaRecorder
+import android.media.AudioRecord
+import android.media.AudioFormat
+import android.media.AudioAttributes
+import android.media.AudioPlaybackCaptureConfiguration
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -21,6 +25,8 @@ import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.io.File
+import java.io.FileOutputStream
+import java.io.RandomAccessFile
 
 /**
  * User-consented screen recording for HayCast. Android's system capture prompt is
@@ -32,6 +38,9 @@ internal class HayCastCaptureService : Service() {
     private var display: VirtualDisplay? = null
     private var outputFile: File? = null
     private var stopped = false
+    @Volatile private var audioStop = false
+    private var playbackAudioRecord: AudioRecord? = null
+    private var playbackAudioThread: Thread? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -60,13 +69,13 @@ internal class HayCastCaptureService : Service() {
                     stopCapture()
                     return START_NOT_STICKY
                 }
-                startRecording(intent.getBooleanExtra(EXTRA_MICROPHONE, false))
+                startRecording(intent.getBooleanExtra(EXTRA_MICROPHONE, false), intent.getBooleanExtra(EXTRA_SYSTEM_AUDIO, false))
             }
         }
         return START_NOT_STICKY
     }
 
-    private fun startRecording(includeMicrophone: Boolean) {
+    private fun startRecording(includeMicrophone: Boolean, includeSystemAudio: Boolean) {
         try {
             val metrics = DisplayMetrics()
             @Suppress("DEPRECATION")
@@ -122,6 +131,7 @@ internal class HayCastCaptureService : Service() {
                 null
             )
             mediaRecorder.start()
+            if (includeSystemAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startPlaybackAudioCapture(activeProjection, directory)
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putString(KEY_LAST_FILE, file.absolutePath)
                 .putBoolean(KEY_RECORDING, true)
@@ -133,9 +143,91 @@ internal class HayCastCaptureService : Service() {
         }
     }
 
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    private fun startPlaybackAudioCapture(activeProjection: MediaProjection, directory: File) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        try {
+            val config = AudioPlaybackCaptureConfiguration.Builder(activeProjection)
+                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                .build()
+            val format = AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(48_000)
+                .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
+                .build()
+            val minBuffer = AudioRecord.getMinBufferSize(48_000, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+            val bufferSize = minBuffer.coerceAtLeast(48_000)
+            val capture = AudioRecord.Builder()
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(bufferSize)
+                .setAudioPlaybackCaptureConfig(config)
+                .build()
+            val file = File(directory, "HayCast_SystemAudio_" + System.currentTimeMillis() + ".wav")
+            playbackAudioRecord = capture
+            audioStop = false
+            capture.startRecording()
+            playbackAudioThread = Thread({
+                var dataBytes = 0L
+                try {
+                    FileOutputStream(file).use { output ->
+                        output.write(ByteArray(44))
+                        val buffer = ByteArray(bufferSize)
+                        while (!audioStop) {
+                            val count = capture.read(buffer, 0, buffer.size)
+                            if (count > 0) {
+                                output.write(buffer, 0, count)
+                                dataBytes += count
+                            } else if (count < 0) break
+                        }
+                    }
+                    if (dataBytes > 0L && file.exists()) {
+                        RandomAccessFile(file, "rw").use { writeWavHeader(it, dataBytes) }
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("last_system_audio", file.absolutePath).apply()
+                    } else file.delete()
+                } catch (error: Exception) {
+                    file.delete()
+                    android.util.Log.w(TAG, "System playback capture ended", error)
+                }
+            }, "HayCast-System-Audio").apply { isDaemon = true; start() }
+        } catch (error: Exception) {
+            android.util.Log.w(TAG, "System audio capture unavailable or blocked by the source app", error)
+        }
+    }
+
+    private fun writeWavHeader(file: RandomAccessFile, dataLength: Long) {
+        val sampleRate = 48_000
+        val channels = 2
+        val bits = 16
+        val byteRate = sampleRate * channels * bits / 8
+        fun writeInt(value: Long) {
+            file.write(value.toInt() and 0xff)
+            file.write((value.toInt() shr 8) and 0xff)
+            file.write((value.toInt() shr 16) and 0xff)
+            file.write((value.toInt() shr 24) and 0xff)
+        }
+        fun writeShort(value: Int) {
+            file.write(value and 0xff)
+            file.write((value shr 8) and 0xff)
+        }
+        file.seek(0)
+        file.write("RIFF".toByteArray(Charsets.US_ASCII)); writeInt(dataLength + 36)
+        file.write("WAVEfmt ".toByteArray(Charsets.US_ASCII)); writeInt(16)
+        writeShort(1); writeShort(channels); writeInt(sampleRate.toLong())
+        writeInt(byteRate.toLong()); writeShort(channels * bits / 8); writeShort(bits)
+        file.write("data".toByteArray(Charsets.US_ASCII)); writeInt(dataLength)
+    }
+
     private fun stopCapture() {
         if (stopped) return
         stopped = true
+        audioStop = true
+        runCatching { playbackAudioRecord?.stop() }
+        runCatching { playbackAudioThread?.join(1200) }
+        runCatching { playbackAudioRecord?.release() }
+        playbackAudioRecord = null
+        playbackAudioThread = null
         runCatching { display?.release() }
         display = null
         runCatching { recorder?.stop() }
@@ -196,13 +288,15 @@ internal class HayCastCaptureService : Service() {
         private const val EXTRA_RESULT_CODE = "result_code"
         private const val EXTRA_RESULT_DATA = "result_data"
         private const val EXTRA_MICROPHONE = "microphone"
+        private const val EXTRA_SYSTEM_AUDIO = "system_audio"
 
-        fun start(context: Context, resultCode: Int, resultData: Intent, microphone: Boolean) {
+        fun start(context: Context, resultCode: Int, resultData: Intent, microphone: Boolean, systemAudio: Boolean) {
             val intent = Intent(context, HayCastCaptureService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_RESULT_CODE, resultCode)
                 .putExtra(EXTRA_RESULT_DATA, resultData)
                 .putExtra(EXTRA_MICROPHONE, microphone)
+                .putExtra(EXTRA_SYSTEM_AUDIO, systemAudio)
             ContextCompat.startForegroundService(context, intent)
         }
 
