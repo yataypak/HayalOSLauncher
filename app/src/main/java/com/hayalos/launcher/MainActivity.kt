@@ -176,7 +176,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val cfg = remember { Cfg(prefs, settingsRepository) }
     val store = remember { Store(prefs, ctx) }
-    val advanced = remember { AdvancedPrefs(ctx) }
+    val advanced = remember { AdvancedPrefs.get(ctx) }
     val live = remember { Live() }
     val feedRepository = remember { HayalFeedRepository(ctx) }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
