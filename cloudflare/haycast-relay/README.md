@@ -34,6 +34,7 @@ The relay rejects unknown routes, unsupported methods, oversized request bodies,
 ## Limits and test status
 
 - Phone-to-TV uploads use bounded chunks. TV-to-phone downloads stream in bounded WebSocket chunks, with backpressure on the TV client; long transfers still depend on the mobile network and Cloudflare runtime limits.
+- A gamepad connected to the phone/tablet can use the browser Gamepad API to send mapped remote buttons. A gamepad connected directly to the TV remains subject to Android and individual game support.
 - MediaProjection recording, microphone capture and Android playback capture remain subject to Android runtime consent, app capture policy, DRM and secure-window restrictions.
 - BLE discovery still depends on compatible TV hardware and a browser supporting Web Bluetooth in a secure context.
 - The Cloudflare Worker deployment and source are updated through the connected account. Physical TV/phone interoperability, mobile-network failover, long-duration reconnects and large-file transfer still require real-device testing.
