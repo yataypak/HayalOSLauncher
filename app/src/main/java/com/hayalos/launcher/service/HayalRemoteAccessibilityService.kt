@@ -85,8 +85,8 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         }
         captureInProgress = true
         runCatching {
-            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
-                override fun onSuccess(screenshot: ScreenshotResult) {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+                override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
                     try {
                         val hardwareBuffer: HardwareBuffer = screenshot.hardwareBuffer
                         val hardwareBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
@@ -116,7 +116,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                 override fun onFailure(errorCode: Int) {
                     captureInProgress = false
                     HayTvPhoneRemote.publishScreenError(
-                        if (errorCode == ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) "Güvenli/DRM ekran Android tarafından gizlendi."
+                        if (errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) "Güvenli/DRM ekran Android tarafından gizlendi."
                         else "Ekran görüntüsü alınamadı. Erişilebilirlik hizmetini ve cihaz desteğini kontrol edin."
                     )
                 }
