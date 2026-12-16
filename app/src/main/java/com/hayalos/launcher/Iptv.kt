@@ -3063,6 +3063,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         singleLine = true,
                         label = { Text("HTTPS depo adresi") }
                     )
+                    TvTextEditActions(cloudStreamRepoUrl, onValueChange = { cloudStreamRepoUrl = it })
                 }
             },
             confirmButton = {
@@ -3143,6 +3144,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         Text("GitHub / GitLab bağlantısı veya kendi M3U adresin için aşağıdaki adres alanını kullanabilirsin.", color = Ink.muted, fontSize = 9.sp)
                     }
                     OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kaynak adı") }, singleLine = true)
+                    TvTextEditActions(sourceName, onValueChange = { sourceName = it })
                     OutlinedTextField(
                         value = sourceAddress,
                         onValueChange = { sourceAddress = it; addError = "" },
@@ -3153,16 +3155,22 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         minLines = if (sourceType == "json") 5 else 1,
                         maxLines = if (sourceType == "json") 8 else 1
                     )
+                    TvTextEditActions(sourceAddress, onValueChange = { sourceAddress = it; addError = "" })
                     if (sourceType == "xtream") {
                         OutlinedTextField(value = sourceUser, onValueChange = { sourceUser = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kullanıcı adı") }, singleLine = true)
                         OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Şifre") }, singleLine = true)
                     }
                     Text("Gelişmiş kaynak seçenekleri", color = Ink.text, fontSize = 12.sp)
                     OutlinedTextField(value = sourceEpgUrl, onValueChange = { sourceEpgUrl = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("XMLTV / EPG adresi (isteğe bağlı)") }, singleLine = true)
+                    TvTextEditActions(sourceEpgUrl, onValueChange = { sourceEpgUrl = it })
                     OutlinedTextField(value = sourceUserAgent, onValueChange = { sourceUserAgent = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Özel User-Agent") }, singleLine = true)
+                    TvTextEditActions(sourceUserAgent, onValueChange = { sourceUserAgent = it })
                     OutlinedTextField(value = sourceReferer, onValueChange = { sourceReferer = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Referer adresi") }, singleLine = true)
+                    TvTextEditActions(sourceReferer, onValueChange = { sourceReferer = it })
                     OutlinedTextField(value = sourceCustomHeaders, onValueChange = { sourceCustomHeaders = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Özel HTTP başlıkları • Her satır: Ad: Değer") }, minLines = 2, maxLines = 4)
+                    TvTextEditActions(sourceCustomHeaders, onValueChange = { sourceCustomHeaders = it })
                     OutlinedTextField(value = sourceTimeout, onValueChange = { sourceTimeout = it.filter(Char::isDigit).take(2) }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Bağlantı zaman aşımı (5–60 sn)") }, singleLine = true)
+                    TvTextEditActions(sourceTimeout, onValueChange = { sourceTimeout = it.filter(Char::isDigit).take(2) })
                     if (addError.isNotBlank()) Text(addError, color = themeColor(Color(0xFFFFB4A9), LocalTheme.current), fontSize = 11.sp)
                     Text(
                         when (sourceType) {
