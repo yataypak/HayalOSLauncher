@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "haycast-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "HAYCAST_ROOMS", "class_name": "HayCastRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HayCastRoom"] }]
+}
