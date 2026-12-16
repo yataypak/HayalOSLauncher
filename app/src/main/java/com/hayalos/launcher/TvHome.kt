@@ -1328,8 +1328,9 @@ private fun IptvCatalogRail(
                         }
                     }
                     val customBackground = Color(appearance.background)
-                    val backgroundBrush = if (appearanceCustomized) themeElementBackgroundBrush(appearance, customBackground, hues.a) else if (oceanTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .13f), Color(0xFF102638), hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else customBackground, customBackground.copy(alpha = .82f), themeColor(Color(0x553D5270), LocalTheme.current)))
-                    val borderBrush = if (appearanceCustomized) Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f))) else if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f)))
+                    val backgroundCustomized = appearance.background != 0x332A3548 || appearance.backgroundPack > 0
+                    val backgroundBrush = if (backgroundCustomized) themeElementBackgroundBrush(appearance, customBackground, hues.a) else if (oceanTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .13f), Color(0xFF102638), hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else customBackground, customBackground.copy(alpha = .82f), themeColor(Color(0x553D5270), LocalTheme.current)))
+                    val borderBrush = if (appearance.border != 0x667E9AB8) Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f))) else if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f)))
                     Box(Modifier.fillMaxSize().clip(shape)
                         .background(backgroundBrush)
                         .border(if (focused) 2.dp else appearance.borderWidth.coerceIn(0, 4).dp, borderBrush, shape)) {
@@ -1565,11 +1566,11 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                 Modifier.fillMaxSize()
                                     .clip(itemShape)
                                     .background(if (focused) SolidColor(themeColor(Color(0xFF34465F), itemTheme))
-                                        else if (itemCustomized) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
+                                        else if (itemAppearance.backgroundPack > 0 || itemAppearance.background != 0x332A3548) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
                                         else Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), itemTheme), themeColor(Color(0x66202B3D), itemTheme), themeColor(Color(0x553D5270), itemTheme))))
                                     .border(
                                         if (focused) 2.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
-                                        if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemCustomized) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme),
+                                        if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemAppearance.border != 0x667E9AB8) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme),
                                         itemShape
                                     )
                             ) {
@@ -1691,10 +1692,10 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     ) { focused ->
                         Box(Modifier.fillMaxSize().clip(itemShape)
                             .background(if (focused) SolidColor(themeColor(Color(0xFF34465F), itemTheme))
-                                else if (itemCustomized) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
+                                else if (itemAppearance.backgroundPack > 0 || itemAppearance.background != 0x332A3548) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
                                 else Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), itemTheme), themeColor(Color(0x66202B3D), itemTheme), themeColor(Color(0x553D5270), itemTheme))))
                             .border(if (focused) 2.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
-                                if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemCustomized) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme), itemShape)) {
+                                if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemAppearance.border != 0x667E9AB8) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme), itemShape)) {
                             // Poster yüklenemezse boş kart yerine uygulama simgesi görünür.
                             if (app != null) {
                                 Image(app.icon, app.label, Modifier.align(Alignment.Center).size(34.dp))
