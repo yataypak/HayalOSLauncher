@@ -265,7 +265,10 @@ internal object HayTvPhoneRemote {
                             newFixedLengthResponse(
                                 Response.Status.OK,
                                 "application/json",
-                                JSONObject().put("approved", pairingApproved).put("pending", !pairingApproved).toString()
+                                JSONObject().put("approved", pairingApproved)
+                                    .put("pending", !pairingApproved)
+                                    .put("scopes", org.json.JSONArray().apply { approvedScopes.sorted().forEach { put(it) } })
+                                    .toString()
                             ).apply { addHeader("Cache-Control", "no-store") }
                         }
                     }
@@ -420,6 +423,7 @@ internal object HayTvPhoneRemote {
         pendingDeviceName = ""
         pendingBrowserSession = ""
         pairedBrowserSession = ""
+        approvedScopes = emptySet()
         lastCommandAt = 0L
         screenSnapshot = null
         screenError = ""
@@ -561,8 +565,9 @@ internal object HayTvPhoneRemote {
         try{hapticToggle.checked=localStorage.getItem('haycast_haptics')==='1';}catch(e){}
         hapticToggle.addEventListener('change',()=>{try{localStorage.setItem('haycast_haptics',hapticToggle.checked?'1':'0');}catch(e){}});
         function haptic(){if(hapticToggle.checked&&'vibrate' in navigator)navigator.vibrate(12);}
-        let pairingLoading=false;
-        async function checkPairing(){if(document.hidden||pairingLoading)return;pairingLoading=true;try{const r=await fetch('/pairing-status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('QR kodunun süresi doldu veya bağlantı kapatıldı.');const data=await r.json();paired=!!data.approved;document.getElementById('pairingWait').hidden=paired;document.getElementById('connection').textContent=paired?'Bağlı':'Onay bekleniyor';if(paired&&!window.contentLoaded){window.contentLoaded=true;refreshContent();refreshPlayerStatus();}}catch(e){paired=false;document.getElementById('pairingWait').hidden=false;document.getElementById('pairingMessage').textContent=e.message;}finally{pairingLoading=false;}}
+        let pairingLoading=false,grantedScopes=new Set();
+        function applyGrantedScopes(scopes){grantedScopes=new Set(scopes||[]);const visibility={'remote':'remote','screen':'screenPanel','content':'contentPanel','player':'player'};Object.entries(visibility).forEach(([scope,id])=>{const tab=document.querySelector('[data-tab="'+id+'"]');if(tab)tab.hidden=!grantedScopes.has(scope);});document.querySelectorAll('[data-a="apps"],[data-a="recent"]').forEach(b=>b.hidden=!grantedScopes.has('apps'));}
+        async function checkPairing(){if(document.hidden||pairingLoading)return;pairingLoading=true;try{const r=await fetch('/pairing-status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('QR kodunun süresi doldu veya bağlantı kapatıldı.');const data=await r.json();paired=!!data.approved;applyGrantedScopes(data.scopes||[]);document.getElementById('pairingWait').hidden=paired;document.getElementById('connection').textContent=paired?'Bağlı':'Onay bekleniyor';if(paired&&!window.contentLoaded){window.contentLoaded=true;if(grantedScopes.has('content'))refreshContent();if(grantedScopes.has('player'))refreshPlayerStatus();}}catch(e){paired=false;document.getElementById('pairingWait').hidden=false;document.getElementById('pairingMessage').textContent=e.message;}finally{pairingLoading=false;}}
         checkPairing();setInterval(checkPairing,1200);
         const tabButtons=Array.from(document.querySelectorAll('[data-tab]'));
         function activateTab(button){tabButtons.forEach(x=>{const active=x===button;x.classList.toggle('active',active);x.setAttribute('aria-selected',active?'true':'false');x.tabIndex=active?0:-1;});document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===button.dataset.tab));if(button.dataset.tab==='screenPanel')refreshScreen();if(button.dataset.tab==='contentPanel')refreshContent();if(button.dataset.tab==='player')refreshPlayerStatus();}
