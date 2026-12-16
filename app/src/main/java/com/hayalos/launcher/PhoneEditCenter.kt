@@ -81,6 +81,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         errorMessage = ""
+                        pendingDeviceName = null
                         runCatching {
                             HayTvPhoneRemote.configureTransferStore(context.cacheDir)
                             HayTvPhoneRemote.start(context).first
