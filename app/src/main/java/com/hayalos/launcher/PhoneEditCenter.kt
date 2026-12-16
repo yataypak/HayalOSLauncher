@@ -3,6 +3,9 @@ package com.hayalos.launcher
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import android.content.pm.PackageManager
 import android.widget.Toast
 import android.os.Build
 import androidx.compose.foundation.Image
@@ -63,6 +66,28 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     var previewInterval by remember { mutableStateOf(2f) }
     var bleStatus by remember { mutableStateOf(HayCastBleBridge.status()) }
     var bleRunning by remember { mutableStateOf(HayCastBleBridge.isRunning()) }
+    var microphoneEnabled by remember { mutableStateOf(false) }
+    var captureRunning by remember { mutableStateOf(HayCastCaptureService.isRecording(context)) }
+    var captureStatus by remember { mutableStateOf(if (captureRunning) "Ekran kaydı sürüyor." else "Henüz kayıt başlatılmadı.") }
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        microphoneEnabled = granted
+        if (!granted) captureStatus = "Mikrofon izni verilmedi; sessiz ekran kaydı yine kullanılabilir."
+    }
+    val projectionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && data != null) {
+            runCatching {
+                HayCastCaptureService.start(context, result.resultCode, data, microphoneEnabled)
+            }.onSuccess {
+                captureRunning = true
+                captureStatus = if (microphoneEnabled) "Ekran ve mikrofon kaydı başlatıldı." else "Ekran kaydı başlatıldı."
+            }.onFailure {
+                captureStatus = it.message ?: "Ekran kaydı başlatılamadı."
+            }
+        } else {
+            captureStatus = "Ekran kaydı için sistem izni verilmedi."
+        }
+    }
     val blePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.all { it }) {
             bleStatus = HayCastBleBridge.start(context)
@@ -176,6 +201,44 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 Text("Bu Android sürümünde BLE izinleri sistem tarafından farklı yönetilir.", color = Color(0xFF9EACC1), fontSize = 10.sp)
             }
+        }
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text("GERÇEK EKRAN KAYDI • MEDIAPROJECTION", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Bu özellik Android'in kendi ekran paylaşımı onay penceresini açar. Onay verildiğinde TV ekranı MP4 olarak kaydedilir. Güvenli/DRM pencereleri Android tarafından siyah gösterilebilir.",
+                color = Color(0xFFB5C3D8), fontSize = 11.sp, lineHeight = 17.sp
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Mikrofon sesini videoya ekle", color = Color.White, fontSize = 13.sp)
+                    Text("Açarsan Android ayrıca mikrofon izni ister.", color = Color(0xFF9EACC1), fontSize = 10.sp)
+                }
+                Switch(checked = microphoneEnabled, onCheckedChange = { enabled ->
+                    if (!enabled) {
+                        microphoneEnabled = false
+                    } else if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        microphoneEnabled = true
+                    } else {
+                        microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                    }
+                })
+            }
+            Text(captureStatus, color = if (captureRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                    projectionLauncher.launch(manager.createScreenCaptureIntent())
+                }, enabled = !captureRunning) { Text("Ekran Kaydını Başlat") }
+                OutlinedButton(onClick = {
+                    HayCastCaptureService.stop(context)
+                    captureRunning = false
+                    captureStatus = "Ekran kaydı durduruldu. Son kayıt: " + HayCastCaptureService.lastRecording(context).substringAfterLast('/')
+                }, enabled = captureRunning) { Text("Kaydı Durdur") }
+            }
+            Text("Kayıtlar TV'nin HayCast uygulama klasörüne MP4 olarak kaydedilir. Sistem sesi yakalama, uygulamanın ses yakalama iznine ve Android sürümüne bağlı ayrı bir aşamadır.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
         }
         Column(
             Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
