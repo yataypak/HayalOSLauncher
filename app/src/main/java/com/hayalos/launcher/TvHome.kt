@@ -3689,7 +3689,7 @@ private fun MosaicContentShelf(
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
-                                tint = themeElementIconTint(itemAppearance, Color.White.copy(alpha = .55f), cardAccent),
+                                tint = themeElementIconTint(if (iconPackCustomized) itemAppearance else itemAppearance.copy(iconPack = 0), Color.White.copy(alpha = .55f), cardAccent),
                                 modifier = Modifier.align(Alignment.Center).size(24.dp))
                             if (previewFocused && item.kind in setOf("live", "series") && livePreviewUrl != null) {
                                 SilentLiveCardPreview(livePreviewUrl!!, Modifier.fillMaxSize())
