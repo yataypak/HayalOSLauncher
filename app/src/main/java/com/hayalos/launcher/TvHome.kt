@@ -963,6 +963,10 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
 @Composable
 private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, compact: Boolean) {
     val context = LocalContext.current
+    val previewPrefs = remember(context) { CardPreviewPrefs(context) }
+    val trailersEnabled = previewPrefs.trailersEnabled()
+    val livePreviewEnabled = previewPrefs.liveEnabled()
+    val previewDelayMs = previewPrefs.delayMs()
     var appearanceTarget by remember { mutableStateOf<String?>(null) }
     // Farklı medya uygulamaları aynı içerik kimliğini kullanabilir.
     // Kart kimliğini paket + içerik kimliğiyle oluştur ve listeyi tekilleştir.
@@ -1067,16 +1071,16 @@ private fun IptvCatalogRail(
                 ) { focused ->
                     var trailerVideoId by remember(entry.id) { mutableStateOf<String?>(null) }
                     var livePreviewUrl by remember(entry.sourceId, entry.id) { mutableStateOf<String?>(null) }
-                    LaunchedEffect(focused, entry.sourceId, entry.id, kind) {
+                    LaunchedEffect(focused, entry.sourceId, entry.id, kind, trailersEnabled, livePreviewEnabled, previewDelayMs) {
                         trailerVideoId = null
                         livePreviewUrl = null
-                        if (focused && kind in setOf("movie", "series")) {
-                            delay(350L)
+                        if (focused && trailersEnabled && kind in setOf("movie", "series")) {
+                            delay(previewDelayMs)
                             trailerVideoId = withContext(Dispatchers.IO) {
                                 HayalTrailerRepository.findLatestTrailer(context, entry.title, kind)
                             }
-                        } else if (focused && kind == "live") {
-                            delay(500L)
+                        } else if (focused && livePreviewEnabled && kind == "live") {
+                            delay(previewDelayMs)
                             livePreviewUrl = IptvHomeContentRepository.resolvePreviewStream(context, entry.sourceId, entry.id)
                         }
                     }
