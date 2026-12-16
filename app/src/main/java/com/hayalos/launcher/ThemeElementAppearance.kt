@@ -349,6 +349,8 @@ fun ThemeElementAppearanceDialog(
         if (appearance.textSize != value.textSize) changedProperties += "textSize"
         if (appearance.overlay != value.overlay) changedProperties += "overlay"
         if (appearance.artworkFit != value.artworkFit) changedProperties += "artworkFit"
+        if (appearance.artworkPositionX != value.artworkPositionX) changedProperties += "artworkPositionX"
+        if (appearance.artworkPositionY != value.artworkPositionY) changedProperties += "artworkPositionY"
         val radiusChanged = appearance.radius != value.radius
         val borderWidthChanged = appearance.borderWidth != value.borderWidth
         val overlayChanged = appearance.overlay != value.overlay
@@ -360,7 +362,7 @@ fun ThemeElementAppearanceDialog(
             explicitOverlay = explicitOverlay ?: if (overlayChanged) true else null,
             explicitProperties = if (forceExplicit) setOf(
                 "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
-                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit"
+                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY"
             ) else changedProperties
         )
     }
