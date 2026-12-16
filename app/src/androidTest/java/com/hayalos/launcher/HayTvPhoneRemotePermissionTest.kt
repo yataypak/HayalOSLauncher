@@ -1,0 +1,29 @@
+package com.hayalos.launcher
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class HayTvPhoneRemotePermissionTest {
+
+    @Test
+    fun mapsCommandsToLeastPrivilegeScopes() {
+        assertEquals("remote", HayTvPhoneRemote.requiredScopeForAction("up"))
+        assertEquals("apps", HayTvPhoneRemote.requiredScopeForAction("apps"))
+        assertEquals("apps", HayTvPhoneRemote.requiredScopeForAction("recent"))
+        assertEquals("player", HayTvPhoneRemote.requiredScopeForAction("play_pause"))
+        assertEquals("player", HayTvPhoneRemote.requiredScopeForAction("seek_forward"))
+    }
+
+    @Test
+    fun ignoresUnknownPermissionScopes() {
+        val safe = HayTvPhoneRemote.sanitizeApprovedScopes(
+            setOf("remote", "screen", "unknown-admin", "execute")
+        )
+        assertEquals(setOf("remote", "screen"), safe)
+        assertTrue("Unknown scopes must never be retained", safe.none { it.startsWith("unknown") || it == "execute" })
+    }
+}
