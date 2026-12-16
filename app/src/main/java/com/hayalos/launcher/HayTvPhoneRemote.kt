@@ -24,6 +24,8 @@ internal object HayTvPhoneRemote {
     val commands = mutableCommands.asSharedFlow()
     private val mutableCastRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val castRequests = mutableCastRequests.asSharedFlow()
+    private val mutableTextRequests = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val textRequests = mutableTextRequests.asSharedFlow()
 
     @Volatile private var server: NanoHTTPD? = null
     @Volatile private var accessToken: String = ""
@@ -96,6 +98,26 @@ internal object HayTvPhoneRemote {
                         } else {
                             revokeSession()
                             newFixedLengthResponse(Response.Status.OK, "application/json", "{\\"ok\\":true,\\"message\\":\\"Bağlantı sonlandırıldı.\\"}")
+                        }
+                    }
+                    path == "/text" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else {
+                            try {
+                                val files = HashMap<String, String>()
+                                session.parseBody(files)
+                                val value = JSONObject(files["postData"].orEmpty()).optString("text").take(512)
+                                if (value.isBlank() || value.any { it == '\\u0000' }) {
+                                    newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", "Metin boş veya geçersiz.").toString())
+                                } else if (!mutableTextRequests.tryEmit(value)) {
+                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Metin gönderilemiyor.").toString())
+                                } else {
+                                    newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("message", "Metin TV'ye iletildi.").toString())
+                                }
+                            } catch (_: Exception) {
+                                newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).toString())
+                            }
                         }
                     }
                     path == "/command" && session.method == Method.POST -> {
@@ -235,7 +257,7 @@ internal object HayTvPhoneRemote {
             <button data-a="back" class="wide">Geri</button><button data-a="down" aria-label="Aşağı">▼</button><button data-a="menu" class="wide">Menü</button>
           </div><div class="media">
             <button data-a="home">Ana Sayfa</button><button data-a="apps">Uygulamalar</button><button data-a="select">Seç</button>
-          </div><p class="hint">Yön tuşları ve OK ile TV arayüzünde gezin. Telefon bağlantısı kesilse de fiziksel TV kumandası çalışır.</p>
+          </div><form id="textForm"><div class="formrow"><input id="remoteText" type="text" maxlength="512" autocomplete="off" placeholder="TV'deki seçili alana metin yaz"></div><button class="wide" type="submit" style="width:100%">Metni TV'ye gönder</button></form><p class="hint">Metin gönderimi için TV'de bir yazı alanı seçili olmalı ve HayalOS Erişilebilirlik izni açık olmalıdır.</p><p class="hint">Yön tuşları ve OK ile TV arayüzünde gezin. Telefon bağlantısı kesilse de fiziksel TV kumandası çalışır.</p>
         </section>
         <section class="panel" id="player"><h2>Şimdi oynatılıyor</h2><div id="nowPlaying" class="hint">TV Player durumu bekleniyor…</div><div class="divider"></div><h2>Player kumandası</h2><div class="media">
           <button data-a="prev">Önceki</button><button data-a="play_pause">Oynat / Duraklat</button><button data-a="next">Sonraki</button>
@@ -253,6 +275,7 @@ internal object HayTvPhoneRemote {
         async function post(path,data){const r=await fetch(path+'?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});let result={};try{result=await r.json()}catch(e){}if(!r.ok)throw new Error(result.error||'İstek reddedildi');return result;}
         async function send(action){try{await post('/command',{action});status.textContent='Komut TV’ye iletildi';}catch(e){status.textContent=e.message||'TV bağlantısı kesildi';document.getElementById('connection').textContent='Bağlantı yok';}}
         document.querySelectorAll('button[data-a]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.a)));
+        document.getElementById('textForm').addEventListener('submit',async e=>{e.preventDefault();const input=document.getElementById('remoteText');if(!input.value.trim())return;try{const result=await post('/text',{text:input.value});status.textContent=result.message||'Metin gönderildi';input.value='';}catch(err){status.textContent=err.message||'Metin gönderilemedi';}});
         document.getElementById('castForm').addEventListener('submit',async e=>{e.preventDefault();const url=document.getElementById('castUrl').value.trim();const out=document.getElementById('castStatus');out.textContent='TV’ye gönderiliyor…';try{const result=await post('/cast',{url});out.textContent=result.message||'Gönderildi';document.getElementById('castUrl').value='';}catch(err){out.textContent=err.message||'Gönderilemedi';}});
         async function refreshPlayerStatus(){try{const r=await fetch('/status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('Bağlantı yok');const s=await r.json();const kind={live:'Canlı TV',movie:'Film',series:'Dizi',episode:'Bölüm',radio:'Radyo'}[s.kind]||s.kind||'Player';document.getElementById('nowPlaying').textContent=s.title?(kind+' · '+s.title+(s.program?'\\n'+s.program:'')+' · '+(s.playing?'Oynatılıyor':'Duraklatıldı')):'TV’de aktif içerik bilgisi yok.';}catch(e){document.getElementById('nowPlaying').textContent='Player bilgisi alınamadı.';}}
         refreshPlayerStatus();setInterval(refreshPlayerStatus,3000);
