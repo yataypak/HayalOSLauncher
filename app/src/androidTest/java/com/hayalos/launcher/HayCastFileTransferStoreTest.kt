@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
+import java.util.Properties
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -134,6 +135,33 @@ class HayCastFileTransferStoreTest {
             val restored = HayCastFileTransferStore(root, maxFileBytes = 10, maxStoredBytes = 5)
             assertEquals(1, restored.activeTransfers().size)
             assertTrue(restored.activeTransfers().single().fileName in setOf("first.mp4", "second.mp4"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun removesInterruptedTransferWithMalformedMetadata() {
+        val root = temporaryRoot()
+        try {
+            val id = "0123456789abcdef0123456789abcdef"
+            val part = File(root, "$id.part")
+            part.writeBytes(byteArrayOf(1, 2, 3))
+            val metadata = File(root, "$id.meta")
+            Properties().apply {
+                setProperty("id", id)
+                setProperty("fileName", "broken.mp4")
+                setProperty("mimeType", "video/mp4")
+                setProperty("totalBytes", "not-a-number")
+                setProperty("receivedBytes", "3")
+                // Missing createdAt also makes the metadata invalid.
+            }.store(metadata.outputStream(), "malformed test metadata")
+
+            val restored = HayCastFileTransferStore(root)
+
+            assertTrue(restored.activeTransfers().isEmpty())
+            assertFalse(part.exists())
+            assertFalse(metadata.exists())
         } finally {
             root.deleteRecursively()
         }
