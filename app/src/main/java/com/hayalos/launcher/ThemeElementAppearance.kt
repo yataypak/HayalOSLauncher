@@ -132,7 +132,10 @@ object ThemeElementAppearancePrefs {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val prefix = key + "."
         cache[key]?.let { cached ->
-            return if (p.contains(prefix + "radius")) cached else cached.copy(radius = defaultRadius.coerceIn(0, 5))
+            val radiusMarker = prefix + "radius_explicit"
+            val radiusExplicit = if (p.contains(radiusMarker)) p.getBoolean(radiusMarker, false)
+                else p.contains(prefix + "radius") && p.getInt(prefix + "radius", 2) != 2
+            return if (radiusExplicit) cached else cached.copy(radius = defaultRadius.coerceIn(0, 5))
         }
         return cache.getOrPut(key) {
             ThemeElementAppearance(
@@ -203,9 +206,16 @@ object ThemeElementAppearancePrefs {
             .putInt(prefix + "textSize", value.textSize.coerceIn(0, 4))
             .putInt(prefix + "overlay", value.overlay.coerceIn(0, 4))
             .apply {
-                explicitRadius?.let { putBoolean(prefix + "radius_explicit", it) }
-                explicitBorderWidth?.let { putBoolean(prefix + "borderWidth_explicit", it) }
-                explicitOverlay?.let { putBoolean(prefix + "overlay_explicit", it) }
+                val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+                val radiusMarker = prefix + "radius_explicit"
+                val borderMarker = prefix + "borderWidth_explicit"
+                val overlayMarker = prefix + "overlay_explicit"
+                if (explicitRadius != null) putBoolean(radiusMarker, explicitRadius)
+                else if (!prefs.contains(radiusMarker)) putBoolean(radiusMarker, prefs.contains(prefix + "radius") && prefs.getInt(prefix + "radius", 2) != 2)
+                if (explicitBorderWidth != null) putBoolean(borderMarker, explicitBorderWidth)
+                else if (!prefs.contains(borderMarker)) putBoolean(borderMarker, prefs.contains(prefix + "borderWidth") && prefs.getInt(prefix + "borderWidth", 1) != 1)
+                if (explicitOverlay != null) putBoolean(overlayMarker, explicitOverlay)
+                else if (!prefs.contains(overlayMarker)) putBoolean(overlayMarker, prefs.contains(prefix + "overlay") && prefs.getInt(prefix + "overlay", 0) > 0)
             }
             .apply()
         cache[key] = value
