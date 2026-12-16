@@ -3665,6 +3665,7 @@ private fun MosaicContentShelf(
                 }
         }
         var chosenSource by remember(media.id) { mutableStateOf(media) }
+        val detailMedia = catalogMatches.firstOrNull() ?: media
         val sourceOptions = (listOf(media) + catalogMatches).distinctBy { option -> if (option.sourceId.isNotBlank()) "source:${option.sourceId}" else "item:${option.sourceName}:${option.id}:${option.title}" }
         Dialog(onDismissRequest = { selectedMediaDetails = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Row(
@@ -3675,14 +3676,14 @@ private fun MosaicContentShelf(
                     .padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (media.artwork.isNotBlank()) {
-                    AsyncImage(model = media.artwork, contentDescription = media.title,
+                if (detailMedia.artwork.isNotBlank()) {
+                    AsyncImage(model = detailMedia.artwork, contentDescription = detailMedia.title,
                         modifier = Modifier.width(if (compact) 104.dp else 164.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 }
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (media.kind == "series") "DİZİ DETAYI" else "FİLM DETAYI",
+                        Text(if (detailMedia.kind == "series") "DİZİ DETAYI" else "FİLM DETAYI",
                             color = detailAccent, fontSize = 9.sp, fontWeight = FontWeight.Black,
                             modifier = Modifier.weight(1f))
                         FocusBox(Modifier.size(30.dp), RoundedCornerShape(8.dp), onClick = { selectedMediaDetails = null }) {
@@ -3691,17 +3692,17 @@ private fun MosaicContentShelf(
                             }
                         }
                     }
-                    Text(media.title, color = Color.White, fontSize = if (compact) 15.sp else 21.sp,
+                    Text(detailMedia.title, color = Color.White, fontSize = if (compact) 15.sp else 21.sp,
                         fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(listOf(media.releaseYear, media.genres.ifBlank { media.subtitle }, media.rating.takeIf { it.isNotBlank() }?.let { "IMDb $it" }.orEmpty())
+                    Text(listOf(detailMedia.releaseYear, detailMedia.genres.ifBlank { detailMedia.subtitle }, detailMedia.rating.takeIf { it.isNotBlank() }?.let { "IMDb $it" }.orEmpty())
                         .filter { it.isNotBlank() }.joinToString("  •  "),
                         color = Color(0xFFB9C7D9), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (media.description.isNotBlank()) {
-                        Text(media.description, color = Color(0xFFD5DFEB), fontSize = 9.sp,
+                    if (detailMedia.description.isNotBlank()) {
+                        Text(detailMedia.description, color = Color(0xFFD5DFEB), fontSize = 9.sp,
                             maxLines = 4, overflow = TextOverflow.Ellipsis)
                     }
-                    if (media.cast.isNotBlank()) {
-                        Text("OYUNCULAR  •  ${media.cast}", color = Color(0xFFB9C7D9), fontSize = 8.sp,
+                    if (detailMedia.cast.isNotBlank()) {
+                        Text("OYUNCULAR  •  ${detailMedia.cast}", color = Color(0xFFB9C7D9), fontSize = 8.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     if (trailerVideoId != null) {
