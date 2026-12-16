@@ -23,7 +23,7 @@ internal object HayCastMediaResolver {
         val (connection, finalUrl) = openPublicConnection(initial) ?: return null
         return try {
             val type = connection.contentType.orEmpty().lowercase(Locale.ROOT)
-            if (type.startsWith("video/") || isDirectVideo(finalUrl)) return finalUrl
+            if (type.startsWith("video/") || type.contains("mpegurl") || type.contains("dash+xml") || isDirectVideo(finalUrl)) return finalUrl
             if (!type.contains("html") && !type.contains("xhtml")) return null
 
             val length = connection.contentLengthLong
