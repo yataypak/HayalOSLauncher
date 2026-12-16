@@ -132,7 +132,7 @@ internal object HayTvPhoneRemote {
                                 if (action !in ALLOWED_ACTIONS) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
                                 } else if (!allowCommand()) {
-                                    newFixedLengthResponse(Response.Status.TOO_MANY_REQUESTS, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı komut gönderildi.\"}")
+                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı komut gönderildi.\"}")
                                 } else {
                                     mutableCommands.tryEmit(action)
                                     newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true}")
