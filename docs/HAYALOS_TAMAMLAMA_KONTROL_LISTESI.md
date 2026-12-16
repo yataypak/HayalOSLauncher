@@ -311,6 +311,7 @@
 - [x] TV eşleştirme onayında altı ayrı izin seçeneği sun; temel kumanda dışındaki izinleri varsayılan kapalı tut.
 - [x] API uç noktalarını izin kapsamlarıyla doğrula; ekran, içerik, Player durumu, medya aktarımı ve uygulama komutlarını ayrı koru.
 - [x] Telefon web arayüzünde yalnızca TV tarafından verilen izinlerin sekme ve kontrollerini göster; izin yokken ilgili veri sorgularını çalıştırma.
+- [x] Bağlantı sekmesinde TV tarafından verilmiş izinlerin açık özetini göster.
 - [x] QR oturumu kapatıldığında veya süresi dolduğunda verilen izinleri de sıfırla.
 - [x] Kumanda eylemlerinin en az yetki kapsamına eşlenmesi ve bilinmeyen izin adlarının temizlenmesi için otomatik testler ekle; testlerin Actions sonucu ayrıca doğrulanacak.
 - [ ] Her cihaz için oturum sonlandırma, izin geri alma ve tüm bağlantıları kapatma seçeneği sun.
