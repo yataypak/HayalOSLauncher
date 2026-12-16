@@ -1677,7 +1677,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                             .background(
                                                 if (isFocused) SolidColor(themeColor(Color(0xFFF4F6FC), appTheme))
                                                 else if (appCustomized) themeElementBackgroundBrush(elementAppearance, Color(elementAppearance.background), appTheme.hues.a)
-                                                else Color(elementAppearance.background)
+                                                else SolidColor(Color(elementAppearance.background))
                                             )
                                             .border(if (isFocused) 2.dp else (0.5f + elementAppearance.width * 0.25f + if (appCustomized) elementAppearance.glow * .35f else 0f).dp,
                                                 if (isFocused) themeColor(Color(0xFFB7C8FF), appTheme) else Color(elementAppearance.border), elementShape),
@@ -1716,7 +1716,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                     Box(Modifier.fillMaxSize().clip(elementShape)
                                         .background(if (focused) SolidColor(themeColor(Color(0xFFF4F6FC), appTheme))
                                             else if (appCustomized) themeElementBackgroundBrush(elementAppearance, Color(elementAppearance.background), appTheme.hues.a)
-                                            else Color(elementAppearance.background))
+                                            else SolidColor(Color(elementAppearance.background)))
                                         .border(if (focused) 2.dp else (0.5f + elementAppearance.width * 0.25f + if (appCustomized) elementAppearance.glow * .35f else 0f).dp,
                                             if (focused) themeColor(Color(0xFFB7C8FF), appTheme) else Color(elementAppearance.border), elementShape)) {
                                         when {
