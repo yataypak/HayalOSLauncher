@@ -70,23 +70,22 @@ internal object HayTvPhoneRemote {
                     path == "/" -> {
                         if (!isExpectedHost(session) || !isTokenValid(session)) {
                             newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
+                        } else if (pendingBrowserSession.isBlank()) {
+                            val sessionBytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
+                            pendingBrowserSession = sessionBytes.joinToString("") { "%02x".format(it) }
+                            pairedBrowserSession = ""
+                            pendingDeviceName = session.headers["user-agent"].orEmpty().take(100).ifBlank { "Telefon / tarayıcı" }
+                            mutablePairingRequests.tryEmit(pendingDeviceName)
+                            newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
+                                addHeader("Set-Cookie", "haycast_session=$pendingBrowserSession; HttpOnly; SameSite=Strict; Path=/")
+                                addHeader("Cache-Control", "no-store")
+                            }
+                        } else if (!hasBrowserSession(session, pendingBrowserSession)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain; charset=utf-8", "Bu QR kod başka bir telefonla eşleştiriliyor.")
                         } else {
-                            var cookieHeader = ""
-                            if (pendingBrowserSession.isBlank()) {
-                                val sessionBytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
-                                pendingBrowserSession = sessionBytes.joinToString("") { "%02x".format(it) }
-                                pairedBrowserSession = ""
-                                pendingDeviceName = session.headers["user-agent"].orEmpty().take(100).ifBlank { "Telefon / tarayıcı" }
-                                mutablePairingRequests.tryEmit(pendingDeviceName)
-                                cookieHeader = "haycast_session=$pendingBrowserSession; HttpOnly; SameSite=Strict; Path=/"
-                            } else if (!hasBrowserSession(session, pendingBrowserSession)) {
-                                newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain; charset=utf-8", "Bu QR kod başka bir telefonla eşleştiriliyor.")
-                            } else {
-                                ""
-                            }.let { cookieHeader = it }
-                            val response = newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token))
-                            if (cookieHeader.isNotBlank()) response.addHeader("Set-Cookie", cookieHeader)
-                            response
+                            newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
+                                addHeader("Cache-Control", "no-store")
+                            }
                         }
                     }
                     path == "/cast" && session.method == Method.POST -> {
