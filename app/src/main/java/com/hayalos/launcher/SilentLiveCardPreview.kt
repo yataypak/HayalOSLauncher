@@ -5,6 +5,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -33,15 +43,20 @@ internal fun SilentLiveCardPreview(streamUrl: String, modifier: Modifier = Modif
     DisposableEffect(token) { onDispose { CardPreviewCoordinator.release(token) } }
     if (CardPreviewCoordinator.isActive(token)) {
         val context = LocalContext.current
+        var failed by remember(streamUrl) { mutableStateOf(false) }
         val player = remember(streamUrl) {
             ExoPlayer.Builder(context).build().apply {
                 setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, false)
                 volume = 0f
-                repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
+                repeatMode = Player.REPEAT_MODE_OFF
+                addListener(object : Player.Listener {
+                    override fun onPlayerError(error: PlaybackException) { failed = true }
+                })
             }
         }
     
         LaunchedEffect(player, streamUrl) {
+            failed = false
             player.volume = 0f
             player.setMediaItem(MediaItem.fromUri(streamUrl))
             player.prepare()
@@ -55,20 +70,26 @@ internal fun SilentLiveCardPreview(streamUrl: String, modifier: Modifier = Modif
             }
         }
     
-        AndroidView(
-            modifier = modifier,
-            factory = { viewContext ->
-                PlayerView(viewContext).apply {
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                    this.player = null
-                }
-            },
-            update = { view ->
-                view.useController = false
-                view.player = player
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (failed) {
+                Text("Canlı önizleme kullanılamıyor", color = Color.White, fontSize = 10.sp)
+            } else {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { viewContext ->
+                        PlayerView(viewContext).apply {
+                            useController = false
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                            this.player = null
+                        }
+                    },
+                    update = { view ->
+                        view.useController = false
+                        view.player = player
+                    }
+                )
             }
-        )
+        }
     }
 }
