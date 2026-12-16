@@ -118,7 +118,7 @@ internal object HayCastMediaResolver {
             val scheme = uri.scheme?.lowercase(Locale.ROOT)
             if (scheme !in setOf("http", "https") || uri.host.isNullOrBlank() ||
                 uri.rawUserInfo != null || uri.host.any { it.isWhitespace() }) null
-            else uri.toASCIIString()
+            else uri.toASCIIString().takeIf(::isPublicDestination)
         }.getOrNull()
     }
 
