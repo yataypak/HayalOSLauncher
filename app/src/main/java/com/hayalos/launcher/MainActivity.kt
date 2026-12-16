@@ -428,7 +428,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
-            if (page != "haytv") {
+            if (action == "recent") {
+                if (HayalRemoteAccessibilityService.connected) {
+                    ctx.sendBroadcast(
+                        Intent(HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName)
+                    )
+                } else page = "recent"
+            } else if (page != "haytv") {
                 when (action) {
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "apps" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
