@@ -491,6 +491,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     }
     fun isEntryLocked(entry: IptvEntry): Boolean = (entry.sourceId + "|" + entry.id) in lockedChannelKeys
     val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.let { "${it.sourceId}|${it.id}|${it.streamUrl}" })
+    val currentChannelForTracks = rememberUpdatedState(currentChannel)
     LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, currentChannel?.streamUrl) {
         reconnectJob?.cancel()
         reconnectJob = null
@@ -1212,6 +1213,24 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 } else {
                     playbackError = error.message ?: "Yayın oynatılamadı. Kaynak adresini kontrol edin."
                 }
+            }
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                val entry = currentChannelForTracks.value ?: return
+                fun languageLabel(format: androidx.media3.common.Format, index: Int, typeLabel: String): String {
+                    val raw = format.language?.takeIf { it.isNotBlank() && !it.equals("und", true) }
+                    val language = raw?.let { Locale.forLanguageTag(it).getDisplayName(Locale("tr", "TR")) }
+                        ?.takeIf { it.isNotBlank() && !it.equals("und", true) }
+                    return language ?: format.label?.takeIf { it.isNotBlank() } ?: "$typeLabel ${index + 1}"
+                }
+                val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { group ->
+                    (0 until group.length).filter { group.isTrackSupported(it) }
+                        .map { index -> languageLabel(group.getTrackFormat(index), index, "Ses") }
+                }.distinct()
+                val subtitles = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.flatMap { group ->
+                    (0 until group.length).filter { group.isTrackSupported(it) }
+                        .map { index -> languageLabel(group.getTrackFormat(index), index, "Altyazı") }
+                }.distinct()
+                HayTvStreamLanguageCache.save(context, entry.sourceId, entry.id, audio, subtitles)
             }
             override fun onMetadata(metadata: Metadata) {
                 for (index in 0 until metadata.length()) {
