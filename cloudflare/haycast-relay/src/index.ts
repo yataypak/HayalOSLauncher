@@ -58,7 +58,7 @@ export class HayCastRoom {
         const tv = this.state.getWebSockets("tv")[0];
         if (!tv) return Response.json({ ok: false, error: "TV röleye bağlı değil." }, { status: 503 });
         const requestId = crypto.randomUUID();
-        pairRequest = { requestId, codeHash, name: "Telefon / tablet", created: Date.now(), expires: Date.now() + 180000, approved: false, rejected: false };
+        pairRequest = { requestId, codeHash, name: (request.headers.get("user-agent") || "Telefon / tablet").slice(0, 100), created: Date.now(), expires: Date.now() + 180000, approved: false, rejected: false };
         await this.state.storage.put("pairCode:" + codeHash, requestId);
         await this.state.storage.put("pairRequest:" + requestId, pairRequest);
         tv.send(JSON.stringify({ type: "pair_request", requestId, deviceName: pairRequest.name }));
@@ -77,7 +77,7 @@ export class HayCastRoom {
       await this.state.storage.put("phone:" + hash, { name: pairRequest.name, created: Date.now(), expires: Date.now() + 2592000000, revoked: false, scopes });
       pairRequest.approved = true; pairRequest.token = token; pairRequest.scopes = scopes;
       await this.state.storage.put("pairRequest:" + requestId, pairRequest);
-      return Response.json({ ok: true });
+      return Response.json({ ok: true, deviceId: hash });
     }
     if (request.method === "POST" && url.pathname === "/pair/reject") {
       if (!await this.authorizeTv(request)) return new Response("Unauthorized", { status: 401 });
