@@ -489,7 +489,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         }
     }
     Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(h.a.copy(alpha = .20f), Color(0xFF101522), h.b.copy(alpha = .12f), Color(0xFF090E18)))).padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = if (compactLayout) 7.dp else 14.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 3.dp else 13.dp, vertical = if (compactLayout) 5.dp else 10.dp).clip(RoundedCornerShape(if (compactLayout) 12.dp else 17.dp)).background(Color.White.copy(alpha = .045f)).border(1.dp, Color.White.copy(alpha = .075f), RoundedCornerShape(if (compactLayout) 12.dp else 17.dp)).padding(horizontal = if (compactLayout) 7.dp else 12.dp, vertical = if (compactLayout) 5.dp else 8.dp).padding(bottom = if (compactLayout) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 3.dp else 13.dp, vertical = if (compactLayout) 5.dp else 10.dp).clip(RoundedCornerShape(if (compactLayout) 12.dp else 17.dp)).background(Brush.horizontalGradient(listOf(h.a.copy(alpha = .20f), Color.White.copy(alpha = .035f), h.b.copy(alpha = .12f)))).border(1.dp, h.a.copy(alpha = .25f), RoundedCornerShape(if (compactLayout) 12.dp else 17.dp)).padding(horizontal = if (compactLayout) 7.dp else 12.dp, vertical = if (compactLayout) 5.dp else 8.dp).padding(bottom = if (compactLayout) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("UYGULAMA MERKEZİ", color = Ink.text, fontSize = if (compactLayout) 13.sp else 21.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .5.sp else 1.35.sp, maxLines = 1)
                 Text("${list.size} uygulama • Kütüphaneni keşfet ve düzenle",
@@ -513,7 +513,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 }
             }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 4.dp else 7.dp), modifier = Modifier.fillMaxWidth().padding(bottom = if (compactLayout) 5.dp else 10.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .025f)).padding(horizontal = if (compactLayout) 3.dp else 5.dp, vertical = if (compactLayout) 3.dp else 5.dp).focusRestorer().focusGroup()) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 4.dp else 7.dp), modifier = Modifier.fillMaxWidth().padding(bottom = if (compactLayout) 5.dp else 10.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(h.a.copy(alpha = .10f), Color.White.copy(alpha = .025f), h.b.copy(alpha = .08f)))).border(1.dp, h.a.copy(alpha = .16f), RoundedCornerShape(14.dp)).padding(horizontal = if (compactLayout) 3.dp else 5.dp, vertical = if (compactLayout) 3.dp else 5.dp).focusRestorer().focusGroup()) {
             items(AppTabs) { t ->
                 val categoryIcon = when (t) {
                     "Tümü" -> Icons.Rounded.Apps
@@ -529,8 +529,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 FocusBox(Modifier.height(if (compactLayout) 32.dp else 42.dp), RoundedCornerShape(if (compactLayout) 9.dp else 12.dp), selected = tab == t, onClick = { tab = t }) { focused ->
                     val active = focused || tab == t
                     Row(Modifier.clip(RoundedCornerShape(12.dp))
-                        .background(if(active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
-                        .border(1.dp, if(active) h.a.copy(alpha=.8f) else Color.White.copy(alpha=.075f), RoundedCornerShape(15.dp))
+                        .background(if(active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.linearGradient(listOf(h.a.copy(alpha=.12f), Color.White.copy(alpha=.035f), h.b.copy(alpha=.07f))))
+                        .border(1.dp, if(active) h.a.copy(alpha=.8f) else h.b.copy(alpha=.24f), RoundedCornerShape(15.dp))
                          .padding(horizontal=if (compactLayout) 7.dp else 11.dp, vertical=if (compactLayout) 4.dp else 6.dp),
                         verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(if (compactLayout) 4.dp else 8.dp)) {
                         Icon(categoryIcon, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(if (compactLayout) 11.dp else 15.dp))
@@ -637,8 +637,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                             }
                         }
                         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(appIconDp + 14.dp).clip(RoundedCornerShape(19.dp))
-                                .background(Brush.linearGradient(listOf(h.a.copy(alpha = if (f) .42f else .24f), h.b.copy(alpha = .20f), Color.Transparent)))
+                            Box(Modifier.size(appIconDp + 14.dp).clip(RoundedCornerShape(17.dp))
+                                .background(Brush.linearGradient(listOf(h.a.copy(alpha = if (f) .46f else .28f), h.b.copy(alpha = .25f), Color.Transparent)))
                                 .border(1.dp, Color.White.copy(alpha = if (f) .22f else .09f), RoundedCornerShape(19.dp)),
                                 contentAlignment = Alignment.Center) {
                                 Image(app.icon, null, Modifier.size(appIconDp).clip(RoundedCornerShape(14.dp)))
