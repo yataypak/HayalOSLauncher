@@ -1752,7 +1752,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val focusColorNames = listOf("Tema rengi", "Beyaz", "Buz mavisi", "Altın", "Mor", "Yeşil")
     val focusBorderThicknessNames = listOf("İnce", "Normal", "Kalın")
     fun cycleFocusPreference(key: String, current: Int) {
-        FocusAppearanceState.set(ctx, key, (current + 1) % 3)
+        val optionCount = if (key == "color") 6 else 3
+        FocusAppearanceState.set(ctx, key, (current + 1) % optionCount)
         focusSettingsRevision++
     }
     val dockAppearancePrefs = remember(ctx) { ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
