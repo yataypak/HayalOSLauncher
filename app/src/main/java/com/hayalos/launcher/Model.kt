@@ -564,6 +564,16 @@ class Store(private val p: SharedPreferences, context: Context) {
         else { appGroups[pkg] = normalized; p.edit().putString("app_group.$pkg", normalized).apply() }
     }
 
+    fun renameAppGroup(oldName: String, newName: String) {
+        val old = oldName.trim()
+        val normalized = newName.trim().take(28)
+        if (old.isBlank() || normalized.isBlank()) return
+        appGroups.filterValues { it == old }.keys.toList().forEach { pkg ->
+            appGroups[pkg] = normalized
+            p.edit().putString("app_group.$pkg", normalized).apply()
+        }
+    }
+
     fun assignAppFolder(pkg: String, folder: String) {
         val normalized = folder.trim().take(32)
         if (normalized.isBlank()) {
