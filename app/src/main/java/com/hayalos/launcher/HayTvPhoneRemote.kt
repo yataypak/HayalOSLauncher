@@ -43,6 +43,8 @@ internal object HayTvPhoneRemote {
     @Volatile private var sessionExpiresAt: Long = 0L
     @Volatile private var pairingApproved: Boolean = false
     @Volatile private var pendingDeviceName: String = ""
+    @Volatile private var pendingBrowserSession: String = ""
+    @Volatile private var pairedBrowserSession: String = ""
     @Volatile private var lastCommandAt: Long = 0L
     @Volatile private var nowPlayingTitle: String = ""
     @Volatile private var nowPlayingKind: String = ""
@@ -57,6 +59,8 @@ internal object HayTvPhoneRemote {
         accessToken = bytes.joinToString("") { "%02x".format(it) }
         pairingApproved = false
         pendingDeviceName = ""
+        pendingBrowserSession = ""
+        pairedBrowserSession = ""
         val token = accessToken
         sessionExpiresAt = System.currentTimeMillis() + SESSION_TTL_MS
         val instance = object : NanoHTTPD("0.0.0.0", 0) {
@@ -67,12 +71,22 @@ internal object HayTvPhoneRemote {
                         if (!isExpectedHost(session) || !isTokenValid(session)) {
                             newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
                         } else {
-                            if (!pairingApproved && pendingDeviceName.isBlank()) {
+                            var cookieHeader = ""
+                            if (pendingBrowserSession.isBlank()) {
+                                val sessionBytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
+                                pendingBrowserSession = sessionBytes.joinToString("") { "%02x".format(it) }
+                                pairedBrowserSession = ""
                                 pendingDeviceName = session.headers["user-agent"].orEmpty().take(100).ifBlank { "Telefon / tarayıcı" }
                                 mutablePairingRequests.tryEmit(pendingDeviceName)
-                            }
-                            val html = remotePage(token)
-                            newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html)
+                                cookieHeader = "haycast_session=$pendingBrowserSession; HttpOnly; SameSite=Strict; Path=/"
+                            } else if (!hasBrowserSession(session, pendingBrowserSession)) {
+                                newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain; charset=utf-8", "Bu QR kod başka bir telefonla eşleştiriliyor.")
+                            } else {
+                                ""
+                            }.let { cookieHeader = it }
+                            val response = newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token))
+                            if (cookieHeader.isNotBlank()) response.addHeader("Set-Cookie", cookieHeader)
+                            response
                         }
                     }
                     path == "/cast" && session.method == Method.POST -> {
@@ -151,7 +165,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/pairing-status" && session.method == Method.GET -> {
-                        if (!isExpectedHost(session) || !isTokenValid(session)) {
+                        if (!isExpectedHost(session) || !isTokenValid(session) || !hasBrowserSession(session, pendingBrowserSession)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else {
                             newFixedLengthResponse(
@@ -246,6 +260,8 @@ internal object HayTvPhoneRemote {
         sessionExpiresAt = 0L
         pairingApproved = false
         pendingDeviceName = ""
+        pendingBrowserSession = ""
+        pairedBrowserSession = ""
         lastCommandAt = 0L
     }
 
@@ -317,11 +333,20 @@ internal object HayTvPhoneRemote {
         )
     }
 
+    private fun hasBrowserSession(session: NanoHTTPD.IHTTPSession, expected: String): Boolean {
+        if (expected.isBlank()) return false
+        val cookies = session.headers["cookie"].orEmpty()
+        return cookies.split(';').any { it.trim() == "haycast_session=$expected" }
+    }
+
     private fun isAuthorized(session: NanoHTTPD.IHTTPSession): Boolean =
-        pairingApproved && isTokenValid(session)
+        pairingApproved && isTokenValid(session) && hasBrowserSession(session, pairedBrowserSession)
 
     fun approvePairing() {
-        if (pendingDeviceName.isNotBlank() && System.currentTimeMillis() <= sessionExpiresAt) pairingApproved = true
+        if (pendingDeviceName.isNotBlank() && pendingBrowserSession.isNotBlank() && System.currentTimeMillis() <= sessionExpiresAt) {
+            pairedBrowserSession = pendingBrowserSession
+            pairingApproved = true
+        }
     }
 
     fun rejectPairing() {
