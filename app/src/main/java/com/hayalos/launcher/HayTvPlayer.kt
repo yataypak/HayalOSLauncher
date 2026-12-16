@@ -309,7 +309,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var phoneRemoteUrl by remember { mutableStateOf("") }
     var phoneRemoteError by remember { mutableStateOf("") }
     var keyCaptureAction by remember { mutableStateOf<String?>(null) }
-    var remoteKeyMappings by remember { mutableStateOf<Map<String, Int>>(runCatching { prefs.getString("remote_key_mappings", "").orEmpty().split(";").filter { it.contains(":") }.associate { part -> val pair = part.split(":", limit = 2); pair[0] to pair[1].toInt() } }.getOrDefault(emptyMap())) }
+    var remoteKeyMappings by remember { mutableStateOf<Map<String, Int>>(runCatching {
+        prefs.getString("remote_key_mappings", "").orEmpty().split(";")
+            .mapNotNull { part ->
+                val pair = part.split(":", limit = 2)
+                val action = pair.getOrNull(0)?.takeIf { it.isNotBlank() }
+                val code = pair.getOrNull(1)?.toIntOrNull()
+                if (action != null && code != null && code > 0) action to code else null
+            }
+            .distinctBy { it.second }
+            .toMap()
+    }.getOrDefault(emptyMap())) }
     var captionDialog by remember { mutableStateOf(false) }
     var captionEnabled by remember { mutableStateOf(false) }
     var captionPermissionGranted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
@@ -1305,15 +1315,28 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         Modifier.fillMaxSize().background(Color.Black)
             .focusRequester(playerRootFocusRequester)
             .focusable()
-            .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
                 val captureAction = keyCaptureAction
                 if (captureAction != null) {
+                    val reservedCodes = setOf(
+                        android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+                        android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+                        android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_HOME,
+                        android.view.KeyEvent.KEYCODE_POWER, android.view.KeyEvent.KEYCODE_VOLUME_UP,
+                        android.view.KeyEvent.KEYCODE_VOLUME_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_MUTE,
+                        android.view.KeyEvent.KEYCODE_MENU, android.view.KeyEvent.KEYCODE_APP_SWITCH,
+                        android.view.KeyEvent.KEYCODE_TV_POWER, android.view.KeyEvent.KEYCODE_SLEEP
+                    )
+                    if (pressedKeyCode <= 0 || pressedKeyCode in reservedCodes) {
+                        playbackError = "Yön, geri, ana ekran, ses ve güç tuşları sistem gezinmesi için korunur. Başka bir tuş deneyin."
+                        return@onPreviewKeyEvent true
+                    }
                     remoteKeyMappings = remoteKeyMappings.filterValues { it != pressedKeyCode } + (captureAction to pressedKeyCode)
                     prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
                     keyCaptureAction = null
-                    return@onKeyEvent true
+                    return@onPreviewKeyEvent true
                 }
                 val mappedAction = remoteKeyMappings.entries.firstOrNull { it.value == pressedKeyCode }?.key
                 if (mappedAction != null) {
@@ -1340,7 +1363,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                         }
                         "back" -> handlePlayerBack()
                     }
-                    return@onKeyEvent true
+                    return@onPreviewKeyEvent true
                 }
                 val repeatStep = 1 + (event.nativeKeyEvent.repeatCount / 3).coerceIn(0, 6)
                 when (event.nativeKeyEvent.keyCode) {
@@ -1349,23 +1372,33 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                         controlsVisible = true
                         toolsDrawer = !toolsDrawer
                         libraryDialog = false
-                        return@onKeyEvent true
+                        return@onPreviewKeyEvent true
                     }
                     android.view.KeyEvent.KEYCODE_CHANNEL_UP -> {
                         if (controlsVisible) moveBrowseChannel(-repeatStep) else stepChannel(-repeatStep)
-                        return@onKeyEvent true
+                        return@onPreviewKeyEvent true
                     }
                     android.view.KeyEvent.KEYCODE_CHANNEL_DOWN -> {
                         if (controlsVisible) moveBrowseChannel(repeatStep) else stepChannel(repeatStep)
-                        return@onKeyEvent true
+                        return@onPreviewKeyEvent true
                     }
                 }
                 when (event.key) {
-                    Key.DirectionLeft, Key.DirectionUp -> {
+                    Key.DirectionUp -> {
                         if (controlsVisible) false else { stepChannel(-repeatStep); true }
                     }
-                    Key.DirectionRight, Key.DirectionDown -> {
+                    Key.DirectionDown -> {
                         if (controlsVisible) false else { stepChannel(repeatStep); true }
+                    }
+                    Key.DirectionLeft -> {
+                        if (controlsVisible) false
+                        else if (mediaMode == "live" || mediaMode == "radio") true
+                        else { seekBy(-10_000L * repeatStep); true }
+                    }
+                    Key.DirectionRight -> {
+                        if (controlsVisible) false
+                        else if (mediaMode == "live" || mediaMode == "radio") true
+                        else { seekBy(10_000L * repeatStep); true }
                     }
                     Key.Enter, Key.DirectionCenter -> {
                         if (!controlsVisible) {
@@ -2916,7 +2949,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 Text("Etkin kaynak: " + (sources.firstOrNull { it.id == activeSourceId }?.name ?: "Yok"), color = HayTextMuted)
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
                 Text("Akıllı yön tuşları", color = HayPurpleBright, fontWeight = FontWeight.Bold)
-                Text("Oynatma modunda ↑ / ← önceki, ↓ / → sonraki kanal veya içerik. OK menü modunu açar. Menü modunda yön tuşları odaklı liste ve ayarlar arasında gezinir; Geri oynatmaya döner. Film ve bölüm geçişinde ileri / geri sarma için kumandanın ayrı medya tuşları kullanılır.", color = HayTextMuted, fontSize = 11.sp)
+                Text("Kontroller kapalıyken ↑ / ↓ önceki-sonraki kanal veya içeriğe gider; film ve dizide ← / → 10 saniye geri-ileri sarar. Canlı TV ve radyoda yatay yönler kanal değiştirmez. OK kontrol listesini açar; liste açıkken yön tuşları odaklı öğeler arasında gezinir. Geri önceki panele veya oynatmaya döner.", color = HayTextMuted, fontSize = 11.sp)
                 Text("Kumanda eşlemesi", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Text(
                     if (keyCaptureAction == null) "Bir işlev için 'Tuş ata' seçip kumandada kullanmak istediğin tuşa bas." else "Şimdi kumandada bir tuşa bas: " + when (keyCaptureAction) {
