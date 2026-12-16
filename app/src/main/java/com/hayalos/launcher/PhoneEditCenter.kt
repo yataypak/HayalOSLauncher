@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    var connectionUrl by remember { mutableStateOf("") }
+    var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
     var errorMessage by remember { mutableStateOf("") }
     var pendingDeviceName by remember { mutableStateOf<String?>(null) }
     val qrBitmap = remember(connectionUrl) {
