@@ -158,6 +158,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                         errorMessage = ""
                         pendingPairings = emptyList()
                         runCatching {
+                            HayTvPhoneRemote.stop()
                             HayCastRelayClient.stop()
                             relayUrl = ""
                             relayRunning = false
@@ -174,11 +175,11 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                         Text(if (connectionUrl.isBlank()) "HayCast'ı Başlat" else "QR Kodunu Yenile")
                     }
                     OutlinedButton(onClick = {
+                        HayTvPhoneRemote.stop()
                         HayCastRelayClient.stop()
                         relayUrl = ""
                         relayRunning = false
                         relayStatus = HayCastRelayClient.status()
-                        HayTvPhoneRemote.stop()
                         connectionUrl = ""
                         pendingPairings = emptyList()
                         errorMessage = ""
