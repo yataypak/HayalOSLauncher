@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -306,6 +307,18 @@ fun FocusBox(
                 } else if (selected) h.a.copy(alpha = 0.58f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
             )
+            .drawWithContent {
+                drawContent()
+                // Özel arka plan/çerçeve kullanan butonların iç çizimi genel odak
+                // halkasını kapatmasın; renk ve kalınlık ayarları burada da geçerli.
+                if (focused && showFocusBorder && bareSurface) {
+                    drawOutline(
+                        surfaceShape.createOutline(size, layoutDirection, this),
+                        focusTint.copy(alpha = 0.36f + focusIntensity * 0.06f),
+                        style = Stroke(width = focusBorderWidth.dp.toPx())
+                    )
+                }
+            }
             .onPreviewKeyEvent { e ->
                 val n = e.nativeKeyEvent
                 val code = n.keyCode
@@ -362,7 +375,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
         modifier.then(themeElementMotion(appearance)).graphicsLayer { scaleX = widthScale; scaleY = heightScale },
         shape,
         selected,
-        showFocusBorder = !customSurface,
+        showFocusBorder = true,
         bareSurface = customSurface,
         onLongClick = { showAppearance = true },
         onClick = onClick
@@ -417,7 +430,7 @@ fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
     FocusBox(Modifier.size((if (mobile) 34.dp else 40.dp) * widthScale, (if (mobile) 34.dp else 40.dp) * heightScale).then(themeElementMotion(appearance)), shape,
-        showFocusBorder = !customSurface, bareSurface = customSurface,
+        showFocusBorder = true, bareSurface = customSurface,
         onLongClick = { showAppearance = true }, onClick = onClick) { focused ->
         val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
         Box(Modifier.fillMaxSize().then(if (customSurface) Modifier.clip(shape)
