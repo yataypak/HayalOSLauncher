@@ -99,6 +99,24 @@ class HayCastFileTransferStoreTest {
         }
     }
 
+
+    @Test
+    fun restoreRejectsTransfersThatExceedCurrentStorageLimit() {
+        val root = temporaryRoot()
+        try {
+            val original = HayCastFileTransferStore(root, maxFileBytes = 10, maxStoredBytes = 10)
+            original.begin("first.mp4", "video/mp4", 3)
+            original.begin("second.mp4", "video/mp4", 3)
+
+            // Simulate a stricter storage limit after an app restart.
+            val restored = HayCastFileTransferStore(root, maxFileBytes = 10, maxStoredBytes = 5)
+            assertEquals(1, restored.activeTransfers().size)
+            assertEquals("first.mp4", restored.activeTransfers().single().fileName)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test
     fun rejectsPathTraversalAndUnsupportedFileTypes() {
         val root = temporaryRoot()
