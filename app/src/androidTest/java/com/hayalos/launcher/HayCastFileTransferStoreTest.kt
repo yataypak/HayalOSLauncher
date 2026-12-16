@@ -63,6 +63,42 @@ class HayCastFileTransferStoreTest {
         }
     }
 
+
+    @Test
+    fun reservesStorageForIncompleteTransfersAndEnforcesActiveLimit() {
+        val storageRoot = temporaryRoot()
+        try {
+            val store = HayCastFileTransferStore(storageRoot, maxFileBytes = 10, maxStoredBytes = 5)
+            store.begin("first.mp4", "video/mp4", 3)
+            try {
+                // The first file has not uploaded any bytes yet, but its full
+                // remaining size must already be reserved.
+                store.begin("second.mp4", "video/mp4", 3)
+                fail("Pending transfers must reserve their remaining storage")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        } finally {
+            storageRoot.deleteRecursively()
+        }
+
+        val activeRoot = temporaryRoot()
+        try {
+            val store = HayCastFileTransferStore(activeRoot, maxFileBytes = 10, maxStoredBytes = 100)
+            repeat(HayCastFileTransferStore.MAX_ACTIVE_TRANSFERS) { index ->
+                store.begin("clip-$index.mp4", "video/mp4", 1)
+            }
+            try {
+                store.begin("one-too-many.mp4", "video/mp4", 1)
+                fail("The active transfer limit must be enforced")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        } finally {
+            activeRoot.deleteRecursively()
+        }
+    }
+
     @Test
     fun rejectsPathTraversalAndUnsupportedFileTypes() {
         val root = temporaryRoot()
