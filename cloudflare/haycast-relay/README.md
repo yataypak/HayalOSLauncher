@@ -9,12 +9,12 @@ HayCast uses a Cloudflare Worker with one Durable Object room per TV device. The
 - Device endpoint: `/v1/{32-character-tv-device-id}/`
 - Health: `/health`
 
-The Android TV app generates a persistent 128-bit device ID and 256-bit secret. The secret is stored in Android encrypted preferences backed by Android Keystore. The TV connects to the Worker using WSS and opens a short-lived pairing code. A phone/tablet opens the HTTPS QR URL, requests pairing, and waits for explicit TV approval. Each approved device receives its own 256-bit token and independent scopes. TV-side revocation invalidates only that device.
+The Android TV app generates a persistent 128-bit device ID and 256-bit secret. The secret is stored in Android encrypted preferences backed by Android Keystore. The TV connects to the Worker using WSS and opens a short-lived pairing code. A phone/tablet opens the HTTPS QR URL, requests pairing, and waits for explicit TV approval. Each approved device receives its own 256-bit token and independent scopes. Approved device records are restored from the Durable Object when the TV reconnects after an app restart; TV-side revocation invalidates only that device.
 
 ## Request flow
 
 1. TV connects to `wss://.../v1/{deviceId}/?role=tv` with its secret in the Authorization header.
-2. TV opens a three-minute pairing code using `POST /pair/open`.
+2. TV opens a ten-minute pairing code using `POST /pair/open`.
 3. Phone opens `https://.../v1/{deviceId}/?pairCode=...`; the Worker serves the bundled HayCast PWA and creates one pending pairing request.
 4. TV approves/rejects that request with per-device scopes.
 5. PWA exchanges the pairing code for a scoped token.
