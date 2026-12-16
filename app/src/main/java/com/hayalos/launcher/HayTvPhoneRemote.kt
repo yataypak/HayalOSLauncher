@@ -315,6 +315,8 @@ internal object HayTvPhoneRemote {
                     path == "/command" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
+                        } else if (!allowCommand()) {
+                            newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı komut gönderildi.\"}")
                         } else {
                             try {
                                 val files = HashMap<String, String>()
