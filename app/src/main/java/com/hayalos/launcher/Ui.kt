@@ -120,6 +120,7 @@ object Ink {
 
 val LocalHues = compositionLocalOf { Palettes[0] }
 val LocalHideDock = compositionLocalOf { false }
+val LocalRemoteLongPressKeys = compositionLocalOf { emptySet<Int>() }
 
 /**
  * Ortak kumanda odağı görünümü. Ayar değiştiğinde Compose snapshot state'i,
@@ -220,6 +221,7 @@ fun FocusBox(
     val pressedByPointer by interactionSource.collectIsPressedAsState()
     val remoteClick by androidx.compose.runtime.rememberUpdatedState(onClick)
     val remoteFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val remoteLongPressKeys = LocalRemoteLongPressKeys.current
     androidx.compose.runtime.LaunchedEffect(focused) {
         if (focused) {
             HayalGameRemoteInput.actions.collect { action ->
@@ -320,7 +322,7 @@ fun FocusBox(
                 } else if (isOk) {
                     if (e.type == KeyEventType.KeyDown) {
                         if (n.repeatCount == 0) { pressed = true; longFired = false }
-                        else if (pressed && !longFired && onLongClick != null) { longFired = true; onLongClick() }
+                        else if (pressed && !longFired && onLongClick != null && code !in remoteLongPressKeys) { longFired = true; onLongClick() }
                     } else if (e.type == KeyEventType.KeyUp) {
                         // Uzun basmayla açılan menüde tuş bırakılınca ilk düğme yanlışlıkla çalışmasın: yalnızca bu düğmede başlayan basış sayılır.
                         if (pressed) { pressed = false; if (!longFired) onClick(); longFired = false }
