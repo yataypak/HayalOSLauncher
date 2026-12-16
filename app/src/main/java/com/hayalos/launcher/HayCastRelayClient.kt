@@ -140,6 +140,14 @@ internal object HayCastRelayClient {
         runCatching { postJson("/phone/revoke", JSONObject().put("tokenHash", tokenHash)) }
     }
 
+    fun updateDeviceScopes(tokenHash: String, scopes: Set<String>): Boolean = runCatching {
+        if (!tokenHash.matches(Regex("[a-f0-9]{64}")) || scopes.isEmpty()) throw IOException("Cihaz veya izin bilgisi geçersiz.")
+        val response = postJson("/phone/scopes", JSONObject()
+            .put("tokenHash", tokenHash)
+            .put("scopes", org.json.JSONArray().apply { scopes.forEach { put(it) } }))
+        response.optBoolean("ok")
+    }.getOrDefault(false)
+
     fun listDevices(): JSONArray = runCatching {
         val client = http ?: throw IOException("Cloudflare istemcisi hazır değil.")
         val request = Request.Builder()
