@@ -36,6 +36,8 @@ internal object HayTvPhoneRemote {
     val pairingRequests = mutablePairingRequests.asSharedFlow()
     private val mutableTapRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val tapRequests = mutableTapRequests.asSharedFlow()
+    private val mutableSwipeRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val swipeRequests = mutableSwipeRequests.asSharedFlow()
     @Volatile private var screenSnapshot: ByteArray? = null
     @Volatile private var screenError: String = ""
     @Volatile private var contentCatalog: List<HayCastRemoteItem> = emptyList()
@@ -143,6 +145,28 @@ internal object HayTvPhoneRemote {
                             }
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("items", items).toString()).apply {
                                 addHeader("Cache-Control", "no-store")
+                            }
+                        }
+                    }
+                    path == "/swipe" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else {
+                            try {
+                                val files = HashMap<String, String>()
+                                session.parseBody(files)
+                                val body = JSONObject(files["postData"].orEmpty())
+                                val values = listOf("x1", "y1", "x2", "y2").map { body.optDouble(it, -1.0) }
+                                val duration = body.optLong("duration", 280L).coerceIn(100L, 1_200L)
+                                if (values.any { it !in 0.0..1.0 }) {
+                                    newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", "Kaydırma koordinatı geçersiz.").toString())
+                                } else if (!mutableSwipeRequests.tryEmit(values.joinToString(",") + ",$duration")) {
+                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).toString())
+                                } else {
+                                    newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).toString())
+                                }
+                            } catch (_: Exception) {
+                                newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).toString())
                             }
                         }
                     }
