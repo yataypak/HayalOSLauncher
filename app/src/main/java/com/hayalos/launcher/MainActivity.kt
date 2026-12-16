@@ -415,6 +415,14 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(Unit) {
+        HayTvPhoneRemote.commands.collect { action ->
+            when (action) {
+                "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
+                "apps" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
         HayTvPhoneRemote.castRequests.collect { sharedUrl ->
             // Web sayfasından yalnızca açıkça sunulan HTML5 medya adreslerini çöz.
             // DRM lisanslarını, uygulama içi özel API'leri veya korumalı oynatıcıları aşmaya çalışma.
