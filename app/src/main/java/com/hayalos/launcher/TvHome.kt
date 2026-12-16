@@ -1754,7 +1754,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                         .then(if (appCustomized) themeElementMotion(elementAppearance) else Modifier),
                                         appShape, onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
                                         Row(Modifier.fillMaxSize().clip(appShape)
-                                            .background(if (focused) themeColor(Color(0xFFF4F6FC), appTheme)
+                                            .background(if (focused) SolidColor(themeColor(Color(0xFFF4F6FC), appTheme))
                                                 else if (appCustomized) themeElementBackgroundBrush(elementAppearance, Color(elementAppearance.background), appTheme.hues.a)
                                                 else SolidColor(themeColor(Color(0xD916263C), appTheme)))
                                             .border(if (appCustomized) (0.5f + elementAppearance.glow * .35f).dp else 0.dp,
