@@ -1279,7 +1279,7 @@ private fun IptvCatalogRail(
                         if (focused && kind == "live" && livePreviewUrl != null) {
                             SilentLiveCardPreview(livePreviewUrl!!, Modifier.fillMaxSize())
                         }
-                        if (previewFocused && trailerVideoId != null) {
+                        if (focused && trailerVideoId != null) {
                             SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                         }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
