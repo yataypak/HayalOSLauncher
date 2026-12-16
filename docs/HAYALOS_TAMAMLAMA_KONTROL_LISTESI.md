@@ -312,6 +312,7 @@
 - [x] API uç noktalarını izin kapsamlarıyla doğrula; ekran, içerik, Player durumu, medya aktarımı ve uygulama komutlarını ayrı koru.
 - [x] Telefon web arayüzünde yalnızca TV tarafından verilen izinlerin sekme ve kontrollerini göster; izin yokken ilgili veri sorgularını çalıştırma.
 - [x] QR oturumu kapatıldığında veya süresi dolduğunda verilen izinleri de sıfırla.
+- [x] Kumanda eylemlerinin en az yetki kapsamına eşlenmesi ve bilinmeyen izin adlarının temizlenmesi için otomatik testler ekle; testlerin Actions sonucu ayrıca doğrulanacak.
 - [ ] Her cihaz için oturum sonlandırma, izin geri alma ve tüm bağlantıları kapatma seçeneği sun.
 - [ ] Eşleştirme denemelerini sınırla; kod tahmini, tekrar oynatma (replay), sahte Origin ve yetkisiz cihaz testleri yap.
 - [x] URL aktarımı ve genel kumanda komutlarına ortak hız sınırı uygula; komut kuyruğu doluysa başarılı yanıt verme.
