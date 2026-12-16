@@ -279,16 +279,20 @@ fun ThemeElementAppearanceDialog(
         else -> "Seçili arayüz bileşeni"
     }
 
-    fun update(value: ThemeElementAppearance) {
+    fun update(
+        value: ThemeElementAppearance,
+        explicitRadius: Boolean? = null,
+        explicitOverlay: Boolean? = null
+    ) {
         val radiusChanged = appearance.radius != value.radius
         val borderWidthChanged = appearance.borderWidth != value.borderWidth
         val overlayChanged = appearance.overlay != value.overlay
         appearance = value
         ThemeElementAppearancePrefs.set(
             context, themeId, elementId, value,
-            explicitRadius = if (radiusChanged) true else null,
+            explicitRadius = explicitRadius ?: if (radiusChanged) true else null,
             explicitBorderWidth = if (borderWidthChanged) true else null,
-            explicitOverlay = if (overlayChanged) true else null
+            explicitOverlay = explicitOverlay ?: if (overlayChanged) true else null
         )
     }
     @Composable
@@ -325,8 +329,7 @@ fun ThemeElementAppearanceDialog(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     presetRow.forEach { (name, preset) ->
                         FocusBox(Modifier.weight(1f).height(54.dp), RoundedCornerShape(9.dp),
-                            selected = appearance.backgroundPack == preset.backgroundPack &&
-                                appearance.iconPack == preset.iconPack && appearance.glow == preset.glow,
+                            selected = appearance == preset,
                             onClick = { update(preset) }) { focused ->
                             Column(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                                 .background(themeElementBackgroundBrush(preset, Color(preset.background), Color(0xFF75D8FF)))
@@ -343,15 +346,22 @@ fun ThemeElementAppearanceDialog(
                     repeat(3 - presetRow.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            val previewShape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
-            val previewFont = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[appearance.font.coerceIn(0, 4)]
-            Box(Modifier.fillMaxWidth().height(62.dp)
+            val previewShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[appearance.radius.coerceIn(0, 5)].dp)
+            val previewFont = themeElementFontFamily(appearance)
+            Box(Modifier.fillMaxWidth().height(62.dp * (0.70f + appearance.height.coerceIn(0, 4) * 0.15f))
+                .then(themeElementMotion(appearance))
+                .clip(previewShape)
                 .background(themeElementBackgroundBrush(appearance, Color(appearance.background), Color(0xFF75D8FF)), previewShape)
-                .border(1.dp, Color(appearance.border), previewShape)
+                .border(appearance.borderWidth.coerceIn(0, 4).dp, Color(appearance.border), previewShape)
                 .padding(10.dp), contentAlignment = Alignment.Center) {
+                if (appearance.overlay > 0) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("✦", color = themeElementIconTint(appearance, Color(appearance.foreground), Color(0xFF75D8FF)), fontSize = 18.sp)
-                    Text(title, color = Color(appearance.foreground), fontSize = 14.sp, fontFamily = previewFont)
+                    Text(title, color = Color(appearance.foreground),
+                        fontSize = listOf(7, 8, 9, 10, 11)[appearance.textSize.coerceIn(0, 4)].sp,
+                        fontFamily = previewFont, maxLines = 1)
                 }
             }
             @Composable fun colorOptions(label: String, selected: Int, change: (Int) -> Unit) {
@@ -387,12 +397,30 @@ fun ThemeElementAppearanceDialog(
             colorOptions("Çerçeve rengi", appearance.border) { update(appearance.copy(border = it)) }
             Text("BOYUT VE ŞEKİL", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Köşe / şekil", appearance.radius, listOf("Keskin", "Az yuvarlak", "Yuvarlak", "Oval", "Hap", "Tam yuvarlak")) { update(appearance.copy(radius = it)) }
+            if (elementId.startsWith("shelf.")) {
+                FocusBox(Modifier.fillMaxWidth().height(30.dp), RoundedCornerShape(7.dp),
+                    onClick = { update(appearance.copy(radius = defaultRadius.coerceIn(0, 5)), explicitRadius = false) }) {
+                    Text("Genel raf köşe ayarını kullan", color = Color(0xFFB9C8DA), fontSize = 9.sp)
+                }
+            }
             step("Genişlik", appearance.width, listOf("Çok dar", "Dar", "Normal", "Geniş", "Çok geniş")) { update(appearance.copy(width = it)) }
             step("Yükseklik", appearance.height, listOf("Çok kısa", "Kısa", "Normal", "Uzun", "Çok uzun")) { update(appearance.copy(height = it)) }
             Text("ÇERÇEVE VE YAZI", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Çerçeve kalınlığı", appearance.borderWidth, listOf("Kapalı", "İnce", "Normal", "Kalın", "Çok kalın")) { update(appearance.copy(borderWidth = it)) }
             step("Yazı boyutu", appearance.textSize, listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")) { update(appearance.copy(textSize = it)) }
             step("Kapak karartma", appearance.overlay, listOf("Yok", "Çok hafif", "Hafif", "Orta", "Sinematik")) { update(appearance.copy(overlay = it)) }
+            if (elementId.startsWith("shelf.")) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp),
+                        onClick = { update(appearance.copy(overlay = 0), explicitOverlay = false) }) {
+                        Text("Raf ayarını kullan", color = Color(0xFFB9C8DA), fontSize = 8.sp)
+                    }
+                    FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp),
+                        onClick = { update(appearance.copy(overlay = 0), explicitOverlay = true) }) {
+                        Text("Bu kartta karartma yok", color = Color(0xFFB9C8DA), fontSize = 8.sp)
+                    }
+                }
+            }
             Text("DERİNLİK VE HAREKET", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Gölge", appearance.shadow, listOf("Kapalı", "Hafif", "Orta", "Belirgin")) { update(appearance.copy(shadow = it)) }
             step("Işıma", appearance.glow, listOf("Kapalı", "Hafif", "Orta", "Güçlü")) { update(appearance.copy(glow = it)) }
