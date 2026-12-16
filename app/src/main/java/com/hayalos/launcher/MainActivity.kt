@@ -619,10 +619,19 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     )
     val glass = floatArrayOf(0.6f, 1f, 1.35f)[cfg.glass.intValue.coerceIn(0, 2)]
     val grow = floatArrayOf(1.03f, 1.06f, 1.10f)[cfg.focusGrow.intValue.coerceIn(0, 2)]
+    val remoteLongOnlyKeys = if (page in setOf("keytest", "advanced", "advanced_remote", "advanced_security")) emptySet()
+        else advanced.mappedRemoteKeyCodes().filter { code ->
+            advanced.remoteAction(code, false) == "none" &&
+                advanced.remoteAction(code, true) != "none" &&
+                advanced.remoteDoubleAction(code) == "none" &&
+                advanced.remoteTripleAction(code) == "none" &&
+                advanced.remoteCombos().none { it.first == code || it.second == code }
+        }.toSet()
 
     CompositionLocalProvider(
         LocalDensity provides density, LocalTheme provides theme, LocalHues provides theme.hues,
         LocalGlass provides glass, LocalFocusGrow provides grow,
+        LocalRemoteLongPressKeys provides remoteLongOnlyKeys,
         LocalBrandName provides cfg.brandName.value, LocalBrandMark provides cfg.brandMark.value,
         LocalBrandTagline provides cfg.brandTagline.value, LocalUiCtx provides ui
     ) {
