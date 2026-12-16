@@ -321,6 +321,7 @@ fun AppSheet(
     LaunchedEffect(Unit) { delay(80); try { fr.requestFocus() } catch (_: Exception) {} }
     var folderDialog by rememberSaveable { mutableStateOf(false) }
     var folderName by rememberSaveable(app.pkg) { mutableStateOf(store.appFolders[app.pkg].orEmpty()) }
+    var editingWholeFolder by rememberSaveable { mutableStateOf(false) }
     var customGroupDialog by rememberSaveable { mutableStateOf(false) }
     var customGroupName by rememberSaveable(app.pkg) { mutableStateOf(store.appGroups[app.pkg].orEmpty()) }
     var editingWholeGroup by rememberSaveable { mutableStateOf(false) }
@@ -360,6 +361,15 @@ fun AppSheet(
                 customGroupDialog = true
             }
             GlassButton(if (store.appFolders[app.pkg].isNullOrBlank()) "Klasör oluştur / ata" else "Klasörü değiştir", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { folderDialog = true }
+            if (!store.appFolders[app.pkg].isNullOrBlank()) GlassButton("Klasörün adını değiştir", Icons.Rounded.Edit, Modifier.fillMaxWidth()) {
+                folderName = store.appFolders[app.pkg].orEmpty()
+                editingWholeFolder = true
+                folderDialog = true
+            }
+            if (!store.appFolders[app.pkg].isNullOrBlank()) GlassButton("Klasörü tüm uygulamalardan kaldır", Icons.Rounded.Delete, Modifier.fillMaxWidth()) {
+                store.removeAppFolder(store.appFolders[app.pkg].orEmpty())
+                onDismiss()
+            }
             if (app.pkg in store.appFolders) GlassButton("Klasörden çıkar", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { store.assignAppFolder(app.pkg, ""); onDismiss() }
             GlassButton("Yeniden adlandır", Icons.Rounded.Edit, Modifier.fillMaxWidth(), onClick = onRename)
             GlassButton(if (hidden) "Göster" else "Gizle", if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, Modifier.fillMaxWidth()) { store.toggleHidden(app.pkg); onDismiss() }
@@ -391,7 +401,7 @@ fun AppSheet(
     }
     if (folderDialog) {
         AlertDialog(
-            onDismissRequest = { folderDialog = false },
+            onDismissRequest = { folderDialog = false; editingWholeFolder = false },
             title = { Text("Uygulama klasörü") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -401,12 +411,14 @@ fun AppSheet(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    store.assignAppFolder(app.pkg, folderName)
+                    if (editingWholeFolder) store.renameAppFolder(store.appFolders[app.pkg].orEmpty(), folderName)
+                    else store.assignAppFolder(app.pkg, folderName)
+                    editingWholeFolder = false
                     folderDialog = false
                     onDismiss()
                 }, enabled = folderName.isNotBlank()) { Text("Kaydet") }
             },
-            dismissButton = { TextButton(onClick = { folderDialog = false }) { Text("Vazgeç") } }
+            dismissButton = { TextButton(onClick = { folderDialog = false; editingWholeFolder = false }) { Text("Vazgeç") } }
         )
     }
 }
