@@ -312,7 +312,7 @@ fun FocusBox(
                 // Özel arka plan/çerçeve kullanan butonların iç çizimi genel odak
                 // halkasını kapatmasın; renk ve kalınlık ayarları burada da geçerli.
                 if (focused && showFocusBorder && bareSurface) {
-                    val outline = surfaceShape.createOutline(size, layoutDirection, this)
+                    val outline = surfaceShape.createOutline(size, drawContext.layoutDirection, this)
                     when (focusStyle) {
                         1 -> drawOutline(
                             outline,
