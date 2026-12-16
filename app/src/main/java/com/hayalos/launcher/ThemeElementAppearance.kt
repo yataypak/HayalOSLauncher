@@ -139,7 +139,11 @@ object ThemeElementAppearancePrefs {
                 background = p.getInt(prefix + "background", 0x332A3548),
                 foreground = p.getInt(prefix + "foreground", 0xFFFFFFFF.toInt()),
                 border = p.getInt(prefix + "border", 0x667E9AB8),
-                radius = p.getInt(prefix + "radius", defaultRadius.coerceIn(0, 5)),
+                radius = if (p.contains(prefix + "radius_explicit")) {
+                    if (p.getBoolean(prefix + "radius_explicit", false)) p.getInt(prefix + "radius", defaultRadius).coerceIn(0, 5) else defaultRadius.coerceIn(0, 5)
+                } else if (p.contains(prefix + "radius") && p.getInt(prefix + "radius", 2) != 2) {
+                    p.getInt(prefix + "radius", defaultRadius).coerceIn(0, 5)
+                } else defaultRadius.coerceIn(0, 5),
                 width = p.getInt(prefix + "width", 2),
                 height = p.getInt(prefix + "height", 2),
                 shadow = p.getInt(prefix + "shadow", 1),
@@ -155,6 +159,19 @@ object ThemeElementAppearancePrefs {
         }
     }
 
+    fun isPropertyCustomized(context: Context, themeId: String, elementId: String, property: String): Boolean {
+        val prefix = key(themeId, elementId) + "."
+        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val marker = prefix + property + "_explicit"
+        if (p.contains(marker)) return p.getBoolean(marker, false)
+        return when (property) {
+            "radius" -> p.contains(prefix + property) && p.getInt(prefix + property, 2) != 2
+            "borderWidth" -> p.contains(prefix + property) && p.getInt(prefix + property, 1) != 1
+            "overlay" -> p.contains(prefix + property) && p.getInt(prefix + property, 0) > 0
+            else -> p.contains(prefix + property)
+        }
+    }
+
     fun isCustomized(context: Context, themeId: String, elementId: String): Boolean {
         val prefix = key(themeId, elementId) + "."
         val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -163,7 +180,10 @@ object ThemeElementAppearancePrefs {
             .any { preferences.contains(prefix + it) }
     }
 
-    fun set(context: Context, themeId: String, elementId: String, value: ThemeElementAppearance) {
+    fun set(
+        context: Context, themeId: String, elementId: String, value: ThemeElementAppearance,
+        explicitRadius: Boolean? = null, explicitBorderWidth: Boolean? = null, explicitOverlay: Boolean? = null
+    ) {
         val key = key(themeId, elementId)
         val prefix = key + "."
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -182,6 +202,11 @@ object ThemeElementAppearancePrefs {
             .putInt(prefix + "borderWidth", value.borderWidth.coerceIn(0, 4))
             .putInt(prefix + "textSize", value.textSize.coerceIn(0, 4))
             .putInt(prefix + "overlay", value.overlay.coerceIn(0, 4))
+            .apply {
+                explicitRadius?.let { putBoolean(prefix + "radius_explicit", it) }
+                explicitBorderWidth?.let { putBoolean(prefix + "borderWidth_explicit", it) }
+                explicitOverlay?.let { putBoolean(prefix + "overlay_explicit", it) }
+            }
             .apply()
         cache[key] = value
     }
@@ -190,7 +215,8 @@ object ThemeElementAppearancePrefs {
         val key = key(themeId, elementId)
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
             listOf("background", "foreground", "border", "radius", "width", "height",
-                "shadow", "glow", "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay")
+                "shadow", "glow", "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay",
+                "radius_explicit", "borderWidth_explicit", "overlay_explicit")
                 .forEach { remove(key + "." + it) }
         }.apply()
         cache.remove(key)
@@ -244,8 +270,16 @@ fun ThemeElementAppearanceDialog(
     }
 
     fun update(value: ThemeElementAppearance) {
+        val radiusChanged = appearance.radius != value.radius
+        val borderWidthChanged = appearance.borderWidth != value.borderWidth
+        val overlayChanged = appearance.overlay != value.overlay
         appearance = value
-        ThemeElementAppearancePrefs.set(context, themeId, elementId, value)
+        ThemeElementAppearancePrefs.set(
+            context, themeId, elementId, value,
+            explicitRadius = if (radiusChanged) true else null,
+            explicitBorderWidth = if (borderWidthChanged) true else null,
+            explicitOverlay = if (overlayChanged) true else null
+        )
     }
     @Composable
     fun step(label: String, value: Int, names: List<String>, change: (Int) -> Unit) {
