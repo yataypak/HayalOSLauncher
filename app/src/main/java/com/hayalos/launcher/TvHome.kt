@@ -1179,6 +1179,7 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
     val mobilePreviewInput = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     var touchPreviewItemId by remember { mutableStateOf<String?>(null) }
     var appearanceTarget by remember { mutableStateOf<String?>(null) }
+    var appearancePreviewModel by remember { mutableStateOf<Any?>(null) }
     // Farklı medya uygulamaları aynı içerik kimliğini kullanabilir.
     // Kart kimliğini paket + içerik kimliğiyle oluştur ve listeyi tekilleştir.
     val uniqueMediaItems = mediaItems.distinctBy { it.packageName + "|" + it.id }
@@ -1210,7 +1211,10 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                             ambientColor = Color(appearance.border).copy(alpha = .58f),
                             spotColor = Color(appearance.border).copy(alpha = .72f)) else Modifier),
                     shape,
-                    onLongClick = { appearanceTarget = elementId },
+                    onLongClick = {
+                        appearancePreviewModel = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
+                        appearanceTarget = elementId
+                    },
                     onClick = {
                         if (mobilePreviewInput && !item.playing && touchPreviewItemId != item.id) {
                             touchPreviewItemId = item.id
@@ -1263,7 +1267,8 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
             themeId = LocalTheme.current.id,
             elementId = elementId,
             title = "Medya kartı görünümü",
-            onDismiss = { appearanceTarget = null }
+            previewModel = appearancePreviewModel,
+            onDismiss = { appearanceTarget = null; appearancePreviewModel = null }
         )
     }
 }
@@ -1290,6 +1295,7 @@ private fun IptvCatalogRail(
     val mobilePreviewInput = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     var touchPreviewEntryId by remember(kind) { mutableStateOf<String?>(null) }
     var appearanceTarget by remember { mutableStateOf<String?>(null) }
+    var appearancePreviewModel by remember { mutableStateOf<Any?>(null) }
     // Bazı IPTV listeleri aynı kanal/film kimliğini birden fazla kez yayınlayabilir.
     // LazyRow anahtarları benzersiz olmalı; aksi halde Compose çalışma anında çöker.
     val entries = catalog.asSequence()
@@ -1327,7 +1333,10 @@ private fun IptvCatalogRail(
                             ambientColor = Color(appearance.border).copy(alpha = .58f),
                             spotColor = Color(appearance.border).copy(alpha = .72f)) else Modifier),
                     shape,
-                    onLongClick = { appearanceTarget = elementId },
+                    onLongClick = {
+                        appearancePreviewModel = entry.logo.takeIf { it.isNotBlank() }
+                        appearanceTarget = elementId
+                    },
                     onClick = {
                         if (mobilePreviewInput && touchPreviewEntryId != entry.id) touchPreviewEntryId = entry.id
                         else { touchPreviewEntryId = null; ui.go("iptv") }
@@ -1395,7 +1404,8 @@ private fun IptvCatalogRail(
             themeId = LocalTheme.current.id,
             elementId = elementId,
             title = when (kind) { "movie" -> "Film kartı görünümü"; "series" -> "Dizi kartı görünümü"; else -> "TV kartı görünümü" },
-            onDismiss = { appearanceTarget = null }
+            previewModel = appearancePreviewModel,
+            onDismiss = { appearanceTarget = null; appearancePreviewModel = null }
         )
     }
 }
@@ -3275,6 +3285,7 @@ private fun MosaicContentShelf(
     var categoryToRename by remember(categoryType) { mutableStateOf<String?>(null) }
     var categoryAppearanceTarget by remember(categoryType) { mutableStateOf<Pair<String, String>?>(null) }
     var cardAppearanceTarget by remember(categoryType) { mutableStateOf<Pair<String, String>?>(null) }
+    var cardAppearancePreviewModel by remember(categoryType) { mutableStateOf<Any?>(null) }
     val shelfAccentBase = when (LocalTheme.current.id) {
         "glass-label" -> when (categoryType) {
             "movie" -> HayalDockAccentPalette[7]
@@ -3605,7 +3616,10 @@ private fun MosaicContentShelf(
                     val itemHeightScale = if (heightCustomized) 0.70f + itemAppearance.height * 0.15f else 1f
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FocusBox(Modifier.width((if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }) * dimensionScale[shelfAppearance.cardWidth] * itemWidthScale).height(shelfCardHeight * itemHeightScale),
-                        elementShape, onLongClick = { cardAppearanceTarget = itemAppearanceKey to item.title },
+                        elementShape, onLongClick = {
+                            cardAppearancePreviewModel = item.artwork.takeIf { it.isNotBlank() }
+                            cardAppearanceTarget = itemAppearanceKey to item.title
+                        },
                         onClick = {
                             if (mobilePreviewInput) {
                                 val tapNow = android.os.SystemClock.elapsedRealtime()
@@ -3953,7 +3967,8 @@ private fun MosaicContentShelf(
             themeId = LocalTheme.current.id,
             elementId = target.first,
             title = target.second,
-            onDismiss = { cardAppearanceTarget = null }
+            previewModel = cardAppearancePreviewModel,
+            onDismiss = { cardAppearanceTarget = null; cardAppearancePreviewModel = null }
         )
     }
     if (showShelfAppearance) {
