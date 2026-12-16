@@ -268,6 +268,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var allEntries by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
     var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
     var channelIndex by remember { mutableIntStateOf(0) }
+    var remotePendingEntry by remember { mutableStateOf<IptvEntry?>(null) }
     var mediaMode by remember { mutableStateOf("live") }
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var category by remember { mutableStateOf("Tümü") }
@@ -420,6 +421,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
 
     val currentChannel = channels.getOrNull(channelIndex)
+    LaunchedEffect(allEntries) {
+        HayTvPhoneRemote.updateContentCatalog(
+            allEntries.asSequence()
+                .filter { it.kind in setOf("live", "radio", "movie", "series", "episode") }
+                .map { HayCastRemoteItem(it.sourceId, it.id, it.title, it.kind, it.group) }
+                .toList()
+        )
+    }
     LaunchedEffect(currentChannel?.sourceId, currentChannel?.id) { radioNowPlaying = "" }
     fun openTrackPicker(type: Int, title: String) {
         val choices = buildList {
@@ -1136,6 +1145,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 "mute" -> toggleMute()
                 "aspect" -> cycleAspectMode()
             }
+        }
+    }
+    LaunchedEffect(allEntries) {
+        HayTvPhoneRemote.contentRequests.collect { key ->
+            val sourceId = key.substringBefore("|")
+            val entryId = key.substringAfter("|", "")
+            remotePendingEntry = allEntries.firstOrNull { it.sourceId == sourceId && it.id == entryId }
         }
     }
     DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.updatePlayerStatus("", "", "", false); HayTvPhoneRemote.stop() } }
@@ -2577,6 +2593,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 }
             }
         )
+        remotePendingEntry?.let { requestedEntry ->
+            AlertDialog(
+                onDismissRequest = { remotePendingEntry = null },
+                title = { Text("Telefondan gelen içerik") },
+                text = { Text("${requestedEntry.title}\n\nBu içeriği TV'de açmak mevcut oynatmayı değiştirebilir. Devam edilsin mi?") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        remotePendingEntry = null
+                        openEntry(requestedEntry)
+                    }) { Text("TV'de oynat") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { remotePendingEntry = null }) { Text("Vazgeç") }
+                }
+            )
+        }
         if (multiViewDialog) HayTvMultiViewDialog(
             entries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() },
             favoriteEntries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
