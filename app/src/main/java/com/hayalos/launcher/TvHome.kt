@@ -1215,6 +1215,8 @@ private fun IptvCatalogRail(
     val trailersEnabled = previewPrefs.trailersEnabled() && !lowDataPreviewMode
     val livePreviewEnabled = previewPrefs.liveEnabled() && !lowDataPreviewMode
     val previewDelayMs = previewPrefs.delayMs()
+    val mobilePreviewInput = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    var touchPreviewEntryId by remember(kind) { mutableStateOf<String?>(null) }
     var appearanceTarget by remember { mutableStateOf<String?>(null) }
     // Bazı IPTV listeleri aynı kanal/film kimliğini birden fazla kez yayınlayabilir.
     // LazyRow anahtarları benzersiz olmalı; aksi halde Compose çalışma anında çöker.
@@ -1242,19 +1244,23 @@ private fun IptvCatalogRail(
                         .then(if (appearance.shadow > 0 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, shape) else Modifier),
                     shape,
                     onLongClick = { appearanceTarget = elementId },
-                    onClick = { ui.go("iptv") }
+                    onClick = {
+                        if (mobilePreviewInput && touchPreviewEntryId != entry.id) touchPreviewEntryId = entry.id
+                        else { touchPreviewEntryId = null; ui.go("iptv") }
+                    }
                 ) { focused ->
+                    val previewFocused = focused || (mobilePreviewInput && touchPreviewEntryId == entry.id)
                     var trailerVideoId by remember(entry.id) { mutableStateOf<String?>(null) }
                     var livePreviewUrl by remember(entry.sourceId, entry.id) { mutableStateOf<String?>(null) }
-                    LaunchedEffect(focused, entry.sourceId, entry.id, kind, trailersEnabled, livePreviewEnabled, previewDelayMs) {
+                    LaunchedEffect(previewFocused, entry.sourceId, entry.id, kind, trailersEnabled, livePreviewEnabled, previewDelayMs) {
                         trailerVideoId = null
                         livePreviewUrl = null
-                        if (focused && trailersEnabled && kind in setOf("movie", "series")) {
+                        if (previewFocused && trailersEnabled && kind in setOf("movie", "series")) {
                             delay(previewDelayMs)
                             trailerVideoId = withContext(Dispatchers.IO) {
                                 HayalTrailerRepository.findLatestTrailer(context, entry.title, kind)
                             }
-                        } else if (focused && livePreviewEnabled && kind == "live") {
+                        } else if (previewFocused && livePreviewEnabled && kind == "live") {
                             delay(previewDelayMs)
                             livePreviewUrl = IptvHomeContentRepository.resolvePreviewStream(context, entry.sourceId, entry.id)
                         }
@@ -1276,10 +1282,10 @@ private fun IptvCatalogRail(
                                 contentScale = if (poster) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit
                             )
                         }
-                        if (focused && kind == "live" && livePreviewUrl != null) {
+                        if (previewFocused && kind == "live" && livePreviewUrl != null) {
                             SilentLiveCardPreview(livePreviewUrl!!, Modifier.fillMaxSize())
                         }
-                        if (focused && trailerVideoId != null) {
+                        if (previewFocused && trailerVideoId != null) {
                             SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                         }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
