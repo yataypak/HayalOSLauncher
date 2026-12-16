@@ -17,7 +17,7 @@ class LauncherSettingsAndWidgetStateTest {
         listOf(
             "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
             "advanced", "advanced_remote", "advanced_security", "network_privacy",
-            "modules", "phone_edit", "prayer_settings", "studio"
+            "modules", "phone_edit", "prayer_settings", "studio", "notif"
         ).forEach { page ->
             assertTrue("$page Ayarlar alt ekranı olarak tanınmadı", isSettingsSubpage(page))
         }
