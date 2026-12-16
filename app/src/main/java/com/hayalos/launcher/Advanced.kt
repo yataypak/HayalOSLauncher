@@ -406,6 +406,7 @@ class AdvancedPrefs(context: Context) {
     }
 
     fun setRemoteComboAction(first: Int, second: Int, action: String) {
+        if (first == second || first in reservedRemoteNavigationKeys || second in reservedRemoteNavigationKeys) return
         val key = remoteComboKey(first, second)
         dataStoreValues = dataStoreValues + (key to action)
         saveValue(key, action)
@@ -418,7 +419,8 @@ class AdvancedPrefs(context: Context) {
             val second = parts[1].toIntOrNull()
             if (first != null && second != null) Triple(first, second, value) else null
         }
-    }.filter { it.third != "none" }
+    }.filter { it.third != "none" && it.first != it.second &&
+        it.first !in reservedRemoteNavigationKeys && it.second !in reservedRemoteNavigationKeys }
 
     private var customRemoteKeyRevision by mutableStateOf(0)
 
@@ -570,8 +572,12 @@ private val reservedRemoteNavigationKeys = setOf(
     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
     KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_POWER,
-    KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_MENU
+    KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE,
+    KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_TV_POWER, KeyEvent.KEYCODE_SLEEP
 )
+
+/** Android/TV işletim sisteminin kendisinin yönettiği, launcher içinde eşlenemeyen tuşlar. */
+fun isRemoteKeySystemHandled(keyCode: Int): Boolean = keyCode in reservedRemoteNavigationKeys
 private val remoteProfiles = listOf(
     "android_tv" to "Android TV / Google TV",
     "mibox" to "Xiaomi Mi Box / Mi TV Stick",
@@ -667,6 +673,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val soundNames = mapOf("standard" to "Standart", "cinema" to "Sinema", "night" to "Gece", "dialogue" to "Diyalog", "music" to "Müzik")
     val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }
     val configuredRemoteKeys = (remoteKeys + advanced.customRemoteKeys()).distinctBy { it.first }
+    val editableRemoteKeys = configuredRemoteKeys.filterNot { isRemoteKeySystemHandled(it.first) }
     val rows = buildList {
         previewPrefsRevisionSnapshot.hashCode()
         HayalProfile.values().forEach { mode ->
@@ -731,7 +738,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             previewPrefs.setLowDataMode(!previewPrefs.lowDataMode())
             previewPrefsRevision++
         })
-        configuredRemoteKeys.forEach { (key, label) ->
+        editableRemoteKeys.forEach { (key, label) ->
             listOf("short", "long", "double", "triple").forEach { pressType ->
                 val action = when (pressType) {
                     "long" -> advanced.remoteAction(key, true)
@@ -780,7 +787,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var remoteSearchQuery by remember { mutableStateOf("") }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
-    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
+    val remoteNames = editableRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
         advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet() +
         setOf("Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
@@ -852,7 +859,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         )
     }
     if (remoteComboDialog) {
-        val comboPairs = configuredRemoteKeys.flatMapIndexed { index, first ->
+        val comboPairs = editableRemoteKeys.flatMapIndexed { index, first ->
             configuredRemoteKeys.drop(index + 1).map { second -> Triple(first.first, second.first, "${first.second} + ${second.second}") }
         }
         AlertDialog(
