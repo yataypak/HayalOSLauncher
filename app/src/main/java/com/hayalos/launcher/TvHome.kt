@@ -2582,7 +2582,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     },
                 RoundedCornerShape(15.dp),
                 onClick = {
-                    if (mobilePreviewInput && featured?.kind in setOf("movie", "series") && featuredTouchPreviewIndex != featuredIndex) {
+                    if (mobilePreviewInput && (featured?.kind == "movie" || featured?.kind == "series") && featuredTouchPreviewIndex != featuredIndex) {
                         featuredTouchPreviewIndex = featuredIndex
                     } else {
                         featuredTouchPreviewIndex = -1
