@@ -57,7 +57,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var activeConnectionUrl: String = ""
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
-    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, @Volatile var approved: Boolean = false, @Volatile var scopes: Set<String> = emptySet())
+    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet())
     private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
     @Volatile private var lastCommandAt: Long = 0L
     @Volatile private var nowPlayingTitle: String = ""
