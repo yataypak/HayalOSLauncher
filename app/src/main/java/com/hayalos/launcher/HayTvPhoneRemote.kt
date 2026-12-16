@@ -72,13 +72,31 @@ internal object HayTvPhoneRemote {
         val instance = object : NanoHTTPD("0.0.0.0", 0) {
             override fun serve(session: IHTTPSession): Response {
                 val path = session.uri ?: "/"
-                val requestBytes = session.headers["content-length"]?.toLongOrNull() ?: 0L
-                if (session.method == Method.POST && requestBytes > MAX_REQUEST_BODY_BYTES) {
-                    return newFixedLengthResponse(
-                        Response.Status.PAYLOAD_TOO_LARGE,
-                        "application/json",
-                        JSONObject().put("ok", false).put("error", "İstek boyutu sınırı aşıldı.").toString()
-                    )
+                if (session.method == Method.POST) {
+                    // NanoHTTPD parseBody buffers request data; require a declared bounded length
+                    // so chunked/unknown-length bodies cannot bypass the limit.
+                    val requestBytes = session.headers["content-length"]?.toLongOrNull()
+                    if (requestBytes == null) {
+                        return newFixedLengthResponse(
+                            Response.Status.LENGTH_REQUIRED,
+                            "application/json",
+                            JSONObject().put("ok", false).put("error", "POST isteğinde Content-Length zorunludur.").toString()
+                        )
+                    }
+                    if (requestBytes <= 0L) {
+                        return newFixedLengthResponse(
+                            Response.Status.BAD_REQUEST,
+                            "application/json",
+                            JSONObject().put("ok", false).put("error", "İstek gövdesi boş veya geçersiz.").toString()
+                        )
+                    }
+                    if (requestBytes > MAX_REQUEST_BODY_BYTES) {
+                        return newFixedLengthResponse(
+                            Response.Status.PAYLOAD_TOO_LARGE,
+                            "application/json",
+                            JSONObject().put("ok", false).put("error", "İstek boyutu sınırı aşıldı.").toString()
+                        )
+                    }
                 }
                 return when {
                     path == "/" -> {
