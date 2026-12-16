@@ -211,6 +211,16 @@ internal class HayCastFileTransferStore(
                     if (id.matches(Regex("[a-f0-9]{32}"))) File(root, "$id.part").delete()
                 }
             }
+
+        // A crash or damaged metadata can leave a .part file with no valid
+        // resumable entry. Remove those orphans so they cannot consume the
+        // private transfer quota indefinitely.
+        root.listFiles { file -> file.isFile && file.name.endsWith(".part") }
+            .orEmpty()
+            .forEach { part ->
+                val id = part.name.removeSuffix(".part")
+                if (id !in entries) part.delete()
+            }
     }
 
     private fun sanitizeFileName(raw: String): String {
