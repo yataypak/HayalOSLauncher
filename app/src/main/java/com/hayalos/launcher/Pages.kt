@@ -1418,6 +1418,16 @@ private fun SettingsCategoryItem(
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
+internal val HAYALOS_SETTINGS_GROUPS = listOf(
+    "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
+    "Uygulama yönetimi" to listOf(4),
+    "Kumanda ve medya" to listOf(8, 9),
+    "Güvenlik ve gizlilik" to listOf(7, 10, 17),
+    "Oyunlar ve eğlence" to listOf(16),
+    "Sistem ve bakım" to listOf(12, 13, 14),
+    "Cihaz bağlantısı" to listOf(18)
+)
+
 fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val c = ui.cfg
@@ -1428,15 +1438,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "İçerik merkezi", "Oyunlar", "Ağ ve gizlilik", "Telefondan Düzenle")
     val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" && it.second != "İçerik merkezi" }
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
-    val settingsGroups = listOf(
-        "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
-        "Uygulama yönetimi" to listOf(4),
-        "Kumanda ve medya" to listOf(8, 9),
-        "Güvenlik ve gizlilik" to listOf(7, 10, 17),
-        "Oyunlar ve eğlence" to listOf(16),
-        "Sistem ve bakım" to listOf(12, 13, 14),
-        "Cihaz bağlantısı" to listOf(18)
-    )
+    val settingsGroups = HAYALOS_SETTINGS_GROUPS
     var mainGroup by rememberSaveable { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(1) }
     var groupTabMemory by rememberSaveable { mutableStateOf(listOf(1, 4, 8, 7, 16, 12, 18)) }
