@@ -64,7 +64,6 @@ jobs:
           gradle-version: '8.9'
 
       - name: Configure persistent release signing
-        if: ${{ github.event_name != 'pull_request' }}
         id: signing
         env:
           KEYSTORE_B64: ${{ secrets.HAYALOS_KEYSTORE_BASE64 }}
@@ -81,7 +80,8 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Kalıcı imza anahtarı tanımlı değil; yalnızca debug APK üretilecek, güncelleme Release'i yayımlanmayacak."
+            echo "::error::Kalıcı HayalOS imza anahtarı eksik. Debug ve Release APK birlikte üretilebilmesi için HAYALOS_KEYSTORE_BASE64, HAYALOS_STORE_PASSWORD, HAYALOS_KEY_ALIAS ve HAYALOS_KEY_PASSWORD zorunludur."
+            exit 1
           fi
 
       # Emulator cores are downloaded on demand after installation, only when a game is launched.
@@ -191,7 +191,6 @@ jobs:
           fi
 
       - name: Build signed release APK
-        if: ${{ steps.signing.outputs.available == 'true' }}
         env:
           HAYALOS_STORE_PASSWORD: ${{ secrets.HAYALOS_STORE_PASSWORD }}
           HAYALOS_KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
@@ -210,14 +209,12 @@ jobs:
           exit 1
 
       - name: Name signed release APK as HayalOS
-        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mv "$APK" "app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
 
       - name: Verify and report release signing certificate
-        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
           test -s "$APK"
@@ -240,7 +237,6 @@ jobs:
           echo "HayalOS kalıcı imza sertifikası doğrulandı: $ACTUAL_CERT_SHA256"
 
       - name: Validate APK structure and package metadata
-        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
@@ -256,7 +252,6 @@ jobs:
           echo "APK arşivi, hizalama, paket adı ve SDK metaverisi doğrulandı."
 
       - name: Verify APK signature and installable metadata
-        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
@@ -266,7 +261,6 @@ jobs:
           echo "APK imza, ZIP hizalama ve paket metaverisi kontrolleri başarılı."
 
       - uses: actions/upload-artifact@v4
-        if: ${{ steps.signing.outputs.available == 'true' }}
         with:
           name: HayalOS-signed-release-APK-${{ github.run_number }}
           path: app/build/outputs/apk/release/HayalOS-*.apk
