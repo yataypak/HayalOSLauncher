@@ -307,7 +307,11 @@
 - [x] Origin/Host doğrulaması, CSRF koruması, kısa ömürlü oturum token'ı ve eşleştirme onayına bağlı komut yetkilendirmesi uygula.
 - [x] POST isteklerinde Content-Length zorunluluğu ve 8 KB gövde sınırı uygula; uzunluğu belirtilmeyen/chunked istekleri gövde ayrıştırılmadan reddet.
 - [ ] WebSocket mesajlarında boyut, tür, hız ve komut allowlist kontrolü yap; keyfi kod/komut çalıştırma olmasın.
-- [ ] Ekran görüntüsü, uygulama başlatma, Player kontrolü ve içerik değiştirme izinlerini ayrı yetki kapsamlarına ayır.
+- [x] Ekran görüntüsü, uygulama başlatma, Player kontrolü ve içerik değiştirme izinlerini ayrı yetki kapsamlarına ayır.
+- [x] TV eşleştirme onayında altı ayrı izin seçeneği sun; temel kumanda dışındaki izinleri varsayılan kapalı tut.
+- [x] API uç noktalarını izin kapsamlarıyla doğrula; ekran, içerik, Player durumu, medya aktarımı ve uygulama komutlarını ayrı koru.
+- [x] Telefon web arayüzünde yalnızca TV tarafından verilen izinlerin sekme ve kontrollerini göster; izin yokken ilgili veri sorgularını çalıştırma.
+- [x] QR oturumu kapatıldığında veya süresi dolduğunda verilen izinleri de sıfırla.
 - [ ] Her cihaz için oturum sonlandırma, izin geri alma ve tüm bağlantıları kapatma seçeneği sun.
 - [ ] Eşleştirme denemelerini sınırla; kod tahmini, tekrar oynatma (replay), sahte Origin ve yetkisiz cihaz testleri yap.
 - [x] URL aktarımı ve genel kumanda komutlarına ortak hız sınırı uygula; komut kuyruğu doluysa başarılı yanıt verme.
