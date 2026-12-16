@@ -226,6 +226,105 @@
 - [ ] Önizleme başarısızlığının ana Player oynatımına veya HayCast aktarımına etkisi olmadığını doğrula.
 - [ ] Film/dizi fragmanı ve kanal canlı önizlemesini farklı kaynaklarla gerçek Android TV cihazında test et.
 
+
+## 13. QR ile telefon kontrol merkezi — dosyasız TV kumandası ve uzaktan yönetim
+
+> **Amaç:** QR kod okutulduğunda telefonda HayalOS'un yerel kontrol sayfası açılır. Kullanıcı dosya göndermeden TV arayüzünü yönetir, içerik arar/seçer, Player'ı kontrol eder ve bağlantıyı güvenle kapatır. Bu kontrol merkezi HayTv Player'ın mevcut arayüzünü yeniden tasarlamaz; yalnızca izin verilen komutları mevcut uygulama katmanına iletir.
+
+### QR eşleştirme ve telefon web uygulaması
+- [ ] TV'de HayCast ekranından “Telefonla Kontrol Et” seçeneği sun.
+- [ ] TV, kısa ömürlü, tek kullanımlık ve tahmin edilemez eşleştirme kodu içeren QR üret.
+- [ ] QR okutulunca Android/iPhone/tablet/PC tarayıcısında kurulum gerektirmeyen, mobil uyumlu HayalOS kontrol web sayfasını aç.
+- [ ] Sayfa yalnızca aynı yerel ağdaki TV'ye bağlansın; bağlantı hedefini TV'nin ürettiği güvenli oturum bilgisi belirlesin.
+- [ ] QR kodu parola, kalıcı token veya hassas kullanıcı verisi taşımasın; süre dolunca otomatik geçersiz olsun.
+- [ ] TV ekranında bağlanan cihazın adı ve onay isteği göster; TV kullanıcısı izin vermeden komut kabul etme.
+- [ ] Birden fazla telefon bağlanırsa her cihazı ayrı göster; birincil kumanda seçimi ve yetki iptali sun.
+- [ ] Bağlantı koptuğunda otomatik yeniden bağlanma yalnızca geçerli oturumda olsun; süresi dolmuş token ile erişim verme.
+- [ ] Kontrol sayfasında bağlantı durumu, TV adı, pil/bağlantı gibi telefondan güvenle alınabilen bilgiler ve “Bağlantıyı Kes” eylemi bulunsun.
+- [ ] Sayfa TV bulunamazsa manuel IP/kod ile eşleştirme ve tekrar QR okutma seçeneği sunsun.
+- [ ] Telefon ekranı kilitlendiğinde, tarayıcı arka plana geçtiğinde ve Wi-Fi değiştiğinde oturumun güvenli davranışını test et.
+
+### Dosya göndermeden TV arayüzünü yönetme
+- [ ] Telefonu tam dokunmatik kumanda olarak kullan: yön tuşları (yukarı/aşağı/sağ/sol), OK/Seç, Geri, Ana Sayfa ve Menü.
+- [ ] Dokunmatik kaydırma alanını ekle; parmak hareketlerini TV D-pad hareketlerine kontrollü şekilde dönüştür.
+- [ ] Uzun basma, çift dokunma ve basılı tutma komutlarını destekle; yanlışlıkla çift komut gönderilmesini engelle.
+- [ ] TV'deki mevcut odak/aktif öğe bilgisini telefona aktar; hangi kartın/menünün seçili olduğu telefonda görünsün.
+- [ ] TV arayüzünde gezinme, menü açma-kapama, liste kaydırma, kategori değiştirme ve geri dönme işlemlerini yönet.
+- [ ] Ana ekran, Tüm Uygulamalar, Ayarlar, HayCast, kaynak merkezi ve desteklenen diğer bölümler arasında geçiş komutları ekle.
+- [ ] Uygulama başlatma, uygulamadan çıkma ve çalışan uygulamalar penceresi komutlarını mevcut launcher izinleriyle sınırla.
+- [ ] Klavye girişini telefondan sağla: arama, URL, kaynak adı ve metin alanına yaz; TV'de sanal klavyeyi gereksiz yere açma.
+- [ ] Ses aç/kıs, sessize al, parlaklık (cihaz izin veriyorsa), oynat/duraklat ve medya gezinme tuşlarını ayrı komutlar yap.
+- [ ] Kumanda titreşimi/geri bildirim ayarı ekle; web tarayıcısının desteklemediği titreşimi zorunlu kılma.
+- [ ] Telefon bağlantısı yokken fiziksel TV kumandasının tüm işlevleri aynen çalışmaya devam etsin.
+
+### Telefonda TV arayüzünü görüntüleme ve durum senkronizasyonu
+- [ ] TV ana ekranının ve desteklenen menülerin canlı durum/önizlemesini telefona aktar; bu, dosya aktarımından ayrı bir ekran kontrol akışı olsun.
+- [ ] İlk sürümde düşük bant genişlikli ekran görüntüsü/yenileme tabanlı yöntem kullan; destekleniyorsa verimli ve güvenli akış yöntemine yükselt.
+- [ ] Ekran görüntüsü aktarımında kare hızı, çözünürlük, kalite ve veri kullanımını ayarlanabilir yap.
+- [ ] Telefon ekranında TV görüntüsüne dokununca dokunulan koordinatı TV arayüzüne eylem olarak gönder; koordinatları TV çözünürlüğüne doğru ölçekle.
+- [ ] Ekran önizlemesini duraklat/devam ettir ve gizlilik nedeniyle TV'den paylaşımı kapat seçeneği sun.
+- [ ] DRM korumalı/video güvenli pencereleri, sistem izin ekranlarını ve Android'in yakalamaya izin vermediği alanları atlatmaya çalışma; siyah/boş görüntü yerine açıklama göster.
+- [ ] TV'de gizli parola, kişisel veri veya hassas ekranlar paylaşılmadan önce kullanıcı onayı iste; parola alanlarını mümkünse maskele.
+- [ ] Görüntü aktarımı kapalıyken arka planda ekran görüntüsü alma veya gönderme yapma.
+- [ ] Telefon ve TV arayüz durumlarını olay kimliği/sıra numarası ile senkronize et; eski olayların yeni seçimi ezmesini engelle.
+- [ ] Gecikme, bağlantı kalitesi ve son senkronizasyon zamanını göster; komutların gönderildi/alındı/uygulandı durumunu ayırt et.
+
+### HayTv Player'ı telefondan yönetme — mevcut Player korunacak
+- [ ] Telefon ekranında Player'ın mevcut görünümünü bozmayacak ayrı bir “Şimdi Oynatılıyor” kontrol yüzeyi sun.
+- [ ] Mevcut içeriğin adı, kanal/film/dizi adı, mevcut program/EPG ve oynatma durumunu yalnızca mevcut Player'ın sağladığı verilerden göster.
+- [ ] Play/pause, ileri/geri sarma, önceki/sonraki, ses, sessiz, altyazı, ses izi, kalite ve hız komutlarını yalnızca Player destekliyorsa sun.
+- [ ] TV/Film/Dizi/Radyo moduna göre geçerli komutları göster; geçersiz komutları gizle veya pasif yap.
+- [ ] Kanal listesi, film/dizi listesi, favoriler ve EPG üzerinde telefondan gezinme ve öğe seçimi sun.
+- [ ] Kullanıcı telefonda kanal/film/bölüm seçtiğinde TV'de oynatmayı başlatmadan önce gerekiyorsa onay iste; seçim ve oynat komutunu ayrı tut.
+- [ ] Telefonda seçilen öğeyi TV'deki ana Player'a gönderirken mevcut içeriği kesme/değiştirme davranışını açıkça bildir ve onay al.
+- [ ] Player kontrolü ile HayCast medya gönderimini birbirinden ayır; dosya/URL gönderme ekranı Player kumandasının yerine geçmesin.
+- [ ] Player'ın fiziksel kumanda, dokunmatik, PiP, EPG, ses odağı, tam ekran ve yaşam döngüsü davranışını değiştirme.
+- [ ] Telefon bağlantısı kesilince TV'deki oynatma ve fiziksel kumanda çalışmaya devam etsin.
+- [ ] Komut tekrarları, gecikmeli yanıtlar ve hızlı art arda tuş basışlarında çift kanal atlama/çift oynatma oluşmasın.
+
+### Telefonda içerik seçimi ve TV'ye gönderme
+- [ ] Telefon kontrol sayfasında TV'de mevcut olan içerik kaynaklarını/kategorilerini listele; yalnızca TV'nin erişebildiği kaynakları göster.
+- [ ] Kanal, film, dizi, bölüm, radyo ve favori listelerinde arama ve filtreleme sun.
+- [ ] Kartlarda poster/logo, başlık, tür, süre ve mevcutsa EPG/özet bilgisini göster.
+- [ ] Film/dizi için bölüm seçimi: sezon → bölüm → oynat; seçilen bölüm ve sezon TV'de doğrulansın.
+- [ ] Kanal seçimi: kategori → kanal → canlı yayını aç; TV'deki ana Player'da oynatma başlamadan önce kullanıcı onayı al.
+- [ ] TV'deki mevcut uygulama/kaynak açma davranışına uy; telefondan yeni veya desteklenmeyen bir uygulama uydurma.
+- [ ] Telefon üzerinden URL yapıştırma ve medya çözümleme akışını dosyasız kontrol akışından ayrı bir sekmede sun.
+- [ ] “TV'de Aç”, “Sıraya Ekle”, “Bilgi Göster” ve “Vazgeç” eylemlerini birbirinden ayır.
+- [ ] TV'de seçilen içerik artık mevcut değilse veya erişilemiyorsa telefonda anlaşılır hata göster; başka içeriği otomatik başlatma.
+- [ ] Kullanıcı onayı olmadan TV'de uygulama açma, kaynak değiştirme veya mevcut oynatmayı kesme.
+
+### Güvenlik, yetkilendirme ve mahremiyet
+- [ ] Kontrol API'sini yalnızca loopback/TV'nin yerel ağ arayüzünde dinlet; internete açık sunucu gibi yayınlama.
+- [ ] Origin/Host doğrulaması, CSRF koruması, kısa ömürlü oturum token'ı ve komut yetkilendirmesi uygula.
+- [ ] WebSocket mesajlarında boyut, tür, hız ve komut allowlist kontrolü yap; keyfi kod/komut çalıştırma olmasın.
+- [ ] Ekran görüntüsü, uygulama başlatma, Player kontrolü ve içerik değiştirme izinlerini ayrı yetki kapsamlarına ayır.
+- [ ] Her cihaz için oturum sonlandırma, izin geri alma ve tüm bağlantıları kapatma seçeneği sun.
+- [ ] Eşleştirme denemelerini sınırla; kod tahmini, tekrar oynatma (replay), sahte Origin ve yetkisiz cihaz testleri yap.
+- [ ] Kontrol geçmişinde hassas URL/token/parola saklama; günlüklerde sırları maskele.
+- [ ] QR kodu TV'de yenilendiğinde eski kod ve oturumların geçersizleştiğini doğrula.
+- [ ] Ekran paylaşımı her zaman TV'de görünür göstergeyle belli olsun ve TV'den tek tuşla kapatılabilsin.
+
+### Kontrol merkezi arayüzü ve kullanılabilirlik
+- [ ] Telefon ekranında alt gezinme: Kumanda, TV Ekranı, İçerik, Şimdi Oynatılıyor ve Bağlantı sekmeleri sun.
+- [ ] Tek elle kullanım için büyük, aralıklı ve erişilebilir kumanda tuşları tasarla.
+- [ ] Telefon dikey/yatay, tablet ve masaüstü web düzenlerini destekle.
+- [ ] Koyu/açık görünüm ve HayalOS görsel kimliğini uygula; TV launcher temalarını değiştirme.
+- [ ] Dokunma geri bildirimi, bağlantı yükleniyor, komut gönderildi, onay bekliyor ve hata durumlarını anlaşılır göster.
+- [ ] Web sayfası bağlantı kesilince yeniden bağlanma ve QR ile tekrar eşleştirme yolunu açıkça göster.
+- [ ] Erişilebilir etiketler, klavye ile web gezinme ve ekran okuyucu desteğini doğrula.
+
+### Test ve kabul kriterleri
+- [ ] Android telefon + Android TV, iPhone + Android TV, tablet + Android TV ve masaüstü tarayıcı + Android TV eşleştirme testleri yap.
+- [ ] Aynı anda iki telefon bağlanması, birinin yetkisinin kaldırılması ve ana kumanda seçimi testlerini yap.
+- [ ] Telefonla her D-pad tuşu, OK, Geri, Ana Sayfa, Menü, uzun basma ve metin girişi testlerini yap.
+- [ ] Ekran önizlemesi açık/kapalı, düşük ağ, Wi-Fi değişimi, TV uyku/uyanma ve tarayıcı arka plan testlerini yap.
+- [ ] Telefonla Player kontrolünde ana Player'ın kanalının, ses odağının ve oynatma durumunun izinsiz değişmediğini doğrula.
+- [ ] Telefonda film/dizi/kanal/bölüm seçimi ve TV'de onaylı oynatma uçtan uca testlerini yap.
+- [ ] Yetkisiz cihaz, süresi geçmiş QR, tekrar kullanılan kod, sahte Origin, komut spam ve ağ dışı erişim testlerini yap.
+- [ ] Kontrol servisi kapandığında launcher ve HayTv Player normal çalışmaya devam etsin.
+- [ ] Bu bölümdeki hiçbir özellik dosya gönderimini zorunlu kılmasın; dosya aktarımı ayrı ve isteğe bağlı özellik olarak kalsın.
+
 ## Son durum kaydı
 
 | Alan | Kod durumu | Actions | Gerçek cihaz |
