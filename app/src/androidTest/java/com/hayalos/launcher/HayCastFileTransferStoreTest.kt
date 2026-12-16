@@ -46,6 +46,24 @@ class HayCastFileTransferStoreTest {
     }
 
     @Test
+    fun completedMediaCanBeListedAndDeletedBySafeDisplayName() {
+        val root = temporaryRoot()
+        try {
+            val store = HayCastFileTransferStore(root)
+            val transfer = store.begin("holiday.mp4", "video/mp4", 3)
+            store.append(transfer.id, 0, byteArrayOf(7, 8, 9))
+            val completed = store.complete(transfer.id)
+            assertTrue(completed.isFile)
+            assertEquals(1, store.completedFiles().size)
+            assertTrue(store.deleteCompletedFile("holiday.mp4"))
+            assertTrue(store.completedFiles().isEmpty())
+            assertFalse(store.deleteCompletedFile("holiday.mp4"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsPathTraversalAndUnsupportedFileTypes() {
         val root = temporaryRoot()
         try {
