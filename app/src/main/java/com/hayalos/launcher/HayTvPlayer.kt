@@ -2611,18 +2611,49 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             }
         )
         phonePairingDevice?.let { deviceName ->
+            var allowRemote by remember(deviceName) { mutableStateOf(true) }
+            var allowScreen by remember(deviceName) { mutableStateOf(false) }
+            var allowApps by remember(deviceName) { mutableStateOf(false) }
+            var allowPlayer by remember(deviceName) { mutableStateOf(false) }
+            var allowContent by remember(deviceName) { mutableStateOf(false) }
+            var allowMedia by remember(deviceName) { mutableStateOf(false) }
             AlertDialog(
                 onDismissRequest = {
                     HayTvPhoneRemote.rejectPairing()
                     phonePairingDevice = null
                 },
-                title = { Text("Telefon bağlantı isteği") },
-                text = { Text("$deviceName cihazı HayCast telefon kumandasına bağlanmak istiyor. İzin veriyor musun?") },
+                title = { Text("Telefon bağlantı izinleri") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("$deviceName cihazı bağlanmak istiyor. Yalnızca gerekli izinleri aç.", fontSize = 13.sp)
+                        @Composable
+                        fun PermissionRow(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Checkbox(checked = checked, onCheckedChange = onChecked)
+                                Text(label, fontSize = 12.sp)
+                            }
+                        }
+                        PermissionRow("Temel kumanda ve metin girişi", allowRemote) { allowRemote = it }
+                        PermissionRow("TV ekran görüntüsünü paylaşma", allowScreen) { allowScreen = it }
+                        PermissionRow("Uygulamalar ve son uygulamalar", allowApps) { allowApps = it }
+                        PermissionRow("Player kontrolleri ve durum bilgisi", allowPlayer) { allowPlayer = it }
+                        PermissionRow("TV içerik listesini görme ve seçme", allowContent) { allowContent = it }
+                        PermissionRow("Telefon bağlantısını Player'a aktarma", allowMedia) { allowMedia = it }
+                    }
+                },
                 confirmButton = {
                     TextButton(onClick = {
-                        HayTvPhoneRemote.approvePairing()
+                        val scopes = buildSet {
+                            if (allowRemote) add("remote")
+                            if (allowScreen) add("screen")
+                            if (allowApps) add("apps")
+                            if (allowPlayer) add("player")
+                            if (allowContent) add("content")
+                            if (allowMedia) add("media")
+                        }
+                        HayTvPhoneRemote.approvePairing(scopes)
                         phonePairingDevice = null
-                    }) { Text("İzin ver") }
+                    }) { Text("Seçilen izinlerle bağlan") }
                 },
                 dismissButton = {
                     TextButton(onClick = {
