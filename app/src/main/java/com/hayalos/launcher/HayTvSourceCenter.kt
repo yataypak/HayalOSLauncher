@@ -353,16 +353,24 @@ internal fun HayTvSourceCenter(
                                 TvTextEditActions(address, onValueChange = { address = it })
                             }
                             if (isEnigma2 || isTvHeadend) {
-                                OutlinedTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text(if (isEnigma2) "OpenWebif kullanıcı adı (isteğe bağlı)" else "TVHeadend kullanıcı adı (isteğe bağlı)") }, singleLine = true, colors = fieldColors)
-                                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text(if (isEnigma2) "OpenWebif şifresi (isteğe bağlı)" else "TVHeadend şifresi (isteğe bağlı)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
+                                val (receiverUserEditing, receiverUserGate) = rememberTvKeyboardGate()
+                                OutlinedTextField(value = username, onValueChange = { username = it }, readOnly = !receiverUserEditing, modifier = Modifier.fillMaxWidth().then(receiverUserGate), label = { Text(if (isEnigma2) "OpenWebif kullanıcı adı (isteğe bağlı)" else "TVHeadend kullanıcı adı (isteğe bağlı)") }, singleLine = true, colors = fieldColors)
+                                TvTextEditActions(username, onValueChange = { username = it })
+                                val (receiverPasswordEditing, receiverPasswordGate) = rememberTvKeyboardGate()
+                                OutlinedTextField(value = password, onValueChange = { password = it }, readOnly = !receiverPasswordEditing, modifier = Modifier.fillMaxWidth().then(receiverPasswordGate), label = { Text(if (isEnigma2) "OpenWebif şifresi (isteğe bağlı)" else "TVHeadend şifresi (isteğe bağlı)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
                                 Text(if (isEnigma2) "Kanal listesi /web/getallservices XML servisinden alınır. Akışlar alıcının 8001 portundan açılır; Basic Auth yayın isteklerine de uygulanır. Güvenlik için yalnızca yerel ağ/VPN üzerinden eriş; OpenWebif'i internete doğrudan açma." else "Kanal listesi /playlist/channels uç noktasından alınır. XMLTV EPG adresini ayrıca ekleyebilirsin; Basic Auth yayın isteklerine de uygulanır. Kimlik bilgilerini yalnızca güvendiğin yerel ağ/VPN sunucusuna gönder.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
                             }
                             if (isXtream) {
-                                OutlinedTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Kullanıcı adı") }, singleLine = true, colors = fieldColors)
-                                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Şifre") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
+                                val (xtreamUserEditing, xtreamUserGate) = rememberTvKeyboardGate()
+                                OutlinedTextField(value = username, onValueChange = { username = it }, readOnly = !xtreamUserEditing, modifier = Modifier.fillMaxWidth().then(xtreamUserGate), label = { Text("Kullanıcı adı") }, singleLine = true, colors = fieldColors)
+                                TvTextEditActions(username, onValueChange = { username = it })
+                                val (xtreamPasswordEditing, xtreamPasswordGate) = rememberTvKeyboardGate()
+                                OutlinedTextField(value = password, onValueChange = { password = it }, readOnly = !xtreamPasswordEditing, modifier = Modifier.fillMaxWidth().then(xtreamPasswordGate), label = { Text("Şifre") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
                             }
                             if (isStalker) {
-                                OutlinedTextField(value = username, onValueChange = { username = it.uppercase() }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Cihaza tanımlı MAC adresi") }, placeholder = { Text("AA:BB:CC:DD:EE:FF") }, singleLine = true, colors = fieldColors)
+                                val (stalkerMacEditing, stalkerMacGate) = rememberTvKeyboardGate()
+                                OutlinedTextField(value = username, onValueChange = { username = it.uppercase() }, readOnly = !stalkerMacEditing, modifier = Modifier.fillMaxWidth().then(stalkerMacGate), label = { Text("Cihaza tanımlı MAC adresi") }, placeholder = { Text("AA:BB:CC:DD:EE:FF") }, singleLine = true, colors = fieldColors)
+                                TvTextEditActions(username, onValueChange = { username = it.uppercase() })
                                 Text("Stalker portal sürümüne ve sağlayıcı MAC yetkisine bağlıdır. Her portal aynı MAG API uç noktalarını sunmayabilir.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
                             }
                             val (epgEditing, epgGate) = rememberTvKeyboardGate()
