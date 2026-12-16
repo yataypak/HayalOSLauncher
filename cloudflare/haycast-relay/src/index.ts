@@ -103,6 +103,17 @@ export class HayCastRoom {
       if (record) await this.state.storage.put("phone:" + hash, { ...record, revoked: true });
       return Response.json({ ok: true });
     }
+    if (request.method === "POST" && url.pathname === "/phone/scopes") {
+      if (!await this.authorizeTv(request)) return new Response("Unauthorized", { status: 401 });
+      const body = await request.json().catch(() => ({})), hash = String(body.tokenHash || "");
+      if (!/^[a-f0-9]{64}$/i.test(hash)) return new Response("Invalid device id", { status: 400 });
+      const record = await this.state.storage.get("phone:" + hash);
+      if (!record || record.revoked || record.expires < Date.now()) return new Response("Device not found", { status: 404 });
+      const scopes = Array.isArray(body.scopes) ? body.scopes.filter(x => SCOPES.includes(x)) : [];
+      if (!scopes.length) return new Response("At least one permission is required", { status: 400 });
+      await this.state.storage.put("phone:" + hash, { ...record, scopes });
+      return Response.json({ ok: true, scopes });
+    }
     let permission = ROUTES.find(([pattern]) => pattern.test(url.pathname + url.search))?.[1];
     if (!permission || !["GET", "POST"].includes(request.method)) return new Response("Not found", { status: 404 });
     if (url.pathname === "/command" && request.method === "POST") {
