@@ -389,7 +389,7 @@
 
 - [x] Telefon eşleştirmesinde verilen `media` iznini tüm dosya aktarım uç noktalarında sunucu tarafında zorunlu tut.
 - [x] QR oturum token'ı, eşleştirilmiş tarayıcı oturumu, Host/Origin doğrulaması ve istek boyutu sınırını koru.
-- [x] Telefon web arayüzüne çoklu dosya seçimi, sırayla aktarım kuyruğu, yüzde ilerleme ve iptal kontrolü ekle.
+- [x] Telefon web arayüzüne çoklu dosya seçimi, sırayla aktarım kuyruğu, yüzde ilerleme, duraklatma, aynı dosyayı yeniden seçerek devam etme ve iptal kontrolü ekle.
 - [x] Dosyaları 512 KB parçalar halinde Base64 JSON üzerinden gönder; tek istek gövdesini 800 KB ile sınırla.
 - [x] Aynı anda en fazla 3 aktarım ve özel önbellekte toplam 1 GB depolama sınırı uygula.
 - [x] Dosya başlatma, parça ekleme, tamamla, iptal ve aktarım durumu API uç noktalarını ekle.
@@ -405,4 +405,4 @@
 - [ ] Görsel önizleme, ses dosyası oynatma ve video oynatma davranışını farklı Android TV cihazlarında doğrula.
 - [ ] Depolama doluluğu, çoklu büyük dosya ve uzun süreli aktarım yük testlerini tamamla.
 
- > Not: Telefon aktarım uç noktaları ve kuyruk eklendi. 0b922f1 commit'inde Debug ve imzalı Release APK derlemesi başarılı; sonraki kütüphane filtre/önizleme değişiklikleri yeni Actions doğrulamasını bekliyor. Gerçek cihaz testi olmadan uçtan uca aktarımın çalıştığı kesin kabul edilmez.
+ > Not: Telefon aktarım uç noktaları ve kuyruk eklendi. Duraklatma, mevcut parçanın bitmesini bekleyerek güvenli durma ve aynı dosya yeniden seçildiğinde sunucudaki doğrulanmış offset'ten devam etme kodu eklendi. Ağ hatasında sunucudaki yarım aktarım iptal edilmeden korunur; kullanıcı yeniden seçerek devam edebilir. Depolama rezervasyonu yeni aktarımda ve süreç yeniden başlatıldığında tekrar denetlenir. En son commit d84c1a8 için Actions ve enstrümantasyon testleri bekleniyor. Gerçek cihaz testi olmadan uçtan uca aktarım tamamlandı sayılmaz.
