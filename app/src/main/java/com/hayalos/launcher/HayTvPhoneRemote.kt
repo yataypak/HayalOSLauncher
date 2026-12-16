@@ -26,6 +26,7 @@ import java.util.Collections
  * The server is started only after the user explicitly opens the pairing dialog.
  */
 internal data class HayCastRemoteItem(val sourceId: String, val id: String, val title: String, val kind: String, val group: String)
+internal data class HayCastPairingRequest(val id: String, val deviceName: String)
 
 internal object HayTvPhoneRemote {
     private val mutableCommands = MutableSharedFlow<String>(extraBufferCapacity = 32)
@@ -38,7 +39,7 @@ internal object HayTvPhoneRemote {
     val contentRequests = mutableContentRequests.asSharedFlow()
     private val mutableScreenCaptureRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val screenCaptureRequests = mutableScreenCaptureRequests.asSharedFlow()
-    private val mutablePairingRequests = MutableSharedFlow<String>(extraBufferCapacity = 2)
+    private val mutablePairingRequests = MutableSharedFlow<HayCastPairingRequest>(extraBufferCapacity = 8)
     val pairingRequests = mutablePairingRequests.asSharedFlow()
     private val mutableTapRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val tapRequests = mutableTapRequests.asSharedFlow()
@@ -55,11 +56,8 @@ internal object HayTvPhoneRemote {
     @Volatile private var activeConnectionUrl: String = ""
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
-    @Volatile private var pairingApproved: Boolean = false
-    @Volatile private var approvedScopes: Set<String> = emptySet()
-    @Volatile private var pendingDeviceName: String = ""
-    @Volatile private var pendingBrowserSession: String = ""
-    @Volatile private var pairedBrowserSession: String = ""
+    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, @Volatile var approved: Boolean = false, @Volatile var scopes: Set<String> = emptySet())
+    private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
     @Volatile private var lastCommandAt: Long = 0L
     @Volatile private var nowPlayingTitle: String = ""
     @Volatile private var nowPlayingKind: String = ""
@@ -94,11 +92,7 @@ internal object HayTvPhoneRemote {
         stop()
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
         accessToken = bytes.joinToString("") { "%02x".format(it) }
-        pairingApproved = false
-        approvedScopes = emptySet()
-        pendingDeviceName = ""
-        pendingBrowserSession = ""
-        pairedBrowserSession = ""
+        deviceSessions.clear()
         val token = accessToken
         sessionExpiresAt = System.currentTimeMillis() + SESSION_TTL_MS
         val instance = object : NanoHTTPD("0.0.0.0", 0) {
@@ -133,8 +127,7 @@ internal object HayTvPhoneRemote {
                 return when {
                     path == "/haycast" || path == "/haycast/" || path == "/haycast/index.html" ||
                         path == "/haycast/manifest.webmanifest" || path == "/haycast/sw.js" -> {
-                        val paired = pairingApproved && isExpectedHost(session) &&
-                            hasBrowserSession(session, pairedBrowserSession)
+                        val paired = isExpectedHost(session) && isAuthorized(session)
                         if (!paired) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain; charset=utf-8", "HayCast PWA için önce TV ile eşleşin ve izin verin.")
                         } else {
@@ -166,24 +159,20 @@ internal object HayTvPhoneRemote {
                     path == "/" -> {
                         if (!isExpectedHost(session) || !isTokenValid(session)) {
                             newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
-                        } else if (pendingBrowserSession.isBlank()) {
-                            val sessionBytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
-                            pendingBrowserSession = sessionBytes.joinToString("") { "%02x".format(it) }
-                            pairedBrowserSession = ""
-                            pendingDeviceName = session.headers["user-agent"].orEmpty().take(100).ifBlank { "Telefon / tarayıcı" }
-                            mutablePairingRequests.tryEmit(pendingDeviceName)
-                            newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
-                                addHeader("Set-Cookie", "haycast_session=$pendingBrowserSession; HttpOnly; SameSite=Strict; Path=/")
-                                addHeader("Cache-Control", "no-store")
-                                addHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
-                                addHeader("X-Content-Type-Options", "nosniff")
-                                addHeader("X-Frame-Options", "DENY")
-                                addHeader("Referrer-Policy", "no-referrer")
-                            }
-                        } else if (!hasBrowserSession(session, pendingBrowserSession)) {
-                            newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain; charset=utf-8", "Bu QR kod başka bir telefonla eşleştiriliyor.")
                         } else {
+                            val existingCookie = browserSessionCookie(session)
+                            val existing = existingCookie?.let { deviceSessions[it] }
+                            val device = existing ?: run {
+                                val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
+                                val cookie = bytes.joinToString("") { "%02x".format(it) }
+                                val name = session.headers["user-agent"].orEmpty().take(100).ifBlank { "Telefon / tarayıcı" }
+                                BrowserDeviceSession(cookie, name, cookie, System.currentTimeMillis()).also {
+                                    deviceSessions[cookie] = it
+                                    mutablePairingRequests.tryEmit(HayCastPairingRequest(cookie, name))
+                                }
+                            }
                             newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
+                                if (existing == null) addHeader("Set-Cookie", "haycast_session=${device.cookie}; HttpOnly; SameSite=Strict; Path=/")
                                 addHeader("Cache-Control", "no-store")
                                 addHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
                                 addHeader("X-Content-Type-Options", "nosniff")
@@ -403,17 +392,14 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/pairing-status" && session.method == Method.GET -> {
-                        if (!isExpectedHost(session) || !isTokenValid(session) || !hasBrowserSession(session, pendingBrowserSession)) {
+                        val device = browserDeviceSession(session)
+                        if (!isExpectedHost(session) || !isTokenValid(session) || device == null) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else {
-                            newFixedLengthResponse(
-                                Response.Status.OK,
-                                "application/json",
-                                JSONObject().put("approved", pairingApproved)
-                                    .put("pending", !pairingApproved)
-                                    .put("scopes", org.json.JSONArray().apply { approvedScopes.sorted().forEach { put(it) } })
-                                    .toString()
-                            ).apply { addHeader("Cache-Control", "no-store") }
+                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject()
+                                .put("approved", device.approved).put("pending", !device.approved)
+                                .put("scopes", org.json.JSONArray().apply { device.scopes.sorted().forEach { put(it) } })
+                                .toString()).apply { addHeader("Cache-Control", "no-store") }
                         }
                     }
                     path == "/status" && session.method == Method.GET -> {
@@ -435,7 +421,7 @@ internal object HayTvPhoneRemote {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else {
-                            revokeSession()
+                            revokeBrowserSession(session)
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("message", "Bağlantı sonlandırıldı.").toString())
                         }
                     }
@@ -510,11 +496,7 @@ internal object HayTvPhoneRemote {
         activeConnectionUrl = ""
         accessToken = ""
         sessionExpiresAt = 0L
-        pairingApproved = false
-        pendingDeviceName = ""
-        pendingBrowserSession = ""
-        pairedBrowserSession = ""
-        approvedScopes = emptySet()
+        deviceSessions.clear()
         lastCommandAt = 0L
         screenSnapshot = null
         screenError = ""
@@ -581,24 +563,13 @@ internal object HayTvPhoneRemote {
     }
 
     @Synchronized
-    private fun revokeSession() {
-        activeConnectionUrl = ""
-        accessToken = ""
-        sessionExpiresAt = 0L
-        pairingApproved = false
-        pendingDeviceName = ""
-        pendingBrowserSession = ""
-        pairedBrowserSession = ""
-        approvedScopes = emptySet()
-        lastCommandAt = 0L
-        screenSnapshot = null
-        screenError = ""
-        focusedElement = ""
-        nowPlayingTitle = ""
-        nowPlayingKind = ""
-        nowPlayingProgram = ""
-        nowPlaying = false
-        contentCatalog = emptyList()
+    private fun revokeBrowserSession(session: NanoHTTPD.IHTTPSession) {
+        browserDeviceSession(session)?.let { deviceSessions.remove(it.id) }
+    }
+
+    @Synchronized
+    private fun revokeAllSessions() {
+        deviceSessions.clear()
     }
 
     private fun isExpectedHost(session: NanoHTTPD.IHTTPSession): Boolean {
@@ -631,17 +602,17 @@ internal object HayTvPhoneRemote {
         )
     }
 
-    private fun hasBrowserSession(session: NanoHTTPD.IHTTPSession, expected: String): Boolean {
-        if (expected.isBlank()) return false
-        val cookies = session.headers["cookie"].orEmpty()
-        return cookies.split(';').any { it.trim() == "haycast_session=$expected" }
-    }
+    private fun browserSessionCookie(session: NanoHTTPD.IHTTPSession): String? = session.headers["cookie"].orEmpty()
+        .split(';').map { it.trim() }.firstOrNull { it.startsWith("haycast_session=") }
+        ?.substringAfter('=')?.takeIf { it.matches(Regex("[a-f0-9]{48}")) }
 
-    private fun isAuthorized(session: NanoHTTPD.IHTTPSession, requiredScope: String? = null): Boolean =
-        pairingApproved &&
-            isTokenValid(session) &&
-            hasBrowserSession(session, pairedBrowserSession) &&
-            (requiredScope == null || requiredScope in approvedScopes)
+    private fun browserDeviceSession(session: NanoHTTPD.IHTTPSession): BrowserDeviceSession? =
+        browserSessionCookie(session)?.let { deviceSessions[it] }
+
+    private fun isAuthorized(session: NanoHTTPD.IHTTPSession, requiredScope: String? = null): Boolean {
+        val device = browserDeviceSession(session) ?: return false
+        return device.approved && isTokenValid(session) && (requiredScope == null || requiredScope in device.scopes)
+    }
 
     internal fun requiredScopeForAction(action: String): String = when {
         action in PLAYER_ACTIONS -> SCOPE_PLAYER
@@ -651,16 +622,16 @@ internal object HayTvPhoneRemote {
 
     internal fun sanitizeApprovedScopes(scopes: Set<String>): Set<String> = scopes.intersect(ALL_SCOPES)
 
-    fun approvePairing(scopes: Set<String> = setOf(SCOPE_REMOTE)) {
-        if (pendingDeviceName.isNotBlank() && pendingBrowserSession.isNotBlank() && System.currentTimeMillis() <= sessionExpiresAt) {
-            approvedScopes = sanitizeApprovedScopes(scopes)
-            pairedBrowserSession = pendingBrowserSession
-            pairingApproved = true
+    fun approvePairing(requestId: String, scopes: Set<String> = setOf(SCOPE_REMOTE)) {
+        val device = deviceSessions[requestId] ?: return
+        if (!device.approved && System.currentTimeMillis() <= sessionExpiresAt) {
+            device.scopes = sanitizeApprovedScopes(scopes)
+            device.approved = device.scopes.isNotEmpty()
         }
     }
 
-    fun rejectPairing() {
-        revokeSession()
+    fun rejectPairing(requestId: String) {
+        deviceSessions.remove(requestId)
     }
 
     fun qrCode(value: String, size: Int = 420): Bitmap {
