@@ -2107,7 +2107,12 @@ private data class MosaicMediaEntry(
     val sourceItemId: String = "",
     val streamUrl: String = "",
     val genres: String = "",
-    val artworkBitmap: android.graphics.Bitmap? = null
+    val artworkBitmap: android.graphics.Bitmap? = null,
+    val description: String = "",
+    val releaseYear: String = "",
+    val rating: String = "",
+    val imdbId: String = "",
+    val sourceName: String = ""
 )
 
 private object ContinueShelfPrefs {
@@ -2342,7 +2347,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         intentUri = stremioDeepLink,
                                         sourceId = item.sourceId.takeUnless { builtinStremio }.orEmpty(),
                                         sourceItemId = item.id.takeUnless { builtinStremio }.orEmpty(),
-                                        genres = item.genre
+                                        genres = item.genre,
+                                        description = item.description,
+                                        releaseYear = item.releaseYear,
+                                        rating = item.rating,
+                                        imdbId = item.imdbId,
+                                        sourceName = item.sourceName
                                     ))
                                 }
                             }
@@ -3645,9 +3655,14 @@ private fun MosaicContentShelf(
                     }
                     Text(media.title, color = Color.White, fontSize = if (compact) 15.sp else 21.sp,
                         fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(media.genres.ifBlank { media.subtitle }, color = Color(0xFFB9C7D9), fontSize = 10.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("Kaynak: ${media.subtitle.ifBlank { "İçerik sağlayıcısı" }}",
+                    Text(listOf(media.releaseYear, media.genres.ifBlank { media.subtitle }, media.rating.takeIf { it.isNotBlank() }?.let { "IMDb $it" }.orEmpty())
+                        .filter { it.isNotBlank() }.joinToString("  •  "),
+                        color = Color(0xFFB9C7D9), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (media.description.isNotBlank()) {
+                        Text(media.description, color = Color(0xFFD5DFEB), fontSize = 9.sp,
+                            maxLines = 5, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("Kaynak: ${media.sourceName.ifBlank { media.subtitle.ifBlank { "İçerik sağlayıcısı" } }}",
                         color = Color(0xFFB9C7D9), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.weight(1f))
                     Text("Katalog sağlayıcısının paylaştığı bilgiler dışında yıl, puan, oyuncu, dil ve altyazı bilgileri gösterilmez.",
