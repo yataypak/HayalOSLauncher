@@ -799,7 +799,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             val notificationAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.notifications")
             val notificationShape = RoundedCornerShape((4 + notificationAdvanced.radius * 4).dp)
             FocusBox(
-                Modifier.size(19.dp).then(themeElementMotion(notificationAdvanced)),
+                Modifier.size(if (ultraCompact) 19.dp else 22.dp).then(themeElementMotion(notificationAdvanced)),
                 notificationShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
                 onLongClick = { editingTopIcon = "notifications" }, onClick = { showNotifications = true }
             ) { focused ->
@@ -812,7 +812,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     } else {
                         Icon(Icons.Rounded.Notifications, null,
                             tint = if (focused) Color.White else themeElementIconTint(notificationAdvanced, Color(notificationAdvanced.foreground), hues.a),
-                            modifier = Modifier.size(15.dp * TopIconAppearancePrefs.scale(context, "notifications"))
+                            modifier = Modifier.size((if (ultraCompact) 15.dp else 17.dp) * TopIconAppearancePrefs.scale(context, "notifications"))
                                 .rotate(notificationAppearance.rotation.toFloat()))
                     }
                     if (HayalNotificationListener.items.isNotEmpty()) {
@@ -930,7 +930,7 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
         else -> hues.a
     }
     FocusBox(Modifier.size(
-        (if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp) * quickChipWidthScale,
+        (if (tiny) 22.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp) * quickChipWidthScale,
         (if (tiny) 19.dp else if (ultraCompact) 23.dp else if (compact) 27.dp else 34.dp) * quickChipHeightScale
     ).then(themeElementMotion(elementAppearance)), TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = !glassTheme, bareSurface = glassTheme, onLongClick = onLongClick, onClick = onClick) { focused ->
         Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
@@ -940,11 +940,11 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
                 TopIconAppearancePrefs.outlineColor(context, iconKey, iconTint), TopIconAppearancePrefs.shape(context, iconKey)) else Modifier),
             contentAlignment = Alignment.Center) {
             if (appearance.customGlyph.isNotBlank()) Text(appearance.customGlyph, color = TopIconAppearancePrefs.tint(context, iconKey, iconTint),
-                fontSize = (if (tiny) 16 else if (ultraCompact) 17 else if (compact) 19 else 21).sp * TopIconAppearancePrefs.scale(context, iconKey),
+                fontSize = (if (tiny) 18 else if (ultraCompact) 17 else if (compact) 19 else 21).sp * TopIconAppearancePrefs.scale(context, iconKey),
                 fontFamily = themeElementFontFamily(elementAppearance))
             else Icon(icon, contentDescription = label,
                 tint = if (focused) Color.White else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, iconTint), iconTint),
-                modifier = Modifier.size((if (tiny) 16.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey))
+                modifier = Modifier.size((if (tiny) 18.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey))
                     .rotate(appearance.rotation.toFloat()))
             if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
                 .clip(RoundedCornerShape(2.dp)).background(hues.a))
