@@ -4375,8 +4375,8 @@ private fun IptvPlayerScreen(
                             unfocusedContainerColor = Color.White.copy(alpha = .035f),
                             cursorColor = LocalTheme.current.hues.a
                         )
-
-                    TvTextEditActions(playerChannelQuery, onValueChange = { playerChannelQuery = it })                    )
+                    )
+                    TvTextEditActions(playerChannelQuery, onValueChange = { playerChannelQuery = it })
                     if (playerChannelQuery.isBlank() && recentLiveChannels.isNotEmpty()) {
                         Text("SON KANALLAR", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
                             fontSize = 7.sp, fontWeight = FontWeight.Black)
