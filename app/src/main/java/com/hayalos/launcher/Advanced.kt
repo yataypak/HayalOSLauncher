@@ -578,7 +578,7 @@ private val reservedRemoteNavigationKeys = setOf(
     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
     KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_POWER,
     KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE,
-    KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_TV_POWER, KeyEvent.KEYCODE_SLEEP
+    KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_APP_SWITCH, KeyEvent.KEYCODE_TV_POWER, KeyEvent.KEYCODE_SLEEP
 )
 
 /** Android/TV işletim sisteminin kendisinin yönettiği, launcher içinde eşlenemeyen tuşlar. */
