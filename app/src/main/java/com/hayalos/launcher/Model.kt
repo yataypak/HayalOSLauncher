@@ -432,6 +432,7 @@ class Store(private val p: SharedPreferences, context: Context) {
     val appFolders = mutableStateMapOf<String, String>().apply {
         p.all.forEach { (key, value) -> if (key.startsWith("app_folder.") && value is String && value.isNotBlank()) put(key.removePrefix("app_folder."), value) }
     }
+    var appFolderNames by mutableStateOf(p.getStringSet("app_folder_names", emptySet())?.toSet() ?: emptySet())
     val counts = mutableStateMapOf<String, Int>()
     val last = mutableStateMapOf<String, Long>()
     val names = mutableStateMapOf<String, String>()
@@ -574,6 +575,14 @@ class Store(private val p: SharedPreferences, context: Context) {
         }
     }
 
+    fun createAppFolder(name: String): Boolean {
+        val normalized = name.trim().take(32)
+        if (normalized.isBlank() || appFolderNames.any { it.equals(normalized, true) }) return false
+        appFolderNames = appFolderNames + normalized
+        p.edit().putStringSet("app_folder_names", appFolderNames).apply()
+        return true
+    }
+
     fun assignAppFolder(pkg: String, folder: String) {
         val normalized = folder.trim().take(32)
         if (normalized.isBlank()) {
@@ -581,7 +590,8 @@ class Store(private val p: SharedPreferences, context: Context) {
             p.edit().remove("app_folder.$pkg").apply()
         } else {
             appFolders[pkg] = normalized
-            p.edit().putString("app_folder.$pkg", normalized).apply()
+            appFolderNames = appFolderNames + normalized
+            p.edit().putString("app_folder.$pkg", normalized).putStringSet("app_folder_names", appFolderNames).apply()
         }
     }
 
@@ -593,6 +603,8 @@ class Store(private val p: SharedPreferences, context: Context) {
             appFolders[pkg] = normalized
             p.edit().putString("app_folder.$pkg", normalized).apply()
         }
+        appFolderNames = (appFolderNames - old) + normalized
+        p.edit().putStringSet("app_folder_names", appFolderNames).apply()
     }
 
     fun removeAppFolder(folderName: String) {
@@ -602,6 +614,8 @@ class Store(private val p: SharedPreferences, context: Context) {
             appFolders.remove(pkg)
             p.edit().remove("app_folder.$pkg").apply()
         }
+        appFolderNames = appFolderNames - folder
+        p.edit().putStringSet("app_folder_names", appFolderNames).apply()
     }
 
     fun toggleFav(pkg: String) {
