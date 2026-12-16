@@ -3667,6 +3667,9 @@ private fun MosaicContentShelf(
         var chosenSource by remember(media.id) { mutableStateOf(media) }
         val detailMedia = catalogMatches.firstOrNull() ?: media
         val sourceOptions = (listOf(media) + catalogMatches).distinctBy { option -> if (option.sourceId.isNotBlank()) "source:${option.sourceId}" else "item:${option.sourceName}:${option.id}:${option.title}" }
+        val cachedTrackLanguages = remember(chosenSource.sourceId, chosenSource.id) {
+            HayTvStreamLanguageCache.read(detailContext, chosenSource.sourceId, chosenSource.id)
+        }
         Dialog(onDismissRequest = { selectedMediaDetails = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Row(
                 Modifier.fillMaxWidth(.92f).widthIn(max = 760.dp).heightIn(min = 280.dp, max = 520.dp)
@@ -3705,6 +3708,14 @@ private fun MosaicContentShelf(
                         Text("OYUNCULAR  •  ${detailMedia.cast}", color = Color(0xFFB9C7D9), fontSize = 8.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
+                    Text(
+                        "SES  •  " + (cachedTrackLanguages?.audio?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: if (cachedTrackLanguages?.checked == true) "Bulunamadı" else "Akış oynatıldığında okunacak"),
+                        color = Color(0xFFB9C7D9), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "ALTYAZI  •  " + (cachedTrackLanguages?.subtitles?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: if (cachedTrackLanguages?.checked == true) "Bulunamadı" else "Akış oynatıldığında okunacak"),
+                        color = Color(0xFFB9C7D9), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
                     if (trailerVideoId != null) {
                         FocusBox(Modifier.fillMaxWidth().height(if (compact) 54.dp else 68.dp),
                             RoundedCornerShape(9.dp), onClick = {
