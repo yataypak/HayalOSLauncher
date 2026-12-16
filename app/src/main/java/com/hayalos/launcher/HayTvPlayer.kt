@@ -501,7 +501,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
 
     LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, currentChannel?.name, currentChannel?.kind, currentProgram?.title, isPlaying) {
         HayTvPhoneRemote.updatePlayerStatus(
-            title = currentChannel?.title.orEmpty(),
+            title = currentChannel?.name.orEmpty(),
             kind = currentChannel?.kind.orEmpty(),
             program = currentProgram?.title.orEmpty(),
             playing = isPlaying
