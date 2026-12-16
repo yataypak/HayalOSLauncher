@@ -148,7 +148,6 @@ internal class HayCastFileTransferStore(
     fun completedFileById(id: String): File? {
         if (!id.matches(Regex("[a-f0-9]{32}"))) return null
         val rootPath = completedDirectory.canonicalFile
-        val target = File(completedDirectory, "$id-${completedFiles().firstOrNull { it.name.startsWith("$id-") }?.name?.substringAfter("$id-").orEmpty()}")
         val actual = completedFiles().firstOrNull { it.name.startsWith("$id-") } ?: return null
         return actual.takeIf { it.canonicalFile.parentFile == rootPath && it.isFile && it.name.startsWith("$id-") }
     }
