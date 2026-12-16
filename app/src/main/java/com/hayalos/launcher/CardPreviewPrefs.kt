@@ -8,7 +8,7 @@ internal class CardPreviewPrefs(context: Context) {
 
     fun trailersEnabled(): Boolean = prefs.getBoolean("trailers_enabled", true)
     fun liveEnabled(): Boolean = prefs.getBoolean("live_enabled", true)
-    fun lowDataMode(): Boolean = prefs.getBoolean("low_data", true)
+    fun lowDataMode(): Boolean = prefs.getBoolean("low_data", false)
     fun delayMs(): Long = prefs.getLong("delay_ms", 500L).coerceIn(250L, 2_000L)
 
     fun setTrailersEnabled(value: Boolean) { prefs.edit().putBoolean("trailers_enabled", value).apply() }
