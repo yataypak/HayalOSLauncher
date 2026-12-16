@@ -604,7 +604,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     else RoundedCornerShape(21.dp)
                 val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
                 FocusBox(
-                    Modifier.fillMaxWidth().aspectRatio(1.18f).then(appScale).then(
+                    Modifier.fillMaxWidth().aspectRatio(.95f).then(appScale).then(
                         if (app.pkg == list.firstOrNull()?.pkg) Modifier.focusRequester(firstAppFocusRequester) else Modifier
                     ),
                     appShape,
@@ -613,30 +613,46 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     Column(Modifier.fillMaxSize().clip(appShape)
                         .background(
                             if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), h.a)
-                            else if (f) Brush.linearGradient(listOf(h.a.copy(alpha = .26f), Color(0xFF24364D))) else Brush.linearGradient(listOf(Color(0xFF1B2A3D), Color(0xFF111C2B)))
+                            else if (f) Brush.linearGradient(listOf(h.a.copy(alpha = .30f), Color(0xFF263A54), Color(0xFF17263A)))
+                            else Brush.linearGradient(listOf(Color(0xFF203149), Color(0xFF111D2D), Color(0xFF0D1725)))
                         )
                         .border(
                             if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 1.dp,
-                            if (appCustomized) Color(appAppearance.border) else if (f) h.a.copy(alpha = .72f) else Color.White.copy(alpha = .07f),
+                            if (appCustomized) Color(appAppearance.border) else if (f) h.a.copy(alpha = .82f) else Color.White.copy(alpha = .09f),
                             appShape
                         )
-                        .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Box(Modifier.size(appIconDp + 16.dp).clip(RoundedCornerShape(20.dp))
-                            .background(Brush.radialGradient(listOf(h.a.copy(alpha = if (f) .22f else .12f), h.b.copy(alpha = .06f), Color.Transparent))),
-                            contentAlignment = Alignment.Center) {
-                            Image(app.icon, null, Modifier.size(appIconDp).clip(RoundedCornerShape(13.dp)))
+                        .padding(9.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(when (app.kind) {
+                                Kind.GAME -> "OYUN"
+                                Kind.VIDEO -> "VİDEO"
+                                Kind.MUSIC -> "MÜZİK"
+                                else -> if (app.system) "SİSTEM" else "UYGULAMA"
+                            }, color = if (f) Color.White else h.a, fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.weight(1f))
+                            if (cfg.appShowFavoriteMarks.value && app.pkg in store.favorites) {
+                                Icon(Icons.Rounded.Star, null, tint = h.a, modifier = Modifier.size(12.dp))
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(appIconDp + 14.dp).clip(RoundedCornerShape(19.dp))
+                                .background(Brush.radialGradient(listOf(h.a.copy(alpha = if (f) .32f else .18f), h.b.copy(alpha = .10f), Color.Transparent)))
+                                .border(1.dp, Color.White.copy(alpha = if (f) .22f else .09f), RoundedCornerShape(19.dp)),
+                                contentAlignment = Alignment.Center) {
+                                Image(app.icon, null, Modifier.size(appIconDp).clip(RoundedCornerShape(14.dp)))
+                            }
                         }
                         if (cfg.appShowLabels.value) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else if (f) Ink.text else Ink.muted,
-                                fontSize = 10.sp, fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else if (f) Ink.text else Color(0xFFE2EAF5),
+                                fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start)
                         }
                         if (cfg.appShowUsageCount.value) {
-                            Text("Açılma: ${store.counts[app.pkg] ?: 0}", color = if (appCustomized) Color(appAppearance.foreground).copy(alpha = .72f) else Ink.muted, fontSize = 8.sp, maxLines = 1)
+                            Text("${store.counts[app.pkg] ?: 0} kez açıldı", color = if (appCustomized) Color(appAppearance.foreground).copy(alpha = .72f) else Ink.muted, fontSize = 7.sp, maxLines = 1)
                         }
                     }
-                    if (cfg.appShowFavoriteMarks.value && app.pkg in store.favorites) Icon(Icons.Rounded.Star, null, tint = h.a, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(13.dp))
                     if (cfg.appShowNewBadge.value && app.installed > 0L && System.currentTimeMillis() - app.installed in 0L..604_800_000L) {
                         Text("YENİ", color = h.a, fontSize = 8.sp, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
                     }
