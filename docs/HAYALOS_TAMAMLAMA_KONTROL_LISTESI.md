@@ -391,6 +391,7 @@
 - [x] QR oturum token'ı, eşleştirilmiş tarayıcı oturumu, Host/Origin doğrulaması ve istek boyutu sınırını koru.
 - [x] Telefon web arayüzüne çoklu dosya seçimi, sırayla aktarım kuyruğu, yüzde ilerleme ve iptal kontrolü ekle.
 - [x] Dosyaları 512 KB parçalar halinde Base64 JSON üzerinden gönder; tek istek gövdesini 800 KB ile sınırla.
+- [x] Aynı anda en fazla 3 aktarım ve özel önbellekte toplam 1 GB depolama sınırı uygula.
 - [x] Dosya başlatma, parça ekleme, tamamla, iptal ve aktarım durumu API uç noktalarını ekle.
 - [x] Aynı ad ve boyuttaki yarım dosya yeniden seçildiğinde sunucudaki doğrulanmış offset'ten devam et.
 - [x] Aktarılan dosyaları yalnızca uygulama özel önbelleğindeki `received` klasöründe tut; Player'ı otomatik başlatma veya mevcut oynatmayı değiştirme.
