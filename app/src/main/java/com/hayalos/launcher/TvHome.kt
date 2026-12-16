@@ -730,20 +730,22 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                                 tint = if (toggleFocused) Color.White else if (alertNow) Color(0xFFFFA3AA) else if (adhanEnabled) Color(0xFF65DDA8) else Color(0xFFB8C5D6),
                                 modifier = Modifier.size(if (ultraCompact) 9.dp else 11.dp)
                             )
-                            Spacer(Modifier.width(2.dp))
-                            Text(
-                                when {
-                                    alertNow -> "EZAN DİNLE"
-                                    adhanEnabled -> "EZAN SESİ KAPAT"
-                                    else -> "EZAN SESİ AÇ"
-                                },
-                                color = Color.White.copy(alpha = if (alertNow) pulseAlpha else 1f),
-                                fontSize = if (ultraCompact) 4.6.sp else 5.8.sp,
-                                fontWeight = FontWeight.Black,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Clip
-                            )
+                            if (!ultraCompact) {
+                                Spacer(Modifier.width(2.dp))
+                                Text(
+                                    when {
+                                        alertNow -> "EZAN DİNLE"
+                                        adhanEnabled -> "EZAN SESİ KAPAT"
+                                        else -> "EZAN SESİ AÇ"
+                                    },
+                                    color = Color.White.copy(alpha = if (alertNow) pulseAlpha else 1f),
+                                    fontSize = 5.8.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip
+                                )
+                            }
                         }
                     }
                 }
