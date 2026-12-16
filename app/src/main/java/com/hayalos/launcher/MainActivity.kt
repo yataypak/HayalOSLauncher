@@ -555,7 +555,20 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             chosen,
             { page = it },
             { tab -> appsTab = tab; page = "apps" },
-            { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let { ui.open(it) } },
+            { pkg ->
+                if (!advanced.canLaunch(pkg)) {
+                    Toast.makeText(ctx, "Bu uygulama mevcut profilde engellenmiş.", Toast.LENGTH_SHORT).show()
+                } else {
+                    val pm = ctx.packageManager
+                    val launchIntent = runCatching { pm.getLeanbackLaunchIntentForPackage(pkg) }.getOrNull()
+                        ?: runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()
+                    if (launchIntent != null) runCatching {
+                        ctx.startActivity(launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.onFailure {
+                        Toast.makeText(ctx, "Uygulama açılamadı: $pkg", Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(ctx, "Uygulama bu cihazda bulunamadı: $pkg", Toast.LENGTH_SHORT).show()
+                }
+            },
             { operation ->
                 when (operation) {
                     "volume_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
@@ -607,8 +620,15 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         Box(
             Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                 val native = e.nativeKeyEvent
-                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && native.repeatCount == 0 && page != "keytest") {
+                val isPhysicalMenuKey = native.keyCode == android.view.KeyEvent.KEYCODE_MENU || e.key == Key.Menu
+                val isPhysicalAppSwitchKey = native.keyCode == android.view.KeyEvent.KEYCODE_APP_SWITCH
+                if (e.type == KeyEventType.KeyDown && native.repeatCount == 0 && page != "keytest" &&
+                    (isPhysicalMenuKey || isPhysicalAppSwitchKey)) {
                     when {
+                        isPhysicalAppSwitchKey -> {
+                            dispatchRemoteAction("open_apps")
+                            lastMenuTapAt = 0L
+                        }
                         renaming != null -> renaming = null
                         noteEdit -> noteEdit = false
                         quick -> quick = false
@@ -620,9 +640,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         }
                         page == "apps" -> {
                             val now = SystemClock.elapsedRealtime()
-                            if (lastMenuTapAt > 0L && now - lastMenuTapAt <= 520L) {
-                                recentReturnPage = "home"
-                                page = "recent"
+                            if (lastMenuTapAt > 0L && now - lastMenuTapAt <= 650L) {
+                                // Çift MENU: gerçek Android son uygulamalar ekranını açmayı dene.
+                                // Erişilebilirlik servisi kapalıysa sistem güvenlik sınırı nedeniyle
+                                // launcher içindeki son uygulamalar görünümüne geri dön.
+                                dispatchRemoteAction("open_apps")
                                 lastMenuTapAt = 0L
                             } else {
                                 page = "home"
