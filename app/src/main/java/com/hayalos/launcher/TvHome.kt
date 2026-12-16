@@ -2222,6 +2222,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     }
     var featuredIndex by remember { mutableIntStateOf(0) }
     var featuredFocused by remember { mutableStateOf(false) }
+    var featuredTouchPreviewIndex by remember { mutableIntStateOf(-1) }
+    var featuredTrailerId by remember { mutableStateOf<String?>(null) }
+    var featuredEpisodeStream by remember { mutableStateOf<String?>(null) }
     var showContinueAppearance by remember { mutableStateOf(false) }
     val mobilePreviewInput = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     val continuePreviewPrefs = remember(context) { CardPreviewPrefs(context) }
@@ -2452,6 +2455,24 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         }
     }
 
+    val featuredPreview = featuredItems.getOrNull(featuredIndex.coerceIn(0, (featuredItems.size - 1).coerceAtLeast(0)))
+    val featuredPreviewFocused = featuredFocused || (mobilePreviewInput && featuredTouchPreviewIndex == featuredIndex)
+    LaunchedEffect(featuredIndex, featuredPreview?.id, featuredPreviewFocused, continuePreviewsEnabled, continuePreviewDelay) {
+        featuredTrailerId = null
+        featuredEpisodeStream = null
+        if (featuredPreviewFocused && continuePreviewsEnabled && featuredPreview != null && featuredPreview.kind in setOf("movie", "series")) {
+            delay(continuePreviewDelay)
+            featuredTrailerId = withContext(Dispatchers.IO) {
+                HayalTrailerRepository.findLatestTrailer(context, featuredPreview.title, featuredPreview.kind)
+            }
+            if (featuredTrailerId == null && featuredPreview.kind == "series" && featuredPreview.sourceId.isNotBlank()) {
+                featuredEpisodeStream = withContext(Dispatchers.IO) {
+                    IptvHomeContentRepository.resolveLatestEpisodePreview(context, featuredPreview.sourceId, featuredPreview.sourceItemId)
+                }
+            }
+        }
+    }
+
     LaunchedEffect(featuredItems.size, featuredFocused) {
         if (featuredItems.size > 1 && !featuredFocused) {
             while (true) {
@@ -2505,7 +2526,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         )
                     },
                 RoundedCornerShape(15.dp),
-                onClick = { openHomeMediaEntry(featured) }
+                onClick = {
+                    if (mobilePreviewInput && featured?.kind in setOf("movie", "series") && featuredTouchPreviewIndex != featuredIndex) {
+                        featuredTouchPreviewIndex = featuredIndex
+                    } else {
+                        featuredTouchPreviewIndex = -1
+                        openHomeMediaEntry(featured)
+                    }
+                }
             ) { focused ->
                 SideEffect { featuredFocused = focused }
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))
@@ -2517,6 +2545,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     } else {
                         Icon(Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = .16f),
                             modifier = Modifier.align(Alignment.Center).size(58.dp))
+                    }
+                    if (featuredPreviewFocused && featuredEpisodeStream != null) {
+                        SilentLiveCardPreview(featuredEpisodeStream!!, Modifier.fillMaxSize())
+                    }
+                    if (featuredPreviewFocused && featuredTrailerId != null) {
+                        SilentYouTubeTrailerPreview(featuredTrailerId!!, Modifier.fillMaxSize())
                     }
                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
                         listOf(Color(0xF0080D16), Color(0xA8080D16), Color.Transparent)
