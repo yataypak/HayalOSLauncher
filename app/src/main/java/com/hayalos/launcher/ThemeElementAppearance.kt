@@ -303,7 +303,8 @@ fun ThemeElementAppearanceDialog(
     fun update(
         value: ThemeElementAppearance,
         explicitRadius: Boolean? = null,
-        explicitOverlay: Boolean? = null
+        explicitOverlay: Boolean? = null,
+        forceExplicit: Boolean = false
     ) {
         val changedProperties = mutableSetOf<String>()
         if (appearance.background != value.background) changedProperties += "background"
@@ -330,7 +331,10 @@ fun ThemeElementAppearanceDialog(
             explicitRadius = explicitRadius ?: if (radiusChanged) true else null,
             explicitBorderWidth = if (borderWidthChanged) true else null,
             explicitOverlay = explicitOverlay ?: if (overlayChanged) true else null,
-            explicitProperties = changedProperties
+            explicitProperties = if (forceExplicit) setOf(
+                "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
+                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay"
+            ) else changedProperties
         )
     }
     @Composable
@@ -368,7 +372,12 @@ fun ThemeElementAppearanceDialog(
                     presetRow.forEach { (name, preset) ->
                         FocusBox(Modifier.weight(1f).height(54.dp), RoundedCornerShape(9.dp),
                             selected = appearance == preset,
-                            onClick = { update(preset) }) { focused ->
+                            onClick = {
+                                if (name == "Tema uyumlu") {
+                                    ThemeElementAppearancePrefs.reset(context, themeId, elementId)
+                                    appearance = ThemeElementAppearance(radius = defaultRadius.coerceIn(0, 5))
+                                } else update(preset, forceExplicit = true)
+                            }) { focused ->
                             Column(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                                 .background(themeElementBackgroundBrush(preset, Color(preset.background), Color(0xFF75D8FF)))
                                 .border(if (focused) 2.dp else 1.dp,
