@@ -52,7 +52,12 @@ internal class HayCastFileTransferStore(
         require(totalBytes in 1..maxFileBytes) { "Dosya boyutu izin verilen sınırın dışında." }
         require(entries.size < MAX_ACTIVE_TRANSFERS) { "Aynı anda en fazla $MAX_ACTIVE_TRANSFERS aktarım kuyruğa alınabilir." }
         val storedBytes = root.walkTopDown().filter { it.isFile && !it.name.endsWith(".meta") }.sumOf { it.length() }
-        require(storedBytes + totalBytes <= maxStoredBytes) { "HayCast özel depolama alanı dolu. Önce eski aktarımları temizleyin." }
+        // Reserve the not-yet-uploaded portion of every active transfer as well as
+        // the new file, so several empty/partial uploads cannot overbook private storage.
+        val reservedBytes = entries.values.sumOf { entry ->
+            (entry.transfer.totalBytes - entry.partFile.length()).coerceAtLeast(0L)
+        }
+        require(storedBytes + reservedBytes + totalBytes <= maxStoredBytes) { "HayCast özel depolama alanı dolu. Önce eski aktarımları temizleyin." }
         val safeName = sanitizeFileName(fileName)
         require(isSupportedMedia(safeName, mimeType)) { "Bu dosya türü HayCast aktarımında desteklenmiyor." }
 
