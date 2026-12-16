@@ -95,7 +95,7 @@ internal object HayTvPhoneRemote {
 
     fun currentConnectionUrl(): String = activeConnectionUrl
 
-    fun currentBleConnectionUrl(): String = HayCastRelayClient.currentPairingUrl().ifBlank { activeConnectionUrl }
+    fun currentBleConnectionUrl(): String = HayCastRelayClient.currentPairingUrl()
 
     @Synchronized
     fun start(context: Context? = null): Pair<String, String> {
