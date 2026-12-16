@@ -3137,6 +3137,7 @@ private fun MosaicContentShelf(
     val shelfContext = androidx.compose.ui.platform.LocalContext.current
     val mobilePreviewInput = !shelfContext.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     var touchPreviewItemId by remember(categoryType) { mutableStateOf<String?>(null) }
+    var selectedMediaDetails by remember(categoryType) { mutableStateOf<MosaicMediaEntry?>(null) }
     var lastTouchTapAt by remember(categoryType) { mutableStateOf(0L) }
     val previewPrefs = remember(shelfContext) { CardPreviewPrefs(shelfContext) }
     val previewsEnabled = previewPrefs.trailersEnabled() && !previewPrefs.lowDataMode()
@@ -3472,13 +3473,13 @@ private fun MosaicContentShelf(
                                 if (isDoubleTap) {
                                     touchPreviewItemId = null
                                     lastTouchTapAt = 0L
-                                    onEntryClick?.invoke(item) ?: onAction()
+                                    if (categoryType == "movie" || categoryType == "series") selectedMediaDetails = item else onEntryClick?.invoke(item) ?: onAction()
                                 } else {
                                     touchPreviewItemId = item.id
                                     lastTouchTapAt = tapNow
                                 }
                             } else {
-                                onEntryClick?.invoke(item) ?: onAction()
+                                if (categoryType == "movie" || categoryType == "series") selectedMediaDetails = item else onEntryClick?.invoke(item) ?: onAction()
                             }
                         }) { focused ->
                         val previewFocused = focused || (mobilePreviewInput && touchPreviewItemId == item.id)
@@ -3613,6 +3614,59 @@ private fun MosaicContentShelf(
                 }
             }
         }
+        }
+    }
+    selectedMediaDetails?.let { media ->
+        val detailAccent = LocalTheme.current.hues.a
+        Dialog(onDismissRequest = { selectedMediaDetails = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Row(
+                Modifier.fillMaxWidth(.92f).widthIn(max = 760.dp).heightIn(min = 280.dp, max = 520.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xF0141D2C))
+                    .border(1.dp, detailAccent.copy(alpha = .72f), RoundedCornerShape(20.dp))
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (media.artwork.isNotBlank()) {
+                    AsyncImage(model = media.artwork, contentDescription = media.title,
+                        modifier = Modifier.width(if (compact) 104.dp else 164.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (media.kind == "series") "DİZİ DETAYI" else "FİLM DETAYI",
+                            color = detailAccent, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                            modifier = Modifier.weight(1f))
+                        FocusBox(Modifier.size(30.dp), RoundedCornerShape(8.dp), onClick = { selectedMediaDetails = null }) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Close, "Kapat", tint = Color.White)
+                            }
+                        }
+                    }
+                    Text(media.title, color = Color.White, fontSize = if (compact) 15.sp else 21.sp,
+                        fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(media.genres.ifBlank { media.subtitle }, color = Color(0xFFB9C7D9), fontSize = 10.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("Kaynak: ${media.subtitle.ifBlank { "İçerik sağlayıcısı" }}",
+                        color = Color(0xFFB9C7D9), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.weight(1f))
+                    Text("Katalog sağlayıcısının paylaştığı bilgiler dışında yıl, puan, oyuncu, dil ve altyazı bilgileri gösterilmez.",
+                        color = Color(0xFF8798AE), fontSize = 8.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    FocusBox(Modifier.fillMaxWidth().height(40.dp), RoundedCornerShape(10.dp),
+                        onClick = {
+                            selectedMediaDetails = null
+                            onEntryClick?.invoke(media) ?: onAction()
+                        }) { focused ->
+                        Box(Modifier.fillMaxSize().background(detailAccent.copy(alpha = if (focused) .42f else .22f), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White)
+                                Text("SEÇİLİ KAYNAKTAN OYNAT", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     categoryAppearanceTarget?.let { target ->
