@@ -60,7 +60,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     val context = LocalContext.current
     var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
     var errorMessage by remember { mutableStateOf("") }
-    var pendingDeviceName by remember { mutableStateOf<String?>(null) }
+    var pendingPairing by remember { mutableStateOf<HayCastPairingRequest?>(null) }
     var allowLivePreview by remember { mutableStateOf(true) }
     var previewQuality by remember { mutableStateOf(62f) }
     var previewInterval by remember { mutableStateOf(2f) }
@@ -109,8 +109,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        HayTvPhoneRemote.pairingRequests.collect { deviceName ->
-            pendingDeviceName = deviceName
+        HayTvPhoneRemote.pairingRequests.collect { request ->
+            pendingPairing = request
         }
     }
 
@@ -310,7 +310,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
         Spacer(Modifier.height(4.dp))
     }
 
-    pendingDeviceName?.let { deviceName ->
+    pendingPairing?.let { pairing ->
+        val deviceName = pairing.deviceName
         var allowRemote by remember(deviceName) { mutableStateOf(true) }
         var allowScreen by remember(deviceName) { mutableStateOf(false) }
         var allowApps by remember(deviceName) { mutableStateOf(false) }
@@ -319,8 +320,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
         var allowMedia by remember(deviceName) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = {
-                HayTvPhoneRemote.rejectPairing()
-                pendingDeviceName = null
+                HayTvPhoneRemote.rejectPairing(pairing.id)
+                pendingPairing = null
             },
             title = { Text("HayCast telefon bağlantı izinleri") },
             text = {
@@ -366,17 +367,17 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                         if (allowMedia) add("media")
                     }
                     if (scopes.isEmpty()) {
-                        HayTvPhoneRemote.rejectPairing()
+                        HayTvPhoneRemote.rejectPairing(pairing.id)
                     } else {
-                        HayTvPhoneRemote.approvePairing(scopes)
+                        HayTvPhoneRemote.approvePairing(pairing.id, scopes)
                     }
-                    pendingDeviceName = null
+                    pendingPairing = null
                 }) { Text("Seçilen izinlerle bağlan") }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    HayTvPhoneRemote.rejectPairing()
-                    pendingDeviceName = null
+                    HayTvPhoneRemote.rejectPairing(pairing.id)
+                    pendingPairing = null
                 }) { Text("Reddet") }
             }
         )
