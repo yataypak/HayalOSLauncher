@@ -522,6 +522,7 @@ data class IptvHomeItem(
 
 object IptvHomeContentRepository {
     private val previewStreamCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Map<String, String>>>()
+    private val latestEpisodePreviewCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()
     private const val PREVIEW_STREAM_CACHE_MS = 10L * 60L * 1000L
     private const val PREFS = "hayalos_iptv_home_cache"
     // v3 preserves genre/year/rating from catalog providers; old cache records omitted them.
@@ -645,6 +646,38 @@ object IptvHomeContentRepository {
      * Resolve a single live-card preview from the encrypted source vault.
      * The stream URL is returned only to the focused UI and is never written to the home cache.
      */
+    /**
+     * If a series has no trailer, resolve its latest episode from a user-configured
+     * Stremio catalog. The stream URL stays in memory and is used only by focused cards.
+     */
+    suspend fun resolveLatestEpisodePreview(context: Context, sourceId: String, itemId: String): String? =
+        withContext(Dispatchers.IO) {
+            if (sourceId.isBlank() || itemId.isBlank()) return@withContext null
+            val cacheKey = "$sourceId|$itemId"
+            val now = System.currentTimeMillis()
+            latestEpisodePreviewCache[cacheKey]?.let { cached ->
+                if (now - cached.first < PREVIEW_STREAM_CACHE_MS) {
+                    return@withContext cached.second.takeUnless { it == "!" }
+                }
+            }
+            val source = IptvVault.load(context).firstOrNull { it.id == sourceId }
+                ?.takeIf { it.type.equals("stremio", true) } ?: return@withContext null
+            val catalog = runCatching { IptvRepository.load(context.applicationContext, source) }
+                .getOrDefault(emptyList())
+            val series = catalog.firstOrNull { it.id == itemId && it.kind == "series" }
+                ?: return@withContext null
+            val latestEpisode = runCatching { IptvRepository.loadStremioEpisodes(source, series).lastOrNull() }
+                .getOrNull() ?: return@withContext null
+            val stream = runCatching { IptvRepository.resolveStremioStream(source, latestEpisode).streamUrl.trim() }
+                .getOrDefault("")
+            val safeStream = stream.takeIf {
+                val uri = runCatching { Uri.parse(it) }.getOrNull()
+                uri != null && (uri.scheme.equals("http", true) || uri.scheme.equals("https", true))
+            } ?: "!"
+            latestEpisodePreviewCache[cacheKey] = now to safeStream
+            safeStream.takeUnless { it == "!" }
+        }
+
     suspend fun resolvePreviewStream(context: Context, sourceId: String, itemId: String): String? =
         withContext(Dispatchers.IO) {
             val source = IptvVault.load(context).firstOrNull { it.id == sourceId } ?: return@withContext null
