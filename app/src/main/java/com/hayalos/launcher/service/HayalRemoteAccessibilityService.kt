@@ -33,6 +33,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     private var receiverRegistered = false
     private var serviceScope: CoroutineScope? = null
     @Volatile private var captureInProgress = false
+    @Volatile private var passwordFieldFocused = false
 
     private val commandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -80,6 +81,10 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     }
 
     private fun captureTvScreen() {
+        if (passwordFieldFocused) {
+            HayTvPhoneRemote.publishScreenError("Gizlilik için parola alanı açıkken TV ekranı paylaşılmıyor.")
+            return
+        }
         if (captureInProgress) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             HayTvPhoneRemote.publishScreenError("TV ekranını telefonda gösterme için Android 11 veya üzeri gerekir.")
@@ -173,6 +178,9 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         if (event == null || (event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED &&
                     event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) return
         val node = runCatching { event.source }.getOrNull()
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
+            passwordFieldFocused = node?.isPassword == true
+        }
         val label = if (node?.isPassword == true) {
             "Parola alanı"
         } else {
