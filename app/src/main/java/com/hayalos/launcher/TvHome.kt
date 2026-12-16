@@ -1649,7 +1649,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                         .background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current))))
                                 )
                                 Column(
-                                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp),
+                                    Modifier.align(when (itemAppearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth().padding(listOf(3, 5, 7, 9, 12)[itemAppearance.textPadding.coerceIn(0, 4)].dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     if (item.playing) {
