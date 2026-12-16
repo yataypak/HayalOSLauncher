@@ -591,16 +591,34 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             contentPadding = PaddingValues(5.dp)
         ) {
             items(list, key = { it.pkg }) { app ->
+                val appearanceContext = LocalContext.current
+                val appearanceTheme = LocalTheme.current
+                val appAppearance = ThemeElementAppearancePrefs.get(
+                    appearanceContext, appearanceTheme.id, "app.${app.pkg}", defaultRadius = 4
+                )
+                val appCustomized = ThemeElementAppearancePrefs.isCustomized(
+                    appearanceContext, appearanceTheme.id, "app.${app.pkg}"
+                )
+                val appShape = if (appCustomized) RoundedCornerShape((appAppearance.radius.coerceIn(0, 5) * 4).dp)
+                    else RoundedCornerShape(18.dp)
+                val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
                 FocusBox(
-                    Modifier.fillMaxWidth().aspectRatio(1.05f).then(
+                    Modifier.fillMaxWidth().aspectRatio(1.05f).then(appScale).then(
                         if (app.pkg == list.firstOrNull()?.pkg) Modifier.focusRequester(firstAppFocusRequester) else Modifier
                     ),
-                    RoundedCornerShape(18.dp),
+                    appShape,
                     onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }
                 ) { f ->
-                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
-                        .background(if (f) h.a.copy(alpha = .16f) else Color.White.copy(alpha = .045f))
-                        .border(1.dp, if (f) h.a.copy(alpha = .72f) else Color.White.copy(alpha = .07f), RoundedCornerShape(18.dp))
+                    Column(Modifier.fillMaxSize().clip(appShape)
+                        .background(
+                            if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), h.a)
+                            else if (f) h.a.copy(alpha = .16f) else Color.White.copy(alpha = .045f)
+                        )
+                        .border(
+                            if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 1.dp,
+                            if (appCustomized) Color(appAppearance.border) else if (f) h.a.copy(alpha = .72f) else Color.White.copy(alpha = .07f),
+                            appShape
+                        )
                         .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Box(Modifier.size(appIconDp + 16.dp).clip(RoundedCornerShape(20.dp))
                             .background(Brush.radialGradient(listOf(h.a.copy(alpha = if (f) .22f else .12f), h.b.copy(alpha = .06f), Color.Transparent))),
@@ -609,10 +627,12 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         }
                         if (cfg.appShowLabels.value) {
                             Spacer(Modifier.height(6.dp))
-                            Text(app.label, color = if (f) Ink.text else Ink.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else if (f) Ink.text else Ink.muted,
+                                fontSize = 10.sp, fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         }
                         if (cfg.appShowUsageCount.value) {
-                            Text("Açılma: ${store.counts[app.pkg] ?: 0}", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                            Text("Açılma: ${store.counts[app.pkg] ?: 0}", color = if (appCustomized) Color(appAppearance.foreground).copy(alpha = .72f) else Ink.muted, fontSize = 8.sp, maxLines = 1)
                         }
                     }
                     if (cfg.appShowFavoriteMarks.value && app.pkg in store.favorites) Icon(Icons.Rounded.Star, null, tint = h.a, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(13.dp))
