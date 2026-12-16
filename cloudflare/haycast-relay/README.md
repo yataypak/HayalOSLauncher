@@ -33,7 +33,7 @@ The relay rejects unknown routes, unsupported methods, oversized request bodies,
 
 ## Limits and test status
 
-- Uploads use bounded chunks. A single proxied response is currently limited to about 600 KiB; large TV-to-phone file downloads need a future ranged/chunked relay implementation.
+- Phone-to-TV uploads use bounded chunks. TV-to-phone downloads stream in bounded WebSocket chunks, with backpressure on the TV client; long transfers still depend on the mobile network and Cloudflare runtime limits.
 - MediaProjection recording, microphone capture and Android playback capture remain subject to Android runtime consent, app capture policy, DRM and secure-window restrictions.
 - BLE discovery still depends on compatible TV hardware and a browser supporting Web Bluetooth in a secure context.
 - The Cloudflare Worker deployment and source are updated through the connected account. Physical TV/phone interoperability, mobile-network failover, long-duration reconnects and large-file transfer still require real-device testing.
