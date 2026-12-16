@@ -184,13 +184,14 @@ private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
             }
         }
         AnimatedContent(
+            modifier = Modifier.fillMaxWidth().weight(1f),
             targetState = step,
             transitionSpec = {
                 (fadeIn(tween(260)) + scaleIn(initialScale = .975f, animationSpec = tween(260))) togetherWith fadeOut(tween(180))
             },
             label = "hayalos_setup_step"
         ) { activeStep ->
-            Panel(Modifier.fillMaxWidth().weight(1f), pad = 16.dp) {
+            Panel(Modifier.fillMaxSize(), pad = 16.dp) {
                 Text(
                     when (activeStep) {
                         0 -> "GÖRÜNÜMÜNÜ OLUŞTUR"
