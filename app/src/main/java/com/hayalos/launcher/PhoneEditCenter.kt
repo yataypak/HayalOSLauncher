@@ -126,7 +126,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(connectionUrl.substringBefore("?"), color = Color(0xFFDDEAFF), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                Text(connectionUrl, color = Color(0xFFDDEAFF), fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("HayCast bağlantısı", connectionUrl))
