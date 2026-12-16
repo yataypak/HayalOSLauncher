@@ -3555,6 +3555,7 @@ private fun MosaicContentShelf(
                     }
                     val itemAppearanceKey = "shelf.$categoryType.${item.id}"
                     val itemAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, itemAppearanceKey)
+                    val itemCustomized = ThemeElementAppearancePrefs.isCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey)
                     val cardShape = RoundedCornerShape(listOf(0.dp, 4.dp, 7.dp, 12.dp, 18.dp)[shelfAppearance.cardRadius])
                     val elementShape = RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[itemAppearance.radius.coerceIn(0, 5)])
                     val itemWidthScale = 0.85f + itemAppearance.width * 0.075f
@@ -3605,7 +3606,7 @@ private fun MosaicContentShelf(
                             }
                         }
                         Box(Modifier.fillMaxSize()
-                            .shadow((itemAppearance.shadow * 3).dp, elementShape)
+                            .shadow((if (itemCustomized) itemAppearance.shadow * 2 + itemAppearance.glow * 3 else 3).dp, elementShape)
                             .graphicsLayer {
                                 val focusedScale = if (focused && itemAppearance.animation == 2) 1.035f else 1f
                                 scaleX = focusedScale
@@ -3624,7 +3625,7 @@ private fun MosaicContentShelf(
                                 )) else Brush.linearGradient(listOf(Color(itemAppearance.background), Color(itemAppearance.background)))
                             )
                             .border(
-                                if (!shelfAppearance.cardOutline) 0.dp else if (focused) 1.5.dp else (0.5f + itemAppearance.width * 0.25f).dp,
+                                if (!shelfAppearance.cardOutline) 0.dp else if (focused) 1.5.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else (0.5f + itemAppearance.width * 0.25f).dp,
                                 if (!shelfAppearance.cardOutline) Color.Transparent else if (focused) Color.White.copy(alpha = .94f)
                                 else if (itemAppearance.border == 0x667E9AB8) cardAccent.copy(alpha = if (glassTheme) .98f else .82f) else Color(itemAppearance.border),
                                 elementShape
@@ -3639,7 +3640,10 @@ private fun MosaicContentShelf(
                             if (focused && trailerVideoId != null) {
                                 SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                             }
-                            if (shelfAppearance.cardOverlay) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
+                            if (shelfAppearance.cardOverlay || (itemCustomized && itemAppearance.overlay > 0)) Box(Modifier.fillMaxSize().background(
+                                if (itemCustomized && itemAppearance.overlay > 0) Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[itemAppearance.overlay.coerceIn(0, 4)])
+                                else Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))
+                            ))
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
                             if (LocalTheme.current.id == "glass-label" && cardLabel.isNotBlank()) {
                                 val badgePalette = if (glassTheme) HayalDockAccentPalette else HayalMainDockPalette
@@ -3681,13 +3685,13 @@ private fun MosaicContentShelf(
                                     }
                                 }
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.72f).padding(6.dp)) {
-                                    Text(item.title, color = if (itemAppearance.foreground == 0xFFFFFFFF.toInt()) titleTextPalette[shelfAppearance.cardTextColor] else Color(itemAppearance.foreground), fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
+                                    Text(item.title, color = if (itemAppearance.foreground == 0xFFFFFFFF.toInt()) titleTextPalette[shelfAppearance.cardTextColor] else Color(itemAppearance.foreground), fontFamily = if (itemCustomized) themeElementFontFamily(itemAppearance) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (itemCustomized) listOf(7, 8, 9, 10, 11)[itemAppearance.textSize.coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             } else {
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, color = if (itemAppearance.foreground == 0xFFFFFFFF.toInt()) titleTextPalette[shelfAppearance.cardTextColor] else Color(itemAppearance.foreground), fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
+                                    Text(item.title, color = if (itemAppearance.foreground == 0xFFFFFFFF.toInt()) titleTextPalette[shelfAppearance.cardTextColor] else Color(itemAppearance.foreground), fontFamily = if (itemCustomized) themeElementFontFamily(itemAppearance) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (itemCustomized) listOf(7, 8, 9, 10, 11)[itemAppearance.textSize.coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (cardLabel.isNotBlank()) {
                                         Box(
