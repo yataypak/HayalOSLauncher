@@ -55,6 +55,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var nowPlayingProgram: String = ""
     @Volatile private var nowPlaying: Boolean = false
     private const val SESSION_TTL_MS = 10 * 60 * 1000L
+    private const val MAX_REQUEST_BODY_BYTES = 8 * 1024L
 
     @Synchronized
     fun start(): Pair<String, String> {
@@ -70,6 +71,14 @@ internal object HayTvPhoneRemote {
         val instance = object : NanoHTTPD("0.0.0.0", 0) {
             override fun serve(session: IHTTPSession): Response {
                 val path = session.uri ?: "/"
+                val requestBytes = session.headers["content-length"]?.toLongOrNull() ?: 0L
+                if (session.method == Method.POST && requestBytes > MAX_REQUEST_BODY_BYTES) {
+                    return newFixedLengthResponse(
+                        Response.Status.PAYLOAD_TOO_LARGE,
+                        "application/json",
+                        JSONObject().put("ok", false).put("error", "İstek boyutu sınırı aşıldı.").toString()
+                    )
+                }
                 return when {
                     path == "/" -> {
                         if (!isExpectedHost(session) || !isTokenValid(session)) {
@@ -484,7 +493,7 @@ internal object HayTvPhoneRemote {
         </div><p class="hint">Komutlar TV'deki açık Player'a iletilir. Bu kumanda kendi başına kanal veya içerik seçmez.</p></section>
         <section class="panel" id="screenPanel"><h2>TV ekranı</h2><p class="hint">TV ekranının güvenli önizlemesi. Dokunarak seçim yap, kaydırarak listeleri hareket ettir. Görüntü yalnızca bu bölüm açıkken istenir; DRM veya güvenli pencereler Android tarafından gizlenebilir.</p>
           <img id="tvScreen" alt="TV ekran önizlemesi" style="display:block;width:100%;min-height:180px;max-height:60vh;object-fit:contain;touch-action:none;background:#05070b;border:1px solid #303a49;border-radius:14px">
-          <div id="screenStatus" class="status">TV ekranı bekleniyor…</div><button id="refreshScreen" class="wide" style="width:100%">Ekranı yenile</button></section>
+          <div id="screenStatus" class="status">TV ekranı bekleniyor…</div><div class="media"><button id="toggleScreen" class="wide">Önizlemeyi duraklat</button><button id="refreshScreen" class="wide">Ekranı yenile</button></div></section>
         <section class="panel" id="contentPanel"><h2>TV içerik kütüphanesi</h2><p class="hint">TV'de yüklü kaynaklardan gelen kanal, film, dizi ve bölüm listesi. Bir içerik seçtiğinde TV ekranında oynatma onayı istenir.</p>
           <input id="contentSearch" type="search" placeholder="İçerik ara…" autocomplete="off"><select id="contentKind" aria-label="İçerik türü"><option value="">Tüm türler</option><option value="live">Canlı TV</option><option value="radio">Radyo</option><option value="movie">Filmler</option><option value="series">Diziler</option><option value="episode">Bölümler</option></select><div id="contentList" class="media" style="grid-template-columns:1fr">İçerikler yükleniyor…</div><button id="refreshContent" class="wide" style="width:100%;margin-top:10px">Listeyi yenile</button><div id="contentStatus" class="status"></div></section>
         <section class="panel" id="connectionPanel"><h2>Bağlantı bilgisi</h2><p class="hint">Bu kontrol oturumu geçicidir. QR kodu yenilendiğinde eski oturum kapanır. Telefon ve TV aynı yerel Wi-Fi ağında olmalıdır.</p><button class="wide" id="disconnect" style="width:100%">Bağlantıyı kes</button><div id="connectionStatus" class="status"></div></section>
@@ -507,8 +516,9 @@ internal object HayTvPhoneRemote {
         });
         window.addEventListener('pointerup',stopHold);
         document.getElementById('textForm').addEventListener('submit',async e=>{e.preventDefault();const input=document.getElementById('remoteText');if(!input.value.trim())return;try{const result=await post('/text',{text:input.value});status.textContent=result.message||'Metin gönderildi';input.value='';}catch(err){status.textContent=err.message||'Metin gönderilemedi';}});
-        let screenLoading=false,screenObjectUrl=null;
-        async function refreshScreen(){const panel=document.getElementById('screenPanel');if(!paired||!panel.classList.contains('active')||screenLoading)return;screenLoading=true;const out=document.getElementById('screenStatus');out.textContent='TV ekranı alınıyor…';try{const r=await fetch('/screen?token='+encodeURIComponent(token)+'&t='+Date.now(),{cache:'no-store'});if(!r.ok){let data={};try{data=await r.json()}catch(e){}throw new Error(data.error||'TV ekranı alınamadı.');}const blob=await r.blob();const nextUrl=URL.createObjectURL(blob);const previous=screenObjectUrl;screenObjectUrl=nextUrl;document.getElementById('tvScreen').src=nextUrl;if(previous)URL.revokeObjectURL(previous);out.textContent='Canlı ekran önizlemesi';}catch(e){out.textContent=e.message||'Ekran alınamadı.';}finally{screenLoading=false;}}
+        let screenLoading=false,screenPaused=false,screenObjectUrl=null;
+        document.getElementById('toggleScreen').addEventListener('click',()=>{screenPaused=!screenPaused;document.getElementById('toggleScreen').textContent=screenPaused?'Önizlemeyi sürdür':'Önizlemeyi duraklat';document.getElementById('screenStatus').textContent=screenPaused?'Ekran paylaşımı duraklatıldı. TV’den yeni görüntü alınmıyor.':'Ekran önizlemesi yeniden etkin.';if(!screenPaused)refreshScreen();});
+        async function refreshScreen(){const panel=document.getElementById('screenPanel');if(screenPaused||!paired||!panel.classList.contains('active')||screenLoading)return;screenLoading=true;const out=document.getElementById('screenStatus');out.textContent='TV ekranı alınıyor…';try{const r=await fetch('/screen?token='+encodeURIComponent(token)+'&t='+Date.now(),{cache:'no-store'});if(!r.ok){let data={};try{data=await r.json()}catch(e){}throw new Error(data.error||'TV ekranı alınamadı.');}const blob=await r.blob();const nextUrl=URL.createObjectURL(blob);const previous=screenObjectUrl;screenObjectUrl=nextUrl;document.getElementById('tvScreen').src=nextUrl;if(previous)URL.revokeObjectURL(previous);out.textContent='Canlı ekran önizlemesi';}catch(e){out.textContent=e.message||'Ekran alınamadı.';}finally{screenLoading=false;}}
         document.getElementById('refreshScreen').addEventListener('click',refreshScreen);
         const tvScreen=document.getElementById('tvScreen');let screenPointer=null,screenSwipeConsumed=false;
         function screenPoint(clientX,clientY){const rect=tvScreen.getBoundingClientRect();if(!tvScreen.naturalWidth||!tvScreen.naturalHeight)return null;const scale=Math.min(rect.width/tvScreen.naturalWidth,rect.height/tvScreen.naturalHeight);const w=tvScreen.naturalWidth*scale,h=tvScreen.naturalHeight*scale,left=rect.left+(rect.width-w)/2,top=rect.top+(rect.height-h)/2;const x=(clientX-left)/w,y=(clientY-top)/h;return x<0||x>1||y<0||y>1?null:{x,y};}
