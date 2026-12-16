@@ -95,6 +95,13 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         runCatching {
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
                 override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                    refreshPasswordFocus()
+                    if (passwordFieldFocused) {
+                        runCatching { screenshot.hardwareBuffer.close() }
+                        HayTvPhoneRemote.publishScreenError("Gizlilik için parola alanı açıkken TV ekranı paylaşılmıyor.")
+                        captureInProgress = false
+                        return
+                    }
                     try {
                         val hardwareBuffer: HardwareBuffer = screenshot.hardwareBuffer
                         val hardwareBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
