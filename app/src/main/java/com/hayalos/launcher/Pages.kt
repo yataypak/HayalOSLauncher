@@ -1978,6 +1978,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 620.dp
+        val shortLandscape = compact && maxHeight < 360.dp
         val filteredRows = remember(rows, settingQuery) {
             val query = settingQuery.trim()
             if (query.isEmpty()) rows else rows.filter {
@@ -2027,7 +2028,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             PageHeader("HAYALOS • Ayarlar Merkezi", "Ana kategoriler ve düzenli alt menüler • tüm değişiklikler otomatik kaydedilir", onBack)
             val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
                 .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
-            if (compact && maxHeight < 360.dp) {
+            if (shortLandscape) {
                 // Kısa ekranlı yatay telefonlarda (landscape) normal başlık + iki menü
                 // + arama alanı içerik paneline yükseklik bırakmıyordu. Bu düzende
                 // başlık tek satıra iner, menüler sıkışır ve ayarlar listesi kalan alanı alır.
