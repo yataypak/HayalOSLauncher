@@ -1208,8 +1208,8 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                     Modifier.width(width).height(height).then(themeElementMotion(appearance))
                         .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, shape) else Modifier)
                         .then(if (appearance.glow > 0) Modifier.shadow((appearance.glow * 4).dp, shape, clip = false,
-                            ambientColor = Color(appearance.border).copy(alpha = .58f),
-                            spotColor = Color(appearance.border).copy(alpha = .72f)) else Modifier),
+                            ambientColor = (if (borderCustomized) Color(appearance.border) else LocalTheme.current.hues.a).copy(alpha = .58f),
+                            spotColor = (if (borderCustomized) Color(appearance.border) else LocalTheme.current.hues.a).copy(alpha = .72f)) else Modifier),
                     shape,
                     onLongClick = {
                         appearancePreviewModel = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
@@ -1242,9 +1242,8 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                     Box(Modifier.fillMaxSize().clip(shape)
                         .background(if (backgroundPackCustomized && appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, cardBackground, LocalTheme.current.hues.a) else Brush.linearGradient(listOf(cardBackground, themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
                         .border(
-                            if (borderWidthCustomized && appearance.borderWidth == 0) 0.dp
-                            else if (focused) (1.5f + appearance.glow * .25f).dp
-                            else if (borderWidthCustomized) appearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
+                            if (borderWidthCustomized) appearance.borderWidth.coerceIn(0, 4).dp
+                            else if (focused) (1.5f + appearance.glow * .25f).dp else 1.dp,
                             borderColor, shape)) {
                         if (app != null) Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
@@ -1330,8 +1329,8 @@ private fun IptvCatalogRail(
                         .then(themeElementMotion(appearance))
                         .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, shape) else Modifier)
                         .then(if (appearance.glow > 0) Modifier.shadow((appearance.glow * 4).dp, shape, clip = false,
-                            ambientColor = Color(appearance.border).copy(alpha = .58f),
-                            spotColor = Color(appearance.border).copy(alpha = .72f)) else Modifier),
+                            ambientColor = (if (borderCustomized) Color(appearance.border) else hues.a).copy(alpha = .58f),
+                            spotColor = (if (borderCustomized) Color(appearance.border) else hues.a).copy(alpha = .72f)) else Modifier),
                     shape,
                     onLongClick = {
                         appearancePreviewModel = entry.logo.takeIf { it.isNotBlank() }
@@ -1367,9 +1366,8 @@ private fun IptvCatalogRail(
                     Box(Modifier.fillMaxSize().clip(shape)
                         .background(backgroundBrush)
                         .border(
-                            if (borderWidthCustomized && appearance.borderWidth == 0) 0.dp
-                            else if (focused) 2.dp
-                            else if (borderWidthCustomized) appearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
+                            if (borderWidthCustomized) appearance.borderWidth.coerceIn(0, 4).dp
+                            else if (focused) 2.dp else 1.dp,
                             borderBrush, shape)) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(if (kind == "live") "CANLI TV" else "HAYALOS", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.Bold)
