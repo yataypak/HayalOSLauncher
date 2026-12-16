@@ -67,7 +67,7 @@ import kotlinx.coroutines.withContext
 internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
     "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
     "advanced", "advanced_remote", "advanced_security", "network_privacy",
-    "modules", "phone_edit", "prayer_settings", "studio"
+    "modules", "phone_edit", "prayer_settings", "studio", "notif"
 )
 
 class MainActivity : ComponentActivity() {
@@ -743,7 +743,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "network_privacy" -> NetworkPrivacyPage { page = "settings" }
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
-                "notif" -> NotifPage(ui) { page = "home" }
+                "notif" -> NotifPage(ui) { page = "settings" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "haytv" -> HayTvPlayerPage(
                     onBack = { pendingSharedMedia = ""; page = "home" },
