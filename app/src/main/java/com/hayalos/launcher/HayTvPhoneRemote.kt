@@ -72,6 +72,14 @@ internal object HayTvPhoneRemote {
                             }
                         }
                     }
+                    path == "/disconnect" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\\"ok\\":false}")
+                        } else {
+                            revokeSession()
+                            newFixedLengthResponse(Response.Status.OK, "application/json", "{\\"ok\\":true,\\"message\\":\\"Bağlantı sonlandırıldı.\\"}")
+                        }
+                    }
                     path == "/command" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
@@ -114,6 +122,12 @@ internal object HayTvPhoneRemote {
         accessToken = ""
         sessionExpiresAt = 0L
         lastCommandAt = 0L
+    }
+
+    @Synchronized
+    private fun revokeSession() {
+        accessToken = ""
+        sessionExpiresAt = 0L
     }
 
     private fun isExpectedHost(session: NanoHTTPD.IHTTPSession): Boolean {
@@ -215,7 +229,7 @@ internal object HayTvPhoneRemote {
         async function send(action){try{await post('/command',{action});status.textContent='Komut TV’ye iletildi';}catch(e){status.textContent=e.message||'TV bağlantısı kesildi';document.getElementById('connection').textContent='Bağlantı yok';}}
         document.querySelectorAll('button[data-a]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.a)));
         document.getElementById('castForm').addEventListener('submit',async e=>{e.preventDefault();const url=document.getElementById('castUrl').value.trim();const out=document.getElementById('castStatus');out.textContent='TV’ye gönderiliyor…';try{const result=await post('/cast',{url});out.textContent=result.message||'Gönderildi';document.getElementById('castUrl').value='';}catch(err){out.textContent=err.message||'Gönderilemedi';}});
-        document.getElementById('disconnect').addEventListener('click',()=>{document.getElementById('connectionStatus').textContent='Sayfayı kapatabilirsiniz. Oturum TV’de QR yenilendiğinde veya süresi dolduğunda geçersiz olur.';});
+        document.getElementById('disconnect').addEventListener('click',async()=>{const out=document.getElementById('connectionStatus');try{await post('/disconnect',{});out.textContent='Bağlantı sonlandırıldı.';document.querySelectorAll('button').forEach(b=>b.disabled=true);document.getElementById('connection').textContent='Kesildi';}catch(e){out.textContent=e.message||'Bağlantı sonlandırılamadı.';}});
         </script></body></html>
     """.trimIndent()
 
