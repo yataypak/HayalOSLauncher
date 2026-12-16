@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
  */
 internal data class HayCastRemoteItem(val sourceId: String, val id: String, val title: String, val kind: String, val group: String)
 internal data class HayCastPairingRequest(val id: String, val deviceName: String)
-internal data class HayCastPairedDevice(val id: String, val deviceName: String, val scopes: Set<String>, val connectedAt: Long)
+internal data class HayCastPairedDevice(val id: String, val deviceName: String, val scopes: Set<String>, val connectedAt: Long, val isRelay: Boolean)
 
 internal object HayTvPhoneRemote {
     private val mutableCommands = MutableSharedFlow<String>(extraBufferCapacity = 32)
@@ -662,7 +662,7 @@ internal object HayTvPhoneRemote {
     fun pairedDevices(): List<HayCastPairedDevice> = deviceSessions.values
         .filter { it.approved }
         .sortedByDescending { it.createdAt }
-        .map { HayCastPairedDevice(it.id, it.deviceName, it.scopes, it.createdAt) }
+        .map { HayCastPairedDevice(it.id, it.deviceName, it.scopes, it.createdAt, it.isRelay) }
 
     fun revokePairedDevice(deviceId: String) {
         val device = deviceSessions.remove(deviceId)
