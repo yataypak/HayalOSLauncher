@@ -601,6 +601,8 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val ctx = LocalContext.current
     val advanced = remember { AdvancedPrefs(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
+    val previewPrefs = remember { CardPreviewPrefs(ctx) }
+    var previewPrefsRevision by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     var pinDialog by remember { mutableStateOf(false) }
     var captureRemoteKey by remember { mutableStateOf(false) }
@@ -689,6 +691,22 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
         add(SRow("Eşlemeleri varsayılana döndür", "Özel komutları ve kombinasyonları temizler; seçili kumandanın varsayılanlarını yükler", "Sıfırla") { resetRemoteMappingsDialog = true })
+        add(SRow("Film / dizi fragman önizlemesi", "Kart üzerinde odak beklediğinde sessiz fragmanı aç", if (previewPrefs.trailersEnabled()) "Açık" else "Kapalı") {
+            previewPrefs.setTrailersEnabled(!previewPrefs.trailersEnabled())
+            previewPrefsRevision++
+        })
+        add(SRow("Canlı kanal kartı önizlemesi", "Odaklanan kanal kartında sessiz canlı yayın göster", if (previewPrefs.liveEnabled()) "Açık" else "Kapalı") {
+            previewPrefs.setLiveEnabled(!previewPrefs.liveEnabled())
+            previewPrefsRevision++
+        })
+        add(SRow("Kart önizleme gecikmesi", "Önizleme başlamadan önce odakta beklenecek süre", "${previewPrefs.delayMs()} ms") {
+            previewPrefs.cycleDelay()
+            previewPrefsRevision++
+        })
+        add(SRow("Düşük veri modu", "Önizleme kullanımı için tasarruflu davranış", if (previewPrefs.lowDataMode()) "Açık" else "Kapalı") {
+            previewPrefs.setLowDataMode(!previewPrefs.lowDataMode())
+            previewPrefsRevision++
+        })
         configuredRemoteKeys.forEach { (key, label) ->
             listOf("short", "long", "double", "triple").forEach { pressType ->
                 val action = when (pressType) {
