@@ -354,7 +354,7 @@ fun AppSheet(
                 }
             }
             if (app.pkg in store.appGroups) GlassButton("Grubu kaldır", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { store.assignAppGroup(app.pkg, ""); onDismiss() }
-            GlassButton("Özel grup oluştur / ata", Icons.Rounded.Add, Modifier.fillMaxWidth()) { customGroupDialog = true }
+            GlassButton("Özel grup oluştur / ata", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { customGroupDialog = true }
             if (!store.appGroups[app.pkg].isNullOrBlank()) GlassButton("Grubun adını değiştir", Icons.Rounded.Edit, Modifier.fillMaxWidth()) {
                 customGroupName = store.appGroups[app.pkg].orEmpty()
                 editingWholeGroup = true
