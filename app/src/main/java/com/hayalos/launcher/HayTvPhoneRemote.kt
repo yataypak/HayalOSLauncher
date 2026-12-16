@@ -28,6 +28,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var server: NanoHTTPD? = null
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
+    @Volatile private var lastCommandAt: Long = 0L
     private const val SESSION_TTL_MS = 10 * 60 * 1000L
 
     @Synchronized
@@ -42,7 +43,7 @@ internal object HayTvPhoneRemote {
                 val path = session.uri ?: "/"
                 return when {
                     path == "/" -> {
-                        if (!isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isAuthorized(session)) {
                             newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
                         } else {
                             val html = remotePage(token)
@@ -50,7 +51,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/cast" && session.method == Method.POST -> {
-                        if (!isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Eşleştirme doğrulanamadı.\"}")
                         } else {
                             try {
@@ -72,7 +73,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/command" && session.method == Method.POST -> {
-                        if (!isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
                         } else {
                             try {
@@ -82,6 +83,8 @@ internal object HayTvPhoneRemote {
                                 val action = JSONObject(body).optString("action")
                                 if (action !in ALLOWED_ACTIONS) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
+                                } else if (!allowCommand()) {
+                                    newFixedLengthResponse(Response.Status.TOO_MANY_REQUESTS, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı komut gönderildi.\"}")
                                 } else {
                                     mutableCommands.tryEmit(action)
                                     newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true}")
@@ -110,6 +113,27 @@ internal object HayTvPhoneRemote {
         server = null
         accessToken = ""
         sessionExpiresAt = 0L
+        lastCommandAt = 0L
+    }
+
+    private fun isExpectedHost(session: NanoHTTPD.IHTTPSession): Boolean {
+        val port = server?.listeningPort ?: return false
+        val expected = "${localIpv4Address()}:$port"
+        return session.headers["host"]?.equals(expected, ignoreCase = true) == true
+    }
+
+    private fun isSameOrigin(session: NanoHTTPD.IHTTPSession): Boolean {
+        val host = session.headers["host"] ?: return false
+        val origin = session.headers["origin"] ?: return false
+        return origin.trimEnd('/').equals("http://$host", ignoreCase = true)
+    }
+
+    @Synchronized
+    private fun allowCommand(): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - lastCommandAt < 55L) return false
+        lastCommandAt = now
+        return true
     }
 
     private fun isAuthorized(session: NanoHTTPD.IHTTPSession): Boolean {
