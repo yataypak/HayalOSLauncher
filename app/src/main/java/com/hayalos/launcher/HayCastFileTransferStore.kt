@@ -194,13 +194,14 @@ internal class HayCastFileTransferStore(
                     require(isSupportedMedia(name, mime) && part.isFile)
                     require(!entries.containsKey(id)) { "Yinelenen aktarım kimliği." }
                     require(entries.size < MAX_ACTIVE_TRANSFERS) { "Etkin aktarım sınırı aşıldı." }
-                    val storedBytes = root.walkTopDown()
-                        .filter { it.isFile && !it.name.endsWith(".meta") }
+                    // Do not count unprocessed .part files here: their metadata may
+                    // still be waiting in this restore pass. Count completed media and
+                    // already-accepted reservations, then reserve this candidate's full size.
+                    val completedBytes = completedDirectory.listFiles { file -> file.isFile }
+                        .orEmpty()
                         .sumOf { it.length() }
-                    val reservedBytes = entries.values.sumOf { entry ->
-                        (entry.transfer.totalBytes - entry.partFile.length()).coerceAtLeast(0L)
-                    }
-                    require(storedBytes + reservedBytes + (total - actual) <= maxStoredBytes) {
+                    val acceptedBytes = entries.values.sumOf { it.transfer.totalBytes }
+                    require(completedBytes + acceptedBytes + total <= maxStoredBytes) {
                         "Geri yüklenen aktarım depolama sınırını aşıyor."
                     }
                     val transfer = Transfer(id, name, mime, total, actual, created)
