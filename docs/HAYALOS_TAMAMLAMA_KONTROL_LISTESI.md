@@ -144,13 +144,95 @@
 - [ ] Gerçek cihaz testi gerektiren maddeleri cihazda denenene kadar açık bırak.
 - [ ] PR #22 değişikliklerini son kez gözden geçir; main'e birleştirme yapma.
 
+## 11. HayCast — güvenli, genişletilebilir aktarım altyapısı
+
+> **Player koruma kuralı:** Mevcut HayTv Player arayüzü, oynatma motoru, kanal/EPG davranışları, kumanda tuşları, liste/çekmece düzeni ve mevcut kaynak yönetimi bu çalışma sırasında değiştirilmez. HayCast ayrı modül/servis olarak geliştirilir. Player'a yalnızca tanımlı ve geriye uyumlu bir medya teslim arayüzü üzerinden bağlanır. Zorunlu entegrasyon değişikliği gerekiyorsa önce mevcut davranışın regresyon testi yazılır; değişiklik izole tutulur ve test edilmeden birleştirilmez.
+
+### Mimari ve modülerlik
+- [ ] HayCast alıcı, gönderici, eşleştirme, kaynak çözümleme, aktarım kuyruğu ve Player köprüsünü birbirinden ayrılmış modüller halinde düzenle.
+- [ ] Player koduna doğrudan bağımlı olmayan bir HayCast çekirdeği kur; Player yalnızca doğrulanmış medya öğesi/URI teslim sözleşmesini tüketir.
+- [ ] Medya aktarımı için tür, MIME, URI, başlık, süre, boyut, küçük resim, kaynak adı, erişim başlığı ve destek bilgilerini taşıyan tek bir medya tanımı kullan.
+- [ ] Aktarım durumlarını (bekliyor, bağlandı, çözümleniyor, hazır, gönderiliyor, tamamlandı, iptal, hata) açık durum makinesiyle yönet.
+- [ ] Gönderici/alıcı protokol sürümlemesi ve geriye uyumluluk ekle.
+- [ ] Yerel ağ keşfi, QR ile eşleştirme ve manuel IP/bağlantı kodu yedeğini ayrı katmanlarda tasarla.
+- [ ] Aynı ağ, farklı ağ, erişim noktası izolasyonu, VPN, IPv4/IPv6 ve bağlantı değişimi durumlarını ele al.
+- [ ] WebSocket/HTTP aktarım kanallarında bağlantı kopması, yeniden bağlanma, zaman aşımı ve iptal desteği ekle.
+- [ ] Büyük dosyalarda belleğe tüm dosyayı almadan parçalı/akış tabanlı aktarım kullan; aktarım ilerlemesini ve hızını göster.
+- [ ] Arka plan/ekran kapanması, Android servis yaşam döngüsü, pil optimizasyonu ve uygulama kapanması durumlarını güvenli yönet.
+- [ ] Birden fazla gönderici ve birden fazla alıcıyı; aynı anda birden çok medya öğesini sıraya alma/iptal etme davranışlarını test et.
+- [ ] Dosya türü ve boyut sınırlarını, boş disk alanını, bozuk dosyayı ve yarım kalan aktarımı kontrol et.
+- [ ] Android SAF/URI izinlerini koru; geçici URI izinlerini aktarım bitene kadar yaşat, kalıcı erişim mümkün değilse kopyalama/alternatif akış kullan.
+- [ ] Alıcıda kaydetme konumu seçimi, çakışan dosya adları, devam ettirme ve aktarım geçmişi davranışlarını ekle.
+- [ ] Telefon/tablet/PC web gönderici ekranını mobil ve masaüstünde kullanılabilir, erişilebilir ve Türkçe yap.
+- [ ] QR kodunda hassas veri veya kalıcı parola taşıma; kısa ömürlü tek kullanımlık eşleştirme kodu ve cihaz onayı kullan.
+- [ ] Eşleşen cihazı adlandırma, izin verilen cihazları listeleme, erişimi kaldırma ve tüm oturumları kapatma kontrolleri ekle.
+- [ ] Yerel ağ dışından erişimi varsayılan kapalı tut; uzaktan erişim açılırsa açık onay, kimlik doğrulama ve şifreli taşıma zorunlu olsun.
+- [ ] Gelen dosyalarda MIME/uzantı tutarlılığı, dosya adı temizliği, path traversal engeli ve boyut sınırı uygula.
+- [ ] Web URL çözümlemede yalnızca herkese açık, kullanıcı tarafından gönderilen kaynakları işle; SSRF için localhost, özel IP aralıkları, link-local, metadata adresleri ve yönlendirme hedeflerini engelle.
+- [ ] HTTP yönlendirme zincirini, DNS rebinding riskini, güvenli olmayan şemaları ve beklenmeyen içerik türlerini doğrula.
+- [ ] Çerez, oturum, DRM anahtarı, erişim kontrolü veya ücretli erişim mekanizmalarını aşmaya çalışma; desteklenmeyen kaynakta anlaşılır hata göster.
+- [ ] JavaScript çalıştıran tam tarayıcı gibi davranma; JS/blob/DRM/oturum gerektiren sayfalar için açık destek sınırı göster.
+- [ ] HTML meta, OpenGraph, HTML5 video/source, JSON-LD ve açık medya bağlantısı çözümlemesini öncelik sırasıyla yap; sayfa URL'sini asla doğrudan medya gibi oynatma.
+- [ ] HLS/DASH manifest ve segment URL'lerinde güvenli yönlendirme, göreli URL, MIME ve erişim başlığı yönetimini test et.
+- [ ] Kaynak çözümleme ve ağ işlemlerini ana UI thread dışında çalıştır; iptal edilebilir istekler ve makul zaman aşımı kullan.
+- [ ] Hata günlüklerinde URL sorgu parametreleri, erişim belirteçleri, çerezler ve kişisel verileri maskele.
+- [ ] Güvenlik testleri: sahte QR, süresi geçmiş kod, yetkisiz gönderici, büyük dosya, bozuk MIME, kötü amaçlı dosya adı, özel IP URL'si, yönlendirme zinciri ve ağ kopması.
+- [ ] HayCast için birim testleri, protokol/çözümleyici testleri ve telefon→TV uçtan uca testleri ekle.
+
+### Player'a güvenli teslim
+- [ ] HayCast, Player'ın mevcut ekranını veya gezinme yapısını değiştirmeden doğrulanmış medya öğesini teslim etsin.
+- [ ] Mevcut Player oturumu/kanalı varsa HayCast aktarımı başlamadan kullanıcıya açık seçim sun; otomatik kanal değiştirme veya oynatmayı kesme yapma.
+- [ ] Kullanıcı onayı olmadan mevcut oynatmayı durdurma, kaynak değiştirme, ses/parlaklık ayarını değiştirme veya Player'ı kapatma.
+- [ ] Video/ses içeriğini Player'ın desteklediği medya teslim arayüzüne yönlendir; görselleri mevcut Player deneyimini bozmayan ayrı bir görüntüleme hedefiyle sun.
+- [ ] Desteklenmeyen medya türünde Player'ı başlatma; HayCast merkezinde nedenini göster.
+- [ ] Player'a entegrasyon için gereken her değişikliği ayrı commit ve ayrı testle yap; Player'ın mevcut TV/Film/Dizi/Radyo, EPG, PiP, kumanda, dokunmatik ve tam ekran senaryolarında regresyon testi geçmeden tamamlandı işaretleme.
+- [ ] HayCast kapatıldığında Player'ın mevcut oynatma durumu, ses odağı ve yaşam döngüsü etkilenmesin.
+
+## 12. Film, dizi ve kanal kartlarında video önizleme / fragman
+
+### Film ve dizi kartları
+- [ ] Film ve dizi kartlarında yalnızca poster değil, gerçek fragman/video önizlemesi de göster.
+- [ ] Kart seçildiğinde/üzerinde odak beklediğinde kısa gecikmeyle sessiz önizleme başlat; odak başka karta geçince önceki önizlemeyi durdur.
+- [ ] Kullanıcı ayarından otomatik önizlemeyi aç/kapat, başlama gecikmesini ve sessiz/sesli davranışını seçebilsin.
+- [ ] TV kumandasında odakla önizleme; dokunmatik ekranda kart seçimiyle önizleme davranışını ayrı ayrı doğrula.
+- [ ] Fragman kaynağı metadata sağlayıcısı veya açıkça tanımlı güvenilir medya kaynağından gelsin; sahte/uydurma fragman URL'si üretme.
+- [ ] Fragman yoksa poster, hareketli görsel veya açıklama ile temiz geri dönüş göster; boş siyah video alanı bırakma.
+- [ ] Fragman oynatımı ana film/dizi oynatımından ayrı önizleme oturumu kullansın; kullanıcı asıl içeriği başlatmadıkça tam Player oturumunu değiştirmesin.
+- [ ] Önizleme sessiz başlasın; sesli oynatma yalnızca kullanıcı açıkça etkinleştirirse gerçekleşsin.
+- [ ] Aynı anda yalnızca bir kart önizlemesi çalışsın; kart listesi kaydırıldığında eski decoder ve ağ isteği kapatılsın.
+- [ ] Önizleme süre sınırı, önbellek, düşük bant genişliği, veri tasarrufu ve düşük donanım ayarlarını uygula.
+- [ ] İçerik derecelendirmesi/yaş profili ve kullanıcı gizlilik ayarlarına uy.
+- [ ] Fragman oynatılamazsa kart seçimini, liste kaydırmasını veya kumanda odağını kilitleme.
+
+### Canlı TV kanal kartları
+- [ ] Kanal kartlarında canlı yayın önizlemesi göster; yalnızca kanalın gerçekten erişilebilir akışını kullan.
+- [ ] Kart odağına gelince ayarlanabilir kısa gecikmeyle küçük/sessiz canlı önizleme başlat.
+- [ ] Kanal önizlemesi ana Player kanalını değiştirmesin ve mevcut oynatmayı kesmesin.
+- [ ] Önizleme penceresinde kanal logosu, kanal adı ve yayın durumu göster.
+- [ ] Kullanıcı kanalı seçtiğinde mevcut normal tam ekran kanal açma davranışı aynen korunsun.
+- [ ] Aynı anda tek kanal önizlemesi çalışsın; odak değişince önceki akışı kapat ve kaynakları serbest bırak.
+- [ ] Önizleme için ayrı düşük çözünürlük/bitrate seçeneği varsa kullan; yoksa ana akışın kaynaklarını tüketmeyecek kontrollü çözüm uygula.
+- [ ] EPG'den mevcut program adı ve varsa program görselini önizleme kartında göster; EPG yoksa alanı boş/yanlış bilgiyle doldurma.
+- [ ] Şifreli, erişilemeyen veya desteklenmeyen kanal akışında siyah ekran yerine durum mesajı göster.
+- [ ] Kanal önizlemesinin TV kutularında CPU/GPU, bellek, decoder ve ağ tüketimini ölç; düşük donanımda otomatik kapat/azalt.
+- [ ] Kanal önizlemesi için kullanıcı ayarı: açık/kapalı, gecikme, ses kapalı/açık (varsayılan kapalı), önizleme boyutu ve düşük veri modu.
+- [ ] Kanal kartı önizleme testlerini yatay/dikey ekran, TV kumandası, dokunmatik, PiP ve mevcut EPG ile birlikte çalıştır.
+
+### Önizleme kalite ve regresyon testleri
+- [ ] Önizleme oynatıcısı ile ana Player'ın decoder, ses odağı, medya oturumu ve yaşam döngüsünü birbirinden ayır.
+- [ ] Önizleme başlat/durdur, hızlı kart değiştirme, liste kaydırma, ekran uykuya geçme ve uygulama arka plana gitme testlerini yap.
+- [ ] Ağ yavaş, bağlantı yok, akış 404, codec desteklenmiyor ve metadata eksik durumlarını test et.
+- [ ] Önizleme kapalıyken gereksiz ağ isteği/decoder çalışmadığını doğrula.
+- [ ] Önizleme başarısızlığının ana Player oynatımına veya HayCast aktarımına etkisi olmadığını doğrula.
+- [ ] Film/dizi fragmanı ve kanal canlı önizlemesini farklı kaynaklarla gerçek Android TV cihazında test et.
+
 ## Son durum kaydı
 
 | Alan | Kod durumu | Actions | Gerçek cihaz |
 |---|---|---|---|
 | Derleme/APK | İncelemede | Bekliyor | Bekliyor |
-| HayCast | Kısmi uygulama mevcut | Bekliyor | Bekliyor |
-| HayTv Player | Kısmi uygulama mevcut | Bekliyor | Bekliyor |
+| HayCast | Kısmi uygulama mevcut; güvenli aktarım altyapısı kontrol listesine eklendi | Bekliyor | Bekliyor |
+| HayTv Player | Mevcut davranış korunacak; yalnızca izole teslim arayüzü | Bekliyor | Bekliyor |
 | Blank Studio | Geliştirmeler mevcut | Bekliyor | Bekliyor |
 | Tema/ana ekran | Geliştirmeler mevcut | Bekliyor | Bekliyor |
 | Hızlı ayarlar | Kısmi uygulama mevcut | Bekliyor | Bekliyor |
