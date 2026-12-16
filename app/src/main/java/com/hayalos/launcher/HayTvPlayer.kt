@@ -328,6 +328,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var libraryDialog by remember { mutableStateOf(false) }
     var receivedMediaFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var receivedMediaFilter by remember { mutableStateOf("Tümü") }
+    var receivedPreviewImage by remember { mutableStateOf<File?>(null) }
     var receivedDeleteCandidate by remember { mutableStateOf<File?>(null) }
     val receivedMediaBytes = remember(receivedMediaFiles) { receivedMediaFiles.sumOf { it.length() } }
     val filteredReceivedMediaFiles = remember(receivedMediaFiles, receivedMediaFilter) {
@@ -2431,13 +2432,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                                     }
                                     TextButton(
                                         onClick = {
-                                            libraryDialog = false
-                                            mediaMode = "movie"
-                                            selectedSeries = null
-                                            player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(file)))
-                                            player.prepare()
-                                            player.playWhenReady = true
-                                            controlsVisible = false
+                                            if (isImageFile) {
+                                                receivedPreviewImage = file
+                                            } else {
+                                                libraryDialog = false
+                                                mediaMode = "movie"
+                                                selectedSeries = null
+                                                player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(file)))
+                                                player.prepare()
+                                                player.playWhenReady = true
+                                                controlsVisible = false
+                                            }
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) {
@@ -2503,6 +2508,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     TextButton(onClick = { libraryDialog = false; historyDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("İzleme geçmişi", color = HayPurpleBright) }
                 }
             }
+        }
+        receivedPreviewImage?.let { previewFile ->
+            AlertDialog(
+                onDismissRequest = { receivedPreviewImage = null },
+                containerColor = Color(0xFF171522),
+                title = { Text(previewFile.name.substringAfter('-', previewFile.name), color = Color.White, maxLines = 1) },
+                text = {
+                    AsyncImage(
+                        model = previewFile,
+                        contentDescription = previewFile.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                    )
+                },
+                confirmButton = { TextButton(onClick = { receivedPreviewImage = null }) { Text("Kapat") } }
+            )
         }
         receivedDeleteCandidate?.let { candidate ->
             AlertDialog(
