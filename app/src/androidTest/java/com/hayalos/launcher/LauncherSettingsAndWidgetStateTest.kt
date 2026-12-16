@@ -26,6 +26,18 @@ class LauncherSettingsAndWidgetStateTest {
     }
 
     @Test
+    fun everyVisibleSettingsCategoryBelongsToExactlyOneMainGroup() {
+        val categoryIds = HAYALOS_SETTINGS_GROUPS.flatMap { it.second }
+        assertEquals(categoryIds.size, categoryIds.toSet().size)
+        assertEquals(
+            listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 17, 18),
+            categoryIds.sorted()
+        )
+        val groupNames = HAYALOS_SETTINGS_GROUPS.map { it.first }
+        assertEquals(groupNames.size, groupNames.toSet().size)
+    }
+
+    @Test
     fun everyWidgetCanBeShownHiddenResizedAndReordered() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val themeId = "android_test_widget_layout"
