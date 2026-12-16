@@ -313,6 +313,7 @@
 - [x] URL aktarımı ve genel kumanda komutlarına ortak hız sınırı uygula; komut kuyruğu doluysa başarılı yanıt verme.
 - [x] `/command` uç noktasının da ortak hız sınırını kullanmasını sağla; spam komutları kuyruğa ulaşmadan reddet.
 - [x] QR oturumu kapatılırken önceki içerik kataloğu, ekran görüntüsü ve Player/odak durumunu temizle.
+- [x] Kullanıcı bağlantıyı kestiğinde de oturum token'ı, tarayıcı eşleşmesi, içerik kataloğu, ekran görüntüsü, Player durumu ve odak bilgisini temizle.
 - [ ] Kontrol geçmişinde hassas URL/token/parola saklama; günlüklerde sırları maskele.
 - [ ] QR kodu TV'de yenilendiğinde eski kod ve oturumların geçersizleştiğini doğrula.
 - [ ] Ekran paylaşımı her zaman TV'de görünür göstergeyle belli olsun ve TV'den tek tuşla kapatılabilsin.
