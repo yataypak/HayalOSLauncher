@@ -13,6 +13,19 @@ import org.junit.runner.RunWith
 class LauncherSettingsAndWidgetStateTest {
 
     @Test
+    fun settingsSubpagesReturnToSettingsOnBack() {
+        listOf(
+            "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
+            "advanced", "advanced_remote", "advanced_security", "network_privacy",
+            "modules", "phone_edit", "prayer_settings", "studio"
+        ).forEach { page ->
+            assertTrue("$page Ayarlar alt ekranı olarak tanınmadı", isSettingsSubpage(page))
+        }
+        assertTrue(!isSettingsSubpage("home"))
+        assertTrue(!isSettingsSubpage("iptv"))
+    }
+
+    @Test
     fun everyWidgetCanBeShownHiddenResizedAndReordered() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val themeId = "android_test_widget_layout"
