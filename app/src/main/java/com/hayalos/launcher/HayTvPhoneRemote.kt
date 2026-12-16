@@ -30,6 +30,10 @@ internal object HayTvPhoneRemote {
     val textRequests = mutableTextRequests.asSharedFlow()
     private val mutableContentRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val contentRequests = mutableContentRequests.asSharedFlow()
+    private val mutableScreenCaptureRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val screenCaptureRequests = mutableScreenCaptureRequests.asSharedFlow()
+    @Volatile private var screenSnapshot: ByteArray? = null
+    @Volatile private var screenError: String = ""
     @Volatile private var contentCatalog: List<HayCastRemoteItem> = emptyList()
 
     @Volatile private var server: NanoHTTPD? = null
@@ -80,6 +84,21 @@ internal object HayTvPhoneRemote {
                                 }
                             } catch (_: Exception) {
                                 newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Bağlantı okunamadı.\"}")
+                            }
+                        }
+                    }
+                    path == "/screen" && session.method == Method.GET -> {
+                        if (!isExpectedHost(session) || !isAuthorized(session)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else {
+                            mutableScreenCaptureRequests.tryEmit(Unit)
+                            val bytes = screenSnapshot
+                            if (bytes == null) {
+                                newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", screenError.ifBlank { "TV ekran görüntüsü hazırlanıyor…" }).toString())
+                            } else {
+                                newFixedLengthResponse(Response.Status.OK, "image/jpeg", bytes.inputStream(), bytes.size.toLong()).apply {
+                                    addHeader("Cache-Control", "no-store, no-cache, must-revalidate")
+                                }
                             }
                         }
                     }
@@ -205,6 +224,20 @@ internal object HayTvPhoneRemote {
         lastCommandAt = 0L
     }
 
+    fun publishScreenSnapshot(bytes: ByteArray) {
+        if (bytes.isNotEmpty() && bytes.size <= 1_500_000) {
+            screenSnapshot = bytes
+            screenError = ""
+        } else {
+            screenError = "Ekran görüntüsü boyutu desteklenmiyor."
+        }
+    }
+
+    fun publishScreenError(message: String) {
+        screenError = message.take(180)
+        screenSnapshot = null
+    }
+
     fun updateContentCatalog(items: List<HayCastRemoteItem>) {
         contentCatalog = items.asSequence()
             .filter { it.sourceId.isNotBlank() && it.id.isNotBlank() && it.title.isNotBlank() }
@@ -224,6 +257,8 @@ internal object HayTvPhoneRemote {
     private fun revokeSession() {
         accessToken = ""
         sessionExpiresAt = 0L
+        screenSnapshot = null
+        screenError = ""
     }
 
     private fun isExpectedHost(session: NanoHTTPD.IHTTPSession): Boolean {
