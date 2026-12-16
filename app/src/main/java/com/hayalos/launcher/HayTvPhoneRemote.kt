@@ -500,24 +500,24 @@ internal object HayTvPhoneRemote {
         button{border:1px solid #343d4d;border-radius:15px;background:#252d3a;color:#fff;min-height:58px;font-size:20px;touch-action:manipulation;user-select:none}
         button:active{background:#68469b;transform:scale(.97)}button:disabled{opacity:.18}.wide{font-size:14px;min-height:48px}.media{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
         select{width:100%;min-height:44px;margin:8px 0;padding:10px;border:1px solid #4b5364;border-radius:12px;background:#0b1019;color:white;font-size:14px}.media button{font-size:13px;min-height:50px}.formrow input{width:100%;min-height:48px;margin:8px 0;padding:12px;border:1px solid #4b5364;border-radius:12px;background:#0b1019;color:white;font-size:15px}
-        .formrow button{font-size:13px;padding:0 14px;background:#65449a}.hint,.status{font-size:12px;color:#aeb8c8;line-height:1.5}.status{min-height:22px;margin-top:12px}.divider{height:1px;background:#2a3341;margin:14px 0}
+        .formrow button{font-size:13px;padding:0 14px;background:#65449a}.setting{display:flex;align-items:center;gap:10px;padding:10px 2px;color:#aeb8c8;font-size:13px}.setting input{width:18px;height:18px;accent-color:#9b72d0}.hint,.status{font-size:12px;color:#aeb8c8;line-height:1.5}.status{min-height:22px;margin-top:12px}.divider{height:1px;background:#2a3341;margin:14px 0}
         .pairing{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:22px;background:#070a12f2;text-align:center}.pairing[hidden]{display:none}.paircard{width:min(100%,380px);padding:24px;border:1px solid #66518a;border-radius:20px;background:#171a28}.paircard h2{font-size:18px}
         @media(min-width:500px){main{padding-top:24px}.pad{gap:12px}.pad button{min-height:68px}}
         </style></head><body><main>
         <header class="head"><div><h1>HAYALOS · HAYCAST</h1><p class="sub">TV telefon kontrol merkezi</p></div><span class="pill" id="connection">Bağlı</span></header>
-        <nav aria-label="Kontrol bölümleri">
-          <button class="active" data-tab="remote">Kumanda</button><button data-tab="screenPanel">TV Ekranı</button><button data-tab="contentPanel">İçerik</button><button data-tab="player">Player</button><button data-tab="connectionPanel">Bağlantı</button>
+        <nav role="tablist" aria-label="Kontrol bölümleri">
+          <button class="active" role="tab" aria-selected="true" aria-controls="remote" data-tab="remote">Kumanda</button><button role="tab" aria-selected="false" aria-controls="screenPanel" data-tab="screenPanel">TV Ekranı</button><button role="tab" aria-selected="false" aria-controls="contentPanel" data-tab="contentPanel">İçerik</button><button role="tab" aria-selected="false" aria-controls="player" data-tab="player">Player</button><button role="tab" aria-selected="false" aria-controls="connectionPanel" data-tab="connectionPanel">Bağlantı</button>
         </nav>
-        <section class="panel active" id="remote"><h2>Dokunmatik kumanda</h2>
+        <section class="panel active" role="tabpanel" id="remote"><h2>Dokunmatik kumanda</h2>
           <div class="pad">
             <button disabled aria-hidden="true"></button><button data-a="up" aria-label="Yukarı">▲</button><button disabled aria-hidden="true"></button>
             <button data-a="left" aria-label="Sol">◀</button><button data-a="ok" aria-label="Tamam">OK</button><button data-a="right" aria-label="Sağ">▶</button>
             <button data-a="back" class="wide">Geri</button><button data-a="down" aria-label="Aşağı">▼</button><button data-a="menu" class="wide">Menü</button>
           </div><div class="media">
             <button data-a="home">Ana Sayfa</button><button data-a="apps">Uygulamalar</button><button data-a="recent">Son Uygulamalar</button><button data-a="quick_settings">Hızlı Ayarlar</button><button data-a="select">Seç</button>
-          </div><form id="textForm"><div class="formrow"><input id="remoteText" type="text" maxlength="512" autocomplete="off" placeholder="TV'deki seçili alana metin yaz"></div><button class="wide" type="submit" style="width:100%">Metni TV'ye gönder</button></form><p class="hint">Metin gönderimi için TV'de bir yazı alanı seçili olmalı ve HayalOS Erişilebilirlik izni açık olmalıdır.</p><p class="hint">Yön tuşları ve OK ile TV arayüzünde gezin. Telefon bağlantısı kesilse de fiziksel TV kumandası çalışır.</p>
+          </div><form id="textForm"><div class="formrow"><input id="remoteText" type="text" maxlength="512" autocomplete="off" placeholder="TV'deki seçili alana metin yaz"></div><button class="wide" type="submit" style="width:100%">Metni TV'ye gönder</button></form><p class="hint">Metin gönderimi için TV'de bir yazı alanı seçili olmalı ve HayalOS Erişilebilirlik izni açık olmalıdır.</p><p class="hint">Yön tuşları ve OK ile TV arayüzünde gezin. Telefon bağlantısı kesilse de fiziksel TV kumandası çalışır.</p><label class="setting"><input id="hapticToggle" type="checkbox"> Kumanda dokunuşlarında titreşim (destekleniyorsa)</label>
         </section>
-        <section class="panel" id="player"><h2>Şimdi oynatılıyor</h2><div id="nowPlaying" class="hint">TV Player durumu bekleniyor…</div><div class="divider"></div><h2>Player kumandası</h2><div class="media">
+        <section class="panel" role="tabpanel" id="player"><h2>Şimdi oynatılıyor</h2><div id="nowPlaying" class="hint">TV Player durumu bekleniyor…</div><div class="divider"></div><h2>Player kumandası</h2><div class="media">
           <button data-a="prev">Önceki</button><button data-a="play_pause">Oynat / Duraklat</button><button data-a="next">Sonraki</button>
           <button data-a="seek_back">−30 saniye</button><button data-a="seek_forward">+30 saniye</button><button data-a="mute">Sessiz</button>
           <button data-a="vol_down">Ses −</button><button data-a="vol_up">Ses +</button><button data-a="aspect">Görüntü</button>
@@ -525,20 +525,24 @@ internal object HayTvPhoneRemote {
           <button data-a="tools">Araçlar</button><button data-a="library">Kütüphane</button><button data-a="settings">Player ayarları</button>
           <button data-a="search">Player'da ara</button>
         </div><p class="hint">Komutlar TV'deki açık Player'a iletilir. Bu kumanda kendi başına kanal veya içerik seçmez.</p></section>
-        <section class="panel" id="screenPanel"><h2>TV ekranı</h2><p class="hint">TV ekranının güvenli önizlemesi. Dokunarak seçim yap, kaydırarak listeleri hareket ettir. Görüntü yalnızca bu bölüm açıkken istenir; DRM veya güvenli pencereler Android tarafından gizlenebilir.</p>
+        <section class="panel" role="tabpanel" id="screenPanel"><h2>TV ekranı</h2><p class="hint">TV ekranının güvenli önizlemesi. Dokunarak seçim yap, kaydırarak listeleri hareket ettir. Görüntü yalnızca bu bölüm açıkken istenir; DRM veya güvenli pencereler Android tarafından gizlenebilir.</p>
           <img id="tvScreen" alt="TV ekran önizlemesi" style="display:block;width:100%;min-height:180px;max-height:60vh;object-fit:contain;touch-action:none;background:#05070b;border:1px solid #303a49;border-radius:14px">
           <div id="screenStatus" class="status">TV ekranı bekleniyor…</div><div class="media"><button id="toggleScreen" class="wide">Önizlemeyi duraklat</button><button id="refreshScreen" class="wide">Ekranı yenile</button></div></section>
-        <section class="panel" id="contentPanel"><h2>TV içerik kütüphanesi</h2><p class="hint">TV'de yüklü kaynaklardan gelen kanal, film, dizi ve bölüm listesi. Bir içerik seçtiğinde TV ekranında oynatma onayı istenir.</p>
+        <section class="panel" role="tabpanel" id="contentPanel"><h2>TV içerik kütüphanesi</h2><p class="hint">TV'de yüklü kaynaklardan gelen kanal, film, dizi ve bölüm listesi. Bir içerik seçtiğinde TV ekranında oynatma onayı istenir.</p>
           <input id="contentSearch" type="search" placeholder="İçerik ara…" autocomplete="off"><select id="contentKind" aria-label="İçerik türü"><option value="">Tüm türler</option><option value="live">Canlı TV</option><option value="radio">Radyo</option><option value="movie">Filmler</option><option value="series">Diziler</option><option value="episode">Bölümler</option></select><div id="contentList" class="media" style="grid-template-columns:1fr">İçerikler yükleniyor…</div><button id="refreshContent" class="wide" style="width:100%;margin-top:10px">Listeyi yenile</button><div id="contentStatus" class="status"></div></section>
-        <section class="panel" id="connectionPanel"><h2>Bağlantı bilgisi</h2><p class="hint">Bu kontrol oturumu geçicidir. QR kodu yenilendiğinde eski oturum kapanır. Telefon ve TV aynı yerel Wi-Fi ağında olmalıdır.</p><button class="wide" id="disconnect" style="width:100%">Bağlantıyı kes</button><div id="connectionStatus" class="status"></div></section>
+        <section class="panel" role="tabpanel" id="connectionPanel"><h2>Bağlantı bilgisi</h2><p class="hint">Bu kontrol oturumu geçicidir. QR kodu yenilendiğinde eski oturum kapanır. Telefon ve TV aynı yerel Wi-Fi ağında olmalıdır.</p><button class="wide" id="disconnect" style="width:100%">Bağlantıyı kes</button><div id="connectionStatus" class="status"></div></section>
         <div id="status" class="status" role="status" aria-live="polite">Komut bekleniyor</div></main>
         <div id="pairingWait" class="pairing"><div class="paircard"><h2>TV'den bağlantı onayı bekleniyor</h2><p id="pairingMessage" class="hint">Telefon kontrolünü kullanabilmek için TV ekranındaki isteği onaylayın.</p></div></div>
         <script>
         const token=new URLSearchParams(location.search).get('token')||'';
         const status=document.getElementById('status');let paired=false;
+        const hapticToggle=document.getElementById('hapticToggle');
+        try{hapticToggle.checked=localStorage.getItem('haycast_haptics')==='1';}catch(e){}
+        hapticToggle.addEventListener('change',()=>{try{localStorage.setItem('haycast_haptics',hapticToggle.checked?'1':'0');}catch(e){}});
+        function haptic(){if(hapticToggle.checked&&'vibrate' in navigator)navigator.vibrate(12);}
         async function checkPairing(){try{const r=await fetch('/pairing-status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('QR kodunun süresi doldu veya bağlantı kapatıldı.');const data=await r.json();paired=!!data.approved;document.getElementById('pairingWait').hidden=paired;document.getElementById('connection').textContent=paired?'Bağlı':'Onay bekleniyor';if(paired&&!window.contentLoaded){window.contentLoaded=true;refreshContent();refreshPlayerStatus();}}catch(e){paired=false;document.getElementById('pairingWait').hidden=false;document.getElementById('pairingMessage').textContent=e.message;}}
         checkPairing();setInterval(checkPairing,1200);
-        document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='screenPanel')refreshScreen();}));
+        document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>{const active=x===b;x.classList.toggle('active',active);x.setAttribute('aria-selected',active?'true':'false');});document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='screenPanel')refreshScreen();}));
         async function post(path,data){const r=await fetch(path+'?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});let result={};try{result=await r.json()}catch(e){}if(!r.ok)throw new Error(result.error||'İstek reddedildi');return result;}
         async function send(action){try{await post('/command',{action});status.textContent='Komut TV’ye iletildi';}catch(e){status.textContent=e.message||'TV bağlantısı kesildi';document.getElementById('connection').textContent='Bağlantı yok';}}
         let holdDelay=null,holdTimer=null,held=false;
@@ -546,7 +550,7 @@ internal object HayTvPhoneRemote {
         document.querySelectorAll('button[data-a]').forEach(b=>{
           b.addEventListener('pointerdown',()=>{held=false;const action=b.dataset.a;stopHold();if(['up','down','left','right','vol_up','vol_down'].includes(action)){holdDelay=setTimeout(()=>{held=true;send(action);holdTimer=setInterval(()=>send(action),180);},380);}});
           b.addEventListener('pointerup',stopHold);b.addEventListener('pointercancel',stopHold);
-          b.addEventListener('click',()=>{if(!held)send(b.dataset.a);held=false;});
+          b.addEventListener('click',()=>{if(!held){haptic();send(b.dataset.a);}held=false;});
         });
         window.addEventListener('pointerup',stopHold);
         document.getElementById('textForm').addEventListener('submit',async e=>{e.preventDefault();const input=document.getElementById('remoteText');if(!input.value.trim())return;try{const result=await post('/text',{text:input.value});status.textContent=result.message||'Metin gönderildi';input.value='';}catch(err){status.textContent=err.message||'Metin gönderilemedi';}});
