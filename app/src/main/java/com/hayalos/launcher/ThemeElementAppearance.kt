@@ -204,6 +204,15 @@ fun ThemeElementAppearanceDialog(
     val icons = listOf("Tema varsayılanı", "Sade", "Vurgu rengi", "Tek renk", "Yumuşak renk", "Neon vurgu")
     val backgrounds = listOf("Tema varsayılanı", "Cam", "Degrade", "Mat", "Parlak", "Aurora")
     val animations = listOf("Kapalı", "Yumuşak", "Yakınlaşma", "Kayma", "Işıma")
+    val paletteNames = listOf("Beyaz", "Gece", "Lacivert", "Turkuaz", "Mor", "Altın", "Yeşil", "Mercan", "Lila", "Çelik", "Siyah")
+    val stylePresets = listOf(
+        "Tema uyumlu" to appearance.copy(background = 0x332A3548, foreground = 0xFFFFFFFF.toInt(), border = 0x667E9AB8, shadow = 1, glow = 0, animation = 0, font = 0, iconPack = 0, backgroundPack = 0),
+        "Minimal" to appearance.copy(background = 0xFF17202D.toInt(), foreground = 0xFFF3F6FA.toInt(), border = 0x337E9AB8, shadow = 0, glow = 0, animation = 0, iconPack = 1, backgroundPack = 3),
+        "Cam" to appearance.copy(background = 0x663B5875, foreground = 0xFFFFFFFF.toInt(), border = 0x8875D8FF.toInt(), shadow = 2, glow = 1, animation = 1, iconPack = 2, backgroundPack = 1),
+        "Neon" to appearance.copy(background = 0xFF17152B.toInt(), foreground = 0xFFFFFFFF.toInt(), border = 0xFFB56CFF.toInt(), shadow = 2, glow = 3, animation = 4, iconPack = 5, backgroundPack = 4),
+        "Aurora" to appearance.copy(background = 0xFF17243A.toInt(), foreground = 0xFFFFFFFF.toInt(), border = 0xFF63DCC6.toInt(), shadow = 2, glow = 2, animation = 2, iconPack = 4, backgroundPack = 5),
+        "Mat" to appearance.copy(background = 0xFF202630.toInt(), foreground = 0xFFE5EAF0.toInt(), border = 0x667E8A9A, shadow = 0, glow = 0, animation = 0, iconPack = 3, backgroundPack = 3)
+    )
     val elementLabel = when {
         elementId.startsWith("top.") -> "Üst menü öğesi"
         elementId.startsWith("dock.") -> "Dock düğmesi"
@@ -248,6 +257,31 @@ fun ThemeElementAppearanceDialog(
             Text("Alan: $elementLabel  •  Tema: $themeId", color = Color(0xFF91A6C0), fontSize = 10.sp)
             Text("Bu penceredeki değişiklikler yalnızca seçili öğeye uygulanır. Renk, boyut ve efektleri aşağıdaki önizlemeden takip edebilirsin.", color = Color(0xFFB9C8DA), fontSize = 10.sp)
             Text("CANLI ÖNİZLEME • DEĞİŞİKLİKLER ANINDA UYGULANIR", color = Color(0xFF75D8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("HAZIR TASARIMLAR", color = Color(0xFF75D8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Tek dokunuşla görünüm uygula; ardından renk, boyut ve efektleri ayrıca değiştirebilirsin.",
+                color = Color(0xFFB9C8DA), fontSize = 9.sp)
+            stylePresets.chunked(3).forEach { presetRow ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    presetRow.forEach { (name, preset) ->
+                        FocusBox(Modifier.weight(1f).height(54.dp), RoundedCornerShape(9.dp),
+                            selected = appearance.backgroundPack == preset.backgroundPack &&
+                                appearance.iconPack == preset.iconPack && appearance.glow == preset.glow,
+                            onClick = { update(preset) }) { focused ->
+                            Column(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                                .background(themeElementBackgroundBrush(preset, Color(preset.background), Color(0xFF75D8FF)))
+                                .border(if (focused) 2.dp else 1.dp,
+                                    if (focused) Color.White else Color(preset.border), RoundedCornerShape(9.dp))
+                                .padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                Text("✦", color = Color(preset.foreground), fontSize = 16.sp)
+                                Text(name, color = Color(preset.foreground), fontSize = 8.sp,
+                                    fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
+                        }
+                    }
+                    repeat(3 - presetRow.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
             val previewShape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
             val previewFont = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[appearance.font.coerceIn(0, 4)]
             Box(Modifier.fillMaxWidth().height(62.dp)
@@ -260,22 +294,29 @@ fun ThemeElementAppearanceDialog(
                 }
             }
             @Composable fun colorOptions(label: String, selected: Int, change: (Int) -> Unit) {
-                Text(label, color = Color(0xFFEAF1FA), fontSize = 11.sp)
-                palette.chunked(6).forEach { rowColors ->
+                val selectedIndex = palette.indexOf(selected)
+                val selectedName = paletteNames.getOrElse(selectedIndex) { "Özel renk" }
+                Text("$label  •  Seçili: $selectedName  (#${selected.toUInt().toString(16).uppercase().takeLast(6)})",
+                    color = Color(0xFFEAF1FA), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                palette.withIndex().toList().chunked(5).forEach { rowColors ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        rowColors.forEach { color ->
-                            FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(7.dp),
-                                selected = selected == color, onClick = { change(color) }) {
+                        rowColors.forEach { (index, color) ->
+                            FocusBox(Modifier.weight(1f).height(58.dp), RoundedCornerShape(8.dp),
+                                selected = selected == color, onClick = { change(color) }) { focused ->
                                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center) {
-                                    Box(Modifier.fillMaxWidth(.86f).height(22.dp)
-                                        .background(Color(color), RoundedCornerShape(5.dp))
-                                        .border(1.dp, Color.White.copy(alpha = .45f), RoundedCornerShape(5.dp)))
-                                    Text("#" + color.toUInt().toString(16).uppercase().takeLast(6), color = Color.White, fontSize = 7.sp)
+                                    Box(Modifier.fillMaxWidth(.82f).height(24.dp)
+                                        .background(Color(color), RoundedCornerShape(6.dp))
+                                        .border(if (selected == color || focused) 2.dp else 1.dp,
+                                            if (selected == color || focused) Color.White else Color.White.copy(alpha = .35f),
+                                            RoundedCornerShape(6.dp)))
+                                    Text(paletteNames[index], color = Color.White, fontSize = 8.sp,
+                                        fontWeight = if (selected == color) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1)
                                 }
                             }
                         }
-                        repeat(6 - rowColors.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(5 - rowColors.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -295,13 +336,13 @@ fun ThemeElementAppearanceDialog(
             Text("YAZI TİPİ ÖNİZLEMELERİ", color = Color(0xFFB9C8DA), fontSize = 9.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 fonts.forEachIndexed { index, name ->
-                    FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(7.dp),
+                    FocusBox(Modifier.weight(1f).height(58.dp), RoundedCornerShape(8.dp),
                         selected = appearance.font == index, onClick = { update(appearance.copy(font = index)) }) { focused ->
                         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center) {
                             Text("Aa", color = if (focused) Color.White else Color(0xFFB9C8DA),
                                 fontSize = 15.sp, fontFamily = themeElementFontFamily(appearance.copy(font = index)))
-                            Text(name, color = Color.White, fontSize = 6.sp, maxLines = 1)
+                            Text(name, color = Color.White, fontSize = 8.sp, maxLines = 1)
                         }
                     }
                 }
@@ -309,7 +350,7 @@ fun ThemeElementAppearanceDialog(
             Text("HAZIR İKON PAKETLERİ", color = Color(0xFFB9C8DA), fontSize = 9.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("●", "✦", "◆", "◉", "◈", "✧").forEachIndexed { index, glyph ->
-                    FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(7.dp),
+                    FocusBox(Modifier.weight(1f).height(58.dp), RoundedCornerShape(8.dp),
                         selected = appearance.iconPack == index, onClick = { update(appearance.copy(iconPack = index)) }) { focused ->
                         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center) {
@@ -330,7 +371,7 @@ fun ThemeElementAppearanceDialog(
                         4 -> Brush.linearGradient(listOf(Color(0xFFFFC66D), Color(0xFF9C4D84), Color(0xFF244E8A)))
                         else -> Brush.linearGradient(listOf(Color(0xFF102F4D), Color(0xFF286C75), Color(0xFF382A69)))
                     }
-                    FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(7.dp),
+                    FocusBox(Modifier.weight(1f).height(58.dp), RoundedCornerShape(8.dp),
                         selected = appearance.backgroundPack == index, onClick = { update(appearance.copy(backgroundPack = index)) }) { focused ->
                         Column(Modifier.fillMaxSize().padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center) {
