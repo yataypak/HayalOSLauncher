@@ -726,6 +726,26 @@ internal object HayTvPhoneRemote {
         }
     }
 
+    fun updatePairedDeviceScopes(deviceId: String, scopes: Set<String>, onComplete: (Boolean) -> Unit) {
+        val device = deviceSessions[deviceId]
+        val cleanScopes = sanitizeApprovedScopes(scopes)
+        if (device == null || cleanScopes.isEmpty()) {
+            onComplete(false)
+            return
+        }
+        if (!device.isRelay) {
+            device.scopes = cleanScopes
+            onComplete(true)
+            return
+        }
+        val hash = device.relayTokenHash ?: device.id
+        Thread({
+            val updated = HayCastRelayClient.updateDeviceScopes(hash, cleanScopes)
+            if (updated) device.scopes = cleanScopes
+            onComplete(updated)
+        }, "HayCast-Relay-Scopes").start()
+    }
+
     fun handleRelayRpc(id: String, deviceHash: String, method: String, path: String, headers: JSONObject, body: String) {
         val device = deviceSessions.values.firstOrNull { it.isRelay && it.approved && it.relayTokenHash == deviceHash }
         val port = server?.listeningPort
