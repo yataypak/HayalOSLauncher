@@ -1197,6 +1197,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     var posterOverrides by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var permissionGranted by remember { mutableStateOf(false) }
     var mobileMediaAccess by remember { mutableStateOf(false) }
+    var contentAppearanceTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     LaunchedEffect(context, mobile) {
         // Ana ekranın ilk karesi çizildikten sonra içerik kaynaklarını tara.
         delay(650L)
@@ -1338,10 +1339,17 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                 LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     items(recentMobile, key = { it.id }) { item ->
                         val app = ui.apps.firstOrNull { it.pkg == item.packageName }
+                        val itemTheme = LocalTheme.current
+                        val itemAppearanceId = "media.content.${item.id}"
+                        val itemAppearance = ThemeElementAppearancePrefs.get(context, itemTheme.id, itemAppearanceId)
+                        val itemCustomized = ThemeElementAppearancePrefs.isCustomized(context, itemTheme.id, itemAppearanceId)
+                        val itemShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[itemAppearance.radius.coerceIn(0, 5)].dp)
                         FocusBox(
-                            Modifier.width(if (compact) 128.dp else 154.dp)
-                                .height(if (compact) 156.dp else 184.dp),
-                            RoundedCornerShape(12.dp),
+                            Modifier.width((if (compact) 128.dp else 154.dp) * (if (itemCustomized) 0.85f + itemAppearance.width * 0.075f else 1f))
+                                .height((if (compact) 156.dp else 184.dp) * (if (itemCustomized) 0.85f + itemAppearance.height * 0.075f else 1f))
+                                .then(if (itemCustomized) themeElementMotion(itemAppearance) else Modifier),
+                            itemShape,
+                            onLongClick = { contentAppearanceTarget = itemAppearanceId to item.title },
                             onClick = {
                                 if (app != null) ui.open(app) else {
                                     runCatching {
@@ -1352,12 +1360,14 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                         ) { focused ->
                             Box(
                                 Modifier.fillMaxSize()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
+                                    .clip(itemShape)
+                                    .background(if (focused) themeColor(Color(0xFF34465F), itemTheme)
+                                        else if (itemCustomized) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
+                                        else Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), itemTheme), themeColor(Color(0x66202B3D), itemTheme), themeColor(Color(0x553D5270), itemTheme))))
                                     .border(
-                                        if (focused) 2.dp else 1.dp,
-                                        if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current),
-                                        RoundedCornerShape(12.dp)
+                                        if (focused) 2.dp else if (itemCustomized) (0.5f + itemAppearance.glow * .35f).dp else 1.dp,
+                                        if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemCustomized) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme),
+                                        itemShape
                                     )
                             ) {
                                 val artwork: Any? = item.artBitmap
@@ -1392,7 +1402,8 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                     }
                                     Text(
                                         item.title,
-                                        color = Color.White,
+                                        color = if (itemCustomized) Color(itemAppearance.foreground) else Color.White,
+                                        fontFamily = if (itemCustomized) themeElementFontFamily(itemAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 2,
@@ -1444,9 +1455,17 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
             LazyRow(modifier = Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(ranked, key = { it.id }) { program ->
                     val app = ui.apps.firstOrNull { it.pkg == program.packageName }
+                    val itemTheme = LocalTheme.current
+                    val itemAppearanceId = "media.tv.${program.id}"
+                    val itemAppearance = ThemeElementAppearancePrefs.get(context, itemTheme.id, itemAppearanceId)
+                    val itemCustomized = ThemeElementAppearancePrefs.isCustomized(context, itemTheme.id, itemAppearanceId)
+                    val itemShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[itemAppearance.radius.coerceIn(0, 5)].dp)
                     FocusBox(
-                        Modifier.width(if (compact) 116.dp else 142.dp).height(if (compact) 142.dp else 170.dp),
-                        RoundedCornerShape(12.dp),
+                        Modifier.width((if (compact) 116.dp else 142.dp) * (if (itemCustomized) 0.85f + itemAppearance.width * 0.075f else 1f))
+                            .height((if (compact) 142.dp else 170.dp) * (if (itemCustomized) 0.85f + itemAppearance.height * 0.075f else 1f))
+                            .then(if (itemCustomized) themeElementMotion(itemAppearance) else Modifier),
+                        itemShape,
+                        onLongClick = { contentAppearanceTarget = itemAppearanceId to program.title },
                         onClick = {
                             val launched = runCatching {
                                 if (program.intentUri.isBlank()) error("Bu içerik için doğrudan açma bağlantısı yok.")
@@ -1461,9 +1480,12 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             }
                         }
                     ) { focused ->
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                            .background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
-                            .border(if (focused) 2.dp else 1.dp, if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current), RoundedCornerShape(12.dp))) {
+                        Box(Modifier.fillMaxSize().clip(itemShape)
+                            .background(if (focused) themeColor(Color(0xFF34465F), itemTheme)
+                                else if (itemCustomized) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
+                                else Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), itemTheme), themeColor(Color(0x66202B3D), itemTheme), themeColor(Color(0x553D5270), itemTheme))))
+                            .border(if (focused) 2.dp else if (itemCustomized) (0.5f + itemAppearance.glow * .35f).dp else 1.dp,
+                                if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemCustomized) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme), itemShape)) {
                             // Poster yüklenemezse boş kart yerine uygulama simgesi görünür.
                             if (app != null) {
                                 Image(app.icon, app.label, Modifier.align(Alignment.Center).size(34.dp))
@@ -1489,6 +1511,14 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
         IptvCatalogRail(ui, iptvCatalog, "movie", "FİLM KÜTÜPHANESİ", compact)
         IptvCatalogRail(ui, iptvCatalog, "series", "DİZİ KÜTÜPHANESİ", compact)
         IptvCatalogRail(ui, iptvCatalog, "live", "CANLI TV KANALLARI", compact)
+    }
+    contentAppearanceTarget?.let { target ->
+        ThemeElementAppearanceDialog(
+            themeId = LocalTheme.current.id,
+            elementId = target.first,
+            title = target.second,
+            onDismiss = { contentAppearanceTarget = null }
+        )
     }
 }
 
