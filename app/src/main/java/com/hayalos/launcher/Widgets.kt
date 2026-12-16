@@ -9,6 +9,8 @@ import androidx.compose.material.icons.rounded.Palette
 import com.hayalos.launcher.service.HayalNotificationListener
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Build
 import android.graphics.BitmapFactory
 import android.webkit.WebView
@@ -84,6 +86,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
@@ -102,6 +105,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -184,6 +188,22 @@ fun rememberTvKeyboardGate(): Pair<Boolean, Modifier> {
         .onFocusChanged { if (!it.isFocused) editing = false }
         .clickable { editing = true }
     return editing to gate
+}
+
+/** Kumandayla erişilebilir temel metin panosu işlemleri. */
+@Composable
+fun TvTextEditActions(value: String, onValueChange: (String) -> Unit) {
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { if (value.isNotEmpty()) clipboard.setPrimaryClip(ClipData.newPlainText("HayalOS", value)) }, enabled = value.isNotEmpty()) { Text("Kopyala", fontSize = 10.sp) }
+        TextButton(onClick = { if (value.isNotEmpty()) { clipboard.setPrimaryClip(ClipData.newPlainText("HayalOS", value)); onValueChange("") } }, enabled = value.isNotEmpty()) { Text("Kes", fontSize = 10.sp) }
+        TextButton(onClick = {
+            val clip = clipboard.primaryClip
+            if (clip != null && clip.itemCount > 0) onValueChange(clip.getItemAt(0).coerceToText(context).toString())
+        }) { Text("Yapıştır", fontSize = 10.sp) }
+        TextButton(onClick = { onValueChange("") }, enabled = value.isNotEmpty()) { Text("Temizle", fontSize = 10.sp) }
+    }
 }
 
 @Composable
