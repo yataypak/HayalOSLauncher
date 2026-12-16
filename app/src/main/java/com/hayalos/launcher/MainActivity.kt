@@ -95,8 +95,13 @@ class MainActivity : ComponentActivity() {
         // İlk kurulum izinleri, otomatik sistem pencereleriyle kesilmez; açıklamalı sihirbazdan kullanıcı seçer.
     }
 
-    override fun onDestroy() {
+    override fun onStop() {
+        HayTvPhoneRemote.stop()
+        super.onStop()
+    }
 
+    override fun onDestroy() {
+        HayTvPhoneRemote.stop()
         super.onDestroy()
     }
 
@@ -147,6 +152,12 @@ class MainActivity : ComponentActivity() {
         incomingMediaUrl.value = accepted
         incomingMediaSignal.intValue++
     }
+}
+
+private fun dispatchPhoneRemoteKey(context: Context, keyCode: Int) {
+    val activity = context as? android.app.Activity ?: return
+    activity.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
+    activity.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
 }
 
 @Composable
@@ -416,9 +427,21 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
-            when (action) {
-                "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
-                "apps" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
+            if (page != "haytv") {
+                when (action) {
+                    "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
+                    "apps" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
+                    "back", "b" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_BACK)
+                    "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else quick = true
+                    "up" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_UP)
+                    "down" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+                    "left" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+                    "right" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+                    "ok", "select", "a" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+                    "vol_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
+                    "vol_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
+                    "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
+                }
             }
         }
     }
