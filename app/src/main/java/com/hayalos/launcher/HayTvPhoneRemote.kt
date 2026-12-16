@@ -49,6 +49,7 @@ internal object HayTvPhoneRemote {
 
     @Volatile private var server: NanoHTTPD? = null
     @Volatile private var serverHostAddress: String = ""
+    @Volatile private var activeConnectionUrl: String = ""
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
     @Volatile private var pairingApproved: Boolean = false
@@ -77,6 +78,8 @@ internal object HayTvPhoneRemote {
     @Synchronized
     fun deleteReceivedMediaFile(fileName: String): Boolean =
         transferStore?.deleteCompletedFile(fileName) ?: false
+
+    fun currentConnectionUrl(): String = activeConnectionUrl
 
     @Synchronized
     fun start(context: Context? = null): Pair<String, String> {
@@ -433,7 +436,8 @@ internal object HayTvPhoneRemote {
             error("Wi-Fi veya Ethernet ağının yerel IPv4 adresi bulunamadı. VPN bağlantısını kapatıp aynı ağa bağlı olduğunu kontrol et.")
         }
         serverHostAddress = ip
-        return "http://$ip:${instance.listeningPort}/?token=$token" to token
+        activeConnectionUrl = "http://$ip:${instance.listeningPort}/?token=$token"
+        return activeConnectionUrl to token
     }
 
     @Synchronized
@@ -441,6 +445,7 @@ internal object HayTvPhoneRemote {
         runCatching { server?.stop() }
         server = null
         serverHostAddress = ""
+        activeConnectionUrl = ""
         accessToken = ""
         sessionExpiresAt = 0L
         pairingApproved = false
@@ -494,6 +499,7 @@ internal object HayTvPhoneRemote {
 
     @Synchronized
     private fun revokeSession() {
+        activeConnectionUrl = ""
         accessToken = ""
         sessionExpiresAt = 0L
         pairingApproved = false
