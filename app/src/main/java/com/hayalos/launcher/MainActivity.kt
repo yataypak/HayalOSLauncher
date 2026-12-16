@@ -438,6 +438,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 when (action) {
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "apps" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
+                    "settings" -> { page = "settings"; quick = false }
+                    "search" -> { page = "search"; quick = false }
                     "back", "b" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_BACK)
                     "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else quick = true
                     "quick_settings" -> quick = true
