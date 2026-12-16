@@ -32,6 +32,8 @@ internal object HayTvPhoneRemote {
     val contentRequests = mutableContentRequests.asSharedFlow()
     private val mutableScreenCaptureRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val screenCaptureRequests = mutableScreenCaptureRequests.asSharedFlow()
+    private val mutablePairingRequests = MutableSharedFlow<String>(extraBufferCapacity = 2)
+    val pairingRequests = mutablePairingRequests.asSharedFlow()
     @Volatile private var screenSnapshot: ByteArray? = null
     @Volatile private var screenError: String = ""
     @Volatile private var contentCatalog: List<HayCastRemoteItem> = emptyList()
@@ -39,6 +41,8 @@ internal object HayTvPhoneRemote {
     @Volatile private var server: NanoHTTPD? = null
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
+    @Volatile private var pairingApproved: Boolean = false
+    @Volatile private var pendingDeviceName: String = ""
     @Volatile private var lastCommandAt: Long = 0L
     @Volatile private var nowPlayingTitle: String = ""
     @Volatile private var nowPlayingKind: String = ""
@@ -51,6 +55,8 @@ internal object HayTvPhoneRemote {
         stop()
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
         accessToken = bytes.joinToString("") { "%02x".format(it) }
+        pairingApproved = false
+        pendingDeviceName = ""
         val token = accessToken
         sessionExpiresAt = System.currentTimeMillis() + SESSION_TTL_MS
         val instance = object : NanoHTTPD("0.0.0.0", 0) {
@@ -58,9 +64,13 @@ internal object HayTvPhoneRemote {
                 val path = session.uri ?: "/"
                 return when {
                     path == "/" -> {
-                        if (!isExpectedHost(session) || !isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isTokenValid(session)) {
                             newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
                         } else {
+                            if (!pairingApproved && pendingDeviceName.isBlank()) {
+                                pendingDeviceName = session.headers["user-agent"].orEmpty().take(100).ifBlank { "Telefon / tarayıcı" }
+                                mutablePairingRequests.tryEmit(pendingDeviceName)
+                            }
                             val html = remotePage(token)
                             newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html)
                         }
@@ -138,6 +148,17 @@ internal object HayTvPhoneRemote {
                             } catch (_: Exception) {
                                 newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).toString())
                             }
+                        }
+                    }
+                    path == "/pairing-status" && session.method == Method.GET -> {
+                        if (!isExpectedHost(session) || !isTokenValid(session)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else {
+                            newFixedLengthResponse(
+                                Response.Status.OK,
+                                "application/json",
+                                JSONObject().put("approved", pairingApproved).put("pending", !pairingApproved).toString()
+                            ).apply { addHeader("Cache-Control", "no-store") }
                         }
                     }
                     path == "/status" && session.method == Method.GET -> {
@@ -223,6 +244,8 @@ internal object HayTvPhoneRemote {
         server = null
         accessToken = ""
         sessionExpiresAt = 0L
+        pairingApproved = false
+        pendingDeviceName = ""
         lastCommandAt = 0L
     }
 
@@ -284,7 +307,7 @@ internal object HayTvPhoneRemote {
         return true
     }
 
-    private fun isAuthorized(session: NanoHTTPD.IHTTPSession): Boolean {
+    private fun isTokenValid(session: NanoHTTPD.IHTTPSession): Boolean {
         val expected = accessToken
         val supplied = session.parameters["token"]?.firstOrNull().orEmpty()
         if (expected.isBlank() || System.currentTimeMillis() > sessionExpiresAt || supplied.isBlank()) return false
@@ -292,6 +315,17 @@ internal object HayTvPhoneRemote {
             supplied.toByteArray(Charsets.UTF_8),
             expected.toByteArray(Charsets.UTF_8)
         )
+    }
+
+    private fun isAuthorized(session: NanoHTTPD.IHTTPSession): Boolean =
+        pairingApproved && isTokenValid(session)
+
+    fun approvePairing() {
+        if (pendingDeviceName.isNotBlank() && System.currentTimeMillis() <= sessionExpiresAt) pairingApproved = true
+    }
+
+    fun rejectPairing() {
+        revokeSession()
     }
 
     fun qrCode(value: String, size: Int = 420): Bitmap {
