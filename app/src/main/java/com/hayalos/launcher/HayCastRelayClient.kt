@@ -137,9 +137,9 @@ internal object HayCastRelayClient {
         runCatching { postJson("/phone/revoke", JSONObject().put("tokenHash", tokenHash)) }
     }
 
-    fun sendRpcResponse(payload: JSONObject) {
-        socket?.send(payload.toString())
-    }
+    fun sendRpcResponse(payload: JSONObject): Boolean = socket?.send(payload.toString()) == true
+
+    fun queuedBytes(): Long = socket?.queueSize() ?: 0L
 
     private fun handleMessage(raw: String) {
         val message = runCatching { JSONObject(raw) }.getOrNull() ?: return
