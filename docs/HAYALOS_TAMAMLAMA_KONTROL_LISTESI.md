@@ -326,6 +326,7 @@
 - [ ] Dokunma geri bildirimi, bağlantı yükleniyor, komut gönderildi, onay bekliyor ve hata durumlarını anlaşılır göster.
 - [x] Telefon kumandası için isteğe bağlı titreşim geri bildirimi ekle; tarayıcı/cihaz desteklemiyorsa sessizce normal çalış.
 - [x] Telefon tarayıcısı arka plana geçtiğinde ekran/içerik/Player durum sorgularını durdur; geri dönünce yalnızca açık sekmenin gerekli verisini yenile.
+- [x] QR eşleştirme durum sorgularını da arka planda durdur; sayfa görünür olduğunda tek bir eşleştirme kontrolüyle devam et.
 - [x] İçerik ve Player durum yenilemelerinde eşzamanlı istekleri engelle; eski isteklerin birikmesini önle.
 - [x] Alt gezinme sekmelerine tab/tabpanel rolleri ve seçili durum ARIA bildirimi ekle.
 - [x] Telefon kontrol merkezi sekmelerinde ok tuşları, Home/End ile klavye gezinmesi ve roving tabindex desteği ekle.
