@@ -160,7 +160,7 @@ internal object HayCastBleBridge {
                 lastStatus = "Telefonun Bluetooth eşleştirmesini tamamlaması bekleniyor."
                 return
             }
-            val payload = HayTvPhoneRemote.currentConnectionUrl().toByteArray(Charsets.UTF_8)
+            val payload = HayTvPhoneRemote.currentBleConnectionUrl().toByteArray(Charsets.UTF_8)
             if (payload.isEmpty() || offset > payload.size) {
                 server.sendResponse(device, requestId, BluetoothGatt.GATT_FAILURE, offset, null)
                 lastStatus = "Önce HayCast QR bağlantısını başlat."
