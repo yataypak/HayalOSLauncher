@@ -2201,6 +2201,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var featuredIndex by remember { mutableIntStateOf(0) }
     var featuredFocused by remember { mutableStateOf(false) }
     var showContinueAppearance by remember { mutableStateOf(false) }
+    val mobilePreviewInput = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    val continuePreviewPrefs = remember(context) { CardPreviewPrefs(context) }
+    val continuePreviewsEnabled = continuePreviewPrefs.trailersEnabled() && !continuePreviewPrefs.lowDataMode()
+    val continuePreviewDelay = continuePreviewPrefs.delayMs()
+    var touchContinuePreviewId by remember { mutableStateOf<String?>(null) }
     ContinueShelfPrefs.load(context)
 
     LaunchedEffect(context) {
@@ -2238,7 +2243,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) }.forEach { item ->
                         add(MosaicMediaEntry("tv:${item.id}", item.title,
                             item.description.ifBlank { item.packageName.substringAfterLast('.') },
-                            item.posterUri, item.packageName, "tv", item.lastEngagement, intentUri = item.intentUri,
+                            item.posterUri, item.packageName, item.contentType.takeIf { it in setOf("movie", "series") } ?: "tv", item.lastEngagement, intentUri = item.intentUri,
                             genres = item.genres))
                     }
                 }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(60)
@@ -2588,18 +2593,31 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             if (item != null) {
                                 FocusBox(Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueWidthInset / 2, vertical = continueHeightInset / 2), RoundedCornerShape(continueRadius),
                                     onLongClick = { showContinueAppearance = true }, onClick = {
-                                        // Android TV Provider içeriklerinin intent_uri alanı
-                                        // doğrudan ilgili film/bölüm detayını açar. Önce bunu kullan;
-                                        // URI yoksa medya uygulamasını başlat ve gerekirse oynatıcıya dön.
-                                        if (item.intentUri.isNotBlank()) {
-                                            openMosaicContent(context, item)
+                                        if (mobilePreviewInput && item.kind in setOf("movie", "series") && touchContinuePreviewId != item.id) {
+                                            touchContinuePreviewId = item.id
                                         } else {
-                                            val resumed = item.kind == "media" &&
-                                                MobileMediaContentRepository.resume(context, item.packageName, item.title)
-                                            val launched = resumed || (item.packageName.isNotBlank() && launchPkg(context, item.packageName))
-                                            if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
+                                            touchContinuePreviewId = null
+                                            // Android TV Provider içeriklerinin intent_uri alanı
+                                            // doğrudan ilgili film/bölüm detayını açar.
+                                            if (item.intentUri.isNotBlank()) openMosaicContent(context, item)
+                                            else {
+                                                val resumed = item.kind == "media" && MobileMediaContentRepository.resume(context, item.packageName, item.title)
+                                                val launched = resumed || (item.packageName.isNotBlank() && launchPkg(context, item.packageName))
+                                                if (!launched) ui.go(if (item.kind == "media" || item.kind == "tv") "nowplaying" else "iptv")
+                                            }
                                         }
                                     }) { focused ->
+                                    val previewFocused = focused || (mobilePreviewInput && touchContinuePreviewId == item.id)
+                                    var continueTrailerId by remember(item.id) { mutableStateOf<String?>(null) }
+                                    LaunchedEffect(previewFocused, item.id, item.kind, continuePreviewsEnabled, continuePreviewDelay) {
+                                        continueTrailerId = null
+                                        if (previewFocused && continuePreviewsEnabled && item.kind in setOf("movie", "series")) {
+                                            delay(continuePreviewDelay)
+                                            continueTrailerId = withContext(Dispatchers.IO) {
+                                                HayalTrailerRepository.findLatestTrailer(context, item.title, item.kind)
+                                            }
+                                        }
+                                    }
                                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius))
                                         .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .30f else .16f), themeHues.b.copy(alpha = .10f), Color(0xAA101A28))) else Brush.linearGradient(listOf(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738), if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))))
                                         .border(if (focused) continueBorder + 1.dp else continueBorder, if (focused) accent else if (themedGlass) themeHues.b.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(continueRadius))
@@ -2610,6 +2628,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             if (artworkModel != null) AsyncImage(model = artworkModel, contentDescription = item.title,
                                                 modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                             else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(20.dp))
+                                            if (previewFocused && continueTrailerId != null) {
+                                                SilentYouTubeTrailerPreview(continueTrailerId!!, Modifier.fillMaxSize())
+                                            }
                                         }
                                         Column(Modifier.weight(.66f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                                             Text(item.title, color = Color.White, fontSize = 8.sp * continueTextScale, fontWeight = FontWeight.Bold,
