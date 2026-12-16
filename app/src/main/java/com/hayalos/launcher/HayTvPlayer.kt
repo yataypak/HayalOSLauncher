@@ -2624,21 +2624,35 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 },
                 title = { Text("Telefon bağlantı izinleri") },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(
+                        modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text("$deviceName cihazı bağlanmak istiyor. Yalnızca gerekli izinleri aç.", fontSize = 13.sp)
-                        @Composable
-                        fun PermissionRow(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Checkbox(checked = checked, onCheckedChange = onChecked)
-                                Text(label, fontSize = 12.sp)
-                            }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(checked = allowRemote, onCheckedChange = { allowRemote = it })
+                            Text("Temel kumanda ve metin girişi", fontSize = 12.sp)
                         }
-                        PermissionRow("Temel kumanda ve metin girişi", allowRemote) { allowRemote = it }
-                        PermissionRow("TV ekran görüntüsünü paylaşma", allowScreen) { allowScreen = it }
-                        PermissionRow("Uygulamalar ve son uygulamalar", allowApps) { allowApps = it }
-                        PermissionRow("Player kontrolleri ve durum bilgisi", allowPlayer) { allowPlayer = it }
-                        PermissionRow("TV içerik listesini görme ve seçme", allowContent) { allowContent = it }
-                        PermissionRow("Telefon bağlantısını Player'a aktarma", allowMedia) { allowMedia = it }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(checked = allowScreen, onCheckedChange = { allowScreen = it })
+                            Text("TV ekran görüntüsünü paylaşma", fontSize = 12.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(checked = allowApps, onCheckedChange = { allowApps = it })
+                            Text("Uygulamalar ve son uygulamalar", fontSize = 12.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(checked = allowPlayer, onCheckedChange = { allowPlayer = it })
+                            Text("Player kontrolleri ve durum bilgisi", fontSize = 12.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(checked = allowContent, onCheckedChange = { allowContent = it })
+                            Text("TV içerik listesini görme ve seçme", fontSize = 12.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(checked = allowMedia, onCheckedChange = { allowMedia = it })
+                            Text("Telefon bağlantısını Player'a aktarma", fontSize = 12.sp)
+                        }
                     }
                 },
                 confirmButton = {
