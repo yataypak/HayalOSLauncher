@@ -466,6 +466,9 @@ internal object HayTvPhoneRemote {
           <button data-a="prev">Önceki</button><button data-a="play_pause">Oynat / Duraklat</button><button data-a="next">Sonraki</button>
           <button data-a="seek_back">−30 saniye</button><button data-a="seek_forward">+30 saniye</button><button data-a="mute">Sessiz</button>
           <button data-a="vol_down">Ses −</button><button data-a="vol_up">Ses +</button><button data-a="aspect">Görüntü</button>
+          <button data-a="epg">EPG</button><button data-a="pip">Çoklu ekran</button><button data-a="sources">Kaynaklar</button>
+          <button data-a="tools">Araçlar</button><button data-a="library">Kütüphane</button><button data-a="settings">Player ayarları</button>
+          <button data-a="search">Player'da ara</button>
         </div><p class="hint">Komutlar TV'deki açık Player'a iletilir. Bu kumanda kendi başına kanal veya içerik seçmez.</p></section>
         <section class="panel" id="screenPanel"><h2>TV ekranı</h2><p class="hint">TV ekranının güvenli önizlemesi. Dokunarak seçim yap, kaydırarak listeleri hareket ettir. Görüntü yalnızca bu bölüm açıkken istenir; DRM veya güvenli pencereler Android tarafından gizlenebilir.</p>
           <img id="tvScreen" alt="TV ekran önizlemesi" style="display:block;width:100%;min-height:180px;max-height:60vh;object-fit:contain;touch-action:none;background:#05070b;border:1px solid #303a49;border-radius:14px">
@@ -514,5 +517,5 @@ internal object HayTvPhoneRemote {
         </script></body></html>
     """.trimIndent()
 
-    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "apps", "recent", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
+    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "apps", "recent", "epg", "pip", "sources", "tools", "library", "settings", "search", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
 }
