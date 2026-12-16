@@ -1,5 +1,3 @@
-package com.hayalos.launcher
-
 import android.Manifest
 import android.content.Intent
 import android.app.AppOpsManager
@@ -58,8 +56,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -87,6 +83,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+package com.hayalos.launcher
+
 
 private fun granted(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -148,7 +146,7 @@ private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
         "Temanı seç", "Bildirimler", "Konum ve hava durumu", "Dosyalar ve medya",
         "Mikrofon ve canlı altyazı", "Bildirim erişimi", "TV kumandası",
         "Ekran üstü gösterim", "Uygulama kullanım bilgisi", "Arka plan çalışması",
-        "Zamanlanmış bildirimler", "Gizlilik ve tamamla"
+        "Zamanlanmış bildirimler", "Genel kullanım", "Gizlilik ve tamamla"
     )
     val explanations = listOf(
         "HayalOS'un görünümünü seç. Bir temaya dokunduğunda renkler, kartlar ve arka plan hemen uygulanır; kurulum adımları ilerlerken tema arka planda yüklenmiş olur. Seçimin kaydedilir ve cihaz yeniden başlatıldığında varsayılan tema olarak açılır.",
@@ -162,6 +160,7 @@ private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
         "Kullanım erişimi, desteklenen uygulama kullanım istatistiklerini ve son kullanılanlar bölümünü göstermek için kullanılır. İçerik veya parola okumaz; tamamen isteğe bağlıdır.",
         "Pil optimizasyonu muafiyeti, yalnızca arka planda sürdürülmesini istediğin bağlantı ve zamanlanmış işler için yararlı olabilir. TV üreticisinin pil yönetimi bu seçeneği göstermeyebilir.",
         "Kesin alarm erişimi, ezan/vakit ve zamanlanmış hatırlatmaların tam vaktinde çalışmasına yardımcı olur. Rahatsız Etmeyin erişimi ayrıca isteğe bağlıdır; ikisini de kullanmıyorsan açma.",
+        "Ana ekran; üst menü, içerik rafları ve Dock alanlarından oluşur. Canlı TV kartları HayTv Player'ı açar; film ve dizi afişleri önce bilgi penceresini gösterir. Kumandada yön tuşları gezinir, OK seçer, Geri önce açık paneli kapatır.",
         "Kurulum tamamlandı. İzinleri istediğin zaman İzin ve Erişim Merkezi'nden yönetebilirsin. Hiçbir özel erişim gizlice açılmaz; Android'in sistem onayı her zaman sende kalır."
     )
     Column(
@@ -205,6 +204,7 @@ private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
                         8 -> "KULLANIM ERİŞİMİ"
                         9 -> "ARKA PLAN İZNİ"
                         10 -> "ZAMANLANMIŞ İŞLER"
+                        11 -> "HIZLI BAŞLANGIÇ"
                         else -> "KURULUM TAMAMLANDI"
                     },
                     color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp
@@ -260,7 +260,7 @@ private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
                         locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
                     }
                     3 -> GlassButton("Medya iznini iste", Icons.Rounded.FolderOpen) {
-                        mediaLauncher.launch(mediaPermissions().associateWith { true }.keys.toTypedArray())
+                        mediaLauncher.launch(mediaPermissions())
                     }
                     4 -> GlassButton("Mikrofon iznini iste", Icons.Rounded.Mic) {
                         microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -302,6 +302,7 @@ private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
                                 .onFailure { Toast.makeText(ctx, "Rahatsız Etmeyin ayarı açılamadı.", Toast.LENGTH_LONG).show() }
                         }
                     }
+                    11 -> Text("Kumanda: yön tuşlarıyla gezin, OK ile seç, Geri ile bir önceki panele dön. Ana ekrandaki film/dizi afişleri ayrıntı ve oynatma seçeneklerini; TV kartları kanal ve EPG bilgilerini açar. HayTv Player içinde OK kontrolleri, Geri ise önce açık çekmeceyi kapatır.", color = Ink.text, fontSize = 12.sp, lineHeight = 19.sp)
                     else -> {
                         Text("HayalOS hazır. Seçtiğin tema kalıcı varsayılanın olarak kaydedildi.", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         GlassButton("İzin ve erişim merkezini aç", Icons.Rounded.Security) { ui.go("permissions") }
@@ -316,6 +317,11 @@ private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+fun ThemeInstallPage(ui: UiCtx, onBack: () -> Unit) {
+    FirstRunSetupWizard(ui, onBack)
 }
 
 @Composable
