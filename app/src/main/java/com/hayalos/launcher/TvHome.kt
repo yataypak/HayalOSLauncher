@@ -3627,6 +3627,19 @@ private fun MosaicContentShelf(
         }
     }
     selectedMediaDetails?.let { media ->
+        val detailContext = LocalContext.current
+        var trailerVideoId by remember(media.id, media.title) { mutableStateOf<String?>(null) }
+        var trailerLookupFinished by remember(media.id, media.title) { mutableStateOf(false) }
+        LaunchedEffect(media.id, media.title, media.kind) {
+            trailerVideoId = withContext(Dispatchers.IO) {
+                HayalTrailerRepository.findLatestTrailer(
+                    detailContext,
+                    media.title,
+                    if (media.kind == "series") "series" else "movie"
+                )
+            }
+            trailerLookupFinished = true
+        }
         val detailAccent = LocalTheme.current.hues.a
         val catalogMatches = remember(media.id) {
             IptvHomeContentRepository.read(shelfContext)
@@ -3683,6 +3696,38 @@ private fun MosaicContentShelf(
                     if (media.description.isNotBlank()) {
                         Text(media.description, color = Color(0xFFD5DFEB), fontSize = 9.sp,
                             maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (trailerVideoId != null) {
+                        FocusBox(Modifier.fillMaxWidth().height(if (compact) 54.dp else 68.dp),
+                            RoundedCornerShape(9.dp), onClick = {
+                                runCatching {
+                                    detailContext.startActivity(Intent(
+                                        Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://www.youtube.com/watch?v=$trailerVideoId")
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            }) { focused ->
+                            Row(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                                .background(if (focused) detailAccent.copy(alpha = .25f) else Color.White.copy(alpha = .06f))
+                                .border(1.dp, if (focused) detailAccent else Color.White.copy(alpha = .12f), RoundedCornerShape(9.dp)),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                AsyncImage(
+                                    model = "https://img.youtube.com/vi/$trailerVideoId/hqdefault.jpg",
+                                    contentDescription = "Fragman önizlemesi",
+                                    modifier = Modifier.width(if (compact) 82.dp else 112.dp).fillMaxHeight()
+                                        .clip(RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("FRAGMANI İZLE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                    Text("YouTube'da aç", color = Color(0xFFB9C7D9), fontSize = 8.sp)
+                                }
+                                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.padding(end = 9.dp))
+                            }
+                        }
+                    } else if (!trailerLookupFinished) {
+                        Text("Fragman aranıyor…", color = Color(0xFF8798AE), fontSize = 8.sp)
                     }
                     Text(if (sourceOptions.size > 1) "İZLEME KAYNAĞI SEÇ" else "KAYNAK",
                         color = detailAccent, fontSize = 8.sp, fontWeight = FontWeight.Black)
