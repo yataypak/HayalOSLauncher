@@ -487,32 +487,32 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             runCatching { firstAppFocusRequester.requestFocus() }
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF101A2B), Color(0xFF0A111D), Color(0xFF121C2C)))).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp).clip(RoundedCornerShape(17.dp)).background(Color.White.copy(alpha = .045f)).border(1.dp, Color.White.copy(alpha = .075f), RoundedCornerShape(17.dp)).padding(horizontal = 12.dp, vertical = 8.dp).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("TÜM UYGULAMALAR", color = Ink.text, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
-                Text("${list.size} uygulama • Kumanda ile gezin, OK ile aç, uzun bas veya Menü ile seçenekler",
+                Text("UYGULAMA MERKEZİ", color = Ink.text, fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 1.35.sp)
+                Text("${list.size} uygulama • Kütüphaneni keşfet ve düzenle",
                     color = Ink.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FocusBox(Modifier.size(42.dp), RoundedCornerShape(13.dp), onClick = { ui.go("search") }) { focused ->
+                FocusBox(Modifier.size(38.dp), RoundedCornerShape(12.dp), onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, null, tint = if(focused) Color.White else Ink.muted) }
                 }
-                FocusBox(Modifier.width(116.dp).height(42.dp), RoundedCornerShape(13.dp), onClick = { cfg.cycle("sort", cfg.sort, 7) }) { focused ->
+                FocusBox(Modifier.width(108.dp).height(38.dp), RoundedCornerShape(12.dp), onClick = { cfg.cycle("sort", cfg.sort, 7) }) { focused ->
                     Row(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(13.dp)).padding(horizontal = 9.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Rounded.Tune, null, tint = if(focused) Color.White else Ink.muted, modifier = Modifier.size(16.dp))
                         Text(sortNames[cfg.sort.intValue.coerceIn(0, sortNames.lastIndex)], color = if(focused) Color.White else Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                FocusBox(Modifier.size(42.dp), RoundedCornerShape(13.dp), onClick = onBack) { focused ->
+                FocusBox(Modifier.size(38.dp), RoundedCornerShape(12.dp), onClick = onBack) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, tint = if(focused) Color.White else Ink.muted) }
                 }
             }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 13.dp).focusRestorer().focusGroup()) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .025f)).padding(horizontal = 5.dp, vertical = 5.dp).focusRestorer().focusGroup()) {
             items(AppTabs) { t ->
                 val categoryIcon = when (t) {
                     "Tümü" -> Icons.Rounded.Apps
@@ -525,15 +525,15 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     "Son yüklenen" -> Icons.Rounded.Notifications
                     else -> Icons.Rounded.VisibilityOff
                 }
-                FocusBox(Modifier.height(54.dp), RoundedCornerShape(15.dp), selected = tab == t, onClick = { tab = t }) { focused ->
+                FocusBox(Modifier.height(42.dp), RoundedCornerShape(12.dp), selected = tab == t, onClick = { tab = t }) { focused ->
                     val active = focused || tab == t
                     Row(Modifier.clip(RoundedCornerShape(15.dp))
                         .background(if(active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
                         .border(1.dp, if(active) h.a.copy(alpha=.8f) else Color.White.copy(alpha=.075f), RoundedCornerShape(15.dp))
-                        .padding(horizontal=15.dp, vertical=9.dp),
+                        .padding(horizontal=11.dp, vertical=6.dp),
                         verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Icon(categoryIcon, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(18.dp))
-                        Text(t, color=if(active) Color.White else Ink.muted, fontSize=10.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
+                        Icon(categoryIcon, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(15.dp))
+                        Text(t, color=if(active) Color.White else Ink.muted, fontSize=9.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
                         val count = when (t) {
                             "Tümü" -> visible.size
                             "Kullanıcı" -> visible.count { !it.system }
@@ -556,7 +556,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
             items(store.appGroups.values.distinct().sorted()) { group ->
                 val selectedGroup = tab == "Grup:$group"
-                FocusBox(Modifier.height(54.dp), RoundedCornerShape(15.dp), selected = selectedGroup, onClick = { tab = "Grup:$group" }) { focused ->
+                FocusBox(Modifier.height(42.dp), RoundedCornerShape(12.dp), selected = selectedGroup, onClick = { tab = "Grup:$group" }) { focused ->
                     val active = focused || selectedGroup
                     Row(Modifier.clip(RoundedCornerShape(15.dp))
                         .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
@@ -570,7 +570,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
             items(store.appFolders.values.distinct().sorted()) { folder ->
                 val selectedFolder = tab == "Klasör:$folder"
-                FocusBox(Modifier.height(54.dp), RoundedCornerShape(15.dp), selected = selectedFolder, onClick = { tab = "Klasör:$folder" }) { focused ->
+                FocusBox(Modifier.height(42.dp), RoundedCornerShape(12.dp), selected = selectedFolder, onClick = { tab = "Klasör:$folder" }) { focused ->
                     val active = focused || selectedFolder
                     Row(Modifier.clip(RoundedCornerShape(15.dp))
                         .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
@@ -601,10 +601,10 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     appearanceContext, appearanceTheme.id, "app.${app.pkg}"
                 )
                 val appShape = if (appCustomized) RoundedCornerShape((appAppearance.radius.coerceIn(0, 5) * 4).dp)
-                    else RoundedCornerShape(18.dp)
+                    else RoundedCornerShape(21.dp)
                 val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
                 FocusBox(
-                    Modifier.fillMaxWidth().aspectRatio(1.05f).then(appScale).then(
+                    Modifier.fillMaxWidth().aspectRatio(1.18f).then(appScale).then(
                         if (app.pkg == list.firstOrNull()?.pkg) Modifier.focusRequester(firstAppFocusRequester) else Modifier
                     ),
                     appShape,
@@ -613,7 +613,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     Column(Modifier.fillMaxSize().clip(appShape)
                         .background(
                             if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), h.a)
-                            else if (f) SolidColor(h.a.copy(alpha = .16f)) else SolidColor(Color.White.copy(alpha = .045f))
+                            else if (f) Brush.linearGradient(listOf(h.a.copy(alpha = .26f), Color(0xFF24364D))) else Brush.linearGradient(listOf(Color(0xFF1B2A3D), Color(0xFF111C2B)))
                         )
                         .border(
                             if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 1.dp,
