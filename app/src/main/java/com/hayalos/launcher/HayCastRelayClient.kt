@@ -10,6 +10,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.security.SecureRandom
@@ -138,6 +139,19 @@ internal object HayCastRelayClient {
         if (!tokenHash.matches(Regex("[a-f0-9]{64}"))) return
         runCatching { postJson("/phone/revoke", JSONObject().put("tokenHash", tokenHash)) }
     }
+
+    fun listDevices(): JSONArray = runCatching {
+        val client = http ?: throw IOException("Cloudflare istemcisi hazır değil.")
+        val request = Request.Builder()
+            .url("$WORKER_ORIGIN/v1/$deviceId/devices")
+            .header("Authorization", "Bearer $deviceSecret")
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Eşleştirilmiş cihaz listesi alınamadı: HTTP " + response.code)
+            JSONObject(response.body?.string().orEmpty()).optJSONArray("devices") ?: JSONArray()
+        }
+    }.getOrElse { JSONArray() }
 
     fun sendRpcResponse(payload: JSONObject): Boolean = socket?.send(payload.toString()) == true
 
