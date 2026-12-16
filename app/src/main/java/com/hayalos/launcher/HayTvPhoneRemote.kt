@@ -713,11 +713,13 @@ internal object HayTvPhoneRemote {
             } else builder.get()
             val client = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()
             client.newCall(builder.build()).execute().use { response ->
-                val bytes = response.body?.bytes() ?: ByteArray(0)
+                val source = response.body?.source()
+                val oversized = source?.request(600L * 1024L + 1L) == true
                 val contentType = response.header("Content-Type") ?: "application/json; charset=utf-8"
-                if (bytes.size > 600 * 1024) {
+                if (oversized) {
                     HayCastRelayClient.sendRpcResponse(JSONObject().put("type", "rpc_response").put("id", id).put("status", 413).put("body", "Bu dosya boyutu internet rölesi tek-parça yanıt sınırını aşıyor."))
                 } else {
+                    val bytes = source?.readByteArray() ?: ByteArray(0)
                     val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
                     val responseHeaders = JSONObject().put("content-type", contentType)
                     response.header("Content-Disposition")?.let { responseHeaders.put("content-disposition", it) }
