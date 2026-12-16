@@ -357,7 +357,7 @@
 
 | Alan | Kod durumu | Actions | Gerçek cihaz |
 |---|---|---|---|
-| Derleme/APK | İncelemede | Bekliyor | Bekliyor |
+| Derleme/APK | 0b922f1 için Debug + imzalı Release başarılı; sonraki UI değişiklikleri derleme bekliyor | Son run bekliyor | Bekliyor |
 | HayCast | Kısmi uygulama mevcut; güvenli aktarım altyapısı kontrol listesine eklendi | Bekliyor | Bekliyor |
 | HayTv Player | Mevcut davranış korunacak; yalnızca izole teslim arayüzü | Bekliyor | Bekliyor |
 | Blank Studio | Geliştirmeler mevcut | Bekliyor | Bekliyor |
@@ -396,8 +396,13 @@
 - [x] Aynı ad ve boyuttaki yarım dosya yeniden seçildiğinde sunucudaki doğrulanmış offset'ten devam et.
 - [x] Aktarılan dosyaları yalnızca uygulama özel önbelleğindeki `received` klasöründe tut; Player'ı otomatik başlatma veya mevcut oynatmayı değiştirme.
 - [x] TV'de tamamlanan dosya adlarını ve boyutlarını telefon bağlantı panelinde listele.
-- [ ] Tamamlanan dosyaları HayTv Player'ın yerel medya kitaplığına kontrollü biçimde ekle; kullanıcı onayı olmadan oynatmayı başlatma.
+- [x] Tamamlanan dosyaları HayTv Player'ın Kütüphanem çekmecesinde listele; yalnızca kullanıcı dosyayı seçince oynatmayı başlat.
+- [x] Kütüphanede dosya türüne göre Tümü/Video/Ses/Görsel filtreleri ve dosya sayısını göster.
+- [x] Uygulama özel depolama kullanımını 1 GB sınırına göre görsel çubukla göster.
+- [x] Gelen görseller için Player içinde önizleme penceresi ekle; önizleme ana oynatmayı değiştirmesin.
+- [x] Gelen dosyaları silmeden önce onay iste; silme işlemi için güvenli ad eşleştirmesi ve test ekle.
 - [ ] İptal, Wi-Fi kesintisi, tarayıcı yenileme ve yeniden eşleştirme senaryolarını gerçek telefon/TV cihazlarında test et.
+- [ ] Görsel önizleme, ses dosyası oynatma ve video oynatma davranışını farklı Android TV cihazlarında doğrula.
 - [ ] Depolama doluluğu, çoklu büyük dosya ve uzun süreli aktarım yük testlerini tamamla.
 
-> Not: Uç noktalar ve telefon kuyruğu eklendi; Actions derlemesi ve cihaz testi sonucu görülmeden uçtan uca aktarımın çalıştığı kesin kabul edilmez.
+ > Not: Telefon aktarım uç noktaları ve kuyruk eklendi. 0b922f1 commit'inde Debug ve imzalı Release APK derlemesi başarılı; sonraki kütüphane filtre/önizleme değişiklikleri yeni Actions doğrulamasını bekliyor. Gerçek cihaz testi olmadan uçtan uca aktarımın çalıştığı kesin kabul edilmez.
