@@ -1614,8 +1614,8 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                         else if (itemAppearance.backgroundPack > 0 || itemAppearance.background != 0x332A3548) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
                                         else Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), itemTheme), themeColor(Color(0x66202B3D), itemTheme), themeColor(Color(0x553D5270), itemTheme))))
                                     .border(
-                                        if (focused) 2.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
-                                        if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemAppearance.border != 0x667E9AB8) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme),
+                                        if (itemCustomized && itemAppearance.borderWidth == 0) 0.dp else if (focused) 2.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
+                                        if (itemCustomized && itemAppearance.borderWidth == 0) Color.Transparent else if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemAppearance.border != 0x667E9AB8) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme),
                                         itemShape
                                     )
                             ) {
@@ -1739,8 +1739,8 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             .background(if (focused) SolidColor(themeColor(Color(0xFF34465F), itemTheme))
                                 else if (itemAppearance.backgroundPack > 0 || itemAppearance.background != 0x332A3548) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
                                 else Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), itemTheme), themeColor(Color(0x66202B3D), itemTheme), themeColor(Color(0x553D5270), itemTheme))))
-                            .border(if (focused) 2.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
-                                if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemAppearance.border != 0x667E9AB8) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme), itemShape)) {
+                            .border(if (itemCustomized && itemAppearance.borderWidth == 0) 0.dp else if (focused) 2.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
+                                if (itemCustomized && itemAppearance.borderWidth == 0) Color.Transparent else if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemAppearance.border != 0x667E9AB8) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme), itemShape)) {
                             // Poster yüklenemezse boş kart yerine uygulama simgesi görünür.
                             if (app != null) {
                                 Image(app.icon, app.label, Modifier.align(Alignment.Center).size(34.dp))
