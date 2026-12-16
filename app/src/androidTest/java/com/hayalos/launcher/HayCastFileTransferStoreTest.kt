@@ -30,6 +30,8 @@ class HayCastFileTransferStoreTest {
 
             val restartedStore = HayCastFileTransferStore(root)
             assertEquals(3L, restartedStore.resumeOffset(transfer.id))
+            assertEquals(transfer.id, restartedStore.findResumable("film.mp4", 6)?.id)
+            assertEquals(null, restartedStore.findResumable("film.mp4", 7))
             val completed = restartedStore.append(transfer.id, 3, byteArrayOf(4, 5, 6))
             assertTrue(completed.isComplete)
 
