@@ -94,6 +94,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                         val hardwareBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
                         hardwareBuffer.close()
                         val softwareBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        hardwareBitmap?.recycle()
                         if (softwareBitmap == null) {
                             HayTvPhoneRemote.publishScreenError("TV ekran görüntüsü dönüştürülemedi.")
                         } else {
