@@ -412,7 +412,7 @@ class AdvancedPrefs(context: Context) {
         saveValue(key, action)
     }
 
-    fun remoteCombos(): List<Triple<Int, Int, String>> = p.all.mapNotNull { (key, value) ->
+    fun remoteCombos(): List<Triple<Int, Int, String>> = (p.all + dataStoreValues).mapNotNull { (key, value) ->
         if (!key.startsWith("remote_combo_") || value !is String) null
         else key.removePrefix("remote_combo_").split("_").takeIf { it.size == 2 }?.let { parts ->
             val first = parts[0].toIntOrNull()
@@ -426,7 +426,7 @@ class AdvancedPrefs(context: Context) {
 
     fun customRemoteKeys(): List<Pair<Int, String>> {
         customRemoteKeyRevision // Compose'u yeni yakalanan tuşta yeniden çiz.
-        return p.all.mapNotNull { (key, value) ->
+        return (p.all + dataStoreValues).mapNotNull { (key, value) ->
         if (!key.startsWith("remote_label_") || value !is String) null
         else key.removePrefix("remote_label_").toIntOrNull()?.let { it to value }
         }.sortedBy { it.second }
@@ -438,7 +438,7 @@ class AdvancedPrefs(context: Context) {
 
     fun addCustomRemoteKey(keyCode: Int, label: String) {
         if (keyCode !in remoteKeyCodes && keyCode !in reservedRemoteNavigationKeys && keyCode > 0) {
-            p.edit().putString("remote_label_$keyCode", label).apply()
+            saveValue("remote_label_$keyCode", label)
             customRemoteKeyRevision++
         }
     }
@@ -446,6 +446,9 @@ class AdvancedPrefs(context: Context) {
     fun removeCustomRemoteKey(keyCode: Int) {
         if (keyCode in remoteKeyCodes || keyCode in reservedRemoteNavigationKeys) return
         val comboKeys = p.all.keys.filter { key ->
+            key.startsWith("remote_combo_") &&
+                key.removePrefix("remote_combo_").split("_").any { it.toIntOrNull() == keyCode }
+        } + dataStoreValues.keys.filter { key ->
             key.startsWith("remote_combo_") &&
                 key.removePrefix("remote_combo_").split("_").any { it.toIntOrNull() == keyCode }
         }
@@ -465,7 +468,8 @@ class AdvancedPrefs(context: Context) {
         customRemoteKeyRevision++
     }
 
-    fun remoteProfile(): String = p.getString("remote_profile", "android_tv") ?: "android_tv"
+    fun remoteProfile(): String = (dataStoreValues["remote_profile"] as? String)
+        ?: p.getString("remote_profile", "android_tv") ?: "android_tv"
 
     fun setRemoteProfile(profile: String) {
         val safeProfile = remoteProfiles.firstOrNull { it.first == profile }?.first ?: "android_tv"
@@ -533,6 +537,7 @@ fun playHayalBootSound() {
 private val remoteKeys: List<Pair<Int, String>> = listOf(
     KeyEvent.KEYCODE_DPAD_CENTER to "OK / D-Pad Center",
     KeyEvent.KEYCODE_ENTER to "Enter", KeyEvent.KEYCODE_BUTTON_A to "A",
+    KeyEvent.KEYCODE_ASSIST to "Google Asistan",
     KeyEvent.KEYCODE_F1 to "F1", KeyEvent.KEYCODE_F2 to "Netflix / Canlı TV",
     KeyEvent.KEYCODE_F3 to "Prime Video / YouTube", KeyEvent.KEYCODE_F4 to "F4",
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "Oynat / Duraklat",
