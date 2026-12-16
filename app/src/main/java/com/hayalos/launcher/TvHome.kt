@@ -1224,7 +1224,7 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                     val fallbackBackground = if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else themeColor(Color(0xAA34465F), LocalTheme.current)
                     val customBackground = Color(appearance.background)
                     val cardBackground = if (appearance.background != 0x332A3548) customBackground else fallbackBackground
-                    val borderColor = if (appearance.border != 0xFF7B9CC4.toInt()) Color(appearance.border) else if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current)
+                    val borderColor = if (appearance.border != 0x667E9AB8) Color(appearance.border) else if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current)
                     Box(Modifier.fillMaxSize().clip(shape)
                         .background(if (appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, cardBackground, LocalTheme.current.hues.a) else Brush.linearGradient(listOf(cardBackground, themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
                         .border(if (focused) (1.5f + appearance.glow * .25f).dp else appearance.borderWidth.coerceIn(0, 4).dp, borderColor, shape)) {
@@ -3625,9 +3625,9 @@ private fun MosaicContentShelf(
                                 )) else Brush.linearGradient(listOf(Color(itemAppearance.background), Color(itemAppearance.background)))
                             )
                             .border(
-                                if (!shelfAppearance.cardOutline) 0.dp else if (focused) 1.5.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else (0.5f + itemAppearance.width * 0.25f).dp,
-                                if (!shelfAppearance.cardOutline) Color.Transparent else if (focused) Color.White.copy(alpha = .94f)
-                                else if (itemAppearance.border == 0x667E9AB8) cardAccent.copy(alpha = if (glassTheme) .98f else .82f) else Color(itemAppearance.border),
+                                if (!shelfAppearance.cardOutline && !itemCustomized) 0.dp else if (focused) 1.5.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else (0.5f + itemAppearance.width * 0.25f).dp,
+                                if (!shelfAppearance.cardOutline && !itemCustomized) Color.Transparent else if (focused) Color.White.copy(alpha = .94f)
+                                else if (itemCustomized) Color(itemAppearance.border) else cardAccent.copy(alpha = if (glassTheme) .98f else .82f),
                                 elementShape
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
@@ -3640,8 +3640,8 @@ private fun MosaicContentShelf(
                             if (focused && trailerVideoId != null) {
                                 SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                             }
-                            if (itemCustomized && itemAppearance.overlay > 0) {
-                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[itemAppearance.overlay.coerceIn(0, 4)])))
+                            if (itemCustomized) {
+                                if (itemAppearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[itemAppearance.overlay.coerceIn(0, 4)])))
                             } else if (shelfAppearance.cardOverlay) {
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
                             }
