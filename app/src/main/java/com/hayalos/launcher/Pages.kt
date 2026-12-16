@@ -319,6 +319,8 @@ fun AppSheet(
 ) {
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); try { fr.requestFocus() } catch (_: Exception) {} }
+    var folderDialog by rememberSaveable { mutableStateOf(false) }
+    var folderName by rememberSaveable(app.pkg) { mutableStateOf(store.appFolders[app.pkg].orEmpty()) }
     val fav = app.pkg in store.favorites
     val inDock = app.pkg in store.dock
     val inAppWidgets = app.pkg in store.appWidgets
@@ -348,11 +350,33 @@ fun AppSheet(
                 }
             }
             if (app.pkg in store.appGroups) GlassButton("Grubu kaldır", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { store.assignAppGroup(app.pkg, ""); onDismiss() }
+            GlassButton(if (store.appFolders[app.pkg].isNullOrBlank()) "Klasör oluştur / ata" else "Klasörü değiştir", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { folderDialog = true }
+            if (app.pkg in store.appFolders) GlassButton("Klasörden çıkar", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { store.assignAppFolder(app.pkg, ""); onDismiss() }
             GlassButton("Yeniden adlandır", Icons.Rounded.Edit, Modifier.fillMaxWidth(), onClick = onRename)
             GlassButton(if (hidden) "Göster" else "Gizle", if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, Modifier.fillMaxWidth()) { store.toggleHidden(app.pkg); onDismiss() }
             GlassButton("Uygulama bilgisi", Icons.Rounded.Info, Modifier.fillMaxWidth(), onClick = onInfo)
             GlassButton("Kaldır (sistem ekranı)", Icons.Rounded.Delete, Modifier.fillMaxWidth(), onClick = onRemove)
         }
+    }
+    if (folderDialog) {
+        AlertDialog(
+            onDismissRequest = { folderDialog = false },
+            title = { Text("Uygulama klasörü") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Yeni bir klasör adı yaz veya mevcut klasör adını gir. Aynı adı kullanan uygulamalar aynı klasörde listelenir.")
+                    OutlinedTextField(value = folderName, onValueChange = { folderName = it.take(32) }, singleLine = true, label = { Text("Klasör adı") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.assignAppFolder(app.pkg, folderName)
+                    folderDialog = false
+                    onDismiss()
+                }, enabled = folderName.isNotBlank()) { Text("Kaydet") }
+            },
+            dismissButton = { TextButton(onClick = { folderDialog = false }) { Text("Vazgeç") } }
+        )
     }
 }
 
@@ -403,7 +427,11 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         "Son kullanılan" -> visible.filter { (store.last[it.pkg] ?: 0L) > 0L }.sortedByDescending { store.last[it.pkg] ?: 0L }
         "Son yüklenen" -> visible.sortedByDescending { it.installed }
         "Gizli" -> orderApps(all.filter { it.pkg in store.hidden }, cfg, store)
-        else -> if (tab.startsWith("Grup:")) orderApps(visible.filter { store.appGroups[it.pkg] == tab.removePrefix("Grup:") }, cfg, store) else orderApps(visible, cfg, store)
+        else -> when {
+            tab.startsWith("Grup:") -> orderApps(visible.filter { store.appGroups[it.pkg] == tab.removePrefix("Grup:") }, cfg, store)
+            tab.startsWith("Klasör:") -> orderApps(visible.filter { store.appFolders[it.pkg] == tab.removePrefix("Klasör:") }, cfg, store)
+            else -> orderApps(visible, cfg, store)
+        }
     }
     val h = LocalTheme.current.hues
     val firstAppFocusRequester = remember { FocusRequester() }
@@ -490,6 +518,20 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         Icon(Icons.Rounded.Apps, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(18.dp))
                         Text(group, color=if(active) Color.White else Ink.muted, fontSize=10.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
                         Text(store.appGroups.count { it.value == group }.toString(), color=if(active) Color.White else Ink.muted, fontSize=8.sp)
+                    }
+                }
+            }
+            items(store.appFolders.values.distinct().sorted()) { folder ->
+                val selectedFolder = tab == "Klasör:$folder"
+                FocusBox(Modifier.height(54.dp), RoundedCornerShape(15.dp), selected = selectedFolder, onClick = { tab = "Klasör:$folder" }) { focused ->
+                    val active = focused || selectedFolder
+                    Row(Modifier.clip(RoundedCornerShape(15.dp))
+                        .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
+                        .border(1.dp, if (active) h.a.copy(alpha=.8f) else Color.White.copy(alpha=.075f), RoundedCornerShape(15.dp))
+                        .padding(horizontal=15.dp, vertical=9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Dashboard, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(18.dp))
+                        Text(folder, color=if(active) Color.White else Ink.muted, fontSize=10.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
+                        Text(store.appFolders.count { it.value == folder }.toString(), color=if(active) Color.White else Ink.muted, fontSize=8.sp)
                     }
                 }
             }
