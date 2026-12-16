@@ -562,9 +562,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     Row(Modifier.clip(RoundedCornerShape(15.dp))
                         .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
                         .border(1.dp, if (active) h.a.copy(alpha=.8f) else Color.White.copy(alpha=.075f), RoundedCornerShape(15.dp))
-                        .padding(horizontal=15.dp, vertical=9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Apps, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(15.dp))
-                        Text(group, color=if(active) Color.White else Ink.muted, fontSize=9.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
+                        .padding(horizontal=if (compactLayout) 7.dp else 15.dp, vertical=if (compactLayout) 4.dp else 9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(if (compactLayout) 4.dp else 8.dp)) {
+                        Icon(Icons.Rounded.Apps, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(if (compactLayout) 11.dp else 15.dp))
+                        Text(group, color=if(active) Color.White else Ink.muted, fontSize=if (compactLayout) 7.sp else 9.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
                         Text(store.appGroups.count { it.value == group }.toString(), color=if(active) Color.White else Ink.muted, fontSize=8.sp)
                     }
                 }
@@ -576,9 +576,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     Row(Modifier.clip(RoundedCornerShape(15.dp))
                         .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
                         .border(1.dp, if (active) h.a.copy(alpha=.8f) else Color.White.copy(alpha=.075f), RoundedCornerShape(15.dp))
-                        .padding(horizontal=15.dp, vertical=9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Dashboard, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(18.dp))
-                        Text(folder, color=if(active) Color.White else Ink.muted, fontSize=10.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
+                        .padding(horizontal=if (compactLayout) 7.dp else 15.dp, vertical=if (compactLayout) 4.dp else 9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(if (compactLayout) 4.dp else 8.dp)) {
+                        Icon(Icons.Rounded.Dashboard, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(if (compactLayout) 11.dp else 18.dp))
+                        Text(folder, color=if(active) Color.White else Ink.muted, fontSize=if (compactLayout) 7.sp else 10.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
                         Text(store.appFolders.count { it.value == folder }.toString(), color=if(active) Color.White else Ink.muted, fontSize=8.sp)
                     }
                 }
