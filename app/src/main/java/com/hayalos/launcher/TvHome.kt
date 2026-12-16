@@ -1254,7 +1254,7 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                             borderBrush, shape)) {
                         if (app != null) Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
-                        if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), alignment = androidx.compose.ui.BiasAlignment((appearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (appearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f), contentScale = when (appearance.artworkFit) {
+                        if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize().graphicsLayer { val zoom = 0.8f + appearance.artworkZoom.coerceIn(0, 4) * 0.1f; scaleX = zoom; scaleY = zoom }, alignment = androidx.compose.ui.BiasAlignment((appearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (appearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f), contentScale = when (appearance.artworkFit) {
                             2 -> androidx.compose.ui.layout.ContentScale.Fit
                             3 -> androidx.compose.ui.layout.ContentScale.FillBounds
                             else -> androidx.compose.ui.layout.ContentScale.Crop
@@ -1389,7 +1389,7 @@ private fun IptvCatalogRail(
                             AsyncImage(
                                 model = entry.logo,
                                 contentDescription = entry.title,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize().graphicsLayer { val zoom = 0.8f + appearance.artworkZoom.coerceIn(0, 4) * 0.1f; scaleX = zoom; scaleY = zoom },
                                 alignment = androidx.compose.ui.BiasAlignment((appearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (appearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f),
                                 contentScale = when (appearance.artworkFit) {
                                     1 -> androidx.compose.ui.layout.ContentScale.Crop
@@ -3726,7 +3726,7 @@ private fun MosaicContentShelf(
                                 elementShape
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
-                                modifier = Modifier.fillMaxSize(), alignment = androidx.compose.ui.BiasAlignment((itemAppearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (itemAppearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f), contentScale = when (itemAppearance.artworkFit) {
+                                modifier = Modifier.fillMaxSize().graphicsLayer { val zoom = 0.8f + itemAppearance.artworkZoom.coerceIn(0, 4) * 0.1f; scaleX = zoom; scaleY = zoom }, alignment = androidx.compose.ui.BiasAlignment((itemAppearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (itemAppearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f), contentScale = when (itemAppearance.artworkFit) {
                                     1 -> androidx.compose.ui.layout.ContentScale.Crop
                                     2 -> androidx.compose.ui.layout.ContentScale.Fit
                                     3 -> androidx.compose.ui.layout.ContentScale.FillBounds
@@ -3787,7 +3787,8 @@ private fun MosaicContentShelf(
                                     }
                                 }
                                 Column(Modifier.align(when (itemAppearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth(.72f).padding(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "textPadding")) listOf(3, 5, 7, 9, 12)[itemAppearance.textPadding.coerceIn(0, 4)].dp else 6.dp)) {
-                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleAlignment")) itemAppearance.titleAlignment else itemAppearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
+                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), modifier = Modifier.fillMaxWidth().offset(y = ((itemAppearance.titlePositionY.coerceIn(0, 4) - 2) * 3).dp),
+                                        textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleAlignment")) itemAppearance.titleAlignment else itemAppearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             } else {
