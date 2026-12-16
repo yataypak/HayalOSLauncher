@@ -252,7 +252,7 @@ fun FocusBox(
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(focusMotionDuration), label = "focusScale")
     val focusAlpha = listOf(0.08f, 0.15f, 0.22f)[focusIntensity]
     val focusTint = FocusAppearanceState.tint(h.a, LocalTheme.current.isBaseVisualTheme())
-    val focusBorderWidth = listOf(0.8f, 1.25f, 1.8f)[FocusAppearanceState.borderThickness]
+    val focusBorderWidth = listOf(0.8f, 0.95f, 1.5f)[FocusAppearanceState.borderThickness]
     val fillBrush = when {
         bareSurface -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
         focused && focusStyle == 0 -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
