@@ -2632,6 +2632,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     var continueTrailerStream by remember(item.id) { mutableStateOf<String?>(null) }
                                     LaunchedEffect(previewFocused, item.id, item.kind, continuePreviewsEnabled, continuePreviewDelay) {
                                         continueTrailerId = null
+                                        continueTrailerStream = null
                                         if (previewFocused && continuePreviewsEnabled && item.kind in setOf("movie", "series")) {
                                             delay(continuePreviewDelay)
                                             continueTrailerId = withContext(Dispatchers.IO) {
