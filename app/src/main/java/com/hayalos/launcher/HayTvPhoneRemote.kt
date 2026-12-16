@@ -502,6 +502,11 @@ internal object HayTvPhoneRemote {
         activeConnectionUrl = ""
         accessToken = ""
         sessionExpiresAt = 0L
+        deviceSessions.values.filter { it.isRelay }.forEach { device ->
+            device.relayTokenHash?.let { hash ->
+                Thread({ HayCastRelayClient.revokeDevice(hash) }, "HayCast-Relay-Stop").start()
+            }
+        }
         deviceSessions.clear()
         lastCommandAt = 0L
         screenSnapshot = null
@@ -570,7 +575,12 @@ internal object HayTvPhoneRemote {
 
     @Synchronized
     private fun revokeBrowserSession(session: NanoHTTPD.IHTTPSession) {
-        browserDeviceSession(session)?.let { deviceSessions.remove(it.id) }
+        browserDeviceSession(session)?.let { device ->
+            deviceSessions.remove(device.id)
+            if (device.isRelay) device.relayTokenHash?.let { hash ->
+                Thread({ HayCastRelayClient.revokeDevice(hash) }, "HayCast-Relay-Disconnect").start()
+            }
+        }
     }
 
     @Synchronized
