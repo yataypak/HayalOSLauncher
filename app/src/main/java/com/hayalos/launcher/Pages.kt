@@ -1739,7 +1739,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 dockSettingsRevision++
             },
             SRow("Dock uygulamalarını yönet", "${store.dock.size} özel uygulama • ana ekranda uzun basarak sırala", "Uygulamalar") { ui.goApps("Tümü") },
-            SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { store.clearDock() }
+            SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { showDockResetConfirm = true }
         )
         6 -> listOf(
             SRow("Sinema sahnesi", "Kızıl tema ve sade widget düzeni uygular", "Uygula") { c.applyPreset("cinema") },
@@ -2072,6 +2072,47 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
             }
         }
+    }
+    if (showUsageClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showUsageClearConfirm = false },
+            title = { Text("Kullanım geçmişi temizlensin mi?") },
+            text = { Text("HayalOS uygulama açılış sayaçları sıfırlanacak. Uygulamalar ve favoriler etkilenmeyecek.") },
+            confirmButton = { TextButton(onClick = { store.clearUsage(); showUsageClearConfirm = false }) { Text("Temizle") } },
+            dismissButton = { TextButton(onClick = { showUsageClearConfirm = false }) { Text("Vazgeç") } }
+        )
+    }
+    if (showFavoritesClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showFavoritesClearConfirm = false },
+            title = { Text("Tüm favoriler kaldırılsın mı?") },
+            text = { Text("Favori uygulama listen temizlenecek. Yüklü uygulamalar silinmeyecek.") },
+            confirmButton = { TextButton(onClick = { store.clearFavorites(); showFavoritesClearConfirm = false }) { Text("Favorileri temizle") } },
+            dismissButton = { TextButton(onClick = { showFavoritesClearConfirm = false }) { Text("Vazgeç") } }
+        )
+    }
+    if (showNamesResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showNamesResetConfirm = false },
+            title = { Text("Özel uygulama adları sıfırlansın mı?") },
+            text = { Text("Uygulamalara verdiğin özel adlar kaldırılacak; uygulamaların kendisi etkilenmeyecek.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.names.keys.toList().forEach { store.rename(it, "") }
+                    showNamesResetConfirm = false
+                }) { Text("Adları sıfırla") }
+            },
+            dismissButton = { TextButton(onClick = { showNamesResetConfirm = false }) { Text("Vazgeç") } }
+        )
+    }
+    if (showDockResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDockResetConfirm = false },
+            title = { Text("Dock sırası varsayılana dönsün mü?") },
+            text = { Text("Dock için özel uygulama sırası temizlenecek. Yüklü uygulamalar ve favoriler silinmeyecek.") },
+            confirmButton = { TextButton(onClick = { store.clearDock(); showDockResetConfirm = false }) { Text("Dock'u sıfırla") } },
+            dismissButton = { TextButton(onClick = { showDockResetConfirm = false }) { Text("Vazgeç") } }
+        )
     }
     if (showSettingsResetConfirm) {
         AlertDialog(
