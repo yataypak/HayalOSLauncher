@@ -603,6 +603,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val previewPrefs = remember { CardPreviewPrefs(ctx) }
     var previewPrefsRevision by remember { mutableStateOf(0) }
+    val previewPrefsRevisionSnapshot = previewPrefsRevision
     val scope = rememberCoroutineScope()
     var pinDialog by remember { mutableStateOf(false) }
     var captureRemoteKey by remember { mutableStateOf(false) }
@@ -645,6 +646,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }
     val configuredRemoteKeys = (remoteKeys + advanced.customRemoteKeys()).distinctBy { it.first }
     val rows = buildList {
+        previewPrefsRevisionSnapshot.hashCode()
         HayalProfile.values().forEach { mode ->
             add(SRow(mode.title, when (mode) {
                 HayalProfile.MAIN -> "Tüm uygulamalara erişim"
