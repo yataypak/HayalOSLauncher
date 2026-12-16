@@ -459,7 +459,7 @@ internal object HayTvPhoneRemote {
             <button data-a="left" aria-label="Sol">◀</button><button data-a="ok" aria-label="Tamam">OK</button><button data-a="right" aria-label="Sağ">▶</button>
             <button data-a="back" class="wide">Geri</button><button data-a="down" aria-label="Aşağı">▼</button><button data-a="menu" class="wide">Menü</button>
           </div><div class="media">
-            <button data-a="home">Ana Sayfa</button><button data-a="apps">Uygulamalar</button><button data-a="recent">Son Uygulamalar</button><button data-a="select">Seç</button>
+            <button data-a="home">Ana Sayfa</button><button data-a="apps">Uygulamalar</button><button data-a="recent">Son Uygulamalar</button><button data-a="quick_settings">Hızlı Ayarlar</button><button data-a="select">Seç</button>
           </div><form id="textForm"><div class="formrow"><input id="remoteText" type="text" maxlength="512" autocomplete="off" placeholder="TV'deki seçili alana metin yaz"></div><button class="wide" type="submit" style="width:100%">Metni TV'ye gönder</button></form><p class="hint">Metin gönderimi için TV'de bir yazı alanı seçili olmalı ve HayalOS Erişilebilirlik izni açık olmalıdır.</p><p class="hint">Yön tuşları ve OK ile TV arayüzünde gezin. Telefon bağlantısı kesilse de fiziksel TV kumandası çalışır.</p>
         </section>
         <section class="panel" id="player"><h2>Şimdi oynatılıyor</h2><div id="nowPlaying" class="hint">TV Player durumu bekleniyor…</div><div class="divider"></div><h2>Player kumandası</h2><div class="media">
@@ -517,5 +517,5 @@ internal object HayTvPhoneRemote {
         </script></body></html>
     """.trimIndent()
 
-    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "apps", "recent", "epg", "pip", "sources", "tools", "library", "settings", "search", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
+    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "apps", "recent", "quick_settings", "epg", "pip", "sources", "tools", "library", "settings", "search", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
 }
