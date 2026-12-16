@@ -147,7 +147,7 @@ internal class HayCastFileTransferStore(
             .orEmpty()
             .forEach { metadata ->
                 runCatching {
-                    val properties = Properties().apply { metadata.inputStream().use(::load) }
+                    val properties = Properties().apply { metadata.inputStream().use { input -> load(input) } }
                     val id = properties.getProperty("id").orEmpty()
                     require(id.matches(Regex("[a-f0-9]{32}")))
                     val name = sanitizeFileName(properties.getProperty("fileName").orEmpty())
