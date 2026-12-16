@@ -126,6 +126,38 @@ internal object HayTvPhoneRemote {
                     }
                 }
                 return when {
+                    path == "/haycast" || path == "/haycast/" || path == "/haycast/index.html" ||
+                        path == "/haycast/manifest.webmanifest" || path == "/haycast/sw.js" -> {
+                        val paired = pairingApproved && isExpectedHost(session) && isTokenValid(session) &&
+                            hasBrowserSession(session, pairedBrowserSession)
+                        if (!paired) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain; charset=utf-8", "HayCast PWA için önce TV ile eşleşin ve izin verin.")
+                        } else {
+                            val assetName = when (path) {
+                                "/haycast/manifest.webmanifest" -> "haycast/manifest.webmanifest"
+                                "/haycast/sw.js" -> "haycast/sw.js"
+                                else -> "haycast/index.html"
+                            }
+                            val mime = when {
+                                assetName.endsWith(".webmanifest") -> "application/manifest+json; charset=utf-8"
+                                assetName.endsWith(".js") -> "application/javascript; charset=utf-8"
+                                else -> "text/html; charset=utf-8"
+                            }
+                            val stream = runCatching { context?.applicationContext?.assets?.open(assetName) }.getOrNull()
+                            if (stream == null) {
+                                newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "HayCast PWA dosyası bulunamadı.")
+                            } else {
+                                newChunkedResponse(Response.Status.OK, mime, stream).apply {
+                                    addHeader("Cache-Control", "no-store")
+                                    addHeader("Service-Worker-Allowed", "/haycast/")
+                                    addHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+                                    addHeader("X-Content-Type-Options", "nosniff")
+                                    addHeader("X-Frame-Options", "DENY")
+                                    addHeader("Referrer-Policy", "no-referrer")
+                                }
+                            }
+                        }
+                    }
                     path == "/" -> {
                         if (!isExpectedHost(session) || !isTokenValid(session)) {
                             newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
@@ -701,6 +733,7 @@ internal object HayTvPhoneRemote {
         <nav role="tablist" aria-label="Kontrol bölümleri">
           <button class="active" role="tab" aria-selected="true" aria-controls="remote" data-tab="remote">Kumanda</button><button role="tab" aria-selected="false" aria-controls="screenPanel" data-tab="screenPanel">TV Ekranı</button><button role="tab" aria-selected="false" aria-controls="contentPanel" data-tab="contentPanel">İçerik</button><button role="tab" aria-selected="false" aria-controls="player" data-tab="player">Player</button><button role="tab" aria-selected="false" aria-controls="connectionPanel" data-tab="connectionPanel">Bağlantı</button>
         </nav>
+        <p style="margin:0 0 12px"><a href="/haycast/?token=$token" style="display:block;padding:12px 14px;border:1px solid #7554a0;border-radius:12px;color:#e8d8ff;text-decoration:none;text-align:center">HayCast Gelişmiş Kontrol Merkezi ↗</a></p>
         <section class="panel active" role="tabpanel" id="remote"><h2>Dokunmatik kumanda</h2>
           <div class="pad">
             <button disabled aria-hidden="true"></button><button data-a="up" aria-label="Yukarı">▲</button><button disabled aria-hidden="true"></button>
