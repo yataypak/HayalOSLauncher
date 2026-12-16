@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1263,8 +1264,8 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                         if (!overlayCustomized) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(when (appearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth().padding(listOf(3, 5, 7, 9, 12)[appearance.textPadding.coerceIn(0, 4)].dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (item.playing) Text("ŞİMDİ OYNATIYOR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                            Text(item.title, color = if (foregroundCustomized) Color(appearance.foreground) else Color.White, fontSize = listOf(7, 8, 9, 10, 11)[appearance.titleTextSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth(), textAlign = when (appearance.titleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(item.appName, color = if (foregroundCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(6, 7, 7, 8, 9)[appearance.subtitleTextSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth(), textAlign = when (appearance.subtitleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.title, color = if (foregroundCustomized) Color(appearance.foreground) else Color.White, fontSize = listOf(7, 8, 9, 10, 11)[appearance.titleTextSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth().offset(y = ((appearance.titlePositionY.coerceIn(0, 4) - 2) * 3).dp), textAlign = when (appearance.titleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(item.appName, color = if (foregroundCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(6, 7, 7, 8, 9)[appearance.subtitleTextSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth().offset(y = ((appearance.subtitlePositionY.coerceIn(0, 4) - 2) * 3).dp), textAlign = when (appearance.subtitleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -1405,8 +1406,8 @@ private fun IptvCatalogRail(
                         if (overlayCustomized && appearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
                         if (!overlayCustomized) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(when (appearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth().padding(listOf(3, 5, 7, 9, 12)[appearance.textPadding.coerceIn(0, 4)].dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(entry.title, color = if (foregroundCustomized) Color(appearance.foreground) else Color.White, fontSize = listOf(6, 7, 8, 9, 10)[appearance.titleTextSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth(), textAlign = when (appearance.titleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(entry.group.ifBlank { entry.sourceName }, color = if (foregroundCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(5, 6, 7, 8, 9)[appearance.subtitleTextSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth(), textAlign = when (appearance.subtitleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(entry.title, color = if (foregroundCustomized) Color(appearance.foreground) else Color.White, fontSize = listOf(6, 7, 8, 9, 10)[appearance.titleTextSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth().offset(y = ((appearance.titlePositionY.coerceIn(0, 4) - 2) * 3).dp), textAlign = when (appearance.titleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(entry.group.ifBlank { entry.sourceName }, color = if (foregroundCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(5, 6, 7, 8, 9)[appearance.subtitleTextSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth().offset(y = ((appearance.subtitlePositionY.coerceIn(0, 4) - 2) * 3).dp), textAlign = when (appearance.subtitleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -1669,7 +1670,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                         fontSize = if (itemCustomized) listOf(7, 8, 9, 10, 11)[itemAppearance.titleTextSize.coerceIn(0, 4)].sp else 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 2,
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxWidth().offset(y = ((itemAppearance.titlePositionY.coerceIn(0, 4) - 2) * 3).dp),
                                         textAlign = when (itemAppearance.titleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1679,7 +1680,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                         fontFamily = if (itemCustomized) themeElementFontFamily(itemAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
                                         fontSize = if (itemCustomized) listOf(6, 7, 7, 8, 9)[itemAppearance.subtitleTextSize.coerceIn(0, 4)].sp else 7.sp,
                                         maxLines = 1,
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxWidth().offset(y = ((itemAppearance.subtitlePositionY.coerceIn(0, 4) - 2) * 3).dp),
                                         textAlign = when (itemAppearance.subtitleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         overflow = TextOverflow.Ellipsis
                                     )
