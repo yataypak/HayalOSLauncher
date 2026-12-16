@@ -68,6 +68,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     var errorMessage by remember { mutableStateOf("") }
     var pendingPairings by remember { mutableStateOf<List<HayCastPairingRequest>>(emptyList()) }
     var pairedDevices by remember { mutableStateOf(HayTvPhoneRemote.pairedDevices()) }
+    var editingDevice by remember { mutableStateOf<HayCastPairedDevice?>(null) }
     var relayUrl by remember { mutableStateOf(HayCastRelayClient.currentPairingUrl()) }
     var relayStatus by remember { mutableStateOf(HayCastRelayClient.status()) }
     var relayRunning by remember { mutableStateOf(HayCastRelayClient.isConnected()) }
@@ -414,16 +415,93 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                             Text(device.deviceName + if (device.isRelay) " • HTTPS" else " • Yerel ağ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text("İzinler: " + device.scopes.sorted().joinToString(", "), color = Color(0xFF9EACC1), fontSize = 10.sp)
                         }
-                        TextButton(onClick = {
-                            HayTvPhoneRemote.revokePairedDevice(device.id)
-                            pairedDevices = HayTvPhoneRemote.pairedDevices()
-                        }) { Text("İzni kaldır") }
+                        Column(horizontalAlignment = Alignment.End) {
+                            TextButton(onClick = { editingDevice = device }) { Text("İzinleri düzenle") }
+                            TextButton(onClick = {
+                                HayTvPhoneRemote.revokePairedDevice(device.id)
+                                pairedDevices = HayTvPhoneRemote.pairedDevices()
+                            }) { Text("İzni kaldır") }
+                        }
                     }
                 }
             }
             Text("Bir cihazın iznini kaldırmak yalnızca o cihazın bağlantısını kapatır; diğer eşleştirilmiş cihazlar çalışmaya devam eder.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
         }
         Spacer(Modifier.height(4.dp))
+    }
+
+    editingDevice?.let { device ->
+        var allowRemote by remember(device.id) { mutableStateOf("remote" in device.scopes) }
+        var allowScreen by remember(device.id) { mutableStateOf("screen" in device.scopes) }
+        var allowApps by remember(device.id) { mutableStateOf("apps" in device.scopes) }
+        var allowPlayer by remember(device.id) { mutableStateOf("player" in device.scopes) }
+        var allowContent by remember(device.id) { mutableStateOf("content" in device.scopes) }
+        var allowMedia by remember(device.id) { mutableStateOf("media" in device.scopes) }
+        AlertDialog(
+            onDismissRequest = { editingDevice = null },
+            title = { Text("Cihaz izinlerini düzenle") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(device.deviceName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    listOf(
+                        "remote" to ("Temel kumanda" to allowRemote),
+                        "screen" to ("Ekran önizleme" to allowScreen),
+                        "apps" to ("Uygulamalar" to allowApps),
+                        "player" to ("Player kontrolü" to allowPlayer),
+                        "content" to ("İçerik seçimi" to allowContent),
+                        "media" to ("Dosya ve medya aktarımı" to allowMedia)
+                    ).forEach { (scope, entry) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = entry.second,
+                                onCheckedChange = { checked ->
+                                    when (scope) {
+                                        "remote" -> allowRemote = checked
+                                        "screen" -> allowScreen = checked
+                                        "apps" -> allowApps = checked
+                                        "player" -> allowPlayer = checked
+                                        "content" -> allowContent = checked
+                                        "media" -> allowMedia = checked
+                                    }
+                                }
+                            )
+                            Text(entry.first, fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val scopes = buildSet {
+                        if (allowRemote) add("remote")
+                        if (allowScreen) add("screen")
+                        if (allowApps) add("apps")
+                        if (allowPlayer) add("player")
+                        if (allowContent) add("content")
+                        if (allowMedia) add("media")
+                    }
+                    if (scopes.isEmpty()) {
+                        Toast.makeText(context, "En az bir izin açık kalmalı. Cihazı tamamen kapatmak için iznini kaldır.", Toast.LENGTH_LONG).show()
+                    } else {
+                        uiScope.launch {
+                            val updated = withContext(Dispatchers.IO) {
+                                HayTvPhoneRemote.updatePairedDeviceScopes(device.id, scopes)
+                            }
+                            if (updated) {
+                                pairedDevices = HayTvPhoneRemote.pairedDevices()
+                                editingDevice = null
+                                Toast.makeText(context, "Cihaz izinleri güncellendi.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Cihaz izinleri güncellenemedi. HTTPS bağlantısını kontrol et.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }) { Text("Kaydet") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingDevice = null }) { Text("Vazgeç") }
+            }
+        )
     }
 
     pendingPairings.firstOrNull()?.let { pairing ->
