@@ -461,6 +461,10 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val appIconDp = iconSizes[cfg.appIconSize.intValue.coerceIn(0, iconSizes.lastIndex)].dp
     val appGridDp = gridSizes[cfg.appGridSize.intValue.coerceIn(0, gridSizes.lastIndex)].dp
     var tab by rememberSaveable { mutableStateOf(if (initialTab in AppTabs) initialTab else "Tümü") }
+    var categoryDialog by rememberSaveable { mutableStateOf(false) }
+    var folderManagerDialog by rememberSaveable { mutableStateOf(false) }
+    var folderDraft by rememberSaveable { mutableStateOf("") }
+    var folderRenameTarget by rememberSaveable { mutableStateOf("") }
     val sortNames = listOf("A–Z", "En çok kullanılan", "Son kullanılan", "Z–A", "Yeni yüklenen", "Eski yüklenen", "En az kullanılan")
     val visible = all.filter { app ->
         app.pkg !in store.hidden && !(tab == "Tümü" && cfg.appHideSystemApps.value && app.system)
@@ -511,6 +515,25 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 Text("${list.size} uygulama  ·  ${tab.uppercase(TrLocale)}", color = Color(0xFFB5C5D9), fontSize = if (compactLayout) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FocusBox(Modifier.width(if (compactLayout) 86.dp else 132.dp).height(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { categoryDialog = true }) { focused ->
+                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                        .background(if (focused) h.a.copy(alpha = .34f) else Color.White.copy(alpha = .07f))
+                        .border(1.dp, if (focused) h.a else Color.White.copy(alpha = .12f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 12.dp else 16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(tab.removePrefix("Grup:").removePrefix("Klasör:"), color = Color.White,
+                            fontSize = if (compactLayout) 7.sp else 9.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.Rounded.SwapVert, null, tint = Color.White.copy(alpha = .8f), modifier = Modifier.size(12.dp))
+                    }
+                }
+                FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { folderManagerDialog = true }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Dashboard, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 14.dp else 18.dp))
+                    }
+                }
                 FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 15.dp else 19.dp))
@@ -526,77 +549,6 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = onBack) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 15.dp else 19.dp))
-                    }
-                }
-            }
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 4.dp else 7.dp), modifier = Modifier.fillMaxWidth().padding(bottom = if (compactLayout) 6.dp else 11.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Color(0xD91A2638), h.a.copy(alpha = .12f), Color(0xD90D1523)))).border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(16.dp)).padding(horizontal = if (compactLayout) 4.dp else 7.dp, vertical = if (compactLayout) 4.dp else 7.dp).focusRestorer().focusGroup()) {
-            items(AppTabs) { t ->
-                val categoryIcon = when (t) {
-                    "Tümü" -> Icons.Rounded.Apps
-                    "Kullanıcı" -> Icons.Rounded.Info
-                    "Sistem" -> Icons.Rounded.Settings
-                    "Oyun" -> Icons.Rounded.Dashboard
-                    "Medya" -> Icons.Rounded.PlayArrow
-                    "Favoriler" -> Icons.Rounded.Star
-                    "Son kullanılan" -> Icons.Rounded.Refresh
-                    "Son yüklenen" -> Icons.Rounded.Notifications
-                    else -> Icons.Rounded.VisibilityOff
-                }
-                FocusBox(Modifier.height(if (compactLayout) 34.dp else 44.dp), RoundedCornerShape(50.dp), selected = tab == t, onClick = { tab = t }) { focused ->
-                    val active = focused || tab == t
-                    Row(Modifier.clip(RoundedCornerShape(12.dp))
-                        .background(if(active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.52f), h.b.copy(alpha=.28f))) else Brush.linearGradient(listOf(Color.White.copy(alpha=.055f), Color.White.copy(alpha=.018f))))
-                        .border(1.dp, if(active) h.a.copy(alpha=.95f) else Color.White.copy(alpha=.09f), RoundedCornerShape(50.dp))
-                         .padding(horizontal=if (compactLayout) 7.dp else 11.dp, vertical=if (compactLayout) 4.dp else 6.dp),
-                        verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(if (compactLayout) 4.dp else 8.dp)) {
-                        Icon(categoryIcon, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(if (compactLayout) 11.dp else 15.dp))
-                        Text(t, color=if(active) Color.White else Ink.muted, fontSize=if (compactLayout) 7.sp else 9.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
-                        val count = when (t) {
-                            "Tümü" -> visible.size
-                            "Kullanıcı" -> visible.count { !it.system }
-                            "Sistem" -> visible.count { it.system }
-                            "Oyun" -> visible.count { it.kind == Kind.GAME }
-                            "Medya" -> visible.count { it.kind == Kind.VIDEO || it.kind == Kind.MUSIC }
-                            "Favoriler" -> visible.count { it.pkg in store.favorites }
-                            "Son kullanılan" -> visible.count { (store.last[it.pkg] ?: 0L) > 0L }
-                            "Son yüklenen" -> visible.size
-                            "Gizli" -> all.count { it.pkg in store.hidden }
-                            else -> 0
-                        }
-                        Box(Modifier.clip(RoundedCornerShape(50.dp))
-                            .background(if (active) h.a.copy(alpha = .24f) else Color.White.copy(alpha = .07f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)) {
-                            Text(count.toString(), color = if (active) Color.White else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-            items(store.appGroups.values.distinct().sorted()) { group ->
-                val selectedGroup = tab == "Grup:$group"
-                FocusBox(Modifier.height(if (compactLayout) 32.dp else 42.dp), RoundedCornerShape(50.dp), selected = selectedGroup, onClick = { tab = "Grup:$group" }) { focused ->
-                    val active = focused || selectedGroup
-                    Row(Modifier.clip(RoundedCornerShape(15.dp))
-                        .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
-                        .border(1.dp, if (active) h.a.copy(alpha=.8f) else Color.White.copy(alpha=.075f), RoundedCornerShape(15.dp))
-                        .padding(horizontal=if (compactLayout) 7.dp else 15.dp, vertical=if (compactLayout) 4.dp else 9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(if (compactLayout) 4.dp else 8.dp)) {
-                        Icon(Icons.Rounded.Apps, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(if (compactLayout) 11.dp else 15.dp))
-                        Text(group, color=if(active) Color.White else Ink.muted, fontSize=if (compactLayout) 7.sp else 9.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
-                        Text(store.appGroups.count { it.value == group }.toString(), color=if(active) Color.White else Ink.muted, fontSize=8.sp)
-                    }
-                }
-            }
-            items(store.appFolders.values.distinct().sorted()) { folder ->
-                val selectedFolder = tab == "Klasör:$folder"
-                FocusBox(Modifier.height(if (compactLayout) 32.dp else 42.dp), RoundedCornerShape(50.dp), selected = selectedFolder, onClick = { tab = "Klasör:$folder" }) { focused ->
-                    val active = focused || selectedFolder
-                    Row(Modifier.clip(RoundedCornerShape(15.dp))
-                        .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
-                        .border(1.dp, if (active) h.a.copy(alpha=.8f) else Color.White.copy(alpha=.075f), RoundedCornerShape(15.dp))
-                        .padding(horizontal=if (compactLayout) 7.dp else 15.dp, vertical=if (compactLayout) 4.dp else 9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(if (compactLayout) 4.dp else 8.dp)) {
-                        Icon(Icons.Rounded.Dashboard, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(if (compactLayout) 11.dp else 18.dp))
-                        Text(folder, color=if(active) Color.White else Ink.muted, fontSize=if (compactLayout) 7.sp else 10.sp, fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
-                        Text(store.appFolders.count { it.value == folder }.toString(), color=if(active) Color.White else Ink.muted, fontSize=8.sp)
                     }
                 }
             }
@@ -737,6 +689,64 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 }
             }
         }
+    }
+    if (categoryDialog) {
+        val categoryChoices = AppTabs + store.appGroups.values.distinct().sorted().map { "Grup:$it" } +
+            (store.appFolderNames + store.appFolders.values).distinct().sorted().map { "Klasör:$it" }
+        AlertDialog(
+            onDismissRequest = { categoryDialog = false },
+            title = { Text("Uygulama kategorisi") },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    categoryChoices.forEach { choice ->
+                        val label = when {
+                            choice.startsWith("Grup:") -> "Grup · " + choice.removePrefix("Grup:")
+                            choice.startsWith("Klasör:") -> "Klasör · " + choice.removePrefix("Klasör:")
+                            else -> choice
+                        }
+                        GlassButton(label, if (choice.startsWith("Klasör:")) Icons.Rounded.Dashboard else Icons.Rounded.Apps,
+                            Modifier.fillMaxWidth(), selected = tab == choice) {
+                            tab = choice
+                            categoryDialog = false
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { categoryDialog = false }) { Text("Kapat") } }
+        )
+    }
+    if (folderManagerDialog) {
+        val (folderEditing, folderKeyboardGate) = rememberTvKeyboardGate()
+        AlertDialog(
+            onDismissRequest = { folderManagerDialog = false; folderRenameTarget = ""; folderDraft = "" },
+            title = { Text(if (folderRenameTarget.isBlank()) "Uygulama klasörleri" else "Klasör adını değiştir") },
+            text = {
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Yeni klasör oluşturabilir, adını değiştirebilir veya klasörü silebilirsin. Uygulamaları klasöre eklemek için uygulama kartına basılı tut.", color = Ink.muted, fontSize = 10.sp)
+                    OutlinedTextField(
+                        value = folderDraft, onValueChange = { folderDraft = it.take(32) },
+                        readOnly = !folderEditing, singleLine = true,
+                        modifier = Modifier.fillMaxWidth().then(folderKeyboardGate),
+                        label = { Text(if (folderRenameTarget.isBlank()) "Yeni klasör adı" else "Yeni klasör adı") }
+                    )
+                    TvTextEditActions(folderDraft, onValueChange = { folderDraft = it.take(32) })
+                    GlassButton(if (folderRenameTarget.isBlank()) "Klasör oluştur" else "Adı kaydet", Icons.Rounded.Add, Modifier.fillMaxWidth(), enabled = folderDraft.isNotBlank()) {
+                        if (folderRenameTarget.isBlank()) {
+                            if (!store.createAppFolder(folderDraft)) Toast.makeText(LocalContext.current, "Bu klasör adı zaten kullanılıyor.", Toast.LENGTH_SHORT).show()
+                        } else store.renameAppFolder(folderRenameTarget, folderDraft)
+                        folderDraft = ""; folderRenameTarget = ""
+                    }
+                    (store.appFolderNames + store.appFolders.values).distinct().sorted().forEach { folder ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(folder, color = Ink.text, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            GlassButton("Adı", Icons.Rounded.Edit) { folderRenameTarget = folder; folderDraft = folder }
+                            GlassButton("Sil", Icons.Rounded.Delete) { store.removeAppFolder(folder); if (tab == "Klasör:$folder") tab = "Tümü" }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { folderManagerDialog = false; folderRenameTarget = ""; folderDraft = "" }) { Text("Bitti") } }
+        )
     }
 }
 
