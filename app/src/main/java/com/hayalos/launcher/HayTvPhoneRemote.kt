@@ -1,5 +1,8 @@
 package com.hayalos.launcher
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.graphics.Bitmap
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -45,6 +48,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var transferStore: HayCastFileTransferStore? = null
 
     @Volatile private var server: NanoHTTPD? = null
+    @Volatile private var serverHostAddress: String = ""
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
     @Volatile private var pairingApproved: Boolean = false
@@ -75,7 +79,7 @@ internal object HayTvPhoneRemote {
         transferStore?.deleteCompletedFile(fileName) ?: false
 
     @Synchronized
-    fun start(): Pair<String, String> {
+    fun start(context: Context? = null): Pair<String, String> {
         stop()
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
         accessToken = bytes.joinToString("") { "%02x".format(it) }
@@ -424,10 +428,11 @@ internal object HayTvPhoneRemote {
         }
         instance.start(5_000, false)
         server = instance
-        val ip = localIpv4Address() ?: run {
+        val ip = localIpv4Address(context) ?: run {
             stop()
-            error("TV cihazının yerel ağ IPv4 adresi bulunamadı.")
+            error("Wi-Fi veya Ethernet ağının yerel IPv4 adresi bulunamadı. VPN bağlantısını kapatıp aynı ağa bağlı olduğunu kontrol et.")
         }
+        serverHostAddress = ip
         return "http://$ip:${instance.listeningPort}/?token=$token" to token
     }
 
@@ -435,6 +440,7 @@ internal object HayTvPhoneRemote {
     fun stop() {
         runCatching { server?.stop() }
         server = null
+        serverHostAddress = ""
         accessToken = ""
         sessionExpiresAt = 0L
         pairingApproved = false
@@ -508,7 +514,7 @@ internal object HayTvPhoneRemote {
 
     private fun isExpectedHost(session: NanoHTTPD.IHTTPSession): Boolean {
         val port = server?.listeningPort ?: return false
-        val expected = "${localIpv4Address()}:$port"
+        val expected = "${serverHostAddress}:$port"
         return session.headers["host"]?.equals(expected, ignoreCase = true) == true
     }
 
@@ -581,13 +587,44 @@ internal object HayTvPhoneRemote {
         }
     }
 
-    private fun localIpv4Address(): String? = runCatching {
+    private fun localIpv4Address(context: Context?): String? = runCatching {
+        // Önce Android'in Wi-Fi/Ethernet ağlarını kullan; VPN arayüzünün adresini QR'a koyma.
+        val connectivity = context?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val networkAddress = connectivity?.allNetworks
+            ?.asSequence()
+            ?.mapNotNull { network ->
+                val capabilities = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
+                val isLan = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                if (!isLan || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@mapNotNull null
+                connectivity.getLinkProperties(network)?.linkAddresses
+                    ?.mapNotNull { it.address as? Inet4Address }
+                    ?.firstOrNull { it.isSiteLocalAddress && !it.isLoopbackAddress && !it.isLinkLocalAddress }
+                    ?.hostAddress
+            }
+            ?.firstOrNull()
+        if (!networkAddress.isNullOrBlank()) return@runCatching networkAddress
+
+        // Bazı TV ROM'ları LinkProperties döndürmez; arayüz adını önceliklendirerek güvenli geri dönüş yap.
         Collections.list(NetworkInterface.getNetworkInterfaces())
             .asSequence()
             .filter { it.isUp && !it.isLoopback }
+            .filter { network ->
+                val name = network.name.lowercase()
+                !listOf("tun", "tap", "ppp", "rmnet", "dummy", "veth", "lo").any(name::startsWith)
+            }
+            .sortedBy { network ->
+                val name = network.name.lowercase()
+                when {
+                    name.startsWith("wlan") || name.startsWith("wifi") -> 0
+                    name.startsWith("eth") || name.startsWith("en") -> 1
+                    name.startsWith("br") || name.startsWith("ap") -> 2
+                    else -> 3
+                }
+            }
             .flatMap { Collections.list(it.inetAddresses).asSequence() }
             .filterIsInstance<Inet4Address>()
-            .firstOrNull { !it.isLoopbackAddress && it.isSiteLocalAddress }
+            .firstOrNull { it.isSiteLocalAddress && !it.isLoopbackAddress && !it.isLinkLocalAddress }
             ?.hostAddress
     }.getOrNull()
 
