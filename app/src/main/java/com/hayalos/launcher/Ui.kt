@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -313,11 +312,10 @@ fun FocusBox(
                 // Özel arka plan/çerçeve kullanan butonların iç çizimi genel odak
                 // halkasını kapatmasın; renk ve kalınlık ayarları burada da geçerli.
                 if (focused && showFocusBorder && bareSurface) {
-                    val outline = surfaceShape.createOutline(size, drawContext.layoutDirection, this)
                     when (focusStyle) {
-                        1 -> drawOutline(
-                            outline,
-                            focusTint.copy(alpha = 0.10f + focusAlpha * 0.65f),
+                        1 -> drawRoundRect(
+                            color = focusTint.copy(alpha = 0.10f + focusAlpha * 0.65f),
+                            cornerRadius = CornerRadius(16.dp.toPx()),
                             style = androidx.compose.ui.graphics.drawscope.Fill
                         )
                         2 -> drawLine(
@@ -328,9 +326,9 @@ fun FocusBox(
                             cap = StrokeCap.Round
                         )
                     }
-                    drawOutline(
-                        outline,
-                        focusTint.copy(alpha = 0.36f + focusIntensity * 0.06f),
+                    drawRoundRect(
+                        color = focusTint.copy(alpha = 0.36f + focusIntensity * 0.06f),
+                        cornerRadius = CornerRadius(16.dp.toPx()),
                         style = Stroke(width = focusBorderWidth.dp.toPx())
                     )
                 }
