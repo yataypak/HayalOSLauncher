@@ -1416,8 +1416,6 @@ private fun SettingsCategoryItem(
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
 internal val HAYALOS_SETTINGS_GROUPS = listOf(
     "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
     "Uygulama yönetimi" to listOf(4),
@@ -1428,6 +1426,8 @@ internal val HAYALOS_SETTINGS_GROUPS = listOf(
     "Cihaz bağlantısı" to listOf(18)
 )
 
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
 fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val c = ui.cfg
