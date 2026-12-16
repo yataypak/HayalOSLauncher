@@ -67,7 +67,7 @@ import kotlinx.coroutines.withContext
 internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
     "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
     "advanced", "advanced_remote", "advanced_security", "network_privacy",
-    "modules", "phone_edit", "prayer_settings", "studio", "notif", "games"
+    "modules", "phone_edit", "prayer_settings", "studio", "notif", "games", "theme_install"
 )
 
 class MainActivity : ComponentActivity() {
@@ -806,6 +806,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" }
                 )
                 "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage }, firstRun = firstRunPermissionCenter)
+                "theme_install" -> ThemeInstallPage(ui) { page = "settings" }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "quran" -> QuranPage(ui) { page = "home" }
                 "prayer_settings" -> PrayerSettingsPage { page = "settings" }
