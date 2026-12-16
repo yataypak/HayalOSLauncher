@@ -1,0 +1,92 @@
+package com.hayalos.launcher
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.UUID
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class HayCastFileTransferStoreTest {
+
+    private fun temporaryRoot(): File {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        return File(context.cacheDir, "haycast-transfer-test-${UUID.randomUUID()}").apply { mkdirs() }
+    }
+
+    @Test
+    fun resumesInterruptedTransferFromPersistedOffset() {
+        val root = temporaryRoot()
+        try {
+            val firstStore = HayCastFileTransferStore(root)
+            val transfer = firstStore.begin("film.mp4", "video/mp4", 6)
+            val afterFirstChunk = firstStore.append(transfer.id, 0, byteArrayOf(1, 2, 3))
+            assertEquals(3L, afterFirstChunk.receivedBytes)
+
+            val restartedStore = HayCastFileTransferStore(root)
+            assertEquals(3L, restartedStore.resumeOffset(transfer.id))
+            val completed = restartedStore.append(transfer.id, 3, byteArrayOf(4, 5, 6))
+            assertTrue(completed.isComplete)
+
+            val file = restartedStore.complete(transfer.id)
+            assertTrue(file.isFile)
+            assertEquals(6L, file.length())
+            assertTrue(file.parentFile == File(root, "received"))
+            assertTrue(restartedStore.activeTransfers().isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsPathTraversalAndUnsupportedFileTypes() {
+        val root = temporaryRoot()
+        try {
+            val store = HayCastFileTransferStore(root)
+            val transfer = store.begin("../../özel video.mp4", "video/mp4", 1)
+            assertEquals("özel video.mp4", transfer.fileName)
+            assertTrue(store.cancel(transfer.id))
+
+            try {
+                store.begin("payload.apk", "application/vnd.android.package-archive", 12)
+                fail("Executable/package uploads must be rejected")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsWrongOffsetsAndIncompleteCompletion() {
+        val root = temporaryRoot()
+        try {
+            val store = HayCastFileTransferStore(root)
+            val transfer = store.begin("clip.webm", "video/webm", 4)
+            try {
+                store.append(transfer.id, 1, byteArrayOf(1, 2))
+                fail("Out-of-order chunks must be rejected")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+            store.append(transfer.id, 0, byteArrayOf(1, 2))
+            try {
+                store.complete(transfer.id)
+                fail("Incomplete files must not be published")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+            assertEquals(2L, store.resumeOffset(transfer.id))
+            assertTrue(store.cancel(transfer.id))
+            assertFalse(store.cancel(transfer.id))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}
