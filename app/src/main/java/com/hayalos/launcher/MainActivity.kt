@@ -354,6 +354,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     var pendingCastConfirmation by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
     var perfReturnPage by remember { mutableStateOf("settings") }
+    var recentReturnPage by remember { mutableStateOf("home") }
     var appsTab by remember { mutableStateOf("Tümü") }
     var sheet by remember { mutableStateOf<TvApp?>(null) }
     var appearanceTarget by remember { mutableStateOf<TvApp?>(null) }
@@ -442,7 +443,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     ctx.sendBroadcast(
                         Intent(HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName)
                     )
-                } else page = "recent"
+                } else { recentReturnPage = "home"; page = "recent" }
             } else if (page != "haytv") {
                 when (action) {
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
@@ -517,6 +518,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             quick -> quick = false
             sheet != null -> sheet = null
             page == "perf" -> page = perfReturnPage
+            page == "recent" -> page = recentReturnPage
             page == "permissions" -> page = permissionReturnPage
             isSettingsSubpage(page) -> page = "settings"
             page == "settings" -> page = "home"
@@ -538,6 +540,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         cfg, store, live, visibleApps, open, { sheet = it },
         { p ->
             if (p == "perf") perfReturnPage = page
+            if (p == "recent") recentReturnPage = page
             if (p == "permissions") permissionReturnPage = page
             page = p
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
@@ -568,6 +571,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                                         .setPackage(ctx.packageName)
                                 )
                             }.onFailure {
+                                recentReturnPage = "home"
                                 page = "recent"
                                 Toast.makeText(ctx, "Sistem uygulama değiştiricisi açılamadı.", Toast.LENGTH_SHORT).show()
                             }
@@ -732,7 +736,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             pageStateHolder.SaveableStateProvider(page) {
                 when (page) {
                 "apps" -> AppsPage(ui, visibleApps, appsTab) { page = "home" }
-                "recent" -> RecentAppsPage(ui) { page = "home" }
+                "recent" -> RecentAppsPage(ui) { page = recentReturnPage }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
                 "phone_edit" -> PhoneEditCenterPage(onBack = { page = "settings" })
