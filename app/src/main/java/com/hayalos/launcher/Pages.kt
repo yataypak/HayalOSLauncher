@@ -680,19 +680,36 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         } else {
             LazyColumn(Modifier.fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
                 items(recent, key = { it.pkg }) { app ->
+                    val appearanceContext = LocalContext.current
+                    val appearanceTheme = LocalTheme.current
+                    val appAppearance = ThemeElementAppearancePrefs.get(
+                        appearanceContext, appearanceTheme.id, "app.${app.pkg}", defaultRadius = 4
+                    )
+                    val appCustomized = ThemeElementAppearancePrefs.isCustomized(
+                        appearanceContext, appearanceTheme.id, "app.${app.pkg}"
+                    )
+                    val appShape = if (appCustomized) RoundedCornerShape((appAppearance.radius.coerceIn(0, 5) * 4).dp)
+                        else RoundedCornerShape(22.dp)
+                    val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FocusBox(Modifier.weight(1f).height(76.dp), RoundedCornerShape(22.dp),
+                        FocusBox(Modifier.weight(1f).height(76.dp).then(appScale), appShape,
                             onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
-                            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxSize().clip(appShape)
+                                .background(if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), appearanceTheme.hues.a) else Color.Transparent)
+                                .border(if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 0.dp,
+                                    if (appCustomized) Color(appAppearance.border) else Color.Transparent, appShape)
+                                .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Image(app.icon, null, Modifier.size(48.dp))
                                 Spacer(Modifier.width(14.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(app.label, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(timeFormat.format(Date(store.last[app.pkg] ?: 0L)), color = Ink.muted, fontSize = 10.sp)
+                                    Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else Ink.text,
+                                        fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
+                                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(timeFormat.format(Date(store.last[app.pkg] ?: 0L)), color = if (appCustomized) Color(appAppearance.foreground).copy(alpha = .72f) else Ink.muted, fontSize = 10.sp)
                                 }
-                                Text((store.counts[app.pkg] ?: 0).toString() + " açılış", color = if (focused) LocalTheme.current.hues.a else Ink.muted, fontSize = 10.sp)
+                                Text((store.counts[app.pkg] ?: 0).toString() + " açılış", color = if (focused) appearanceTheme.hues.a else Ink.muted, fontSize = 10.sp)
                                 Spacer(Modifier.width(12.dp))
-                                Icon(Icons.Rounded.PlayArrow, null, tint = if (focused) LocalTheme.current.hues.a else Ink.muted)
+                                Icon(Icons.Rounded.PlayArrow, null, tint = if (focused) appearanceTheme.hues.a else Ink.muted)
                             }
                         }
                         GlassButton("Kapat", Icons.Rounded.Close) {
@@ -752,11 +769,30 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
             contentPadding = PaddingValues(5.dp)
         ) {
             items(results, key = { it.pkg }) { app ->
-                FocusBox(Modifier.fillMaxWidth().aspectRatio(1.05f), LocalTheme.current.shape(-6.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { f ->
-                    Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                val appearanceContext = LocalContext.current
+                val appearanceTheme = LocalTheme.current
+                val appAppearance = ThemeElementAppearancePrefs.get(
+                    appearanceContext, appearanceTheme.id, "app.${app.pkg}", defaultRadius = 4
+                )
+                val appCustomized = ThemeElementAppearancePrefs.isCustomized(
+                    appearanceContext, appearanceTheme.id, "app.${app.pkg}"
+                )
+                val appShape = if (appCustomized) RoundedCornerShape((appAppearance.radius.coerceIn(0, 5) * 4).dp)
+                    else appearanceTheme.shape(-6.dp)
+                val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
+                FocusBox(Modifier.fillMaxWidth().aspectRatio(1.05f).then(appScale), appShape,
+                    onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+                    Column(Modifier.fillMaxSize().clip(appShape)
+                        .background(if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), appearanceTheme.hues.a)
+                            else if (focused) appearanceTheme.hues.a.copy(alpha = .12f) else Color.Transparent)
+                        .border(if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 0.dp,
+                            if (appCustomized) Color(appAppearance.border) else Color.Transparent, appShape)
+                        .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Image(app.icon, null, Modifier.size(50.dp))
                         Spacer(Modifier.height(6.dp))
-                        Text(app.label, color = if (f) Ink.text else Ink.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else if (focused) Ink.text else Ink.muted,
+                            fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
+                            fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
