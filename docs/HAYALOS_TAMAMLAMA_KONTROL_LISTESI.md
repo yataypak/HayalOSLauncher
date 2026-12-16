@@ -328,6 +328,7 @@
 - [x] Telefon tarayıcısı arka plana geçtiğinde ekran/içerik/Player durum sorgularını durdur; geri dönünce yalnızca açık sekmenin gerekli verisini yenile.
 - [x] İçerik ve Player durum yenilemelerinde eşzamanlı istekleri engelle; eski isteklerin birikmesini önle.
 - [x] Alt gezinme sekmelerine tab/tabpanel rolleri ve seçili durum ARIA bildirimi ekle.
+- [x] Telefon kontrol merkezi sekmelerinde ok tuşları, Home/End ile klavye gezinmesi ve roving tabindex desteği ekle.
 - [ ] Web sayfası bağlantı kesilince yeniden bağlanma ve QR ile tekrar eşleştirme yolunu açıkça göster.
 - [ ] Erişilebilir etiketler, klavye ile web gezinme ve ekran okuyucu desteğini doğrula.
 
