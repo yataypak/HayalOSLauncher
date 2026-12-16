@@ -826,8 +826,56 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 )
             }
         }
-        ProfileAvatarButton(profileImage, profileName, if (ultraCompact) 23.dp else if (narrow) 26.dp else 30.dp,
-            HayalNotificationListener.items.distinctBy { it.key }.size) { showProfilePanel = true }
+        if (LocalTheme.current.id == "midnight") {
+            HayCastHomeQrButton(ui, if (ultraCompact) 23.dp else if (narrow) 26.dp else 30.dp)
+        } else {
+            ProfileAvatarButton(profileImage, profileName, if (ultraCompact) 23.dp else if (narrow) 26.dp else 30.dp,
+                HayalNotificationListener.items.distinctBy { it.key }.size) { showProfilePanel = true }
+        }
+    }
+}
+
+@Composable
+private fun HayCastHomeQrButton(ui: UiCtx, size: androidx.compose.ui.unit.Dp) {
+    val context = LocalContext.current
+    var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
+    val qrBitmap = remember(connectionUrl) {
+        if (connectionUrl.isBlank()) null else runCatching {
+            HayTvPhoneRemote.qrCode(connectionUrl, 128).asImageBitmap()
+        }.getOrNull()
+    }
+    FocusBox(
+        Modifier.size(size + 4.dp),
+        RoundedCornerShape(9.dp),
+        onClick = {
+            runCatching {
+                HayTvPhoneRemote.configureTransferStore(context.cacheDir)
+                connectionUrl = HayTvPhoneRemote.currentConnectionUrl().ifBlank {
+                    HayTvPhoneRemote.start(context).first
+                }
+                ui.go("phone_edit")
+            }.onFailure {
+                android.widget.Toast.makeText(
+                    context,
+                    it.message ?: "HayCast bağlantısı başlatılamadı.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    ) { focused ->
+        Box(
+            Modifier.fillMaxSize()
+                .clip(RoundedCornerShape(9.dp))
+                .background(if (focused) LocalTheme.current.hues.a.copy(alpha = .24f) else Color(0xAA18263A))
+                .border(1.dp, if (focused) Color.White else LocalTheme.current.hues.a.copy(alpha = .8f), RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (qrBitmap != null) {
+                Image(qrBitmap, contentDescription = "HayCast QR bağlantısı", modifier = Modifier.size(size - 2.dp))
+            } else {
+                Text("QR", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            }
+        }
     }
 }
 
