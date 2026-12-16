@@ -158,12 +158,13 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         val parts = raw.split(',')
         val nx = parts.getOrNull(0)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: return
         val ny = parts.getOrNull(1)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: return
+        val duration = parts.getOrNull(2)?.toLongOrNull()?.coerceIn(90L, 1_200L) ?: 90L
         val metrics = resources.displayMetrics
         val x = (nx * metrics.widthPixels).coerceIn(1f, (metrics.widthPixels - 1).coerceAtLeast(1).toFloat())
         val y = (ny * metrics.heightPixels).coerceIn(1f, (metrics.heightPixels - 1).coerceAtLeast(1).toFloat())
         val path = Path().apply { moveTo(x, y) }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 90L))
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, duration))
             .build()
         runCatching { dispatchGesture(gesture, null, null) }
     }
