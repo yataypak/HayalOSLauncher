@@ -272,7 +272,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
         ) {
             Text("BLUETOOTH • BLE CİHAZ KEŞFİ", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Telefon, TV'yi yerel ağ adresini elle yazmadan BLE üzerinden keşfedebilir. Bağlantı adresi ve QR anahtarı yalnızca Bluetooth üzerinden şifreli şekilde eşleştirilmiş telefona verilir. BLE kumanda izni vermez; web oturumu yine TV'de ayrıca onaylanır.",
+                "Önce HTTPS rölesini başlat, sonra telefon TV'yi BLE üzerinden keşfedebilir. Bağlantı adresi ve eşleştirme kodu yalnızca Bluetooth üzerinden şifreli eşleştirilmiş telefona verilir. BLE kumanda izni vermez; web oturumu yine TV'de ayrıca onaylanır. TV donanımı BLE peripheral yayınını desteklemelidir.",
                 color = Color(0xFFB5C3D8), fontSize = 11.sp, lineHeight = 17.sp
             )
             Text(bleStatus, color = if (bleRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
