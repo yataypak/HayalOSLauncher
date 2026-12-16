@@ -149,6 +149,14 @@ object ThemeElementAppearancePrefs {
         }
     }
 
+    fun isCustomized(context: Context, themeId: String, elementId: String): Boolean {
+        val prefix = key(themeId, elementId) + "."
+        val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return listOf("background", "foreground", "border", "radius", "width", "height",
+            "shadow", "glow", "animation", "font", "iconPack", "backgroundPack")
+            .any { preferences.contains(prefix + it) }
+    }
+
     fun set(context: Context, themeId: String, elementId: String, value: ThemeElementAppearance) {
         val key = key(themeId, elementId)
         val prefix = key + "."
