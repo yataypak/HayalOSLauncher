@@ -328,11 +328,7 @@ internal object HayTvPhoneRemote {
                                 session.parseBody(files)
                                 val body = files["postData"].orEmpty()
                                 val action = JSONObject(body).optString("action")
-                                val requiredScope = when {
-                                    action in PLAYER_ACTIONS -> SCOPE_PLAYER
-                                    action in APP_ACTIONS -> SCOPE_APPS
-                                    else -> SCOPE_REMOTE
-                                }
+                                val requiredScope = requiredScopeForAction(action)
                                 if (action !in ALLOWED_ACTIONS) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
                                 } else if (!isAuthorized(session, requiredScope)) {
@@ -477,9 +473,17 @@ internal object HayTvPhoneRemote {
             hasBrowserSession(session, pairedBrowserSession) &&
             (requiredScope == null || requiredScope in approvedScopes)
 
+    internal fun requiredScopeForAction(action: String): String = when {
+        action in PLAYER_ACTIONS -> SCOPE_PLAYER
+        action in APP_ACTIONS -> SCOPE_APPS
+        else -> SCOPE_REMOTE
+    }
+
+    internal fun sanitizeApprovedScopes(scopes: Set<String>): Set<String> = scopes.intersect(ALL_SCOPES)
+
     fun approvePairing(scopes: Set<String> = setOf(SCOPE_REMOTE)) {
         if (pendingDeviceName.isNotBlank() && pendingBrowserSession.isNotBlank() && System.currentTimeMillis() <= sessionExpiresAt) {
-            approvedScopes = scopes.intersect(ALL_SCOPES)
+            approvedScopes = sanitizeApprovedScopes(scopes)
             pairedBrowserSession = pendingBrowserSession
             pairingApproved = true
         }
