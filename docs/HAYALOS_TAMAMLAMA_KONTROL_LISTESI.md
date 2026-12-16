@@ -323,6 +323,8 @@
 - [ ] Koyu/açık görünüm ve HayalOS görsel kimliğini uygula; TV launcher temalarını değiştirme.
 - [ ] Dokunma geri bildirimi, bağlantı yükleniyor, komut gönderildi, onay bekliyor ve hata durumlarını anlaşılır göster.
 - [x] Telefon kumandası için isteğe bağlı titreşim geri bildirimi ekle; tarayıcı/cihaz desteklemiyorsa sessizce normal çalış.
+- [x] Telefon tarayıcısı arka plana geçtiğinde ekran/içerik/Player durum sorgularını durdur; geri dönünce yalnızca açık sekmenin gerekli verisini yenile.
+- [x] İçerik ve Player durum yenilemelerinde eşzamanlı istekleri engelle; eski isteklerin birikmesini önle.
 - [x] Alt gezinme sekmelerine tab/tabpanel rolleri ve seçili durum ARIA bildirimi ekle.
 - [ ] Web sayfası bağlantı kesilince yeniden bağlanma ve QR ile tekrar eşleştirme yolunu açıkça göster.
 - [ ] Erişilebilir etiketler, klavye ile web gezinme ve ekran okuyucu desteğini doğrula.
