@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
@@ -101,6 +102,13 @@ internal fun SilentYouTubeTrailerPreview(videoId: String, modifier: Modifier = M
                             playerState.value = youTubePlayer
                             youTubePlayer.mute()
                             youTubePlayer.loadVideo(videoId, 0f)
+                        }
+
+                        override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+                            if (state == PlayerConstants.PlayerState.ENDED) {
+                                youTubePlayer.seekTo(0f)
+                                youTubePlayer.play()
+                            }
                         }
                     }, options)
                     playerViewState.value = this
