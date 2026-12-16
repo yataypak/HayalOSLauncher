@@ -692,7 +692,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     val alertNow = prayerAlert != null || adhanPlaying
                     val pulseAlpha = if (alertNow) adhanPulse else 1f
                     FocusBox(
-                        Modifier.weight(.5f).height(if (ultraCompact) 15.dp else 18.dp).then(themeElementMotion(adhanAdvanced)),
+                        Modifier.weight(.25f).height(if (ultraCompact) 15.dp else 18.dp).then(themeElementMotion(adhanAdvanced)),
                         RoundedCornerShape(5.dp),
                         selected = adhanPlaying || adhanEnabled,
                         onLongClick = { editingTopIcon = "adhan" },
@@ -747,20 +747,19 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         }
                     }
                 }
-                Text(
-                    "$nextPrayerText  •  $imsakText",
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color(prayerAdvanced.foreground),
-                    fontSize = if (ultraCompact) 4.3.sp else if (narrow) 5.1.sp else 6.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = themeElementFontFamily(prayerAdvanced),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip
-                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(nextPrayerText, modifier = Modifier.weight(1f), color = Color(prayerAdvanced.foreground),
+                        fontSize = if (ultraCompact) 4.3.sp else if (narrow) 5.1.sp else 6.sp,
+                        fontWeight = FontWeight.SemiBold, fontFamily = themeElementFontFamily(prayerAdvanced),
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                    Text(imsakText, modifier = Modifier.weight(1f), color = Color(prayerAdvanced.foreground),
+                        fontSize = if (ultraCompact) 4.3.sp else if (narrow) 5.1.sp else 6.sp,
+                        fontWeight = FontWeight.SemiBold, fontFamily = themeElementFontFamily(prayerAdvanced),
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, textAlign = TextAlign.End)
+                }
                 Text(
                     dailyVerse?.let { "Günün ayeti • ${it.translation}  (${it.numberInSurah})" } ?: "Günün ayeti yükleniyor…",
-                    Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, velocity = 7.dp),
+                    Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, velocity = 2.5.dp),
                     color = Color(prayerAdvanced.foreground).copy(alpha = .82f),
                     fontSize = if (ultraCompact) 4.1.sp else if (narrow) 4.8.sp else 5.6.sp,
                     fontWeight = FontWeight.Medium,
