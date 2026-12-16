@@ -104,6 +104,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -612,7 +613,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     Column(Modifier.fillMaxSize().clip(appShape)
                         .background(
                             if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), h.a)
-                            else if (f) h.a.copy(alpha = .16f) else Color.White.copy(alpha = .045f)
+                            else if (f) SolidColor(h.a.copy(alpha = .16f)) else SolidColor(Color.White.copy(alpha = .045f))
                         )
                         .border(
                             if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 1.dp,
@@ -695,7 +696,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                         FocusBox(Modifier.weight(1f).height(76.dp).then(appScale), appShape,
                             onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
                             Row(Modifier.fillMaxSize().clip(appShape)
-                                .background(if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), appearanceTheme.hues.a) else Color.Transparent)
+                                .background(if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), appearanceTheme.hues.a) else SolidColor(Color.Transparent))
                                 .border(if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 0.dp,
                                     if (appCustomized) Color(appAppearance.border) else Color.Transparent, appShape)
                                 .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -784,7 +785,7 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
                     onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
                     Column(Modifier.fillMaxSize().clip(appShape)
                         .background(if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), appearanceTheme.hues.a)
-                            else if (focused) appearanceTheme.hues.a.copy(alpha = .12f) else Color.Transparent)
+                            else if (focused) SolidColor(appearanceTheme.hues.a.copy(alpha = .12f)) else SolidColor(Color.Transparent))
                         .border(if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 0.dp,
                             if (appCustomized) Color(appAppearance.border) else Color.Transparent, appShape)
                         .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
