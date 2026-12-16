@@ -45,6 +45,12 @@ internal object BlankCanvasRemoteServer {
                     when {
                         session.method == Method.GET && session.uri == "/" ->
                             newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", editorPage())
+                        session.method == Method.GET && session.uri == "/remote" ->
+                            newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remoteMappingPage())
+                        session.method == Method.GET && session.uri == "/remote-map" ->
+                            newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", readRemoteMappings(appContext).toString())
+                        session.method == Method.POST && session.uri == "/remote-map" ->
+                            saveRemoteMapping(session, appContext)
                         session.method == Method.GET && session.uri == "/state" ->
                             newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", readState(appContext).toString())
                         session.method == Method.GET && session.uri == "/apps" ->
@@ -244,6 +250,113 @@ internal object BlankCanvasRemoteServer {
         return result
     }
 
+    private fun remoteKeyOptions(): List<Pair<Int, String>> = listOf(
+        android.view.KeyEvent.KEYCODE_F1 to "F1",
+        android.view.KeyEvent.KEYCODE_F2 to "Netflix / Canlı TV (F2)",
+        android.view.KeyEvent.KEYCODE_F3 to "Prime Video / YouTube (F3)",
+        android.view.KeyEvent.KEYCODE_F4 to "F4",
+        android.view.KeyEvent.KEYCODE_GUIDE to "Guide",
+        android.view.KeyEvent.KEYCODE_INFO to "Info",
+        android.view.KeyEvent.KEYCODE_PROG_RED to "Kırmızı tuş",
+        android.view.KeyEvent.KEYCODE_PROG_GREEN to "Yeşil tuş",
+        android.view.KeyEvent.KEYCODE_PROG_YELLOW to "Sarı tuş",
+        android.view.KeyEvent.KEYCODE_PROG_BLUE to "Mavi tuş",
+        android.view.KeyEvent.KEYCODE_TV to "TV tuşu",
+        android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "Oynat / Duraklat",
+        android.view.KeyEvent.KEYCODE_CHANNEL_UP to "Kanal +",
+        android.view.KeyEvent.KEYCODE_CHANNEL_DOWN to "Kanal −"
+    )
+
+    private fun readRemoteMappings(context: Context): JSONObject {
+        val prefs = AdvancedPrefs(context)
+        val keys = JSONArray()
+        remoteKeyOptions().forEach { (code, label) ->
+            keys.put(JSONObject()
+                .put("code", code).put("label", label)
+                .put("short", prefs.remoteAction(code, false))
+                .put("long", prefs.remoteAction(code, true))
+                .put("double", prefs.remoteDoubleAction(code))
+                .put("triple", prefs.remoteTripleAction(code)))
+        }
+        val actions = JSONArray()
+        listOf(
+            "none" to "Atama yok", "apps" to "Uygulama Merkezi", "haytv" to "Canlı TV • HayTv",
+            "recent" to "Son uygulamalar", "home" to "Ana ekran", "settings" to "Ayarlar",
+            "search" to "Arama", "favorites" to "Favoriler", "widgets" to "Widget Studio"
+        ).forEach { actions.put(JSONObject().put("id", it.first).put("label", it.second)) }
+        val installed = installedApps(context)
+        for (index in 0 until installed.length()) {
+            val app = installed.optJSONObject(index) ?: continue
+            val pkg = app.optString("package").take(200)
+            if (pkg.isNotBlank()) actions.put(JSONObject()
+                .put("id", "app:" + pkg)
+                .put("label", "Uygulama: " + app.optString("label", pkg).take(80)))
+        }
+        return JSONObject().put("keys", keys).put("actions", actions)
+    }
+
+    private fun saveRemoteMapping(session: NanoHTTPD.IHTTPSession, context: Context): NanoHTTPD.Response {
+        val files = HashMap<String, String>()
+        session.parseBody(files)
+        val raw = files["postData"].orEmpty()
+        if (raw.length > 16_000) {
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "İstek çok büyük.")
+        }
+        val request = JSONObject(raw)
+        val code = request.optInt("keyCode", -1)
+        val type = request.optString("pressType", "short")
+        val action = request.optString("action", "none")
+        if (remoteKeyOptions().none { it.first == code } || type !in setOf("short", "long", "double", "triple")) {
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Tuş veya basış türü desteklenmiyor.")
+        }
+        val validActions = setOf("none", "apps", "haytv", "recent", "home", "settings", "search", "favorites", "widgets")
+        val validPackageAction = action.startsWith("app:") && installedApps(context).let { apps ->
+            (0 until apps.length()).any { apps.optJSONObject(it)?.optString("package") == action.removePrefix("app:") }
+        }
+        if (action !in validActions && !validPackageAction) {
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Komut tanınmıyor.")
+        }
+        val prefs = AdvancedPrefs(context)
+        when (type) {
+            "short" -> prefs.setRemoteAction(code, action, false)
+            "long" -> prefs.setRemoteAction(code, action, true)
+            "double" -> prefs.setRemoteDoubleAction(code, action)
+            "triple" -> prefs.setRemoteTripleAction(code, action)
+        }
+        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/json; charset=utf-8",
+            JSONObject().put("saved", true).put("keyCode", code).put("pressType", type).put("action", action).toString())
+    }
+
+    private fun remoteMappingPage() = """
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090e19"><title>HayalOS • Kumanda Eşleştirme</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090e19;color:#eef4ff;font:15px system-ui,sans-serif}header{padding:16px;background:#101a2a;border-bottom:1px solid #293a53;font-weight:800}main{max-width:680px;margin:auto;padding:16px}.card{background:#111c2c;border:1px solid #2a3b54;border-radius:16px;padding:16px;margin:12px 0}label{display:block;color:#b9c8db;font-size:13px;margin:12px 0 6px}select{width:100%;padding:13px;border-radius:10px;background:#0b1422;color:white;border:1px solid #3b506c;font-size:15px}button{width:100%;padding:14px;border:0;border-radius:11px;background:#7657ff;color:white;font-weight:750;font-size:15px;margin-top:14px}.muted{color:#9eb0c7;font-size:13px;line-height:1.5}.status{margin-top:12px;color:#7ee0b2;min-height:20px}.mapping{padding:10px 0;border-top:1px solid #293a53;font-size:13px;color:#dce8f7}.mapping b{color:#fff}.steps{display:grid;grid-template-columns:1fr;gap:8px}.step{background:#19283d;border-radius:10px;padding:11px;color:#c8d7ea;font-size:13px}
+</style></head><body><header>HAYALOS • KUMANDA TUŞ EŞLEŞTİRME</header><main>
+<div class="card"><h2 style="margin:0 0 8px">Kumandanı kendine göre ayarla</h2><p class="muted">TV ile telefon eşleşti. Buradan kumandanın tanınan tuşlarına uygulama veya launcher işlemi atayabilirsin. Değişiklikler TV'ye kaydedilir.</p>
+<div class="steps"><div class="step">1. Eşlemek istediğin fiziksel tuşu seç.</div><div class="step">2. Kısa, uzun veya çift basış türünü seç.</div><div class="step">3. Açılacak uygulamayı ya da işlemi seçip Kaydet'e bas.</div></div>
+<label for="key">Kumanda tuşu</label><select id="key"></select>
+<label for="press">Basış şekli</label><select id="press"><option value="short">Bir kez bas</option><option value="long">Basılı tut</option><option value="double">İki kez bas</option><option value="triple">Üç kez bas</option></select>
+<label for="action">Yapılacak işlem</label><select id="action"></select>
+<button id="save">Eşlemeyi Kaydet</button><div class="status" id="status"></div></div>
+<div class="card"><h3 style="margin-top:0">Mevcut eşlemeler</h3><div id="mappings" class="muted">Yükleniyor…</div></div>
+<p class="muted">Not: Menü tuşu sabittir: bir kez basınca Uygulama Merkezi, iki kez basınca Son Uygulamalar açılır. Üretici yazılımı bazı özel tuşları HayalOS'a hiç göndermeyebilir; böyle bir tuş bu listede görünmez ve eşlenemez.</p>
+</main><script>
+const token=new URLSearchParams(location.search).get('key')||'';
+const api='/remote-map?key='+encodeURIComponent(token);
+let data=null;
+const keySelect=document.getElementById('key'),pressSelect=document.getElementById('press'),actionSelect=document.getElementById('action'),status=document.getElementById('status');
+async function load(){const response=await fetch(api);if(!response.ok)throw new Error('TV bağlantısı doğrulanamadı. QR kodu yeniden okut.');data=await response.json();keySelect.innerHTML='';data.keys.forEach(k=>{const o=document.createElement('option');o.value=k.code;o.textContent=k.label;keySelect.appendChild(o)});actionSelect.innerHTML='';data.actions.forEach(a=>{const o=document.createElement('option');o.value=a.id;o.textContent=a.label;actionSelect.appendChild(o)});render();sync()}
+function selectedKey(){return data.keys.find(k=>k.code===Number(keySelect.value))}
+function sync(){const k=selectedKey();if(k)actionSelect.value=k[pressSelect.value]||'none'}
+function render(){const box=document.getElementById('mappings');box.innerHTML='';data.keys.forEach(k=>{const row=document.createElement('div');row.className='mapping';const label=document.createElement('b');label.textContent=k.label+' · ';row.appendChild(label);const value=document.createElement('span');value.textContent='Kısa: '+nameOf(k.short)+' | Uzun: '+nameOf(k.long)+' | Çift: '+nameOf(k.double);row.appendChild(value);box.appendChild(row)})}
+function nameOf(id){const a=data.actions.find(x=>x.id===id);return a?a.label:id}
+keySelect.addEventListener('change',sync);pressSelect.addEventListener('change',sync);
+document.getElementById('save').addEventListener('click',async()=>{status.textContent='Kaydediliyor…';try{const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyCode:Number(keySelect.value),pressType:pressSelect.value,action:actionSelect.value})});if(!r.ok)throw new Error(await r.text());const k=selectedKey();k[pressSelect.value]=actionSelect.value;render();status.textContent='Kaydedildi. TV kumandanı şimdi deneyebilirsin.'}catch(e){status.textContent=e.message||'Kaydedilemedi.'}});
+load().catch(e=>status.textContent=e.message);
+</script></body></html>
+    """.trimIndent()
+
     private fun readState(context: Context): JSONObject {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return JSONObject()
@@ -317,7 +430,7 @@ internal object BlankCanvasRemoteServer {
 <meta name="theme-color" content="#090e19"><title>HayalOS • Boş Stüdyo</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#090e19;color:#eef4ff;font:14px system-ui,sans-serif}header{position:sticky;top:0;background:#101a2a;padding:12px 14px;z-index:5;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #293a53}header b{letter-spacing:.5px}button,select,input{font:inherit}button{border:0;border-radius:10px;background:#7657ff;color:white;padding:10px 13px;font-weight:650}main{padding:12px;max-width:900px;margin:auto}.stageWrap{background:#111c2c;border:1px solid #2a3b54;border-radius:16px;padding:8px}.stage{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#080d17;touch-action:none}.node{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;border:1px solid #70d8ff;border-radius:9px;padding:4px;touch-action:none;user-select:none;cursor:move;will-change:left,top,width,height}.node img,.node video,.node iframe{pointer-events:none}.node.sel{overflow:visible}.node.sel{outline:2px solid #70d8ff;z-index:4}.alignGuide{position:absolute;z-index:30;pointer-events:none;background:#ffd166;box-shadow:0 0 6px rgba(255,209,102,.8)}.alignGuide.v{top:0;bottom:0;width:1px}.alignGuide.h{left:0;right:0;height:1px}.resizeHandle{position:absolute;width:18px;height:18px;min-width:18px;padding:0;border:2px solid #08111f;border-radius:50%;background:#70d8ff;z-index:8;touch-action:none}.studioTabs{display:flex;gap:7px;overflow-x:auto;position:sticky;top:0;z-index:20;padding:8px;margin:8px 0;background:#0c1727;border:1px solid #2a3b54;border-radius:14px;scrollbar-width:thin}.studioTabs button{flex:0 0 auto;min-height:42px;padding:9px 13px;background:#1b2b42;border:1px solid #344b68;color:#dce9fa;border-radius:10px;font-weight:700}.studioTabs button.active,.studioTabs button:focus{background:#355b83;border-color:#78cfff;outline:2px solid #78cfff;outline-offset:1px}.panel[hidden]{display:none!important}.panel{scroll-margin-top:68px}.panel{margin-top:12px;padding:14px;border:1px solid #293a53;border-radius:15px;background:#111b2a}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:flex;flex-direction:column;gap:5px;color:#b9c8db;font-size:12px}input,select{width:100%;min-width:0;background:#0b1422;color:#fff;border:1px solid #3b506c;border-radius:8px;padding:9px}input[type=range]{padding:0}input[type=color]{height:38px;padding:3px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.muted{color:#9eb0c7;font-size:12px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}h3{font-size:15px;margin:0 0 12px}.status{color:#7ee0b2;font-size:12px}#items{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#items button{background:#25364e;font-size:12px}#items button.active{background:#7657ff} .templateGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;max-height:44vh;overflow-y:auto;overscroll-behavior:contain;padding:4px;scrollbar-width:thin}.templateCard{background:#17263b;border:1px solid #354b68;border-radius:12px;padding:9px;text-align:left;min-height:92px;color:#eef4ff}.templateCard.active{border:2px solid #70d8ff;background:#203754}.templateCard small{display:block;color:#a9bdd5;font-size:10px;margin-top:4px}.templatePreview{height:58px;display:block;position:relative;margin-bottom:7px;overflow:hidden;border-radius:7px;background:#0b1422;border:1px solid #30445f}.templatePreview i{position:absolute;display:block;border:1px solid #8bb9e8;border-radius:3px;background:linear-gradient(145deg,#536b91,#263b59);opacity:.92}.templateMeta{display:flex;justify-content:space-between;gap:6px;font-size:11px}.templateActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}@media(min-width:760px){main{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}.stageWrap{grid-column:1}.tools{grid-column:2;grid-row:1 / span 3}.panel{margin-top:0}.stage{aspect-ratio:16/9}}
-</style></head><body><header><b>HAYALOS · BOŞ STÜDYO</b><span class="status" id="status">Bağlanıyor…</span></header>
+</style></head><body><header><b>HAYALOS · BOŞ STÜDYO</b><button type="button" onclick="location.href='/remote'+location.search">Kumanda Tuşları</button><span class="status" id="status">Bağlanıyor…</span></header>
 <main><section class="stageWrap"><div class="row" style="margin:8px 0"><label>Önizleme ekranı<select id="aspect"><option value="16/9">TV · 16:9</option><option value="16/10">Tablet · 16:10</option><option value="4/3">Klasik ekran · 4:3</option><option value="9/16">Dikey · 9:16</option></select></label></div><div class="stage" id="stage"></div><p class="muted">Bu alan yerleşim önizlemesidir; gerçek widget verileri TV üzerinde kendi kaynaklarından çalışır.</p></section>
 <section class="tools"><div id="studioTabs" class="studioTabs" role="tablist" aria-label="Tasarım bölümleri"><button type="button" data-tab="tasarim" class="active">Şablon & Yerleşim</button><button type="button" data-tab="ekle">Bileşenler</button><button type="button" data-tab="gorunum">Görünüm</button><button type="button" data-tab="arka">Arka Plan</button><button type="button" data-tab="gelismis">Gelişmiş</button></div><div class="panel"><h3>Bileşenler</h3><div id="items"></div><p class="muted">Çoklu seçim düğmesini açıp bileşenlere dokunarak birden fazla öğeyi seç. Shift + tık da desteklenir.</p><div class="actions" id="componentTools"><button id="multiSelectToggle" type="button" aria-pressed="false">Çoklu seçim: Kapalı</button><button id="gridToggle" type="button" aria-pressed="true">Izgara: Açık</button><button id="duplicateItem">Çoğalt</button><button id="layerUp">Öne al</button><button id="layerDown">Arkaya al</button><button id="alignLeft">Sola hizala</button><button id="alignCenter">Ortala yatay</button><button id="alignRight">Sağa hizala</button><button id="alignTop">Üste hizala</button><button id="alignMiddle">Ortala dikey</button><button id="alignBottom">Alta hizala</button><button id="distributeX">Yatay dağıt</button><button id="distributeY">Dikey dağıt</button></div><div class="row"><select id="newType"><option value="text">Metin</option><option value="button">Buton</option><option value="link">Bağlantı</option><option value="app">Uygulama</option><option value="shortcut">Kısayol</option><option value="icon">İkon</option><option value="menu">Menü</option><option value="image">Görsel</option><option value="video">Video</option><option value="widget">Araç / widget</option><option value="shelf">Raf / kart</option><option value="clock">Saat</option><option value="weather">Hava durumu</option><option value="prayer">Namaz</option><option value="calendar">Takvim</option><option value="custom">Kod bileşeni</option></select><button id="add">+ Ekle</button></div></div>
 <div class="panel"><h3>Hazır şablon ekle</h3><p class="muted">Bileşen ekleme alanından 150 hazır launcher tasarımını kategoriye göre bul, önizle ve düzenleme alanına uygula.</p><div class="grid"><label>Şablon kategorisi<select id="addTemplateCategory"></select></label><label>Şablon ara<input id="addTemplateSearch" placeholder="Örn. Neon, Sinema, Minimal"></label></div><label>Seçili şablon<input id="addTemplateSelected" value="Şablon seçilmedi" readonly></label><p class="muted" id="addTemplateCount">150 hazır şablon</p><div id="addTemplateCards" class="templateGrid"></div><div class="templateActions"><button id="applyAddedTemplate">Seçili hazır şablonu ekle</button></div><p class="muted" id="addTemplateHint">Hazır tasarım mevcut yerleşimin yerine uygulanır; istersen önce mevcut düzenini kaydet.</p></div>
