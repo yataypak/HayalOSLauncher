@@ -40,6 +40,7 @@ internal class HayCastCaptureService : Service() {
     private var stopped = false
     @Volatile private var audioStop = false
     private var playbackAudioRecord: AudioRecord? = null
+    private var playbackAudioFile: File? = null
     private var playbackAudioThread: Thread? = null
 
     override fun onCreate() {
@@ -170,6 +171,7 @@ internal class HayCastCaptureService : Service() {
                 .setAudioPlaybackCaptureConfig(config)
                 .build()
             val file = File(directory, "HayCast_SystemAudio_" + System.currentTimeMillis() + ".wav")
+            playbackAudioFile = file
             playbackAudioRecord = capture
             audioStop = false
             capture.startRecording()
