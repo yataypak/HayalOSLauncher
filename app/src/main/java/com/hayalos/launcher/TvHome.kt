@@ -1137,6 +1137,8 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
     val trailersEnabled = previewPrefs.trailersEnabled() && !lowDataPreviewMode
     val livePreviewEnabled = previewPrefs.liveEnabled() && !lowDataPreviewMode
     val previewDelayMs = previewPrefs.delayMs()
+    val mobilePreviewInput = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    var touchPreviewItemId by remember { mutableStateOf<String?>(null) }
     var appearanceTarget by remember { mutableStateOf<String?>(null) }
     // Farklı medya uygulamaları aynı içerik kimliğini kullanabilir.
     // Kart kimliğini paket + içerik kimliğiyle oluştur ve listeyi tekilleştir.
@@ -1160,11 +1162,25 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                     shape,
                     onLongClick = { appearanceTarget = elementId },
                     onClick = {
-                        if (app != null) ui.open(app) else runCatching {
-                            launchPkg(context, item.packageName)
+                        if (mobilePreviewInput && !item.playing && touchPreviewItemId != item.id) {
+                            touchPreviewItemId = item.id
+                        } else {
+                            touchPreviewItemId = null
+                            if (app != null) ui.open(app) else runCatching { launchPkg(context, item.packageName) }
                         }
                     }
                 ) { focused ->
+                    val previewFocused = focused || (mobilePreviewInput && !item.playing && touchPreviewItemId == item.id)
+                    var trailerVideoId by remember(item.id) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(previewFocused, item.id, app?.kind, trailersEnabled, previewDelayMs) {
+                        trailerVideoId = null
+                        if (previewFocused && trailersEnabled && app?.kind == Kind.VIDEO) {
+                            delay(previewDelayMs)
+                            trailerVideoId = withContext(Dispatchers.IO) {
+                                HayalTrailerRepository.findLatestTrailer(context, item.title, "movie")
+                            }
+                        }
+                    }
                     val fallbackBackground = if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else themeColor(Color(0xAA34465F), LocalTheme.current)
                     val customBackground = Color(appearance.background)
                     val cardBackground = if (appearance.background != 0x332A3548) customBackground else fallbackBackground
@@ -1175,6 +1191,7 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                         if (app != null) Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
                         if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        if (previewFocused && trailerVideoId != null) SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (item.playing) Text("ŞİMDİ OYNATIYOR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
