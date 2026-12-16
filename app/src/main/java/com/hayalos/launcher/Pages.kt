@@ -2160,8 +2160,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             }
         )
         18 -> listOf(
-            SRow("Telefondan Düzenle", "QR kodla telefon veya tableti HayalOS'a bağla; tema ve launcher düzenleme merkezini aç.", "Bağlan") { ui.go("phone_edit") },
-            SRow("Bağlantı güvenliği", "Eşleştirme yalnızca kullanıcı başlattığında açılır; erişim anahtarı QR kodun içindedir. İşin bitince bağlantıyı kapat.", "Bilgi") { ui.go("phone_edit") }
+            SRow("HayCast • Telefon bağlantısı", "QR kodla telefonu HayCast'a bağla; kumanda, TV ekranı, uygulamalar, Player ve medya aktarımı izinlerini yönet.", "Bağlan") { ui.go("phone_edit") },
+            SRow("HayCast • Bağlantı güvenliği", "Eşleştirme isteğini TV'de onayla, izinleri ayrı ayrı seç, QR anahtarını yenile veya aktif oturumu kapat.", "Güvenlik") { ui.go("phone_edit") }
         )
         else -> emptyList()
     }
