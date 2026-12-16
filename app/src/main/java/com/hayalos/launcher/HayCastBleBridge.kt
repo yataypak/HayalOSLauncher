@@ -56,6 +56,10 @@ internal object HayCastBleBridge {
             lastStatus = "Bluetooth yayın ve bağlantı izinleri gerekli."
             return lastStatus
         }
+        if (HayCastRelayClient.currentPairingUrl().isBlank()) {
+            lastStatus = "BLE ile telefon eşleştirmek için önce HTTPS rölesini başlat."
+            return lastStatus
+        }
         stop()
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
             ?: return "Bluetooth yöneticisi bulunamadı."
