@@ -70,7 +70,14 @@ data class ThemeElementAppearance(
     val artworkPositionY: Int = 2,
     val textAlignment: Int = 0,
     val textPositionY: Int = 2,
-    val textPadding: Int = 2
+    val textPadding: Int = 2,
+    val titleAlignment: Int = 0,
+    val subtitleAlignment: Int = 0,
+    val titleTextSize: Int = 2,
+    val subtitleTextSize: Int = 1,
+    val shadowColor: Int = 0xFF000000.toInt(),
+    val glowColor: Int = 0xFF75D8FF.toInt(),
+    val borderStyle: Int = 0
 )
 
 fun themeElementBackgroundBrush(appearance: ThemeElementAppearance, base: Color, accent: Color): Brush =
@@ -171,14 +178,21 @@ object ThemeElementAppearancePrefs {
                 artworkPositionY = p.getInt(prefix + "artworkPositionY", 2),
                 textAlignment = p.getInt(prefix + "textAlignment", 0),
                 textPositionY = p.getInt(prefix + "textPositionY", 2),
-                textPadding = p.getInt(prefix + "textPadding", 2)
+                textPadding = p.getInt(prefix + "textPadding", 2),
+                titleAlignment = p.getInt(prefix + "titleAlignment", 0),
+                subtitleAlignment = p.getInt(prefix + "subtitleAlignment", 0),
+                titleTextSize = p.getInt(prefix + "titleTextSize", 2),
+                subtitleTextSize = p.getInt(prefix + "subtitleTextSize", 1),
+                shadowColor = p.getInt(prefix + "shadowColor", 0xFF000000.toInt()),
+                glowColor = p.getInt(prefix + "glowColor", 0xFF75D8FF.toInt()),
+                borderStyle = p.getInt(prefix + "borderStyle", 0)
             )
         }
     }
 
     private val appearanceProperties = listOf(
         "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
-        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment", "textPositionY", "textPadding"
+        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment", "textPositionY", "textPadding", "titleAlignment", "subtitleAlignment", "titleTextSize", "subtitleTextSize", "shadowColor", "glowColor", "borderStyle"
     )
 
     private fun defaultPropertyValue(property: String): Int = when (property) {
@@ -194,7 +208,11 @@ object ThemeElementAppearancePrefs {
         "artworkFit" -> 0
         "artworkPositionX", "artworkPositionY" -> 2
         "textAlignment" -> 0
-        "textPositionY", "textPadding" -> 2
+        "textPositionY", "textPadding", "titleAlignment", "subtitleAlignment", "borderStyle" -> 0
+        "titleTextSize" -> 2
+        "subtitleTextSize" -> 1
+        "shadowColor" -> 0xFF000000.toInt()
+        "glowColor" -> 0xFF75D8FF.toInt()
         else -> 0
     }
 
@@ -239,6 +257,13 @@ object ThemeElementAppearancePrefs {
             .putInt(prefix + "textAlignment", value.textAlignment.coerceIn(0, 2))
             .putInt(prefix + "textPositionY", value.textPositionY.coerceIn(0, 2))
             .putInt(prefix + "textPadding", value.textPadding.coerceIn(0, 4))
+            .putInt(prefix + "titleAlignment", value.titleAlignment.coerceIn(0, 2))
+            .putInt(prefix + "subtitleAlignment", value.subtitleAlignment.coerceIn(0, 2))
+            .putInt(prefix + "titleTextSize", value.titleTextSize.coerceIn(0, 4))
+            .putInt(prefix + "subtitleTextSize", value.subtitleTextSize.coerceIn(0, 4))
+            .putInt(prefix + "shadowColor", value.shadowColor)
+            .putInt(prefix + "glowColor", value.glowColor)
+            .putInt(prefix + "borderStyle", value.borderStyle.coerceIn(0, 3))
             .apply {
                 val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
                 val radiusMarker = prefix + "radius_explicit"
@@ -365,6 +390,13 @@ fun ThemeElementAppearanceDialog(
         if (appearance.textAlignment != value.textAlignment) changedProperties += "textAlignment"
         if (appearance.textPositionY != value.textPositionY) changedProperties += "textPositionY"
         if (appearance.textPadding != value.textPadding) changedProperties += "textPadding"
+        if (appearance.titleAlignment != value.titleAlignment) changedProperties += "titleAlignment"
+        if (appearance.subtitleAlignment != value.subtitleAlignment) changedProperties += "subtitleAlignment"
+        if (appearance.titleTextSize != value.titleTextSize) changedProperties += "titleTextSize"
+        if (appearance.subtitleTextSize != value.subtitleTextSize) changedProperties += "subtitleTextSize"
+        if (appearance.shadowColor != value.shadowColor) changedProperties += "shadowColor"
+        if (appearance.glowColor != value.glowColor) changedProperties += "glowColor"
+        if (appearance.borderStyle != value.borderStyle) changedProperties += "borderStyle"
         val radiusChanged = appearance.radius != value.radius
         val borderWidthChanged = appearance.borderWidth != value.borderWidth
         val overlayChanged = appearance.overlay != value.overlay
@@ -376,7 +408,7 @@ fun ThemeElementAppearanceDialog(
             explicitOverlay = explicitOverlay ?: if (overlayChanged) true else null,
             explicitProperties = if (forceExplicit) setOf(
                 "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
-                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment", "textPositionY", "textPadding"
+                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment", "textPositionY", "textPadding", "titleAlignment", "subtitleAlignment", "titleTextSize", "subtitleTextSize", "shadowColor", "glowColor", "borderStyle"
             ) else changedProperties
         )
     }
@@ -453,10 +485,10 @@ fun ThemeElementAppearanceDialog(
             val previewFont = themeElementFontFamily(appearance)
             Box(Modifier.fillMaxWidth().height(62.dp * (0.70f + appearance.height.coerceIn(0, 4) * 0.15f))
                 .then(themeElementMotion(appearance))
-                .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, previewShape) else Modifier)
+                .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, previewShape, ambientColor = Color(appearance.shadowColor), spotColor = Color(appearance.shadowColor)) else Modifier)
                 .then(if (appearance.glow > 0) Modifier.shadow((appearance.glow * 4).dp, previewShape, clip = false,
-                    ambientColor = Color(appearance.border).copy(alpha = .58f),
-                    spotColor = Color(appearance.border).copy(alpha = .72f)) else Modifier)
+                    ambientColor = Color(appearance.glowColor).copy(alpha = .58f),
+                    spotColor = Color(appearance.glowColor).copy(alpha = .72f)) else Modifier)
                 .clip(previewShape)
                 .background(themeElementBackgroundBrush(appearance, Color(appearance.background), Color(0xFF75D8FF)), previewShape)
                 .border(appearance.borderWidth.coerceIn(0, 4).dp, Color(appearance.border), previewShape)
@@ -539,6 +571,10 @@ fun ThemeElementAppearanceDialog(
             inheritButton("foreground")
             colorOptions("Çerçeve rengi", appearance.border) { update(appearance.copy(border = it)) }
             inheritButton("border")
+            colorOptions("Gölge rengi", appearance.shadowColor) { update(appearance.copy(shadowColor = it)) }
+            inheritButton("shadowColor")
+            colorOptions("Işıma rengi", appearance.glowColor) { update(appearance.copy(glowColor = it)) }
+            inheritButton("glowColor")
             Text("BOYUT VE ŞEKİL", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Köşe / şekil", appearance.radius, listOf("Keskin", "Az yuvarlak", "Yuvarlak", "Oval", "Hap", "Tam yuvarlak")) { update(appearance.copy(radius = it)) }
             if (elementId.startsWith("shelf.")) {
@@ -554,10 +590,20 @@ fun ThemeElementAppearanceDialog(
             Text("ÇERÇEVE VE YAZI", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Çerçeve kalınlığı", appearance.borderWidth, listOf("Kapalı", "İnce", "Normal", "Kalın", "Çok kalın")) { update(appearance.copy(borderWidth = it)) }
             inheritButton("borderWidth")
+            step("Çerçeve stili", appearance.borderStyle, listOf("Düz", "Renk geçişli", "Cam", "Işıltılı")) { update(appearance.copy(borderStyle = it)) }
+            inheritButton("borderStyle")
             step("Yazı boyutu", appearance.textSize, listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")) { update(appearance.copy(textSize = it)) }
             inheritButton("textSize")
             step("Yazı hizası", appearance.textAlignment, listOf("Sola", "Ortala", "Sağa")) { update(appearance.copy(textAlignment = it)) }
             inheritButton("textAlignment")
+            step("Başlık hizası", appearance.titleAlignment, listOf("Sola", "Ortala", "Sağa")) { update(appearance.copy(titleAlignment = it)) }
+            inheritButton("titleAlignment")
+            step("Alt başlık hizası", appearance.subtitleAlignment, listOf("Sola", "Ortala", "Sağa")) { update(appearance.copy(subtitleAlignment = it)) }
+            inheritButton("subtitleAlignment")
+            step("Başlık boyutu", appearance.titleTextSize, listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")) { update(appearance.copy(titleTextSize = it)) }
+            inheritButton("titleTextSize")
+            step("Alt başlık boyutu", appearance.subtitleTextSize, listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")) { update(appearance.copy(subtitleTextSize = it)) }
+            inheritButton("subtitleTextSize")
             step("Yazı bloğu dikey konumu", appearance.textPositionY, listOf("Üst", "Orta", "Alt")) { update(appearance.copy(textPositionY = it)) }
             inheritButton("textPositionY")
             step("Yazı kenar boşluğu", appearance.textPadding, listOf("Çok dar", "Dar", "Normal", "Geniş", "Çok geniş")) { update(appearance.copy(textPadding = it)) }
