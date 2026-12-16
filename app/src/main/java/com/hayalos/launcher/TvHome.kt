@@ -966,7 +966,7 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
     val previewPrefs = remember(context) { CardPreviewPrefs(context) }
     val trailersEnabled = previewPrefs.trailersEnabled()
     val livePreviewEnabled = previewPrefs.liveEnabled()
-    val previewDelayMs = previewPrefs.delayMs()
+    val previewDelayMs = if (previewPrefs.lowDataMode()) maxOf(previewPrefs.delayMs(), 1_200L) else previewPrefs.delayMs()
     var appearanceTarget by remember { mutableStateOf<String?>(null) }
     // Farklı medya uygulamaları aynı içerik kimliğini kullanabilir.
     // Kart kimliğini paket + içerik kimliğiyle oluştur ve listeyi tekilleştir.
