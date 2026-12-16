@@ -365,6 +365,7 @@ internal object HayTvPhoneRemote {
         button:active{background:#68469b;transform:scale(.97)}button:disabled{opacity:.18}.wide{font-size:14px;min-height:48px}.media{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
         .media button{font-size:13px;min-height:50px}.formrow input{width:100%;min-height:48px;margin:8px 0;padding:12px;border:1px solid #4b5364;border-radius:12px;background:#0b1019;color:white;font-size:15px}
         .formrow button{font-size:13px;padding:0 14px;background:#65449a}.hint,.status{font-size:12px;color:#aeb8c8;line-height:1.5}.status{min-height:22px;margin-top:12px}.divider{height:1px;background:#2a3341;margin:14px 0}
+        .pairing{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:22px;background:#070a12f2;text-align:center}.pairing[hidden]{display:none}.paircard{width:min(100%,380px);padding:24px;border:1px solid #66518a;border-radius:20px;background:#171a28}.paircard h2{font-size:18px}
         @media(min-width:500px){main{padding-top:24px}.pad{gap:12px}.pad button{min-height:68px}}
         </style></head><body><main>
         <header class="head"><div><h1>HAYALOS · HAYCAST</h1><p class="sub">TV telefon kontrol merkezi</p></div><span class="pill" id="connection">Bağlı</span></header>
@@ -392,9 +393,12 @@ internal object HayTvPhoneRemote {
           <input id="contentSearch" type="search" placeholder="İçerik ara…" autocomplete="off"><div id="contentList" class="media" style="grid-template-columns:1fr">İçerikler yükleniyor…</div><button id="refreshContent" class="wide" style="width:100%;margin-top:10px">Listeyi yenile</button><div id="contentStatus" class="status"></div></section>
         <section class="panel" id="connectionPanel"><h2>Bağlantı bilgisi</h2><p class="hint">Bu kontrol oturumu geçicidir. QR kodu yenilendiğinde eski oturum kapanır. Telefon ve TV aynı yerel Wi-Fi ağında olmalıdır.</p><button class="wide" id="disconnect" style="width:100%">Bağlantıyı kes</button><div id="connectionStatus" class="status"></div></section>
         <div id="status" class="status" role="status" aria-live="polite">Komut bekleniyor</div></main>
+        <div id="pairingWait" class="pairing"><div class="paircard"><h2>TV'den bağlantı onayı bekleniyor</h2><p id="pairingMessage" class="hint">Telefon kontrolünü kullanabilmek için TV ekranındaki isteği onaylayın.</p></div></div>
         <script>
         const token=new URLSearchParams(location.search).get('token')||'';
-        const status=document.getElementById('status');
+        const status=document.getElementById('status');let paired=false;
+        async function checkPairing(){try{const r=await fetch('/pairing-status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('QR kodunun süresi doldu veya bağlantı kapatıldı.');const data=await r.json();paired=!!data.approved;document.getElementById('pairingWait').hidden=paired;document.getElementById('connection').textContent=paired?'Bağlı':'Onay bekleniyor';if(paired&&!window.contentLoaded){window.contentLoaded=true;refreshContent();refreshPlayerStatus();}}catch(e){paired=false;document.getElementById('pairingWait').hidden=false;document.getElementById('pairingMessage').textContent=e.message;}}
+        checkPairing();setInterval(checkPairing,1200);
         document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='screenPanel')refreshScreen();}));
         async function post(path,data){const r=await fetch(path+'?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});let result={};try{result=await r.json()}catch(e){}if(!r.ok)throw new Error(result.error||'İstek reddedildi');return result;}
         async function send(action){try{await post('/command',{action});status.textContent='Komut TV’ye iletildi';}catch(e){status.textContent=e.message||'TV bağlantısı kesildi';document.getElementById('connection').textContent='Bağlantı yok';}}
@@ -407,7 +411,7 @@ internal object HayTvPhoneRemote {
         });
         window.addEventListener('pointerup',stopHold);
         document.getElementById('textForm').addEventListener('submit',async e=>{e.preventDefault();const input=document.getElementById('remoteText');if(!input.value.trim())return;try{const result=await post('/text',{text:input.value});status.textContent=result.message||'Metin gönderildi';input.value='';}catch(err){status.textContent=err.message||'Metin gönderilemedi';}});
-        function refreshScreen(){const panel=document.getElementById('screenPanel');if(!panel.classList.contains('active'))return;const img=document.getElementById('tvScreen');document.getElementById('screenStatus').textContent='TV ekranı alınıyor…';img.onload=()=>document.getElementById('screenStatus').textContent='Canlı ekran önizlemesi';img.onerror=()=>document.getElementById('screenStatus').textContent='Ekran alınamadı. Android 11+ ve HayalOS Erişilebilirlik izni gerekebilir.';img.src='/screen?token='+encodeURIComponent(token)+'&t='+Date.now();}
+        function refreshScreen(){const panel=document.getElementById('screenPanel');if(!paired||!panel.classList.contains('active'))return;const img=document.getElementById('tvScreen');document.getElementById('screenStatus').textContent='TV ekranı alınıyor…';img.onload=()=>document.getElementById('screenStatus').textContent='Canlı ekran önizlemesi';img.onerror=()=>document.getElementById('screenStatus').textContent='Ekran alınamadı. Android 11+ ve HayalOS Erişilebilirlik izni gerekebilir.';img.src='/screen?token='+encodeURIComponent(token)+'&t='+Date.now();}
         document.getElementById('refreshScreen').addEventListener('click',refreshScreen);
         setInterval(refreshScreen,2000);
         let contentItems=[];
@@ -417,7 +421,7 @@ internal object HayTvPhoneRemote {
         document.getElementById('refreshContent').addEventListener('click',refreshContent);
         refreshContent();
         async function refreshPlayerStatus(){try{const r=await fetch('/status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('Bağlantı yok');const s=await r.json();const kind={live:'Canlı TV',movie:'Film',series:'Dizi',episode:'Bölüm',radio:'Radyo'}[s.kind]||s.kind||'Player';document.getElementById('nowPlaying').textContent=s.title?(kind+' · '+s.title+(s.program?'\\n'+s.program:'')+' · '+(s.playing?'Oynatılıyor':'Duraklatıldı')):'TV’de aktif içerik bilgisi yok.';}catch(e){document.getElementById('nowPlaying').textContent='Player bilgisi alınamadı.';}}
-        refreshPlayerStatus();setInterval(refreshPlayerStatus,3000);
+        setInterval(()=>{if(paired)refreshPlayerStatus();},3000);
         document.getElementById('disconnect').addEventListener('click',async()=>{const out=document.getElementById('connectionStatus');try{await post('/disconnect',{});out.textContent='Bağlantı sonlandırıldı.';document.querySelectorAll('button').forEach(b=>b.disabled=true);document.getElementById('connection').textContent='Kesildi';}catch(e){out.textContent=e.message||'Bağlantı sonlandırılamadı.';}});
         </script></body></html>
     """.trimIndent()
