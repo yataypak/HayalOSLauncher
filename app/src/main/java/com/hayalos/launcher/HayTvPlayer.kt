@@ -220,6 +220,7 @@ private fun hayCategoryIcon(title: String, mode: String): ImageVector {
 }
 
 object HayTvRemoteActionBus {
+    @Volatile var capturingKey: Boolean = false
     private val actionFlow = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 16)
     val actions = actionFlow
 
@@ -1347,6 +1348,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             .focusable()
             .onPreviewKeyEvent { event ->
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
+                if (event.type == KeyEventType.KeyUp && pressedKeyCode == capturedRemoteKeyCode) {
+                    capturedRemoteKeyCode = -1
+                    return@onPreviewKeyEvent true
+                }
                 if (event.type == KeyEventType.KeyUp && pressedKeyCode in remoteLongOnlyKeys) {
                     when (pressedKeyCode) {
                         android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (player.isPlaying) player.pause() else player.play()
@@ -1374,10 +1379,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                         android.view.KeyEvent.KEYCODE_BUTTON_A
                     )
                 ) return@onPreviewKeyEvent true
-                if (event.type == KeyEventType.KeyUp && pressedKeyCode == capturedRemoteKeyCode) {
-                    capturedRemoteKeyCode = -1
-                    return@onPreviewKeyEvent true
-                }
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 if (pressedKeyCode == capturedRemoteKeyCode) return@onPreviewKeyEvent true
                 val captureAction = keyCaptureAction
@@ -1399,6 +1400,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     remoteKeyMappings = remoteKeyMappings.filterValues { it != pressedKeyCode } + (captureAction to pressedKeyCode)
                     prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
                     keyCaptureAction = null
+                    HayTvRemoteActionBus.capturingKey = false
                     return@onPreviewKeyEvent true
                 }
                 val mappedAction = remoteKeyMappings.entries.firstOrNull { it.value == pressedKeyCode }?.key
@@ -2974,7 +2976,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             dismissButton = { TextButton(onClick = { backupDialog = false; backupStatus = "" }) { Text("Kapat") } }
         )
         if (settingsDialog) Dialog(
-            onDismissRequest = { settingsDialog = false },
+            onDismissRequest = {
+                settingsDialog = false
+                keyCaptureAction = null
+                HayTvRemoteActionBus.capturingKey = false
+            },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Column(
@@ -2989,7 +2995,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                         Text("PLAYER AYARLARI", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                         Text("Oynatma • Kumanda • Görünüm • Kişiselleştirme", color = Color(0xFFB7C6D9), fontSize = 11.sp)
                     }
-                    IconButton(onClick = { settingsDialog = false }) {
+                    IconButton(onClick = {
+                        settingsDialog = false
+                        keyCaptureAction = null
+                        HayTvRemoteActionBus.capturingKey = false
+                    }) {
                         Icon(Icons.Rounded.Close, contentDescription = "Ayarları kapat", tint = Color.White)
                     }
                 }
@@ -3054,7 +3064,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                             color = HayTextMuted,
                             fontSize = 10.sp
                         )
-                        TextButton(onClick = { keyCaptureAction = action }) { Text("Tuş ata") }
+                        TextButton(onClick = {
+                            keyCaptureAction = action
+                            HayTvRemoteActionBus.capturingKey = true
+                        }) { Text("Tuş ata") }
                         if (assignedCode != null) {
                             TextButton(onClick = {
                                 remoteKeyMappings = remoteKeyMappings - action
