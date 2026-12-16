@@ -19,6 +19,8 @@ import java.util.Collections
  * Short-lived, token-protected phone remote on the local network.
  * The server is started only after the user explicitly opens the pairing dialog.
  */
+internal data class HayCastRemoteItem(val sourceId: String, val id: String, val title: String, val kind: String, val group: String)
+
 internal object HayTvPhoneRemote {
     private val mutableCommands = MutableSharedFlow<String>(extraBufferCapacity = 32)
     val commands = mutableCommands.asSharedFlow()
@@ -26,6 +28,9 @@ internal object HayTvPhoneRemote {
     val castRequests = mutableCastRequests.asSharedFlow()
     private val mutableTextRequests = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val textRequests = mutableTextRequests.asSharedFlow()
+    private val mutableContentRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val contentRequests = mutableContentRequests.asSharedFlow()
+    @Volatile private var contentCatalog: List<HayCastRemoteItem> = emptyList()
 
     @Volatile private var server: NanoHTTPD? = null
     @Volatile private var accessToken: String = ""
@@ -75,6 +80,42 @@ internal object HayTvPhoneRemote {
                                 }
                             } catch (_: Exception) {
                                 newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Bağlantı okunamadı.\"}")
+                            }
+                        }
+                    }
+                    path == "/content" && session.method == Method.GET -> {
+                        if (!isExpectedHost(session) || !isAuthorized(session)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else {
+                            val items = org.json.JSONArray()
+                            contentCatalog.forEach { item ->
+                                items.put(JSONObject().put("sourceId", item.sourceId).put("id", item.id).put("title", item.title).put("kind", item.kind).put("group", item.group))
+                            }
+                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("items", items).toString()).apply {
+                                addHeader("Cache-Control", "no-store")
+                            }
+                        }
+                    }
+                    path == "/play" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else {
+                            try {
+                                val files = HashMap<String, String>()
+                                session.parseBody(files)
+                                val body = JSONObject(files["postData"].orEmpty())
+                                val sourceId = body.optString("sourceId").take(180)
+                                val entryId = body.optString("id").take(300)
+                                val exists = contentCatalog.any { it.sourceId == sourceId && it.id == entryId }
+                                if (!exists) {
+                                    newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", JSONObject().put("ok", false).put("error", "İçerik artık TV'de bulunmuyor.").toString())
+                                } else if (!mutableContentRequests.tryEmit("$sourceId|$entryId")) {
+                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV şu anda meşgul.").toString())
+                                } else {
+                                    newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("message", "Oynatma onayı TV'ye gönderildi.").toString())
+                                }
+                            } catch (_: Exception) {
+                                newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).toString())
                             }
                         }
                     }
@@ -162,6 +203,14 @@ internal object HayTvPhoneRemote {
         accessToken = ""
         sessionExpiresAt = 0L
         lastCommandAt = 0L
+    }
+
+    fun updateContentCatalog(items: List<HayCastRemoteItem>) {
+        contentCatalog = items.asSequence()
+            .filter { it.sourceId.isNotBlank() && it.id.isNotBlank() && it.title.isNotBlank() }
+            .distinctBy { it.sourceId + "|" + it.id }
+            .take(200)
+            .toList()
     }
 
     fun updatePlayerStatus(title: String, kind: String, program: String, playing: Boolean) {
