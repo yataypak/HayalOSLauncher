@@ -18,12 +18,12 @@ internal object HayCastMediaResolver {
 
     fun resolve(input: String): String? {
         val initial = safeHttpUrl(input) ?: return null
-        if (isDirectMedia(initial)) return initial
+        if (isDirectVideo(initial)) return initial
 
         val (connection, finalUrl) = openPublicConnection(initial) ?: return null
         return try {
             val type = connection.contentType.orEmpty().lowercase(Locale.ROOT)
-            if (isMediaContentType(type) || isDirectMedia(finalUrl)) return finalUrl
+            if (type.startsWith("video/") || isDirectVideo(finalUrl)) return finalUrl
             if (!type.contains("html") && !type.contains("xhtml")) return null
 
             val length = connection.contentLengthLong
