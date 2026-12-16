@@ -144,11 +144,10 @@ internal class HayCastFileTransferStore(
     @Synchronized
     fun deleteCompletedFile(fileName: String): Boolean {
         val safeName = sanitizeFileName(fileName)
-        val target = File(completedDirectory, safeName)
         val rootPath = completedDirectory.canonicalFile
-        val targetPath = target.canonicalFile
-        require(targetPath.parentFile == rootPath) { "Dosya yolu geçersiz." }
-        if (!target.isFile) return false
+        val target = completedFiles().firstOrNull { it.name == safeName || it.name.endsWith("-$safeName") }
+            ?: return false
+        require(target.canonicalFile.parentFile == rootPath) { "Dosya yolu geçersiz." }
         return target.delete()
     }
 
