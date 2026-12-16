@@ -255,7 +255,7 @@
 - [ ] Player sekmesinde EPG, PiP/çoklu ekran, kaynaklar, araçlar, kütüphane, arama ve Player ayarları kısayolları bulunsun.
 - [ ] TV ekranı önizlemesinde tek dokunma ve kaydırma hareketlerini TV'ye aktar.
 - [ ] Dokunmatik kaydırma alanını ekle; parmak hareketlerini TV D-pad hareketlerine kontrollü şekilde dönüştür.
-- [ ] Uzun basma, çift dokunma ve basılı tutma komutlarını destekle; yanlışlıkla çift komut gönderilmesini engelle.
+- [x] TV ekran önizlemesinde 520 ms uzun basma, 320 ms çift dokunma algılama ve kaydırma ayrımı; uzun basma süresi Erişilebilirlik hareketine aktarılır.
 - [ ] TV'deki mevcut odak/aktif öğe bilgisini telefona aktar; hangi kartın/menünün seçili olduğu telefonda görünsün.
 - [ ] TV arayüzünde gezinme, menü açma-kapama, liste kaydırma, kategori değiştirme ve geri dönme işlemlerini yönet.
 - [ ] Ana ekran, Tüm Uygulamalar, Ayarlar, HayCast, kaynak merkezi ve desteklenen diğer bölümler arasında geçiş komutları ekle.
