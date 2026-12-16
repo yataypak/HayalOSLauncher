@@ -269,6 +269,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
     var channelIndex by remember { mutableIntStateOf(0) }
     var remotePendingEntry by remember { mutableStateOf<IptvEntry?>(null) }
+    var phonePairingDevice by remember { mutableStateOf<String?>(null) }
     var mediaMode by remember { mutableStateOf("live") }
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var category by remember { mutableStateOf("Tümü") }
@@ -1147,6 +1148,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "mute" -> toggleMute()
                 "aspect" -> cycleAspectMode()
             }
+        }
+    }
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.pairingRequests.collect { deviceName ->
+            phonePairingDevice = deviceName
         }
     }
     LaunchedEffect(allEntries) {
@@ -2596,6 +2602,28 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 }
             }
         )
+        phonePairingDevice?.let { deviceName ->
+            AlertDialog(
+                onDismissRequest = {
+                    HayTvPhoneRemote.rejectPairing()
+                    phonePairingDevice = null
+                },
+                title = { Text("Telefon bağlantı isteği") },
+                text = { Text("$deviceName cihazı HayCast telefon kumandasına bağlanmak istiyor. İzin veriyor musun?") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        HayTvPhoneRemote.approvePairing()
+                        phonePairingDevice = null
+                    }) { Text("İzin ver") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        HayTvPhoneRemote.rejectPairing()
+                        phonePairingDevice = null
+                    }) { Text("Reddet") }
+                }
+            )
+        }
         remotePendingEntry?.let { requestedEntry ->
             AlertDialog(
                 onDismissRequest = { remotePendingEntry = null },
