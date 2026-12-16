@@ -68,7 +68,9 @@ data class ThemeElementAppearance(
     val artworkFit: Int = 0,
     val artworkPositionX: Int = 2,
     val artworkPositionY: Int = 2,
-    val textAlignment: Int = 0
+    val textAlignment: Int = 0,
+    val textPositionY: Int = 2,
+    val textPadding: Int = 2
 )
 
 fun themeElementBackgroundBrush(appearance: ThemeElementAppearance, base: Color, accent: Color): Brush =
@@ -167,14 +169,16 @@ object ThemeElementAppearancePrefs {
                 artworkFit = p.getInt(prefix + "artworkFit", 0),
                 artworkPositionX = p.getInt(prefix + "artworkPositionX", 2),
                 artworkPositionY = p.getInt(prefix + "artworkPositionY", 2),
-                textAlignment = p.getInt(prefix + "textAlignment", 0)
+                textAlignment = p.getInt(prefix + "textAlignment", 0),
+                textPositionY = p.getInt(prefix + "textPositionY", 2),
+                textPadding = p.getInt(prefix + "textPadding", 2)
             )
         }
     }
 
     private val appearanceProperties = listOf(
         "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
-        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment"
+        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment", "textPositionY", "textPadding"
     )
 
     private fun defaultPropertyValue(property: String): Int = when (property) {
@@ -190,6 +194,7 @@ object ThemeElementAppearancePrefs {
         "artworkFit" -> 0
         "artworkPositionX", "artworkPositionY" -> 2
         "textAlignment" -> 0
+        "textPositionY", "textPadding" -> 2
         else -> 0
     }
 
@@ -232,6 +237,8 @@ object ThemeElementAppearancePrefs {
             .putInt(prefix + "artworkPositionX", value.artworkPositionX.coerceIn(0, 4))
             .putInt(prefix + "artworkPositionY", value.artworkPositionY.coerceIn(0, 4))
             .putInt(prefix + "textAlignment", value.textAlignment.coerceIn(0, 2))
+            .putInt(prefix + "textPositionY", value.textPositionY.coerceIn(0, 2))
+            .putInt(prefix + "textPadding", value.textPadding.coerceIn(0, 4))
             .apply {
                 val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
                 val radiusMarker = prefix + "radius_explicit"
@@ -356,6 +363,8 @@ fun ThemeElementAppearanceDialog(
         if (appearance.artworkPositionX != value.artworkPositionX) changedProperties += "artworkPositionX"
         if (appearance.artworkPositionY != value.artworkPositionY) changedProperties += "artworkPositionY"
         if (appearance.textAlignment != value.textAlignment) changedProperties += "textAlignment"
+        if (appearance.textPositionY != value.textPositionY) changedProperties += "textPositionY"
+        if (appearance.textPadding != value.textPadding) changedProperties += "textPadding"
         val radiusChanged = appearance.radius != value.radius
         val borderWidthChanged = appearance.borderWidth != value.borderWidth
         val overlayChanged = appearance.overlay != value.overlay
@@ -367,7 +376,7 @@ fun ThemeElementAppearanceDialog(
             explicitOverlay = explicitOverlay ?: if (overlayChanged) true else null,
             explicitProperties = if (forceExplicit) setOf(
                 "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
-                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment"
+                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment", "textPositionY", "textPadding"
             ) else changedProperties
         )
     }
@@ -532,6 +541,10 @@ fun ThemeElementAppearanceDialog(
             inheritButton("textSize")
             step("Yazı hizası", appearance.textAlignment, listOf("Sola", "Ortala", "Sağa")) { update(appearance.copy(textAlignment = it)) }
             inheritButton("textAlignment")
+            step("Yazı bloğu dikey konumu", appearance.textPositionY, listOf("Üst", "Orta", "Alt")) { update(appearance.copy(textPositionY = it)) }
+            inheritButton("textPositionY")
+            step("Yazı kenar boşluğu", appearance.textPadding, listOf("Çok dar", "Dar", "Normal", "Geniş", "Çok geniş")) { update(appearance.copy(textPadding = it)) }
+            inheritButton("textPadding")
             step("Kapak karartma", appearance.overlay, listOf("Yok", "Çok hafif", "Hafif", "Orta", "Sinematik")) { update(appearance.copy(overlay = it)) }
             step("Afiş görsel yerleşimi", appearance.artworkFit, listOf("Otomatik", "Kırp / kapla", "Tamamını sığdır", "Esnet")) { update(appearance.copy(artworkFit = it)) }
             inheritButton("artworkFit")
