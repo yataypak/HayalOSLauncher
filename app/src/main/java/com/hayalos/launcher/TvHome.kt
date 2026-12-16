@@ -1535,6 +1535,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                         FocusBox(
                             Modifier.width((if (compact) 128.dp else 154.dp) * (if (itemCustomized) 0.85f + itemAppearance.width * 0.075f else 1f))
                                 .height((if (compact) 156.dp else 184.dp) * (if (itemCustomized) 0.85f + itemAppearance.height * 0.075f else 1f))
+                                .then(if (itemCustomized && (itemAppearance.shadow > 0 || itemAppearance.glow > 0)) Modifier.shadow((itemAppearance.shadow * 2 + itemAppearance.glow * 3).dp, itemShape) else Modifier)
                                 .then(if (itemCustomized) themeElementMotion(itemAppearance) else Modifier),
                             itemShape,
                             onLongClick = { contentAppearanceTarget = itemAppearanceId to item.title },
@@ -1567,7 +1568,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                         else if (itemCustomized) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
                                         else Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), itemTheme), themeColor(Color(0x66202B3D), itemTheme), themeColor(Color(0x553D5270), itemTheme))))
                                     .border(
-                                        if (focused) 2.dp else if (itemCustomized) (0.5f + itemAppearance.glow * .35f).dp else 1.dp,
+                                        if (focused) 2.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
                                         if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemCustomized) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme),
                                         itemShape
                                     )
@@ -1594,6 +1595,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                 if (previewFocused && trailerVideoId != null) {
                                     SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                                 }
+                                if (itemCustomized && itemAppearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[itemAppearance.overlay.coerceIn(0, 4)])))
                                 Box(
                                     Modifier.fillMaxSize()
                                         .background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current))))
@@ -1609,15 +1611,16 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                         item.title,
                                         color = if (itemCustomized) Color(itemAppearance.foreground) else Color.White,
                                         fontFamily = if (itemCustomized) themeElementFontFamily(itemAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
-                                        fontSize = 9.sp,
+                                        fontSize = if (itemCustomized) listOf(7, 8, 9, 10, 11)[itemAppearance.textSize.coerceIn(0, 4)].sp else 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         item.appName,
-                                        color = themeColor(Color(0xFFCAD6E8), LocalTheme.current),
-                                        fontSize = 7.sp,
+                                        color = if (itemCustomized) Color(itemAppearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current),
+                                        fontFamily = if (itemCustomized) themeElementFontFamily(itemAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
+                                        fontSize = if (itemCustomized) listOf(6, 7, 7, 8, 9)[itemAppearance.textSize.coerceIn(0, 4)].sp else 7.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1668,6 +1671,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     FocusBox(
                         Modifier.width((if (compact) 116.dp else 142.dp) * (if (itemCustomized) 0.85f + itemAppearance.width * 0.075f else 1f))
                             .height((if (compact) 142.dp else 170.dp) * (if (itemCustomized) 0.85f + itemAppearance.height * 0.075f else 1f))
+                            .then(if (itemCustomized && (itemAppearance.shadow > 0 || itemAppearance.glow > 0)) Modifier.shadow((itemAppearance.shadow * 2 + itemAppearance.glow * 3).dp, itemShape) else Modifier)
                             .then(if (itemCustomized) themeElementMotion(itemAppearance) else Modifier),
                         itemShape,
                         onLongClick = { contentAppearanceTarget = itemAppearanceId to program.title },
@@ -1689,7 +1693,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             .background(if (focused) SolidColor(themeColor(Color(0xFF34465F), itemTheme))
                                 else if (itemCustomized) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
                                 else Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), itemTheme), themeColor(Color(0x66202B3D), itemTheme), themeColor(Color(0x553D5270), itemTheme))))
-                            .border(if (focused) 2.dp else if (itemCustomized) (0.5f + itemAppearance.glow * .35f).dp else 1.dp,
+                            .border(if (focused) 2.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
                                 if (focused) themeColor(Color(0xFFB7C8FF), itemTheme) else if (itemCustomized) Color(itemAppearance.border) else themeColor(Color(0x557B9CC4), itemTheme), itemShape)) {
                             // Poster yüklenemezse boş kart yerine uygulama simgesi görünür.
                             if (app != null) {
@@ -1703,10 +1707,11 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                 )
                             }
+                            if (itemCustomized && itemAppearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[itemAppearance.overlay.coerceIn(0, 4)])))
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(program.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(app?.label ?: program.packageName.substringAfterLast('.'), color = themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(program.title, color = if (itemCustomized) Color(itemAppearance.foreground) else Color.White, fontSize = if (itemCustomized) listOf(6, 7, 8, 9, 10)[itemAppearance.textSize.coerceIn(0, 4)].sp else 8.sp, fontFamily = if (itemCustomized) themeElementFontFamily(itemAppearance) else androidx.compose.ui.text.font.FontFamily.Default, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(app?.label ?: program.packageName.substringAfterLast('.'), color = if (itemCustomized) Color(itemAppearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = if (itemCustomized) listOf(5, 6, 7, 8, 9)[itemAppearance.textSize.coerceIn(0, 4)].sp else 7.sp, fontFamily = if (itemCustomized) themeElementFontFamily(itemAppearance) else androidx.compose.ui.text.font.FontFamily.Default, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
