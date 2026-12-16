@@ -4356,10 +4356,12 @@ private fun IptvPlayerScreen(
                     Text("BÖLÜM SEÇ", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
                 if (selectedKind == "live") {
+                    val (playerChannelSearchEditing, playerChannelSearchGate) = rememberTvKeyboardGate()
                     androidx.compose.material3.OutlinedTextField(
                         value = playerChannelQuery,
                         onValueChange = { playerChannelQuery = it },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        readOnly = !playerChannelSearchEditing,
+                        modifier = Modifier.fillMaxWidth().height(48.dp).then(playerChannelSearchGate),
                         singleLine = true,
                         placeholder = { Text("Kanal veya program ara", fontSize = 9.sp, color = Ink.muted) },
                         leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null,
@@ -4373,7 +4375,8 @@ private fun IptvPlayerScreen(
                             unfocusedContainerColor = Color.White.copy(alpha = .035f),
                             cursorColor = LocalTheme.current.hues.a
                         )
-                    )
+
+                    TvTextEditActions(playerChannelQuery, onValueChange = { playerChannelQuery = it })                    )
                     if (playerChannelQuery.isBlank() && recentLiveChannels.isNotEmpty()) {
                         Text("SON KANALLAR", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
                             fontSize = 7.sp, fontWeight = FontWeight.Black)
