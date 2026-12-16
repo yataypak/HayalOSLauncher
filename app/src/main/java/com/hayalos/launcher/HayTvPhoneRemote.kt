@@ -93,6 +93,10 @@ internal object HayTvPhoneRemote {
                         } else {
                             newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
                                 addHeader("Cache-Control", "no-store")
+                                addHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+                                addHeader("X-Content-Type-Options", "nosniff")
+                                addHeader("X-Frame-Options", "DENY")
+                                addHeader("Referrer-Policy", "no-referrer")
                             }
                         }
                     }
