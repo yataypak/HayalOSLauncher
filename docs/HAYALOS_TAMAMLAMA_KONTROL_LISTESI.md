@@ -234,7 +234,7 @@
 - [ ] QR kontrol merkezinde dosya yükleme/indirme alanı bulunmasın; telefonun ana işi TV arayüzü, içerik seçimi ve Player kontrolü olsun. Dosya aktarımı ayrı bir HayCast özelliği olarak kalır.
 - [ ] Her QR oturumu yalnızca bir tarayıcı oturumuna bağlansın; TV onayı olmadan komut, ekran görüntüsü veya içerik listesi açılmasın.
 - [ ] TV ekranı önizlemesinde dokunma koordinatlarını ekran çözünürlüğüne ölçekle; güvenli ekranları yakalamaya çalışma.
-- [ ] Telefonla metin girişi yalnızca TV'de odaklı bir metin alanı varken ve kullanıcı erişilebilirlik iznini verdiğinde çalışsın.
+- [x] Telefonla metin girişi yalnızca TV'de odaklı ve düzenlenebilir bir metin alanı varken çalışsın; erişilebilirlik izni olmadan komut alıcısı çalışmaz.
 
 ### QR eşleştirme ve telefon web uygulaması
 - [ ] TV'de HayCast ekranından “Telefonla Kontrol Et” seçeneği sun.
