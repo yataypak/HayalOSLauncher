@@ -363,6 +363,10 @@ internal object HayTvPhoneRemote {
     private fun revokeSession() {
         accessToken = ""
         sessionExpiresAt = 0L
+        pairingApproved = false
+        pendingDeviceName = ""
+        pendingBrowserSession = ""
+        pairedBrowserSession = ""
         screenSnapshot = null
         screenError = ""
     }
