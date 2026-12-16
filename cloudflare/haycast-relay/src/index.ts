@@ -123,19 +123,39 @@ export class HayCastRoom {
     if (!tv) return Response.json({ ok: false, error: "TV çevrimdışı." }, { status: 503 });
     if (this.pendingRequests.size >= 8) return new Response("Too many requests", { status: 429 });
     const id = crypto.randomUUID(), headers = { "content-type": request.headers.get("content-type") || "application/json" };
-    const result = await new Promise(resolve => {
-      const timeout = setTimeout(() => { this.pendingRequests.delete(id); resolve({ status: 504, body: "TV yanıt vermedi." }); }, 25000);
-      this.pendingRequests.set(id, value => { clearTimeout(timeout); resolve(value); });
-      tv.send(JSON.stringify({ type: "rpc", id, deviceId: phoneHash, method: request.method, path: url.pathname + url.search, headers, body }));
-    });
-    const responseHeaders = new Headers(result.headers || {});
-    responseHeaders.set("Cache-Control", "no-store");
-    if (result.encoding === "base64") {
-      const binary = Uint8Array.from(atob(String(result.body || "")), c => c.charCodeAt(0));
-      return new Response(binary, { status: result.status || 502, headers: responseHeaders });
+    let resolveStart;
+    const startPromise = new Promise(resolve => { resolveStart = resolve; });
+    const state = { controller: null, started: false, resolveStart, timer: null, resetTimeout: null };
+    const stream = new ReadableStream({ start(controller) { state.controller = controller; } });
+    state.resetTimeout = () => {
+      clearTimeout(state.timer);
+      state.timer = setTimeout(() => {
+        this.pendingRequests.delete(id);
+        if (!state.started) state.resolveStart({ type: "rpc_response", status: 504, body: "TV yanıt vermedi." });
+        else { try { state.controller?.error(new Error("TV yanıt akışı zaman aşımına uğradı.")); } catch {} }
+      }, 60000);
+    };
+    this.pendingRequests.set(id, state);
+    state.resetTimeout();
+    tv.send(JSON.stringify({ type: "rpc", id, deviceId: phoneHash, method: request.method, path: url.pathname + url.search, headers, body }));
+    const first = await startPromise;
+    if (first.type !== "rpc_response_start") {
+      clearTimeout(state.timer);
+      this.pendingRequests.delete(id);
+      const responseHeaders = new Headers(first.headers || {});
+      responseHeaders.set("Cache-Control", "no-store");
+      if (first.encoding === "base64") {
+        const binary = Uint8Array.from(atob(String(first.body || "")), c => c.charCodeAt(0));
+        return new Response(binary, { status: first.status || 502, headers: responseHeaders });
+      }
+      if (!responseHeaders.has("Content-Type")) responseHeaders.set("Content-Type", "application/json; charset=utf-8");
+      return new Response(String(first.body || ""), { status: first.status || 502, headers: responseHeaders });
     }
-    if (!responseHeaders.has("Content-Type")) responseHeaders.set("Content-Type", "application/json; charset=utf-8");
-    return new Response(String(result.body || ""), { status: result.status || 502, headers: responseHeaders });
+    state.started = true;
+    const responseHeaders = new Headers(first.headers || {});
+    responseHeaders.set("Cache-Control", "no-store");
+    if (!responseHeaders.has("Content-Type")) responseHeaders.set("Content-Type", "application/octet-stream");
+    return new Response(stream, { status: first.status || 200, headers: responseHeaders });
   }
   async phoneRecord(token) {
     if (token.length < 40) return null;
@@ -157,9 +177,34 @@ export class HayCastRoom {
     let data;
     try { data = JSON.parse(typeof message === "string" ? message : new TextDecoder().decode(message)); }
     catch { socket.close(4000, "Invalid message"); return; }
-    if (attachment.role === "tv" && data.type === "rpc_response" && typeof data.id === "string") {
+    if (attachment.role === "tv" && typeof data.id === "string") {
       const pending = this.pendingRequests.get(data.id);
-      if (pending) { this.pendingRequests.delete(data.id); pending(data); }
+      if (!pending) return;
+      if (data.type === "rpc_response_start") {
+        pending.started = true;
+        pending.resolveStart(data);
+        pending.resetTimeout();
+      } else if (data.type === "rpc_response_chunk") {
+        pending.resetTimeout();
+        try {
+          const bytes = Uint8Array.from(atob(String(data.body || "")), c => c.charCodeAt(0));
+          pending.controller?.enqueue(bytes);
+        } catch (error) {
+          clearTimeout(pending.timer);
+          this.pendingRequests.delete(data.id);
+          try { pending.controller?.error(error); } catch {}
+        }
+      } else if (data.type === "rpc_response_end") {
+        clearTimeout(pending.timer);
+        this.pendingRequests.delete(data.id);
+        try { pending.controller?.close(); } catch {}
+      } else if (data.type === "rpc_response") {
+        clearTimeout(pending.timer);
+        this.pendingRequests.delete(data.id);
+        if (pending.started) {
+          try { pending.controller?.error(new Error(String(data.body || "TV yanıt akışı kesildi."))); } catch {}
+        } else pending.resolveStart(data);
+      }
     }
   }
   async webSocketClose(socket) { try { socket.close(); } catch {} }
