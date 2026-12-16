@@ -801,7 +801,8 @@ object IptvHomeContentRepository {
                     .put("genre", item.genre)
                     .put("releaseYear", item.releaseYear)
                     .put("rating", item.rating)
-                    .put("imdbId", item.imdbId))
+                    .put("imdbId", item.imdbId)
+                    .put("cast", item.cast))
             }
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putString(KEY_ITEMS, json.toString()).apply()
