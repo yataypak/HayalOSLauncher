@@ -29,6 +29,10 @@ internal object HayTvPhoneRemote {
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
     @Volatile private var lastCommandAt: Long = 0L
+    @Volatile private var nowPlayingTitle: String = ""
+    @Volatile private var nowPlayingKind: String = ""
+    @Volatile private var nowPlayingProgram: String = ""
+    @Volatile private var nowPlaying: Boolean = false
     private const val SESSION_TTL_MS = 10 * 60 * 1000L
 
     @Synchronized
@@ -69,6 +73,20 @@ internal object HayTvPhoneRemote {
                                 }
                             } catch (_: Exception) {
                                 newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Bağlantı okunamadı.\"}")
+                            }
+                        }
+                    }
+                    path == "/status" && session.method == Method.GET -> {
+                        if (!isExpectedHost(session) || !isAuthorized(session)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else {
+                            val snapshot = JSONObject()
+                                .put("title", nowPlayingTitle)
+                                .put("kind", nowPlayingKind)
+                                .put("program", nowPlayingProgram)
+                                .put("playing", nowPlaying)
+                            newFixedLengthResponse(Response.Status.OK, "application/json", snapshot.toString()).apply {
+                                addHeader("Cache-Control", "no-store")
                             }
                         }
                     }
@@ -122,6 +140,13 @@ internal object HayTvPhoneRemote {
         accessToken = ""
         sessionExpiresAt = 0L
         lastCommandAt = 0L
+    }
+
+    fun updatePlayerStatus(title: String, kind: String, program: String, playing: Boolean) {
+        nowPlayingTitle = title.take(180)
+        nowPlayingKind = kind.take(24)
+        nowPlayingProgram = program.take(180)
+        nowPlaying = playing
     }
 
     @Synchronized
@@ -212,7 +237,7 @@ internal object HayTvPhoneRemote {
             <button data-a="home">Ana Sayfa</button><button data-a="apps">Uygulamalar</button><button data-a="select">Seç</button>
           </div><p class="hint">Yön tuşları ve OK ile TV arayüzünde gezin. Telefon bağlantısı kesilse de fiziksel TV kumandası çalışır.</p>
         </section>
-        <section class="panel" id="player"><h2>HayTv Player kumandası</h2><div class="media">
+        <section class="panel" id="player"><h2>Şimdi oynatılıyor</h2><div id="nowPlaying" class="hint">TV Player durumu bekleniyor…</div><div class="divider"></div><h2>Player kumandası</h2><div class="media">
           <button data-a="prev">Önceki</button><button data-a="play_pause">Oynat / Duraklat</button><button data-a="next">Sonraki</button>
           <button data-a="seek_back">−30 saniye</button><button data-a="seek_forward">+30 saniye</button><button data-a="mute">Sessiz</button>
           <button data-a="vol_down">Ses −</button><button data-a="vol_up">Ses +</button><button data-a="aspect">Görüntü</button>
@@ -229,6 +254,8 @@ internal object HayTvPhoneRemote {
         async function send(action){try{await post('/command',{action});status.textContent='Komut TV’ye iletildi';}catch(e){status.textContent=e.message||'TV bağlantısı kesildi';document.getElementById('connection').textContent='Bağlantı yok';}}
         document.querySelectorAll('button[data-a]').forEach(b=>b.addEventListener('click',()=>send(b.dataset.a)));
         document.getElementById('castForm').addEventListener('submit',async e=>{e.preventDefault();const url=document.getElementById('castUrl').value.trim();const out=document.getElementById('castStatus');out.textContent='TV’ye gönderiliyor…';try{const result=await post('/cast',{url});out.textContent=result.message||'Gönderildi';document.getElementById('castUrl').value='';}catch(err){out.textContent=err.message||'Gönderilemedi';}});
+        async function refreshPlayerStatus(){try{const r=await fetch('/status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('Bağlantı yok');const s=await r.json();const kind={live:'Canlı TV',movie:'Film',series:'Dizi',episode:'Bölüm',radio:'Radyo'}[s.kind]||s.kind||'Player';document.getElementById('nowPlaying').textContent=s.title?(kind+' · '+s.title+(s.program?'\\n'+s.program:'')+' · '+(s.playing?'Oynatılıyor':'Duraklatıldı')):'TV’de aktif içerik bilgisi yok.';}catch(e){document.getElementById('nowPlaying').textContent='Player bilgisi alınamadı.';}}
+        refreshPlayerStatus();setInterval(refreshPlayerStatus,3000);
         document.getElementById('disconnect').addEventListener('click',async()=>{const out=document.getElementById('connectionStatus');try{await post('/disconnect',{});out.textContent='Bağlantı sonlandırıldı.';document.querySelectorAll('button').forEach(b=>b.disabled=true);document.getElementById('connection').textContent='Kesildi';}catch(e){out.textContent=e.message||'Bağlantı sonlandırılamadı.';}});
         </script></body></html>
     """.trimIndent()
