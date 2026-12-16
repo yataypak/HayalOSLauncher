@@ -1453,6 +1453,7 @@ fun restoreBackupJson(ctx: Context, json: String): Boolean {
             }.isSuccess
         }
         if (restored) {
+            FocusAppearanceState.reload(ctx)
             TopIconAppearancePrefs.clearCache()
             TopMenuFramePrefs.clearCache()
             ShelfTitleAppearancePrefs.clearCache()
