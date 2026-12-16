@@ -317,6 +317,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var phoneRemoteDialog by remember { mutableStateOf(false) }
     var phoneRemoteUrl by remember { mutableStateOf("") }
     var phoneRemoteError by remember { mutableStateOf("") }
+    val remoteLongOnlyKeys = LocalRemoteLongPressKeys.current
     var keyCaptureAction by remember { mutableStateOf<String?>(null) }
     var capturedRemoteKeyCode by remember { mutableIntStateOf(-1) }
     var remoteKeyMappings by remember { mutableStateOf<Map<String, Int>>(runCatching {
@@ -1346,6 +1347,33 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             .focusable()
             .onPreviewKeyEvent { event ->
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
+                if (event.type == KeyEventType.KeyUp && pressedKeyCode in remoteLongOnlyKeys) {
+                    when (pressedKeyCode) {
+                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (player.isPlaying) player.pause() else player.play()
+                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> player.play()
+                        android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_STOP -> player.pause()
+                        android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> seekBy(-30_000L)
+                        android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> seekBy(30_000L)
+                        android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> stepChannel(1)
+                        android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> stepChannel(-1)
+                        android.view.KeyEvent.KEYCODE_CHANNEL_UP -> if (controlsVisible) moveBrowseChannel(-1) else stepChannel(-1)
+                        android.view.KeyEvent.KEYCODE_CHANNEL_DOWN -> if (controlsVisible) moveBrowseChannel(1) else stepChannel(1)
+                        android.view.KeyEvent.KEYCODE_INFO -> {
+                            controlsVisible = true
+                            toolsDrawer = !toolsDrawer
+                            libraryDialog = false
+                        }
+                    }
+                    controlsVisible = true
+                    return@onPreviewKeyEvent true
+                }
+                if (event.type == KeyEventType.KeyDown && pressedKeyCode in remoteLongOnlyKeys &&
+                    pressedKeyCode !in setOf(
+                        android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+                        android.view.KeyEvent.KEYCODE_ENTER,
+                        android.view.KeyEvent.KEYCODE_BUTTON_A
+                    )
+                ) return@onPreviewKeyEvent true
                 if (event.type == KeyEventType.KeyUp && pressedKeyCode == capturedRemoteKeyCode) {
                     capturedRemoteKeyCode = -1
                     return@onPreviewKeyEvent true
