@@ -1448,7 +1448,16 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         val remembered = groupTabMemory.getOrNull(index)
         tab = remembered?.takeIf { it in ids } ?: ids.firstOrNull() ?: 1
     }
-    LaunchedEffect(Unit) { if (tab == 11) tab = 10 else if (tab == 15) tab = 16 }
+    LaunchedEffect(Unit) {
+        // Eski sürümden geri yüklenen rememberSaveable sekme kimliği artık görünür değilse
+        // boş "Ayarlar" sayfasında kalma; ilk geçerli kategoriye güvenli şekilde dön.
+        tab = when {
+            visibleTabs.any { it.first == tab } -> tab
+            tab == 11 -> 10
+            tab == 15 -> 16
+            else -> visibleTabs.firstOrNull()?.first ?: 1
+        }
+    }
     var settingQuery by rememberSaveable { mutableStateOf("") }
     // Kategori değişince aramayı temizle ve son kullanılan alt menüyü hatırla.
     LaunchedEffect(tab) {
