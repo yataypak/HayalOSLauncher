@@ -1279,7 +1279,7 @@ private fun IptvCatalogRail(
                         if (focused && kind == "live" && livePreviewUrl != null) {
                             SilentLiveCardPreview(livePreviewUrl!!, Modifier.fillMaxSize())
                         }
-                        if (focused && trailerVideoId != null) {
+                        if (previewFocused && trailerVideoId != null) {
                             SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                         }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
@@ -2984,6 +2984,8 @@ private fun MosaicContentShelf(
     val glassTheme = LocalTheme.current.id == "glass-label"
     val themeHues = LocalTheme.current.hues
     val shelfContext = androidx.compose.ui.platform.LocalContext.current
+    val mobilePreviewInput = !shelfContext.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    var touchPreviewItemId by remember(categoryType) { mutableStateOf<String?>(null) }
     val previewPrefs = remember(shelfContext) { CardPreviewPrefs(shelfContext) }
     val previewsEnabled = previewPrefs.trailersEnabled() && !previewPrefs.lowDataMode()
     val livePreviewsEnabled = previewPrefs.liveEnabled() && !previewPrefs.lowDataMode()
@@ -3310,19 +3312,27 @@ private fun MosaicContentShelf(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FocusBox(Modifier.width((if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }) * dimensionScale[shelfAppearance.cardWidth] * itemWidthScale).height(shelfCardHeight * itemHeightScale),
                         elementShape, onLongClick = { cardAppearanceTarget = itemAppearanceKey to item.title },
-                        onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
+                        onClick = {
+                            if (mobilePreviewInput && touchPreviewItemId != item.id) {
+                                touchPreviewItemId = item.id
+                            } else {
+                                touchPreviewItemId = null
+                                onEntryClick?.invoke(item) ?: onAction()
+                            }
+                        }) { focused ->
+                        val previewFocused = focused || (mobilePreviewInput && touchPreviewItemId == item.id)
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         var trailerVideoId by remember(item.id) { mutableStateOf<String?>(null) }
                         var livePreviewUrl by remember(item.id) { mutableStateOf<String?>(null) }
-                        LaunchedEffect(focused, item.id, item.kind, previewsEnabled, livePreviewsEnabled, previewDelay) {
+                        LaunchedEffect(previewFocused, item.id, item.kind, previewsEnabled, livePreviewsEnabled, previewDelay) {
                             trailerVideoId = null
                             livePreviewUrl = null
-                            if (focused && previewsEnabled && item.kind in setOf("movie", "series")) {
+                            if (previewFocused && previewsEnabled && item.kind in setOf("movie", "series")) {
                                 delay(previewDelay)
                                 trailerVideoId = withContext(Dispatchers.IO) {
                                     HayalTrailerRepository.findLatestTrailer(shelfContext, item.title, item.kind)
                                 }
-                            } else if (focused && livePreviewsEnabled && item.kind == "live" &&
+                            } else if (previewFocused && livePreviewsEnabled && item.kind == "live" &&
                                 item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
                                 delay(previewDelay)
                                 livePreviewUrl = withContext(Dispatchers.IO) {
@@ -3359,7 +3369,7 @@ private fun MosaicContentShelf(
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
-                            if (focused && item.kind == "live" && livePreviewUrl != null) {
+                            if (previewFocused && item.kind == "live" && livePreviewUrl != null) {
                                 SilentLiveCardPreview(livePreviewUrl!!, Modifier.fillMaxSize())
                             }
                             if (focused && trailerVideoId != null) {
