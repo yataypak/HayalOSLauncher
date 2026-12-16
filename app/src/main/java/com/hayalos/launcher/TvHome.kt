@@ -70,11 +70,13 @@ import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Icon
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import android.provider.Settings
+import android.media.AudioManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -669,8 +671,6 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         val prayerAdvancedShape = RoundedCornerShape((8 + prayerAdvanced.radius * 3).dp)
         val prayerNames = prayerTimesToday.filter { it.name != "Güneş" }
         val imsakTime = prayerNames.firstOrNull { it.name.equals("İmsak", true) }?.millis
-        val nextPrayerText = nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "Vakit bilgisi yok"
-        val imsakText = imsakTime?.let { "İmsak ${Prayer.fmt(it)}" } ?: "İmsak --:--"
         FocusBox(
             Modifier.width((if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp) * (0.85f + prayerAdvanced.width * 0.075f))
                 .height((if (ultraCompact) 48.dp else if (narrow) 54.dp else 58.dp) * (0.85f + prayerAdvanced.height * 0.075f))
@@ -701,7 +701,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     val alertNow = prayerAlert != null || adhanPlaying
                     val pulseAlpha = if (alertNow) adhanPulse else 1f
                     FocusBox(
-                        Modifier.weight(.25f).height(if (ultraCompact) 15.dp else 18.dp).then(themeElementMotion(adhanAdvanced)),
+                        Modifier.weight(.18f).height(if (ultraCompact) 15.dp else 18.dp).then(themeElementMotion(adhanAdvanced)),
                         RoundedCornerShape(5.dp),
                         selected = adhanPlaying || adhanEnabled,
                         onLongClick = { editingTopIcon = "adhan" },
@@ -737,7 +737,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                                 if (adhanEnabled || adhanPlaying) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
                                 contentDescription = if (adhanEnabled) "Ezan sesini kapat" else "Ezan sesini aç",
                                 tint = if (toggleFocused) Color.White else if (alertNow) Color(0xFFFFA3AA) else if (adhanEnabled) Color(0xFF65DDA8) else Color(0xFFB8C5D6),
-                                modifier = Modifier.size(if (ultraCompact) 9.dp else 11.dp)
+                                modifier = Modifier.size(if (ultraCompact) 7.dp else 8.dp)
                             )
                             if (!ultraCompact) {
                                 Spacer(Modifier.width(2.dp))
@@ -748,7 +748,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                                         else -> "EZAN SESİ AÇ"
                                     },
                                     color = Color.White.copy(alpha = if (alertNow) pulseAlpha else 1f),
-                                    fontSize = 5.8.sp,
+                                    fontSize = 4.4.sp,
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
                                     softWrap = false,
@@ -758,15 +758,17 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(nextPrayerText, modifier = Modifier.weight(1f), color = Color(prayerAdvanced.foreground),
-                        fontSize = if (ultraCompact) 4.3.sp else if (narrow) 5.1.sp else 6.sp,
-                        fontWeight = FontWeight.SemiBold, fontFamily = themeElementFontFamily(prayerAdvanced),
-                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                    Text(imsakText, modifier = Modifier.weight(1f), color = Color(prayerAdvanced.foreground),
-                        fontSize = if (ultraCompact) 4.3.sp else if (narrow) 5.1.sp else 6.sp,
-                        fontWeight = FontWeight.SemiBold, fontFamily = themeElementFontFamily(prayerAdvanced),
-                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, textAlign = TextAlign.End)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    prayerNames.take(4).forEach { prayer ->
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text(prayer.name, color = Color(prayerAdvanced.foreground).copy(alpha = .82f),
+                                fontSize = if (ultraCompact) 3.6.sp else if (narrow) 4.2.sp else 5.sp,
+                                fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                            Text(Prayer.fmt(prayer.millis), color = Color(prayerAdvanced.foreground),
+                                fontSize = if (ultraCompact) 4.3.sp else if (narrow) 5.sp else 5.8.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                        }
+                    }
                 }
                 Text(
                     dailyVerse?.let { "Günün ayeti • ${it.translation}  (${it.numberInSurah})" } ?: "Günün ayeti yükleniyor…",
@@ -834,6 +836,10 @@ private fun ProfileControlPanel(
     onSettings: () -> Unit, onNotifications: () -> Unit, onDismiss: () -> Unit
 ) {
     val theme = LocalTheme.current
+    val context = LocalContext.current
+    val audio = remember { context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager }
+    val maxVolume = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
+    var volume by remember { mutableStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
     var editedName by remember(name) { mutableStateOf(name) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
@@ -875,14 +881,19 @@ private fun ProfileControlPanel(
                     ProfilePanelButton("Ekran", Icons.Rounded.Tune, Modifier.weight(1f), onDisplay, compact)
                     ProfilePanelButton("Tema değiştir", Icons.Rounded.Palette, Modifier.weight(1f), onTheme, compact)
                 }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.VolumeUp, null, tint = theme.hues.a, modifier = Modifier.size(if (compact) 12.dp else 17.dp))
+                    Text("SES", color = Color.White, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold)
+                    Text("${(volume.toInt() * 100 / maxVolume)}%", color = theme.hues.a, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold)
+                }
+                Slider(value = volume.coerceIn(0f, maxVolume.toFloat()), onValueChange = {
+                    volume = it
+                    runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, it.toInt().coerceIn(0, maxVolume), 0) }
+                }, valueRange = 0f..maxVolume.toFloat(), modifier = Modifier.fillMaxWidth().height(if (compact) 22.dp else 30.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)) {
-                    ProfilePanelButton("Ses seviyesi", Icons.Rounded.VolumeUp, Modifier.weight(1f), onQuickSettings, compact)
                     ProfilePanelButton("Arka plan uygulamaları", Icons.Rounded.Apps, Modifier.weight(1f), onRecent, compact)
                     ProfilePanelButton("Bildirimler", Icons.Rounded.Notifications, Modifier.weight(1f), onNotifications, compact)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)) {
                     ProfilePanelButton("Ayarlar", Icons.Rounded.Settings, Modifier.weight(1f), onSettings, compact)
-                    ProfilePanelButton("Kontrol merkezi", Icons.Rounded.Dashboard, Modifier.weight(1f), onQuickSettings, compact)
                 }
                 FocusBox(Modifier.fillMaxWidth().height(if (compact) 22.dp else 30.dp), RoundedCornerShape(7.dp),
                     onClick = { onNameChange(editedName.ifBlank { "Profilim" }); onDismiss() }) { focused ->
