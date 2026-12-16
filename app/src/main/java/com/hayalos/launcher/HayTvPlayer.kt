@@ -1147,15 +1147,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "down" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(1) else adjustVolume(-.05f)
                 "left" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(-1) else seekBy(-10_000L)
                 "right" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(1) else seekBy(10_000L)
-                "ok" -> {
+                "ok", "select", "a" -> {
                     if (controlsVisible) {
                         val target = shownChannels.getOrNull(browseChannelIndex)
                         if (target != null && (target.id != currentChannel?.id || target.sourceId != currentChannel?.sourceId)) selectChannel(shownChannels.indexOf(target))
                         else controlsVisible = false
                     } else controlsVisible = true
                 }
-                "back" -> handlePlayerBack()
-                "menu" -> { controlsVisible = true; quickMenuDialog = true }
+                "back", "b" -> handlePlayerBack()
+                "menu", "start" -> { controlsVisible = true; quickMenuDialog = true }
                 "vol_up" -> adjustVolume(.05f)
                 "vol_down" -> adjustVolume(-.05f)
                 "play_pause" -> if (player.isPlaying) player.pause() else player.play()
