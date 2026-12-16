@@ -126,6 +126,10 @@ internal class HayCastFileTransferStore(
     }
 
     @Synchronized
+    fun completedFiles(): List<File> = completedDirectory.listFiles { file -> file.isFile && !file.name.endsWith(".part") }
+        .orEmpty().sortedByDescending { it.lastModified() }
+
+    @Synchronized
     fun activeTransfers(): List<Transfer> = entries.values
         .map { it.transfer.copy(receivedBytes = it.partFile.length()) }
         .sortedBy { it.createdAt }
