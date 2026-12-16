@@ -93,6 +93,14 @@ fun themeElementBackgroundBrush(appearance: ThemeElementAppearance, base: Color,
         else -> Brush.linearGradient(listOf(base, base))
     }
 
+fun themeElementBorderBrush(appearance: ThemeElementAppearance, base: Color, accent: Color): Brush =
+    when (appearance.borderStyle.coerceIn(0, 3)) {
+        1 -> Brush.horizontalGradient(listOf(base, accent, base))
+        2 -> Brush.linearGradient(listOf(base.copy(alpha = .55f), Color.White.copy(alpha = .28f), base.copy(alpha = .55f)))
+        3 -> Brush.sweepGradient(listOf(base, accent, Color.White.copy(alpha = .72f), base))
+        else -> Brush.linearGradient(listOf(base, base))
+    }
+
 fun themeElementIconTint(appearance: ThemeElementAppearance, defaultTint: Color, accent: Color): Color =
     when (appearance.iconPack.coerceIn(0, 5)) {
         1 -> defaultTint.copy(alpha = .72f)
@@ -361,6 +369,7 @@ fun ThemeElementAppearanceDialog(
         "Aurora" to appearance.copy(background = 0xFF17243A.toInt(), foreground = 0xFFFFFFFF.toInt(), border = 0xFF63DCC6.toInt(), shadow = 2, glow = 2, animation = 2, iconPack = 4, backgroundPack = 5, borderWidth = 2, textSize = 2, overlay = 2, artworkFit = 0),
         "Mat" to appearance.copy(background = 0xFF202630.toInt(), foreground = 0xFFE5EAF0.toInt(), border = 0x667E8A9A, shadow = 0, glow = 0, animation = 0, iconPack = 3, backgroundPack = 3, borderWidth = 1, textSize = 2, overlay = 1, artworkFit = 0)
     )
+    val isContentCard = elementId.startsWith("shelf.") || elementId.startsWith("media.") || elementId.startsWith("iptv.")
     val elementLabel = when {
         elementId.startsWith("top.") -> "Üst menü öğesi"
         elementId.startsWith("dock.") -> "Dock düğmesi"
@@ -600,10 +609,12 @@ fun ThemeElementAppearanceDialog(
             inheritButton("foreground")
             colorOptions("Çerçeve rengi", appearance.border) { update(appearance.copy(border = it)) }
             inheritButton("border")
-            colorOptions("Gölge rengi", appearance.shadowColor) { update(appearance.copy(shadowColor = it)) }
-            inheritButton("shadowColor")
-            colorOptions("Işıma rengi", appearance.glowColor) { update(appearance.copy(glowColor = it)) }
-            inheritButton("glowColor")
+            if (isContentCard) {
+                colorOptions("Gölge rengi", appearance.shadowColor) { update(appearance.copy(shadowColor = it)) }
+                inheritButton("shadowColor")
+                colorOptions("Işıma rengi", appearance.glowColor) { update(appearance.copy(glowColor = it)) }
+                inheritButton("glowColor")
+            }
             Text("BOYUT VE ŞEKİL", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Köşe / şekil", appearance.radius, listOf("Keskin", "Az yuvarlak", "Yuvarlak", "Oval", "Hap", "Tam yuvarlak")) { update(appearance.copy(radius = it)) }
             if (elementId.startsWith("shelf.")) {
@@ -619,12 +630,15 @@ fun ThemeElementAppearanceDialog(
             Text("ÇERÇEVE VE YAZI", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Çerçeve kalınlığı", appearance.borderWidth, listOf("Kapalı", "İnce", "Normal", "Kalın", "Çok kalın")) { update(appearance.copy(borderWidth = it)) }
             inheritButton("borderWidth")
-            step("Çerçeve stili", appearance.borderStyle, listOf("Düz", "Renk geçişli", "Cam", "Işıltılı")) { update(appearance.copy(borderStyle = it)) }
-            inheritButton("borderStyle")
+            if (isContentCard) {
+                step("Çerçeve stili", appearance.borderStyle, listOf("Düz", "Renk geçişli", "Cam", "Işıltılı")) { update(appearance.copy(borderStyle = it)) }
+                inheritButton("borderStyle")
+            }
             step("Yazı boyutu", appearance.textSize, listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")) { update(appearance.copy(textSize = it)) }
             inheritButton("textSize")
             step("Yazı hizası", appearance.textAlignment, listOf("Sola", "Ortala", "Sağa")) { update(appearance.copy(textAlignment = it)) }
             inheritButton("textAlignment")
+            if (isContentCard) {
             step("Başlık hizası", appearance.titleAlignment, listOf("Sola", "Ortala", "Sağa")) { update(appearance.copy(titleAlignment = it)) }
             inheritButton("titleAlignment")
             step("Alt başlık hizası", appearance.subtitleAlignment, listOf("Sola", "Ortala", "Sağa")) { update(appearance.copy(subtitleAlignment = it)) }
@@ -637,6 +651,7 @@ fun ThemeElementAppearanceDialog(
             inheritButton("subtitleTextSize")
             step("Alt başlık dikey konumu", appearance.subtitlePositionY, listOf("Daha yukarı", "Yukarı", "Normal", "Aşağı", "Daha aşağı")) { update(appearance.copy(subtitlePositionY = it)) }
             inheritButton("subtitlePositionY")
+            }
             step("Yazı bloğu dikey konumu", appearance.textPositionY, listOf("Üst", "Orta", "Alt")) { update(appearance.copy(textPositionY = it)) }
             inheritButton("textPositionY")
             step("Yazı kenar boşluğu", appearance.textPadding, listOf("Çok dar", "Dar", "Normal", "Geniş", "Çok geniş")) { update(appearance.copy(textPadding = it)) }
