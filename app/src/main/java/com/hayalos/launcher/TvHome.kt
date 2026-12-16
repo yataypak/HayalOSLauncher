@@ -104,6 +104,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
@@ -1361,7 +1362,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             Box(
                                 Modifier.fillMaxSize()
                                     .clip(itemShape)
-                                    .background(if (focused) themeColor(Color(0xFF34465F), itemTheme)
+                                    .background(if (focused) SolidColor(themeColor(Color(0xFF34465F), itemTheme))
                                         else if (itemCustomized) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
                                         else Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), itemTheme), themeColor(Color(0x66202B3D), itemTheme), themeColor(Color(0x553D5270), itemTheme))))
                                     .border(
@@ -1481,7 +1482,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                         }
                     ) { focused ->
                         Box(Modifier.fillMaxSize().clip(itemShape)
-                            .background(if (focused) themeColor(Color(0xFF34465F), itemTheme)
+                            .background(if (focused) SolidColor(themeColor(Color(0xFF34465F), itemTheme))
                                 else if (itemCustomized) themeElementBackgroundBrush(itemAppearance, Color(itemAppearance.background), itemTheme.hues.a)
                                 else Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), itemTheme), themeColor(Color(0x66202B3D), itemTheme), themeColor(Color(0x553D5270), itemTheme))))
                             .border(if (focused) 2.dp else if (itemCustomized) (0.5f + itemAppearance.glow * .35f).dp else 1.dp,
@@ -1674,7 +1675,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                     Box(
                                         Modifier.fillMaxSize().clip(elementShape)
                                             .background(
-                                                if (isFocused) themeColor(Color(0xFFF4F6FC), appTheme)
+                                                if (isFocused) SolidColor(themeColor(Color(0xFFF4F6FC), appTheme))
                                                 else if (appCustomized) themeElementBackgroundBrush(elementAppearance, Color(elementAppearance.background), appTheme.hues.a)
                                                 else Color(elementAppearance.background)
                                             )
@@ -1713,7 +1714,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                     .then(if (appCustomized) themeElementMotion(elementAppearance) else Modifier),
                                     elementShape, onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
                                     Box(Modifier.fillMaxSize().clip(elementShape)
-                                        .background(if (focused) themeColor(Color(0xFFF4F6FC), appTheme)
+                                        .background(if (focused) SolidColor(themeColor(Color(0xFFF4F6FC), appTheme))
                                             else if (appCustomized) themeElementBackgroundBrush(elementAppearance, Color(elementAppearance.background), appTheme.hues.a)
                                             else Color(elementAppearance.background))
                                         .border(if (focused) 2.dp else (0.5f + elementAppearance.width * 0.25f + if (appCustomized) elementAppearance.glow * .35f else 0f).dp,
@@ -1755,7 +1756,7 @@ private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
                                         Row(Modifier.fillMaxSize().clip(appShape)
                                             .background(if (focused) themeColor(Color(0xFFF4F6FC), appTheme)
                                                 else if (appCustomized) themeElementBackgroundBrush(elementAppearance, Color(elementAppearance.background), appTheme.hues.a)
-                                                else themeColor(Color(0xD916263C), appTheme))
+                                                else SolidColor(themeColor(Color(0xD916263C), appTheme)))
                                             .border(if (appCustomized) (0.5f + elementAppearance.glow * .35f).dp else 0.dp,
                                                 Color(elementAppearance.border), appShape)
                                             .padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
