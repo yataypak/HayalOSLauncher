@@ -127,6 +127,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
         }
         while (true) {
             pairedDevices = HayTvPhoneRemote.pairedDevices()
+            pendingPairings = (pendingPairings + HayTvPhoneRemote.pendingPairings()).distinctBy { it.id }
             relayRunning = HayCastRelayClient.isConnected()
             if (relayRunning) relayStatus = HayCastRelayClient.status()
             delay(1200)
