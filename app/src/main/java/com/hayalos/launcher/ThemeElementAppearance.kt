@@ -493,6 +493,12 @@ fun ThemeElementAppearanceDialog(
             }
             val previewShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[appearance.radius.coerceIn(0, 5)].dp)
             val previewFont = themeElementFontFamily(appearance)
+            val previewBorderBrush = when (appearance.borderStyle.coerceIn(0, 3)) {
+                1 -> Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.glowColor), Color(appearance.border)))
+                2 -> Brush.linearGradient(listOf(Color(appearance.border).copy(alpha = .55f), Color.White.copy(alpha = .28f), Color(appearance.border).copy(alpha = .55f)))
+                3 -> Brush.sweepGradient(listOf(Color(appearance.border), Color(appearance.glowColor), Color(appearance.shadowColor), Color(appearance.border)))
+                else -> Brush.linearGradient(listOf(Color(appearance.border), Color(appearance.border)))
+            }
             Box(Modifier.fillMaxWidth().height(62.dp * (0.70f + appearance.height.coerceIn(0, 4) * 0.15f))
                 .then(themeElementMotion(appearance))
                 .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, previewShape, ambientColor = Color(appearance.shadowColor), spotColor = Color(appearance.shadowColor)) else Modifier)
@@ -501,7 +507,7 @@ fun ThemeElementAppearanceDialog(
                     spotColor = Color(appearance.glowColor).copy(alpha = .72f)) else Modifier)
                 .clip(previewShape)
                 .background(themeElementBackgroundBrush(appearance, Color(appearance.background), Color(0xFF75D8FF)), previewShape)
-                .border(appearance.borderWidth.coerceIn(0, 4).dp, Color(appearance.border), previewShape)
+                .border(appearance.borderWidth.coerceIn(0, 4).dp, previewBorderBrush, previewShape)
                 .padding(10.dp), contentAlignment = Alignment.Center) {
                 if (previewModel != null) {
                     AsyncImage(
