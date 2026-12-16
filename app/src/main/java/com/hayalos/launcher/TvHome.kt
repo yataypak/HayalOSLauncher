@@ -1190,13 +1190,19 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                 val app = ui.apps.firstOrNull { it.pkg == item.packageName }
                 val elementId = "media.${item.packageName}.${item.id}"
                 val appearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, elementId)
-                val appearanceCustomized = ThemeElementAppearancePrefs.isCustomized(context, LocalTheme.current.id, elementId)
+                val backgroundCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "background")
+                val backgroundPackCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "backgroundPack")
+                val foregroundCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "foreground")
+                val borderCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "border")
                 val borderWidthCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "borderWidth")
+                val widthCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "width")
+                val heightCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "height")
+                val overlayCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "overlay")
                 val shape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[appearance.radius.coerceIn(0, 5)].dp)
                 val baseWidth = if (compact) 104.dp else 124.dp
                 val baseHeight = if (compact) 132.dp else 150.dp
-                val width = baseWidth * (0.70f + appearance.width * 0.15f)
-                val height = baseHeight * (0.70f + appearance.height * 0.15f)
+                val width = baseWidth * (if (widthCustomized) 0.70f + appearance.width * 0.15f else 1f)
+                val height = baseHeight * (if (heightCustomized) 0.70f + appearance.height * 0.15f else 1f)
                 FocusBox(
                     Modifier.width(width).height(height).then(themeElementMotion(appearance))
                         .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, shape) else Modifier)
@@ -1227,10 +1233,10 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                     }
                     val fallbackBackground = if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else themeColor(Color(0xAA34465F), LocalTheme.current)
                     val customBackground = Color(appearance.background)
-                    val cardBackground = if (appearance.background != 0x332A3548) customBackground else fallbackBackground
-                    val borderColor = if (appearance.border != 0x667E9AB8) Color(appearance.border) else if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current)
+                    val cardBackground = if (backgroundCustomized) customBackground else fallbackBackground
+                    val borderColor = if (borderCustomized) Color(appearance.border) else if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current)
                     Box(Modifier.fillMaxSize().clip(shape)
-                        .background(if (appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, cardBackground, LocalTheme.current.hues.a) else Brush.linearGradient(listOf(cardBackground, themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
+                        .background(if (backgroundPackCustomized && appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, cardBackground, LocalTheme.current.hues.a) else Brush.linearGradient(listOf(cardBackground, themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
                         .border(
                             if (borderWidthCustomized && appearance.borderWidth == 0) 0.dp
                             else if (focused) (1.5f + appearance.glow * .25f).dp
@@ -1240,12 +1246,12 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
                         if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                         if (previewFocused && trailerVideoId != null) SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
-                        if (appearanceCustomized && appearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
+                        if (overlayCustomized && appearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (item.playing) Text("ŞİMDİ OYNATIYOR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                            Text(item.title, color = Color(appearance.foreground), fontSize = listOf(7, 8, 9, 10, 11)[appearance.textSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(item.appName, color = if (appearanceCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(6, 7, 7, 8, 9)[appearance.textSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.title, color = if (foregroundCustomized) Color(appearance.foreground) else Color.White, fontSize = listOf(7, 8, 9, 10, 11)[appearance.textSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(item.appName, color = if (foregroundCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(6, 7, 7, 8, 9)[appearance.textSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -1301,14 +1307,20 @@ private fun IptvCatalogRail(
             items(entries, key = { "iptv-${it.sourceId}-${it.id}" }) { entry ->
                 val elementId = "iptv.$kind.${entry.sourceId}.${entry.id}"
                 val appearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, elementId)
-                val appearanceCustomized = ThemeElementAppearancePrefs.isCustomized(context, LocalTheme.current.id, elementId)
+                val backgroundCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "background")
+                val backgroundPackCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "backgroundPack")
+                val foregroundCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "foreground")
+                val borderCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "border")
                 val borderWidthCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "borderWidth")
+                val widthCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "width")
+                val heightCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "height")
+                val overlayCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "overlay")
                 val shape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[appearance.radius.coerceIn(0, 5)].dp)
                 val baseWidth = if (poster) if (compact) 76.dp else 88.dp else if (compact) 94.dp else 108.dp
                 val baseHeight = if (poster) if (compact) 92.dp else 106.dp else if (compact) 66.dp else 76.dp
                 FocusBox(
-                    Modifier.width(baseWidth * (0.70f + appearance.width * 0.15f))
-                        .height(baseHeight * (0.70f + appearance.height * 0.15f))
+                    Modifier.width(baseWidth * (if (widthCustomized) 0.70f + appearance.width * 0.15f else 1f))
+                        .height(baseHeight * (if (heightCustomized) 0.70f + appearance.height * 0.15f else 1f))
                         .then(themeElementMotion(appearance))
                         .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, shape) else Modifier)
                         .then(if (appearance.glow > 0) Modifier.shadow((appearance.glow * 4).dp, shape, clip = false,
@@ -1341,9 +1353,8 @@ private fun IptvCatalogRail(
                         }
                     }
                     val customBackground = Color(appearance.background)
-                    val backgroundCustomized = appearance.background != 0x332A3548 || appearance.backgroundPack > 0
-                    val backgroundBrush = if (backgroundCustomized) themeElementBackgroundBrush(appearance, customBackground, hues.a) else if (oceanTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .13f), Color(0xFF102638), hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else customBackground, customBackground.copy(alpha = .82f), themeColor(Color(0x553D5270), LocalTheme.current)))
-                    val borderBrush = if (appearance.border != 0x667E9AB8) Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f))) else if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f)))
+                    val backgroundBrush = if (backgroundPackCustomized && appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, if (backgroundCustomized) customBackground else hues.a.copy(alpha = .20f), hues.a) else if (backgroundCustomized) Brush.linearGradient(listOf(customBackground, customBackground)) else if (oceanTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .13f), Color(0xFF102638), hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else customBackground, customBackground.copy(alpha = .82f), themeColor(Color(0x553D5270), LocalTheme.current)))
+                    val borderBrush = if (borderCustomized) Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f))) else if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f)))
                     Box(Modifier.fillMaxSize().clip(shape)
                         .background(backgroundBrush)
                         .border(
@@ -1368,11 +1379,11 @@ private fun IptvCatalogRail(
                         if (previewFocused && trailerVideoId != null) {
                             SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                         }
-                        if (appearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
+                        if (overlayCustomized && appearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(entry.title, color = Color(appearance.foreground), fontSize = listOf(6, 7, 8, 9, 10)[appearance.textSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(entry.group.ifBlank { entry.sourceName }, color = if (appearanceCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(5, 6, 7, 8, 9)[appearance.textSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(entry.title, color = if (foregroundCustomized) Color(appearance.foreground) else Color.White, fontSize = listOf(6, 7, 8, 9, 10)[appearance.textSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(entry.group.ifBlank { entry.sourceName }, color = if (foregroundCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(5, 6, 7, 8, 9)[appearance.textSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
