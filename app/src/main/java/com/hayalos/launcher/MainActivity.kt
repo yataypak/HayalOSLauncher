@@ -355,6 +355,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     var showBootAnimation by remember { mutableStateOf(false) }
     var perfReturnPage by remember { mutableStateOf("settings") }
     var recentReturnPage by remember { mutableStateOf("home") }
+    var settingsSubpageReturnPage by remember { mutableStateOf("home") }
     var appsTab by remember { mutableStateOf("Tümü") }
     var sheet by remember { mutableStateOf<TvApp?>(null) }
     var appearanceTarget by remember { mutableStateOf<TvApp?>(null) }
@@ -508,7 +509,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             page = "haytv"
         }
     }
-    LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
+    LaunchedEffect(updateSignal) { if (updateSignal > 0) { settingsSubpageReturnPage = page; page = "update"; sheet = null; renaming = null } }
     BackHandler(enabled = true) {
         when {
             // Kapatma sırası, aşağıdaki çizim sırasıyla aynı olmalı:
@@ -520,7 +521,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             page == "perf" -> page = perfReturnPage
             page == "recent" -> page = recentReturnPage
             page == "permissions" -> page = permissionReturnPage
-            isSettingsSubpage(page) -> page = "settings"
+            isSettingsSubpage(page) -> page = settingsSubpageReturnPage
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
@@ -541,6 +542,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         { p ->
             if (p == "perf") perfReturnPage = page
             if (p == "recent") recentReturnPage = page
+            if (isSettingsSubpage(p)) settingsSubpageReturnPage = page
             if (p == "permissions") permissionReturnPage = page
             page = p
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
