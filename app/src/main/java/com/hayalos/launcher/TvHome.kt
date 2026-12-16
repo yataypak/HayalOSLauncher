@@ -3693,21 +3693,9 @@ private fun MosaicContentShelf(
                             cardAppearanceTarget = itemAppearanceKey to item.title
                         },
                         onClick = {
-                            if (mobilePreviewInput) {
-                                val tapNow = android.os.SystemClock.elapsedRealtime()
-                                val isDoubleTap = touchPreviewItemId == item.id &&
-                                    tapNow - lastTouchTapAt <= 420L
-                                if (isDoubleTap) {
-                                    touchPreviewItemId = null
-                                    lastTouchTapAt = 0L
-                                    selectedMediaDetails = item
-                                } else {
-                                    touchPreviewItemId = item.id
-                                    lastTouchTapAt = tapNow
-                                }
-                            } else {
-                                selectedMediaDetails = item
-                            }
+                            touchPreviewItemId = null
+                            lastTouchTapAt = 0L
+                            selectedMediaDetails = item
                         }) { focused ->
                         val previewFocused = focused || (mobilePreviewInput && touchPreviewItemId == item.id)
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
@@ -3947,10 +3935,10 @@ private fun MosaicContentShelf(
             media.sourceItemId,
             media.id,
             media.title
-        ).filter { it.isNotBlank() }.map { it.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit) }.toSet()
+        ).filter { it.isNotBlank() }.map { value -> value.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() } }.toSet()
         val nowMillis = System.currentTimeMillis()
         val matchedEpg = liveEpgPrograms.filter { program ->
-            program.channelId.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit) in epgKeys
+            program.channelId.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() } in epgKeys
         }.sortedBy { it.startMillis }
         val nowProgram = matchedEpg.firstOrNull { it.startMillis <= nowMillis && it.endMillis > nowMillis }
         val nextProgram = matchedEpg.firstOrNull { it.startMillis > nowMillis }
