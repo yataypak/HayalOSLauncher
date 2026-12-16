@@ -1147,6 +1147,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "seek_forward" -> seekBy(30_000L)
                 "mute" -> toggleMute()
                 "aspect" -> cycleAspectMode()
+                "epg" -> epgDialog = true
+                "pip" -> multiViewDialog = true
+                "sources" -> sourceListDialog = true
+                "tools" -> toolsDrawer = true
+                "library" -> libraryDialog = true
+                "settings" -> settingsDialog = true
+                "search" -> searchDialog = true
             }
         }
     }
