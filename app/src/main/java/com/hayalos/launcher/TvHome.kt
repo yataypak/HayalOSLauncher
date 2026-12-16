@@ -1373,7 +1373,9 @@ private fun IptvCatalogRail(
                     }
                     val customBackground = Color(appearance.background)
                     val backgroundBrush = if (backgroundPackCustomized && appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, if (backgroundCustomized) customBackground else hues.a.copy(alpha = .20f), hues.a) else if (backgroundCustomized) Brush.linearGradient(listOf(customBackground, customBackground)) else if (oceanTheme) Brush.linearGradient(listOf(hues.a.copy(alpha = if (focused) .30f else .13f), Color(0xFF102638), hues.b.copy(alpha = .18f))) else Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .38f) else customBackground, customBackground.copy(alpha = .82f), themeColor(Color(0x553D5270), LocalTheme.current)))
-                    val borderBrush = if (borderCustomized) Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f))) else if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f)))
+                    val defaultBorderBase = if (borderCustomized) Color(appearance.border) else if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current)
+                    val borderBrush = if (appearance.borderStyle > 0) themeElementBorderBrush(appearance, defaultBorderBase, hues.a)
+                        else if (borderCustomized) Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f))) else if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f)))
                     Box(Modifier.fillMaxSize().clip(shape)
                         .background(backgroundBrush)
                         .border(
@@ -3714,7 +3716,13 @@ private fun MosaicContentShelf(
                                     focused -> 1.5.dp
                                     else -> (0.5f + itemAppearance.width * 0.25f).dp
                                 },
-                                when {
+                                if (itemAppearance.borderStyle > 0) themeElementBorderBrush(itemAppearance, when {
+                                    borderWidthCustomized && itemAppearance.borderWidth == 0 -> Color.Transparent
+                                    !shelfAppearance.cardOutline && !borderWidthCustomized && !borderColorCustomized -> Color.Transparent
+                                    borderColorCustomized -> Color(itemAppearance.border)
+                                    focused -> Color.White.copy(alpha = .94f)
+                                    else -> cardAccent.copy(alpha = if (glassTheme) .98f else .82f)
+                                }, cardAccent) else when {
                                     borderWidthCustomized && itemAppearance.borderWidth == 0 -> Color.Transparent
                                     !shelfAppearance.cardOutline && !borderWidthCustomized && !borderColorCustomized -> Color.Transparent
                                     borderColorCustomized -> Color(itemAppearance.border)
