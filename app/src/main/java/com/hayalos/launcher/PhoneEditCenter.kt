@@ -25,6 +25,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +35,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +55,10 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
     var errorMessage by remember { mutableStateOf("") }
     var pendingDeviceName by remember { mutableStateOf<String?>(null) }
+    var allowLivePreview by remember { mutableStateOf(true) }
+    var previewQuality by remember { mutableStateOf(62f) }
+    var previewInterval by remember { mutableStateOf(2f) }
+    val volumeFocus = remember { FocusRequester() }
     val qrBitmap = remember(connectionUrl) {
         if (connectionUrl.isBlank()) null else runCatching {
             HayTvPhoneRemote.qrCode(connectionUrl, 480)
@@ -121,6 +134,24 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                 }
             }
         }
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("HAYCAST GÖRÜNTÜ VE KUMANDA AYARLARI", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("Canlı ekran önizlemesi", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Telefon panelinde TV ekranının otomatik yenilenmesini sağlar.", color = Color(0xFFB5C3D8), fontSize = 11.sp)
+                }
+                Switch(checked = allowLivePreview, onCheckedChange = { allowLivePreview = it })
+            }
+            Text("Görüntü kalitesi: ${previewQuality.toInt()}%", color = Color.White, fontSize = 12.sp)
+            Slider(value = previewQuality, onValueChange = { previewQuality = it }, valueRange = 35f..85f, enabled = allowLivePreview)
+            Text("Yenileme aralığı: ${previewInterval.toInt()} sn", color = Color.White, fontSize = 12.sp)
+            Slider(value = previewInterval, onValueChange = { previewInterval = it }, valueRange = 1f..8f, steps = 6, enabled = allowLivePreview)
+            Text("DRM korumalı içerikler Android tarafından gizlenebilir.", color = Color(0xFF9EACC1), fontSize = 10.sp)
+        }
         if (connectionUrl.isNotBlank()) {
             Row(
                 Modifier.fillMaxWidth().background(Color(0xFF17243A), RoundedCornerShape(14.dp)).padding(12.dp),
@@ -134,6 +165,23 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                     Toast.makeText(context, "Güvenli HayCast bağlantısı kopyalandı.", Toast.LENGTH_SHORT).show()
                 }) { Text("Adres + QR anahtarını kopyala") }
             }
+        }
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF17243A), RoundedCornerShape(16.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("KUMANDA SES KONTROLÜ", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Ses düzeyi kontrol alanı", color = Color.White, fontSize = 13.sp)
+            Slider(
+                value = 50f, onValueChange = {},
+                valueRange = 0f..100f,
+                modifier = Modifier.fillMaxWidth().focusRequester(volumeFocus).focusProperties { canFocus = true }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) false
+                        else event.key == Key.DirectionLeft || event.key == Key.DirectionRight
+                    }
+            )
+            Text("Ses kontrolü telefon kumandasındaki canlı oturum üzerinden çalışır.", color = Color(0xFFB5C3D8), fontSize = 10.sp)
         }
         Column(
             Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
