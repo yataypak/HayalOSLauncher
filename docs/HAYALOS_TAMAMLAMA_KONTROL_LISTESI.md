@@ -312,6 +312,7 @@
 - [ ] Eşleştirme denemelerini sınırla; kod tahmini, tekrar oynatma (replay), sahte Origin ve yetkisiz cihaz testleri yap.
 - [x] URL aktarımı ve genel kumanda komutlarına ortak hız sınırı uygula; komut kuyruğu doluysa başarılı yanıt verme.
 - [x] `/command` uç noktasının da ortak hız sınırını kullanmasını sağla; spam komutları kuyruğa ulaşmadan reddet.
+- [x] `/command` isteğinde hız sınırını yalnızca bir kez uygula; aynı isteğin kendi kendini ikinci kez engellemesini önle.
 - [x] QR oturumu kapatılırken önceki içerik kataloğu, ekran görüntüsü ve Player/odak durumunu temizle.
 - [x] Kullanıcı bağlantıyı kestiğinde de oturum token'ı, tarayıcı eşleşmesi, içerik kataloğu, ekran görüntüsü, Player durumu ve odak bilgisini temizle.
 - [ ] Kontrol geçmişinde hassas URL/token/parola saklama; günlüklerde sırları maskele.
