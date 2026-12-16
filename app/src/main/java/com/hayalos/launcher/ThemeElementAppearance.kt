@@ -481,11 +481,28 @@ fun ThemeElementAppearanceDialog(
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
                 }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .72f)))))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (previewModel == null) Text("✦", color = themeElementIconTint(appearance, Color(appearance.foreground), Color(0xFF75D8FF)), fontSize = 18.sp)
-                    Text(title, color = Color(appearance.foreground),
-                        fontSize = listOf(7, 8, 9, 10, 11)[appearance.textSize.coerceIn(0, 4)].sp,
-                        fontFamily = previewFont, maxLines = 1)
+                Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = when (appearance.textPositionY.coerceIn(0, 2)) {
+                        0 -> Alignment.TopStart
+                        1 -> Alignment.CenterStart
+                        else -> Alignment.BottomStart
+                    }
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(listOf(3, 5, 7, 9, 12)[appearance.textPadding.coerceIn(0, 4)].dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = when (appearance.textAlignment.coerceIn(0, 2)) {
+                            1 -> Arrangement.Center
+                            2 -> Arrangement.End
+                            else -> Arrangement.Start
+                        }
+                    ) {
+                        if (previewModel == null) Text("✦", color = themeElementIconTint(appearance, Color(appearance.foreground), Color(0xFF75D8FF)), fontSize = 18.sp)
+                        Text(title, color = Color(appearance.foreground),
+                            fontSize = listOf(7, 8, 9, 10, 11)[appearance.textSize.coerceIn(0, 4)].sp,
+                            fontFamily = previewFont, maxLines = 1)
+                    }
                 }
             }
             @Composable fun colorOptions(label: String, selected: Int, change: (Int) -> Unit) {
