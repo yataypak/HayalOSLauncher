@@ -409,6 +409,7 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
 
 @Composable
 private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = false, ultraCompact: Boolean = false) {
+    val context = LocalContext.current
     var showQuickSettings by remember { mutableStateOf(false) }
     var showProfilePanel by remember { mutableStateOf(false) }
     var profileName by remember(context) { mutableStateOf(context.getSharedPreferences("hayalos_profile", 0).getString("name", "Profilim") ?: "Profilim") }
@@ -418,7 +419,6 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var notificationItems by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.take(8)) }
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
-    val context = LocalContext.current
     ClockAppearancePrefs.load(context)
     val now = rememberNow(1000L)
     val weather = ui.live.weather
