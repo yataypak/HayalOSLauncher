@@ -2588,7 +2588,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             title = { Text("HayCast telefon kontrol merkezi", color = Color.White) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("QR kodunu okut. Telefonda Kumanda, TV Ekranı, İçerik ve Şimdi Oynatılıyor bölümleri açılır. İlk bağlantıyı TV ekranından onaylaman gerekir. Telefon ve TV aynı Wi-Fi ağında olmalı.", color = HayTextMuted, fontSize = 12.sp)
+                    Text("QR kodunu okut. TV'de bağlantı isteğini onaylarken kumanda, ekran görüntüsü, uygulamalar, Player, içerik ve medya aktarımı izinlerini ayrı ayrı seçebilirsin. Yalnızca verdiğin izinler telefonda açılır. Telefon ve TV aynı Wi-Fi ağında olmalı.", color = HayTextMuted, fontSize = 12.sp)
                     if (phoneRemoteUrl.isNotBlank()) {
                         val qr = remember(phoneRemoteUrl) { HayTvPhoneRemote.qrCode(phoneRemoteUrl) }
                         Image(bitmap = qr.asImageBitmap(), contentDescription = "HayCast telefon kontrol merkezi QR kodu", modifier = Modifier.size(220.dp))
