@@ -62,7 +62,7 @@ data class ThemeElementAppearance(
     val backgroundPack: Int = 0,
     val borderWidth: Int = 1,
     val textSize: Int = 2,
-    val overlay: Int = 2
+    val overlay: Int = 0
 )
 
 fun themeElementBackgroundBrush(appearance: ThemeElementAppearance, base: Color, accent: Color): Brush =
@@ -150,7 +150,7 @@ object ThemeElementAppearancePrefs {
                 backgroundPack = p.getInt(prefix + "backgroundPack", 0),
                 borderWidth = p.getInt(prefix + "borderWidth", 1),
                 textSize = p.getInt(prefix + "textSize", 2),
-                overlay = p.getInt(prefix + "overlay", 2)
+                overlay = p.getInt(prefix + "overlay", 0)
             )
         }
     }
@@ -223,8 +223,8 @@ fun ThemeElementAppearanceDialog(
     val animations = listOf("Kapalı", "Yumuşak", "Yakınlaşma", "Kayma", "Işıma")
     val paletteNames = listOf("Beyaz", "Gece", "Lacivert", "Turkuaz", "Mor", "Altın", "Yeşil", "Mercan", "Lila", "Çelik", "Siyah")
     val stylePresets = listOf(
-        "Tema uyumlu" to appearance.copy(background = 0x332A3548, foreground = 0xFFFFFFFF.toInt(), border = 0x667E9AB8, shadow = 1, glow = 0, animation = 0, font = 0, iconPack = 0, backgroundPack = 0, borderWidth = 1, textSize = 2, overlay = 2),
-        "Minimal" to appearance.copy(background = 0xFF17202D.toInt(), foreground = 0xFFF3F6FA.toInt(), border = 0x337E9AB8, shadow = 0, glow = 0, animation = 0, iconPack = 1, backgroundPack = 3, borderWidth = 1, textSize = 2, overlay = 1),
+        "Tema uyumlu" to appearance.copy(background = 0x332A3548, foreground = 0xFFFFFFFF.toInt(), border = 0x667E9AB8, shadow = 1, glow = 0, animation = 0, font = 0, iconPack = 0, backgroundPack = 0, borderWidth = 1, textSize = 2, overlay = 0),
+        "Minimal" to appearance.copy(background = 0xFF17202D.toInt(), foreground = 0xFFF3F6FA.toInt(), border = 0x337E9AB8, shadow = 0, glow = 0, animation = 0, iconPack = 1, backgroundPack = 3, borderWidth = 1, textSize = 2, overlay = 0),
         "Cam" to appearance.copy(background = 0x663B5875, foreground = 0xFFFFFFFF.toInt(), border = 0x8875D8FF.toInt(), shadow = 2, glow = 1, animation = 1, iconPack = 2, backgroundPack = 1, borderWidth = 2, textSize = 2, overlay = 2),
         "Neon" to appearance.copy(background = 0xFF17152B.toInt(), foreground = 0xFFFFFFFF.toInt(), border = 0xFFB56CFF.toInt(), shadow = 2, glow = 3, animation = 4, iconPack = 5, backgroundPack = 4, borderWidth = 3, textSize = 3, overlay = 3),
         "Aurora" to appearance.copy(background = 0xFF17243A.toInt(), foreground = 0xFFFFFFFF.toInt(), border = 0xFF63DCC6.toInt(), shadow = 2, glow = 2, animation = 2, iconPack = 4, backgroundPack = 5, borderWidth = 2, textSize = 2, overlay = 2),
