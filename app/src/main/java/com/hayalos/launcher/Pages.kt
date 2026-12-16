@@ -323,6 +323,7 @@ fun AppSheet(
     var folderName by rememberSaveable(app.pkg) { mutableStateOf(store.appFolders[app.pkg].orEmpty()) }
     var customGroupDialog by rememberSaveable { mutableStateOf(false) }
     var customGroupName by rememberSaveable(app.pkg) { mutableStateOf(store.appGroups[app.pkg].orEmpty()) }
+    var editingWholeGroup by rememberSaveable { mutableStateOf(false) }
     val fav = app.pkg in store.favorites
     val inDock = app.pkg in store.dock
     val inAppWidgets = app.pkg in store.appWidgets
@@ -353,6 +354,11 @@ fun AppSheet(
             }
             if (app.pkg in store.appGroups) GlassButton("Grubu kaldır", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { store.assignAppGroup(app.pkg, ""); onDismiss() }
             GlassButton("Özel grup oluştur / ata", Icons.Rounded.Add, Modifier.fillMaxWidth()) { customGroupDialog = true }
+            if (!store.appGroups[app.pkg].isNullOrBlank()) GlassButton("Grubun adını değiştir", Icons.Rounded.Edit, Modifier.fillMaxWidth()) {
+                customGroupName = store.appGroups[app.pkg].orEmpty()
+                editingWholeGroup = true
+                customGroupDialog = true
+            }
             GlassButton(if (store.appFolders[app.pkg].isNullOrBlank()) "Klasör oluştur / ata" else "Klasörü değiştir", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { folderDialog = true }
             if (app.pkg in store.appFolders) GlassButton("Klasörden çıkar", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { store.assignAppFolder(app.pkg, ""); onDismiss() }
             GlassButton("Yeniden adlandır", Icons.Rounded.Edit, Modifier.fillMaxWidth(), onClick = onRename)
@@ -363,7 +369,7 @@ fun AppSheet(
     }
     if (customGroupDialog) {
         AlertDialog(
-            onDismissRequest = { customGroupDialog = false },
+            onDismissRequest = { customGroupDialog = false; editingWholeGroup = false },
             title = { Text("Özel uygulama grubu") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -373,12 +379,14 @@ fun AppSheet(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    store.assignAppGroup(app.pkg, customGroupName)
+                    if (editingWholeGroup) store.renameAppGroup(store.appGroups[app.pkg].orEmpty(), customGroupName)
+                    else store.assignAppGroup(app.pkg, customGroupName)
+                    editingWholeGroup = false
                     customGroupDialog = false
                     onDismiss()
                 }, enabled = customGroupName.isNotBlank()) { Text("Kaydet") }
             },
-            dismissButton = { TextButton(onClick = { customGroupDialog = false }) { Text("Vazgeç") } }
+            dismissButton = { TextButton(onClick = { customGroupDialog = false; editingWholeGroup = false }) { Text("Vazgeç") } }
         )
     }
     if (folderDialog) {
