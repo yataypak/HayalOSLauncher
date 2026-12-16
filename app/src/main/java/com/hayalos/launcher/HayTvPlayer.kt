@@ -283,7 +283,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
     var channelIndex by remember { mutableIntStateOf(0) }
     var remotePendingEntry by remember { mutableStateOf<IptvEntry?>(null) }
-    var phonePairingDevice by remember { mutableStateOf<String?>(null) }
+    var phonePairingDevice by remember { mutableStateOf<HayCastPairingRequest?>(null) }
     var mediaMode by remember { mutableStateOf("live") }
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var category by remember { mutableStateOf("Tümü") }
@@ -1221,8 +1221,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         }
     }
     LaunchedEffect(Unit) {
-        HayTvPhoneRemote.pairingRequests.collect { deviceName ->
-            phonePairingDevice = deviceName
+        HayTvPhoneRemote.pairingRequests.collect { request ->
+            phonePairingDevice = request
         }
     }
     LaunchedEffect(allEntries) {
@@ -2909,8 +2909,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 }
             }
         )
-        phonePairingDevice?.let { deviceName ->
-            var allowRemote by remember(deviceName) { mutableStateOf(true) }
+        phonePairingDevice?.let { pairing ->
+            val deviceName = pairing.deviceName
+            var allowRemote by remember(pairing.id) { mutableStateOf(true) }
             var allowScreen by remember(deviceName) { mutableStateOf(false) }
             var allowApps by remember(deviceName) { mutableStateOf(false) }
             var allowPlayer by remember(deviceName) { mutableStateOf(false) }
@@ -2918,7 +2919,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             var allowMedia by remember(deviceName) { mutableStateOf(false) }
             AlertDialog(
                 onDismissRequest = {
-                    HayTvPhoneRemote.rejectPairing()
+                    HayTvPhoneRemote.rejectPairing(pairing.id)
                     phonePairingDevice = null
                 },
                 title = { Text("Telefon bağlantı izinleri") },
@@ -2964,7 +2965,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                             if (allowContent) add("content")
                             if (allowMedia) add("media")
                         }
-                        HayTvPhoneRemote.approvePairing(scopes)
+                        HayTvPhoneRemote.approvePairing(pairing.id, scopes)
                         phonePairingDevice = null
                     }) { Text("Seçilen izinlerle bağlan") }
                 },
