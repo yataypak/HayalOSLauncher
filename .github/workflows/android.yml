@@ -35,7 +35,9 @@ on:
 # Push builds retain one global publication lock for the moving latest aliases.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('hayalos-pr-{0}', github.event.pull_request.number) || 'hayalos-publish-global' }}
-  cancel-in-progress: true
+  # PR doğrulaması yeni commit gelince iptal edilebilir; push yayınları ise APK/Release
+  # üretimi tamamlanmadan yeni commit tarafından iptal edilmemeli. Aynı push grubu sıraya alınır.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: write
