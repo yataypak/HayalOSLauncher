@@ -1277,6 +1277,9 @@ private fun IptvCatalogRail(
                             trailerVideoId = withContext(Dispatchers.IO) {
                                 HayalTrailerRepository.findLatestTrailer(context, entry.title, kind)
                             }
+                            if (trailerVideoId == null && kind == "series") {
+                                livePreviewUrl = IptvHomeContentRepository.resolveLatestEpisodePreview(context, entry.sourceId, entry.id)
+                            }
                         } else if (previewFocused && livePreviewEnabled && kind == "live") {
                             delay(previewDelayMs)
                             livePreviewUrl = IptvHomeContentRepository.resolvePreviewStream(context, entry.sourceId, entry.id)
@@ -2626,12 +2629,18 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                     }) { focused ->
                                     val previewFocused = focused || (mobilePreviewInput && touchContinuePreviewId == item.id)
                                     var continueTrailerId by remember(item.id) { mutableStateOf<String?>(null) }
+                                    var continueTrailerStream by remember(item.id) { mutableStateOf<String?>(null) }
                                     LaunchedEffect(previewFocused, item.id, item.kind, continuePreviewsEnabled, continuePreviewDelay) {
                                         continueTrailerId = null
                                         if (previewFocused && continuePreviewsEnabled && item.kind in setOf("movie", "series")) {
                                             delay(continuePreviewDelay)
                                             continueTrailerId = withContext(Dispatchers.IO) {
                                                 HayalTrailerRepository.findLatestTrailer(context, item.title, item.kind)
+                                            }
+                                            if (continueTrailerId == null && item.kind == "series" && item.sourceId.isNotBlank()) {
+                                                continueTrailerStream = withContext(Dispatchers.IO) {
+                                                    IptvHomeContentRepository.resolveLatestEpisodePreview(context, item.sourceId, item.sourceItemId)
+                                                }
                                             }
                                         }
                                     }
@@ -2645,6 +2654,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             if (artworkModel != null) AsyncImage(model = artworkModel, contentDescription = item.title,
                                                 modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                             else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(20.dp))
+                                            if (previewFocused && continueTrailerStream != null) {
+                                                SilentLiveCardPreview(continueTrailerStream!!, Modifier.fillMaxSize())
+                                            }
                                             if (previewFocused && continueTrailerId != null) {
                                                 SilentYouTubeTrailerPreview(continueTrailerId!!, Modifier.fillMaxSize())
                                             }
@@ -3396,6 +3408,11 @@ private fun MosaicContentShelf(
                                 delay(previewDelay)
                                 trailerVideoId = withContext(Dispatchers.IO) {
                                     HayalTrailerRepository.findLatestTrailer(shelfContext, item.title, item.kind)
+                                }
+                                if (trailerVideoId == null && item.kind == "series" && item.sourceId.isNotBlank()) {
+                                    livePreviewUrl = withContext(Dispatchers.IO) {
+                                        IptvHomeContentRepository.resolveLatestEpisodePreview(shelfContext, item.sourceId, item.sourceItemId)
+                                    }
                                 }
                             } else if (previewFocused && livePreviewsEnabled && item.kind == "live" &&
                                 item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
