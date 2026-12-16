@@ -160,15 +160,29 @@ class UiCtx(
 val LocalUiCtx = compositionLocalOf<UiCtx?> { null }
 val LocalWidgetEditorHost = compositionLocalOf<String?> { null }
 
-/** TV alanları odak alınca değil, OK/Enter veya dokunma ile düzenlenir. */
+/**
+ * TV metin alanı: odak almak klavyeyi açmaz. Yalnızca dokunma veya kumanda OK/Enter
+ * ile açıkça düzenleme başlatılır. Alan odağını kaybedince IME kapatılır.
+ */
 @Composable
 fun rememberTvKeyboardGate(): Pair<Boolean, Modifier> {
     var editing by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(editing) {
-        if (editing) { delay(80L); keyboard?.show() } else keyboard?.hide()
+        if (editing) { delay(100L); keyboard?.show() } else keyboard?.hide()
     }
-    val gate = Modifier.onFocusChanged { if (!it.isFocused) editing = false }.clickable { editing = true }
+    val gate = Modifier
+        .onPreviewKeyEvent { event ->
+            if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyUp &&
+                (event.key == androidx.compose.ui.input.key.Key.DirectionCenter ||
+                 event.key == androidx.compose.ui.input.key.Key.Enter ||
+                 event.key == androidx.compose.ui.input.key.Key.NumPadEnter)) {
+                editing = true
+                true
+            } else false
+        }
+        .onFocusChanged { if (!it.isFocused) editing = false }
+        .clickable { editing = true }
     return editing to gate
 }
 
