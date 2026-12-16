@@ -88,27 +88,34 @@ internal object HayCastMediaResolver {
                 address.isSiteLocalAddress || address.isMulticastAddress) return@all false
             val bytes = address.address.map { it.toInt() and 0xff }
             when (address) {
-                is Inet4Address -> {
-                    val a = bytes[0]; val b = bytes[1]; val d = bytes[2]
-                    a != 0 && a != 10 && a != 127 && a < 224 &&
-                        !(a == 100 && b in 64..127) &&
-                        !(a == 169 && b == 254) &&
-                        !(a == 172 && b in 16..31) &&
-                        !(a == 192 && b == 168) &&
-                        !(a == 192 && b == 0 && d == 0) &&
-                        !(a == 192 && b == 0 && d == 2) &&
-                        !(a == 198 && b in 18..19) &&
-                        !(a == 198 && b == 51 && d == 100) &&
-                        !(a == 203 && b == 0 && d == 113)
-                }
+                is Inet4Address -> isPublicIpv4(bytes[0], bytes[1], bytes[2])
                 is Inet6Address -> {
-                    val first = bytes[0]
-                    (first and 0xfe) != 0xfc && !(first == 0xfe && (bytes[1] and 0xc0) == 0x80)
+                    val mappedIpv4 = bytes.take(10).all { it == 0 } && bytes[10] == 255 && bytes[11] == 255
+                    if (mappedIpv4) {
+                        isPublicIpv4(bytes[12], bytes[13], bytes[14])
+                    } else {
+                        val first = bytes[0]
+                        val documentationRange = first == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x0d && bytes[3] == 0xb8
+                        (first and 0xfe) != 0xfc &&
+                            !(first == 0xfe && (bytes[1] and 0xc0) == 0x80) &&
+                            !documentationRange
+                    }
                 }
                 else -> true
             }
         }
     }.getOrDefault(false)
+
+    private fun isPublicIpv4(a: Int, b: Int, c: Int): Boolean =
+        a != 0 && a != 10 && a != 127 && a < 224 &&
+            !(a == 100 && b in 64..127) &&
+            !(a == 169 && b == 254) &&
+            !(a == 172 && b in 16..31) &&
+            !(a == 192 && b == 168) &&
+            !(a == 192 && b == 0 && c in 0..2) &&
+            !(a == 198 && b in 18..19) &&
+            !(a == 198 && b == 51 && c == 100) &&
+            !(a == 203 && b == 0 && c == 113)
 
     private fun safeHttpUrl(raw: String): String? {
         val value = raw.trim().removeSurrounding("\"", "\"")
