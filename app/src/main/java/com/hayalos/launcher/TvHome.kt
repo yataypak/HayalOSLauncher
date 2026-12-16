@@ -3628,6 +3628,28 @@ private fun MosaicContentShelf(
     }
     selectedMediaDetails?.let { media ->
         val detailAccent = LocalTheme.current.hues.a
+        val catalogMatches = remember(media.id) {
+            IptvHomeContentRepository.read(shelfContext)
+                .filter { it.kind == media.kind && it.title.trim().equals(media.title.trim(), ignoreCase = true) }
+                .distinctBy { it.sourceId }
+                .map { item ->
+                    media.copy(
+                        id = item.id,
+                        sourceId = item.sourceId,
+                        sourceItemId = item.id,
+                        subtitle = item.sourceName,
+                        sourceName = item.sourceName,
+                        description = item.description.ifBlank { media.description },
+                        genres = item.genre.ifBlank { media.genres },
+                        releaseYear = item.releaseYear.ifBlank { media.releaseYear },
+                        rating = item.rating.ifBlank { media.rating },
+                        imdbId = item.imdbId.ifBlank { media.imdbId },
+                        artwork = item.logo.ifBlank { media.artwork }
+                    )
+                }
+        }
+        var chosenSource by remember(media.id) { mutableStateOf(media) }
+        val sourceOptions = (listOf(media) + catalogMatches).distinctBy { it.sourceId }
         Dialog(onDismissRequest = { selectedMediaDetails = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Row(
                 Modifier.fillMaxWidth(.92f).widthIn(max = 760.dp).heightIn(min = 280.dp, max = 520.dp)
@@ -3660,17 +3682,39 @@ private fun MosaicContentShelf(
                         color = Color(0xFFB9C7D9), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (media.description.isNotBlank()) {
                         Text(media.description, color = Color(0xFFD5DFEB), fontSize = 9.sp,
-                            maxLines = 5, overflow = TextOverflow.Ellipsis)
+                            maxLines = 4, overflow = TextOverflow.Ellipsis)
                     }
-                    Text("Kaynak: ${media.sourceName.ifBlank { media.subtitle.ifBlank { "İçerik sağlayıcısı" } }}",
-                        color = Color(0xFFB9C7D9), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (sourceOptions.size > 1) "İZLEME KAYNAĞI SEÇ" else "KAYNAK",
+                        color = detailAccent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().height(34.dp).focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(sourceOptions, key = { it.sourceId }) { option ->
+                            val active = chosenSource.sourceId == option.sourceId
+                            FocusBox(Modifier.height(31.dp), RoundedCornerShape(8.dp), selected = active,
+                                onClick = { chosenSource = option }) { focused ->
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(8.dp))
+                                        .background(if (active || focused) detailAccent.copy(alpha = .32f) else Color.White.copy(alpha = .07f))
+                                        .border(1.dp, if (active || focused) detailAccent else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(option.sourceName.ifBlank { option.subtitle.ifBlank { "Kaynak" } },
+                                        color = Color.White, fontSize = 8.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
-                    Text("Katalog sağlayıcısının paylaştığı bilgiler dışında yıl, puan, oyuncu, dil ve altyazı bilgileri gösterilmez.",
-                        color = Color(0xFF8798AE), fontSize = 8.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text("Yalnızca katalogda bulunan bilgiler gösterilir; eksik oyuncu, fragman ve dil bilgileri uydurulmaz.",
+                        color = Color(0xFF8798AE), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     FocusBox(Modifier.fillMaxWidth().height(40.dp), RoundedCornerShape(10.dp),
                         onClick = {
                             selectedMediaDetails = null
-                            onEntryClick?.invoke(media) ?: onAction()
+                            onEntryClick?.invoke(chosenSource) ?: onAction()
                         }) { focused ->
                         Box(Modifier.fillMaxSize().background(detailAccent.copy(alpha = if (focused) .42f else .22f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center) {
