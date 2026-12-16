@@ -1247,7 +1247,7 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                             borderColor, shape)) {
                         if (app != null) Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
-                        if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), alignment = Alignment((appearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (appearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f), contentScale = when (appearance.artworkFit) {
+                        if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), alignment = androidx.compose.ui.BiasAlignment((appearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (appearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f), contentScale = when (appearance.artworkFit) {
                             2 -> androidx.compose.ui.layout.ContentScale.Fit
                             3 -> androidx.compose.ui.layout.ContentScale.FillBounds
                             else -> androidx.compose.ui.layout.ContentScale.Crop
@@ -1381,7 +1381,7 @@ private fun IptvCatalogRail(
                                 model = entry.logo,
                                 contentDescription = entry.title,
                                 modifier = Modifier.fillMaxSize(),
-                                alignment = Alignment((appearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (appearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f),
+                                alignment = androidx.compose.ui.BiasAlignment((appearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (appearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f),
                                 contentScale = when (appearance.artworkFit) {
                                     1 -> androidx.compose.ui.layout.ContentScale.Crop
                                     2 -> androidx.compose.ui.layout.ContentScale.Fit
@@ -1719,6 +1719,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     val itemAppearanceId = "media.tv.${program.id}"
                     val itemAppearance = ThemeElementAppearancePrefs.get(context, itemTheme.id, itemAppearanceId)
                     val itemCustomized = ThemeElementAppearancePrefs.isCustomized(context, itemTheme.id, itemAppearanceId)
+                    val itemOverlayCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, itemTheme.id, itemAppearanceId, "overlay")
                     val itemShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[itemAppearance.radius.coerceIn(0, 5)].dp)
                     FocusBox(
                         Modifier.width((if (compact) 116.dp else 142.dp) * (if (itemCustomized) 0.70f + itemAppearance.width * 0.15f else 1f))
@@ -3714,7 +3715,7 @@ private fun MosaicContentShelf(
                                 elementShape
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
-                                modifier = Modifier.fillMaxSize(), alignment = Alignment((itemAppearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (itemAppearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f), contentScale = when (itemAppearance.artworkFit) {
+                                modifier = Modifier.fillMaxSize(), alignment = androidx.compose.ui.BiasAlignment((itemAppearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (itemAppearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f), contentScale = when (itemAppearance.artworkFit) {
                                     1 -> androidx.compose.ui.layout.ContentScale.Crop
                                     2 -> androidx.compose.ui.layout.ContentScale.Fit
                                     3 -> androidx.compose.ui.layout.ContentScale.FillBounds
