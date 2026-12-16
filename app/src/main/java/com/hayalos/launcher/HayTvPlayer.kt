@@ -2912,11 +2912,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         phonePairingDevice?.let { pairing ->
             val deviceName = pairing.deviceName
             var allowRemote by remember(pairing.id) { mutableStateOf(true) }
-            var allowScreen by remember(deviceName) { mutableStateOf(false) }
-            var allowApps by remember(deviceName) { mutableStateOf(false) }
-            var allowPlayer by remember(deviceName) { mutableStateOf(false) }
-            var allowContent by remember(deviceName) { mutableStateOf(false) }
-            var allowMedia by remember(deviceName) { mutableStateOf(false) }
+            var allowScreen by remember(pairing.id) { mutableStateOf(false) }
+            var allowApps by remember(pairing.id) { mutableStateOf(false) }
+            var allowPlayer by remember(pairing.id) { mutableStateOf(false) }
+            var allowContent by remember(pairing.id) { mutableStateOf(false) }
+            var allowMedia by remember(pairing.id) { mutableStateOf(false) }
             AlertDialog(
                 onDismissRequest = {
                     HayTvPhoneRemote.rejectPairing(pairing.id)
@@ -2971,7 +2971,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 },
                 dismissButton = {
                     TextButton(onClick = {
-                        HayTvPhoneRemote.rejectPairing()
+                        HayTvPhoneRemote.rejectPairing(pairing.id)
                         phonePairingDevice = null
                     }) { Text("Reddet") }
                 }
