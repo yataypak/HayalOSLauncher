@@ -194,10 +194,10 @@ internal object HayTvPhoneRemote {
                     }
                     path == "/disconnect" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
-                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\\"ok\\":false}")
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else {
                             revokeSession()
-                            newFixedLengthResponse(Response.Status.OK, "application/json", "{\\"ok\\":true,\\"message\\":\\"Bağlantı sonlandırıldı.\\"}")
+                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("message", "Bağlantı sonlandırıldı.").toString())
                         }
                     }
                     path == "/text" && session.method == Method.POST -> {
@@ -446,7 +446,6 @@ internal object HayTvPhoneRemote {
         async function refreshContent(){const out=document.getElementById('contentStatus');out.textContent='TV içerikleri alınıyor…';try{const r=await fetch('/content?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('TV içerik listesine erişilemiyor');const data=await r.json();contentItems=data.items||[];renderContent();out.textContent=contentItems.length+' içerik bulundu.';}catch(e){out.textContent=e.message;document.getElementById('contentList').textContent='TV içerikleri yüklenemedi.';}}
         document.getElementById('contentSearch').addEventListener('input',renderContent);
         document.getElementById('refreshContent').addEventListener('click',refreshContent);
-        refreshContent();
         async function refreshPlayerStatus(){try{const r=await fetch('/status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('Bağlantı yok');const s=await r.json();const kind={live:'Canlı TV',movie:'Film',series:'Dizi',episode:'Bölüm',radio:'Radyo'}[s.kind]||s.kind||'Player';document.getElementById('nowPlaying').textContent=s.title?(kind+' · '+s.title+(s.program?'\\n'+s.program:'')+' · '+(s.playing?'Oynatılıyor':'Duraklatıldı')):'TV’de aktif içerik bilgisi yok.';}catch(e){document.getElementById('nowPlaying').textContent='Player bilgisi alınamadı.';}}
         setInterval(()=>{if(paired)refreshPlayerStatus();},3000);
         document.getElementById('disconnect').addEventListener('click',async()=>{const out=document.getElementById('connectionStatus');try{await post('/disconnect',{});out.textContent='Bağlantı sonlandırıldı.';document.querySelectorAll('button').forEach(b=>b.disabled=true);document.getElementById('connection').textContent='Kesildi';}catch(e){out.textContent=e.message||'Bağlantı sonlandırılamadı.';}});
