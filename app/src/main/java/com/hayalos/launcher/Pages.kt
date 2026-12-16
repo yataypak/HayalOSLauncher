@@ -2024,8 +2024,18 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
             }
         }
-        Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 12.dp else 30.dp, vertical = if (compact) 12.dp else 18.dp)) {
-            PageHeader("HAYALOS • Ayarlar Merkezi", "Ana kategoriler ve düzenli alt menüler • tüm değişiklikler otomatik kaydedilir", onBack)
+        Column(
+            Modifier.fillMaxSize().padding(
+                horizontal = if (shortLandscape) 8.dp else if (compact) 12.dp else 30.dp,
+                vertical = if (shortLandscape) 2.dp else if (compact) 12.dp else 18.dp
+            )
+        ) {
+            // 143dp gibi çok kısa yatay ekranlarda standart PageHeader yaklaşık 48dp
+            // tüketerek ayar listesini görünmez yapıyordu. Bu ekranda başlık aşağıda
+            // tek satırlık kompakt başlıkla çizilir; standart başlık tamamen atlanır.
+            if (!shortLandscape) {
+                PageHeader("HAYALOS • Ayarlar Merkezi", "Ana kategoriler ve düzenli alt menüler • tüm değişiklikler otomatik kaydedilir", onBack)
+            }
             val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
                 .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
             if (shortLandscape) {
@@ -2033,7 +2043,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 // + arama alanı içerik paneline yükseklik bırakmıyordu. Bu düzende
                 // başlık tek satıra iner, menüler sıkışır ve ayarlar listesi kalan alanı alır.
                 Row(
-                    Modifier.fillMaxWidth().height(27.dp),
+                    Modifier.fillMaxWidth().height(23.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -2049,26 +2059,26 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.fillMaxWidth().height(31.dp).focusRestorer().focusGroup()
+                    modifier = Modifier.fillMaxWidth().height(26.dp).focusRestorer().focusGroup()
                 ) {
                     items(settingsGroups.size) { index ->
                         SettingsCategoryItem(
                             settingsGroups[index].first,
                             mainGroup == index,
-                            Modifier.width(160.dp).height(30.dp)
+                            Modifier.width(160.dp).height(25.dp)
                         ) { openSettingsGroup(index) }
                     }
                 }
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.fillMaxWidth().height(29.dp).focusRestorer().focusGroup()
+                    modifier = Modifier.fillMaxWidth().height(25.dp).focusRestorer().focusGroup()
                 ) {
                     items(activeSubcategories.size) { index ->
                         val (targetTab, title) = activeSubcategories[index]
                         SettingsCategoryItem(
                             title,
                             tab == targetTab,
-                            Modifier.width(125.dp).height(28.dp)
+                            Modifier.width(125.dp).height(24.dp)
                         ) { tab = targetTab }
                     }
                 }
