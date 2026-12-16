@@ -2536,8 +2536,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         if (themedGlass) Brush.verticalGradient(listOf(themeHues.a, themeHues.b))
                         else if (LocalTheme.current.id == "midnight") Brush.verticalGradient(listOf(HayalMainDockPalette[2], HayalMainDockPalette[6]))
                         else Brush.verticalGradient(listOf(Color(0xFFFFC400), Color(0xFFFFC400)))))
-                    Text("İZLEMEYE DEVAM ET", color = if (themedGlass) themeHues.a else if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2] else Color.White, fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                    FocusBox(Modifier.height(22.dp).padding(horizontal = 4.dp), RoundedCornerShape(6.dp),
+                        onLongClick = { showContinueAppearance = true }, onClick = { }) { focused ->
+                        Text("İZLEMEYE DEVAM ET", color = if (focused) Color.White else if (themedGlass) themeHues.a else if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2] else Color.White,
+                            fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp,
+                            modifier = Modifier.background(if (focused) accent.copy(alpha = .18f) else Color.Transparent, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp, vertical = 2.dp))
+                    }
                 }
                 val continueCount = ContinueShelfPrefs.count.intValue
                 val continueColumns = when (continueCount) { 1 -> 1; 2 -> 2; 3 -> 3; in 4..6 -> 3; else -> 5 }
@@ -2980,6 +2984,10 @@ private fun MosaicContentShelf(
     val glassTheme = LocalTheme.current.id == "glass-label"
     val themeHues = LocalTheme.current.hues
     val shelfContext = androidx.compose.ui.platform.LocalContext.current
+    val previewPrefs = remember(shelfContext) { CardPreviewPrefs(shelfContext) }
+    val previewsEnabled = previewPrefs.trailersEnabled() && !previewPrefs.lowDataMode()
+    val livePreviewsEnabled = previewPrefs.liveEnabled() && !previewPrefs.lowDataMode()
+    val previewDelay = previewPrefs.delayMs()
     val shelfAppearance = ShelfTitleAppearancePrefs.get(shelfContext, categoryType)
     val shelfDisplayTitle = shelfAppearance.titleOverride.ifBlank { title }
     var showShelfAppearance by remember(categoryType) { mutableStateOf(false) }
@@ -3305,13 +3313,22 @@ private fun MosaicContentShelf(
                         onClick = { onEntryClick?.invoke(item) ?: onAction() }) { focused ->
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
                         var trailerVideoId by remember(item.id) { mutableStateOf<String?>(null) }
-                        LaunchedEffect(focused, item.id, item.kind) {
-                            if (focused && item.kind in setOf("movie", "series")) {
-                                delay(350L)
+                        var livePreviewUrl by remember(item.id) { mutableStateOf<String?>(null) }
+                        LaunchedEffect(focused, item.id, item.kind, previewsEnabled, livePreviewsEnabled, previewDelay) {
+                            trailerVideoId = null
+                            livePreviewUrl = null
+                            if (focused && previewsEnabled && item.kind in setOf("movie", "series")) {
+                                delay(previewDelay)
                                 trailerVideoId = withContext(Dispatchers.IO) {
                                     HayalTrailerRepository.findLatestTrailer(shelfContext, item.title, item.kind)
                                 }
-                            } else trailerVideoId = null
+                            } else if (focused && livePreviewsEnabled && item.kind == "live" &&
+                                item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
+                                delay(previewDelay)
+                                livePreviewUrl = withContext(Dispatchers.IO) {
+                                    IptvHomeContentRepository.resolvePreviewStream(shelfContext, item.sourceId, item.sourceItemId)
+                                }
+                            }
                         }
                         Box(Modifier.fillMaxSize()
                             .shadow((itemAppearance.shadow * 3).dp, elementShape)
@@ -3342,6 +3359,9 @@ private fun MosaicContentShelf(
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
+                            if (focused && item.kind == "live" && livePreviewUrl != null) {
+                                SilentLiveCardPreview(livePreviewUrl!!, Modifier.fillMaxSize())
+                            }
                             if (focused && trailerVideoId != null) {
                                 SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                             }
