@@ -95,11 +95,6 @@ class MainActivity : ComponentActivity() {
         // İlk kurulum izinleri, otomatik sistem pencereleriyle kesilmez; açıklamalı sihirbazdan kullanıcı seçer.
     }
 
-    override fun onStop() {
-        HayTvPhoneRemote.stop()
-        super.onStop()
-    }
-
     override fun onDestroy() {
         HayTvPhoneRemote.stop()
         super.onDestroy()
