@@ -46,6 +46,28 @@ class HayCastFileTransferStoreTest {
     }
 
     @Test
+    fun canResumeWhenPauseHappensAfterLastChunkBeforeCompletion() {
+        val root = temporaryRoot()
+        try {
+            val firstStore = HayCastFileTransferStore(root)
+            val transfer = firstStore.begin("last-chunk.mp4", "video/mp4", 3)
+            firstStore.append(transfer.id, 0, byteArrayOf(1, 2, 3))
+
+            // The browser may pause after the final chunk but before /complete.
+            val restartedStore = HayCastFileTransferStore(root)
+            val resumable = restartedStore.findResumable("last-chunk.mp4", 3)
+            assertEquals(transfer.id, resumable?.id)
+            assertEquals(3L, restartedStore.resumeOffset(transfer.id))
+
+            val completed = restartedStore.complete(transfer.id)
+            assertTrue(completed.isFile)
+            assertEquals(3L, completed.length())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun completedMediaCanBeListedAndDeletedBySafeDisplayName() {
         val root = temporaryRoot()
         try {
