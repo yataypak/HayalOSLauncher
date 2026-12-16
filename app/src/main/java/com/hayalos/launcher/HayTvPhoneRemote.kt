@@ -27,6 +27,7 @@ import java.util.Collections
  */
 internal data class HayCastRemoteItem(val sourceId: String, val id: String, val title: String, val kind: String, val group: String)
 internal data class HayCastPairingRequest(val id: String, val deviceName: String)
+internal data class HayCastPairedDevice(val id: String, val deviceName: String, val scopes: Set<String>, val connectedAt: Long)
 
 internal object HayTvPhoneRemote {
     private val mutableCommands = MutableSharedFlow<String>(extraBufferCapacity = 32)
@@ -632,6 +633,15 @@ internal object HayTvPhoneRemote {
 
     fun rejectPairing(requestId: String) {
         deviceSessions.remove(requestId)
+    }
+
+    fun pairedDevices(): List<HayCastPairedDevice> = deviceSessions.values
+        .filter { it.approved }
+        .sortedByDescending { it.createdAt }
+        .map { HayCastPairedDevice(it.id, it.deviceName, it.scopes, it.createdAt) }
+
+    fun revokePairedDevice(deviceId: String) {
+        deviceSessions.remove(deviceId)
     }
 
     fun qrCode(value: String, size: Int = 420): Bitmap {
