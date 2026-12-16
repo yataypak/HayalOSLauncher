@@ -46,6 +46,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
     @Volatile private var pairingApproved: Boolean = false
+    @Volatile private var approvedScopes: Set<String> = emptySet()
     @Volatile private var pendingDeviceName: String = ""
     @Volatile private var pendingBrowserSession: String = ""
     @Volatile private var pairedBrowserSession: String = ""
@@ -64,6 +65,7 @@ internal object HayTvPhoneRemote {
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
         accessToken = bytes.joinToString("") { "%02x".format(it) }
         pairingApproved = false
+        approvedScopes = emptySet()
         pendingDeviceName = ""
         pendingBrowserSession = ""
         pairedBrowserSession = ""
@@ -129,7 +131,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/cast" && session.method == Method.POST -> {
-                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Eşleştirme doğrulanamadı.\"}")
                         } else if (!allowCommand()) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı istek gönderildi.\"}")
@@ -153,7 +155,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/screen" && session.method == Method.GET -> {
-                        if (!isExpectedHost(session) || !isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_SCREEN)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else if (mutableScreenCaptureRequests.subscriptionCount.value == 0) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV'de HayalOS Erişilebilirlik hizmetini etkinleştir.").toString())
@@ -170,7 +172,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/content" && session.method == Method.GET -> {
-                        if (!isExpectedHost(session) || !isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_CONTENT)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else {
                             val items = org.json.JSONArray()
@@ -183,7 +185,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/swipe" && session.method == Method.POST -> {
-                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_REMOTE)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else if (!allowCommand()) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Çok hızlı istek gönderildi.").toString())
@@ -207,7 +209,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/tap" && session.method == Method.POST -> {
-                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_REMOTE)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else if (!allowCommand()) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Çok hızlı istek gönderildi.").toString())
@@ -232,7 +234,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/play" && session.method == Method.POST -> {
-                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_CONTENT)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else if (!allowCommand()) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Çok hızlı istek gönderildi.").toString())
@@ -268,7 +270,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/status" && session.method == Method.GET -> {
-                        if (!isExpectedHost(session) || !isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_PLAYER)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else {
                             val snapshot = JSONObject()
@@ -291,7 +293,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/text" && session.method == Method.POST -> {
-                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_REMOTE)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else if (!allowCommand()) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Çok hızlı istek gönderildi.").toString())
@@ -323,8 +325,15 @@ internal object HayTvPhoneRemote {
                                 session.parseBody(files)
                                 val body = files["postData"].orEmpty()
                                 val action = JSONObject(body).optString("action")
+                                val requiredScope = when {
+                                    action in PLAYER_ACTIONS -> SCOPE_PLAYER
+                                    action in APP_ACTIONS -> SCOPE_APPS
+                                    else -> SCOPE_REMOTE
+                                }
                                 if (action !in ALLOWED_ACTIONS) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
+                                } else if (!isAuthorized(session, requiredScope)) {
+                                    newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Bu kumanda izni TV'de verilmedi.\"}")
                                 } else if (!mutableCommands.tryEmit(action)) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV komut kuyruğu şu anda meşgul.\"}")
                                 } else {
@@ -358,6 +367,7 @@ internal object HayTvPhoneRemote {
         pendingDeviceName = ""
         pendingBrowserSession = ""
         pairedBrowserSession = ""
+        approvedScopes = emptySet()
         lastCommandAt = 0L
         screenSnapshot = null
         screenError = ""
@@ -457,11 +467,15 @@ internal object HayTvPhoneRemote {
         return cookies.split(';').any { it.trim() == "haycast_session=$expected" }
     }
 
-    private fun isAuthorized(session: NanoHTTPD.IHTTPSession): Boolean =
-        pairingApproved && isTokenValid(session) && hasBrowserSession(session, pairedBrowserSession)
+    private fun isAuthorized(session: NanoHTTPD.IHTTPSession, requiredScope: String? = null): Boolean =
+        pairingApproved &&
+            isTokenValid(session) &&
+            hasBrowserSession(session, pairedBrowserSession) &&
+            (requiredScope == null || requiredScope in approvedScopes)
 
-    fun approvePairing() {
+    fun approvePairing(scopes: Set<String> = setOf(SCOPE_REMOTE)) {
         if (pendingDeviceName.isNotBlank() && pendingBrowserSession.isNotBlank() && System.currentTimeMillis() <= sessionExpiresAt) {
+            approvedScopes = scopes.intersect(ALL_SCOPES)
             pairedBrowserSession = pendingBrowserSession
             pairingApproved = true
         }
@@ -591,5 +605,14 @@ internal object HayTvPhoneRemote {
         </script></body></html>
     """.trimIndent()
 
+    private const val SCOPE_REMOTE = "remote"
+    private const val SCOPE_SCREEN = "screen"
+    private const val SCOPE_APPS = "apps"
+    private const val SCOPE_PLAYER = "player"
+    private const val SCOPE_CONTENT = "content"
+    private const val SCOPE_MEDIA = "media"
+    private val ALL_SCOPES = setOf(SCOPE_REMOTE, SCOPE_SCREEN, SCOPE_APPS, SCOPE_PLAYER, SCOPE_CONTENT, SCOPE_MEDIA)
+    private val APP_ACTIONS = setOf("apps", "recent")
+    private val PLAYER_ACTIONS = setOf("epg", "pip", "sources", "tools", "library", "settings", "search", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
     private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "apps", "recent", "quick_settings", "epg", "pip", "sources", "tools", "library", "settings", "search", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
 }
