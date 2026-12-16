@@ -246,6 +246,21 @@ object ThemeElementAppearancePrefs {
         cache[key] = value
     }
 
+    fun resetProperty(context: Context, themeId: String, elementId: String, property: String) {
+        if (property !in appearanceProperties) return
+        val key = key(themeId, elementId)
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
+            remove(key + "." + property)
+            remove(key + "." + property + "_explicit")
+            when (property) {
+                "radius" -> remove(key + ".radius_explicit")
+                "borderWidth" -> remove(key + ".borderWidth_explicit")
+                "overlay" -> remove(key + ".overlay_explicit")
+            }
+        }.apply()
+        cache.remove(key)
+    }
+
     fun reset(context: Context, themeId: String, elementId: String) {
         val key = key(themeId, elementId)
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
@@ -342,6 +357,19 @@ fun ThemeElementAppearanceDialog(
             ) else changedProperties
         )
     }
+    @Composable
+    fun inheritButton(property: String, label: String = "Tema ayarını kullan") {
+        if (ThemeElementAppearancePrefs.isPropertyCustomized(context, themeId, elementId, property)) {
+            FocusBox(Modifier.fillMaxWidth().height(28.dp), RoundedCornerShape(7.dp),
+                onClick = {
+                    ThemeElementAppearancePrefs.resetProperty(context, themeId, elementId, property)
+                    appearance = ThemeElementAppearancePrefs.get(context, themeId, elementId, defaultRadius)
+                }) {
+                Text(label, color = Color(0xFFB9C8DA), fontSize = 9.sp)
+            }
+        }
+    }
+
     @Composable
     fun step(label: String, value: Int, names: List<String>, change: (Int) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -462,8 +490,11 @@ fun ThemeElementAppearanceDialog(
             }
             Text("RENKLER", color = Color(0xFF75D8FF), fontSize = 10.sp)
             colorOptions("Arka plan rengi", appearance.background) { update(appearance.copy(background = it)) }
+            inheritButton("background")
             colorOptions("Yazı / ikon rengi", appearance.foreground) { update(appearance.copy(foreground = it)) }
+            inheritButton("foreground")
             colorOptions("Çerçeve rengi", appearance.border) { update(appearance.copy(border = it)) }
+            inheritButton("border")
             Text("BOYUT VE ŞEKİL", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Köşe / şekil", appearance.radius, listOf("Keskin", "Az yuvarlak", "Yuvarlak", "Oval", "Hap", "Tam yuvarlak")) { update(appearance.copy(radius = it)) }
             if (elementId.startsWith("shelf.")) {
@@ -473,12 +504,17 @@ fun ThemeElementAppearanceDialog(
                 }
             }
             step("Genişlik", appearance.width, listOf("Çok dar", "Dar", "Normal", "Geniş", "Çok geniş")) { update(appearance.copy(width = it)) }
+            inheritButton("width")
             step("Yükseklik", appearance.height, listOf("Çok kısa", "Kısa", "Normal", "Uzun", "Çok uzun")) { update(appearance.copy(height = it)) }
+            inheritButton("height")
             Text("ÇERÇEVE VE YAZI", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Çerçeve kalınlığı", appearance.borderWidth, listOf("Kapalı", "İnce", "Normal", "Kalın", "Çok kalın")) { update(appearance.copy(borderWidth = it)) }
+            inheritButton("borderWidth")
             step("Yazı boyutu", appearance.textSize, listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")) { update(appearance.copy(textSize = it)) }
+            inheritButton("textSize")
             step("Kapak karartma", appearance.overlay, listOf("Yok", "Çok hafif", "Hafif", "Orta", "Sinematik")) { update(appearance.copy(overlay = it)) }
             step("Afiş görsel yerleşimi", appearance.artworkFit, listOf("Otomatik", "Kırp / kapla", "Tamamını sığdır", "Esnet")) { update(appearance.copy(artworkFit = it)) }
+            inheritButton("artworkFit")
             if (elementId.startsWith("shelf.")) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp),
@@ -493,8 +529,11 @@ fun ThemeElementAppearanceDialog(
             }
             Text("DERİNLİK VE HAREKET", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Gölge", appearance.shadow, listOf("Kapalı", "Hafif", "Orta", "Belirgin")) { update(appearance.copy(shadow = it)) }
+            inheritButton("shadow")
             step("Işıma", appearance.glow, listOf("Kapalı", "Hafif", "Orta", "Güçlü")) { update(appearance.copy(glow = it)) }
+            inheritButton("glow")
             step("Animasyon", appearance.animation, animations) { update(appearance.copy(animation = it)) }
+            inheritButton("animation")
             Text("YAZI VE HAZIR PAKETLER", color = Color(0xFF75D8FF), fontSize = 10.sp)
             Text("YAZI TİPİ ÖNİZLEMELERİ", color = Color(0xFFB9C8DA), fontSize = 9.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
