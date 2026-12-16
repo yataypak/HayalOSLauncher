@@ -576,6 +576,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                                 Toast.makeText(ctx, "Sistem uygulama değiştiricisi açılamadı.", Toast.LENGTH_SHORT).show()
                             }
                         } else {
+                            recentReturnPage = "home"
                             page = "recent"
                             Toast.makeText(ctx, "Gerçek açık pencere görünümü için İzinler > Erişilebilirlik bölümünden HayalOS Sistem Uygulama Değiştirici'ni etkinleştir.", Toast.LENGTH_LONG).show()
                         }
@@ -618,6 +619,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         page == "apps" -> {
                             val now = SystemClock.elapsedRealtime()
                             if (lastMenuTapAt > 0L && now - lastMenuTapAt <= 520L) {
+                                recentReturnPage = "home"
                                 page = "recent"
                                 lastMenuTapAt = 0L
                             } else {
