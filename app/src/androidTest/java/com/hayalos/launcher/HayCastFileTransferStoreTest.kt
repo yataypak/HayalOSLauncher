@@ -168,6 +168,23 @@ class HayCastFileTransferStoreTest {
     }
 
     @Test
+    fun removesOrphanedPartialFilesWithoutMetadata() {
+        val root = temporaryRoot()
+        try {
+            val id = "abcdef0123456789abcdef0123456789"
+            val orphan = File(root, "$id.part")
+            orphan.writeBytes(byteArrayOf(1, 2, 3))
+
+            val restored = HayCastFileTransferStore(root)
+
+            assertTrue(restored.activeTransfers().isEmpty())
+            assertFalse(orphan.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsPathTraversalAndUnsupportedFileTypes() {
         val root = temporaryRoot()
         try {
