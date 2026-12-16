@@ -634,20 +634,26 @@ internal object HayTvPhoneRemote {
         val device = deviceSessions[requestId] ?: return
         if (!device.approved && System.currentTimeMillis() <= sessionExpiresAt) {
             device.scopes = sanitizeApprovedScopes(scopes)
-            device.approved = device.scopes.isNotEmpty()
-            if (device.isRelay && device.approved) {
-                device.relayTokenHash = HayCastRelayClient.approvePairing(requestId, device.scopes)
-                if (device.relayTokenHash.isNullOrBlank()) {
-                    device.approved = false
-                    device.scopes = emptySet()
-                }
+            if (device.isRelay && device.scopes.isNotEmpty()) {
+                device.approved = false
+                Thread({
+                    val tokenHash = HayCastRelayClient.approvePairing(requestId, device.scopes)
+                    if (tokenHash.isNullOrBlank()) {
+                        deviceSessions.remove(requestId)
+                    } else {
+                        device.relayTokenHash = tokenHash
+                        device.approved = true
+                    }
+                }, "HayCast-Relay-Approve").start()
+            } else {
+                device.approved = device.scopes.isNotEmpty()
             }
         }
     }
 
     fun rejectPairing(requestId: String) {
         val device = deviceSessions.remove(requestId)
-        if (device?.isRelay == true) HayCastRelayClient.rejectPairing(requestId)
+        if (device?.isRelay == true) Thread({ HayCastRelayClient.rejectPairing(requestId) }, "HayCast-Relay-Reject").start()
     }
 
     fun registerRelayPairing(requestId: String, deviceName: String) {
@@ -666,7 +672,9 @@ internal object HayTvPhoneRemote {
 
     fun revokePairedDevice(deviceId: String) {
         val device = deviceSessions.remove(deviceId)
-        if (device?.isRelay == true) device.relayTokenHash?.let(HayCastRelayClient::revokeDevice)
+        if (device?.isRelay == true) device.relayTokenHash?.let { hash ->
+            Thread({ HayCastRelayClient.revokeDevice(hash) }, "HayCast-Relay-Revoke").start()
+        }
     }
 
     fun handleRelayRpc(id: String, deviceHash: String, method: String, path: String, headers: JSONObject, body: String) {
