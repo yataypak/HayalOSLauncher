@@ -231,6 +231,11 @@
 
 > **Amaç:** QR kod okutulduğunda telefonda HayalOS'un yerel kontrol sayfası açılır. Kullanıcı dosya göndermeden TV arayüzünü yönetir, içerik arar/seçer, Player'ı kontrol eder ve bağlantıyı güvenle kapatır. Bu kontrol merkezi HayTv Player'ın mevcut arayüzünü yeniden tasarlamaz; yalnızca izin verilen komutları mevcut uygulama katmanına iletir.
 
+- [ ] QR kontrol merkezinde dosya yükleme/indirme alanı bulunmasın; telefonun ana işi TV arayüzü, içerik seçimi ve Player kontrolü olsun. Dosya aktarımı ayrı bir HayCast özelliği olarak kalır.
+- [ ] Her QR oturumu yalnızca bir tarayıcı oturumuna bağlansın; TV onayı olmadan komut, ekran görüntüsü veya içerik listesi açılmasın.
+- [ ] TV ekranı önizlemesinde dokunma koordinatlarını ekran çözünürlüğüne ölçekle; güvenli ekranları yakalamaya çalışma.
+- [ ] Telefonla metin girişi yalnızca TV'de odaklı bir metin alanı varken ve kullanıcı erişilebilirlik iznini verdiğinde çalışsın.
+
 ### QR eşleştirme ve telefon web uygulaması
 - [ ] TV'de HayCast ekranından “Telefonla Kontrol Et” seçeneği sun.
 - [ ] TV, kısa ömürlü, tek kullanımlık ve tahmin edilemez eşleştirme kodu içeren QR üret.
