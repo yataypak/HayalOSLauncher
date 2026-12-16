@@ -141,6 +141,28 @@ class HayCastFileTransferStoreTest {
     }
 
     @Test
+    fun orphanedPartialFilesDoNotCauseValidTransfersToFailRestoreQuota() {
+        val root = temporaryRoot()
+        try {
+            val original = HayCastFileTransferStore(root, maxFileBytes = 10, maxStoredBytes = 10)
+            val valid = original.begin("valid.mp4", "video/mp4", 3)
+            val orphanId = "abcdef0123456789abcdef0123456789"
+            val orphan = File(root, "$orphanId.part")
+            orphan.writeBytes(ByteArray(8) { 1 })
+
+            // The orphan has no metadata and must not consume the restored
+            // transfer's reserved quota before orphan cleanup runs.
+            val restored = HayCastFileTransferStore(root, maxFileBytes = 10, maxStoredBytes = 5)
+
+            assertEquals(1, restored.activeTransfers().size)
+            assertEquals(valid.id, restored.activeTransfers().single().id)
+            assertFalse(orphan.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun removesInterruptedTransferWithMalformedMetadata() {
         val root = temporaryRoot()
         try {
