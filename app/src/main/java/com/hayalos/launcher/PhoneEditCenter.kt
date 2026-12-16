@@ -413,7 +413,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
             dismissButton = {
                 TextButton(onClick = {
                     HayTvPhoneRemote.rejectPairing(pairing.id)
-                    pendingPairing = null
+                    pendingPairings = pendingPairings.filterNot { it.id == pairing.id }
                 }) { Text("Reddet") }
             }
         )
