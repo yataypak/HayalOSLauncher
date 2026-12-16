@@ -64,6 +64,9 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     var errorMessage by remember { mutableStateOf("") }
     var pendingPairings by remember { mutableStateOf<List<HayCastPairingRequest>>(emptyList()) }
     var pairedDevices by remember { mutableStateOf(HayTvPhoneRemote.pairedDevices()) }
+    var relayUrl by remember { mutableStateOf(HayCastRelayClient.currentPairingUrl()) }
+    var relayStatus by remember { mutableStateOf(HayCastRelayClient.status()) }
+    var relayRunning by remember { mutableStateOf(HayCastRelayClient.isConnected()) }
     var allowLivePreview by remember { mutableStateOf(true) }
     var previewQuality by remember { mutableStateOf(62f) }
     var previewInterval by remember { mutableStateOf(2f) }
@@ -148,6 +151,10 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                         errorMessage = ""
                         pendingPairings = emptyList()
                         runCatching {
+                            HayCastRelayClient.stop()
+                            relayUrl = ""
+                            relayRunning = false
+                            relayStatus = HayCastRelayClient.status()
                             HayTvPhoneRemote.configureTransferStore(context.cacheDir)
                             HayTvPhoneRemote.start(context).first
                         }.onSuccess {
@@ -160,6 +167,10 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                         Text(if (connectionUrl.isBlank()) "HayCast'ı Başlat" else "QR Kodunu Yenile")
                     }
                     OutlinedButton(onClick = {
+                        HayCastRelayClient.stop()
+                        relayUrl = ""
+                        relayRunning = false
+                        relayStatus = HayCastRelayClient.status()
                         HayTvPhoneRemote.stop()
                         connectionUrl = ""
                         pendingPairings = emptyList()
@@ -185,6 +196,57 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                     Text("HayCast başlatılınca burada görünür", color = Color(0xFF52627A), fontSize = 10.sp)
                 }
             }
+        }
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text("GÜVENLİ HTTPS • CLOUDFLARE İNTERNET RÖLESİ", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("TV ile telefon farklı Wi-Fi ağlarında veya mobil internetteyken de bağlantı kurabilmek için HTTPS rölesi. Her telefon/tablet TV ekranında ayrı ayrı onaylanır ve izinleri ayrı yönetilir.", color = Color(0xFFB5C3D8), fontSize = 11.sp, lineHeight = 17.sp)
+            Text(relayStatus, color = if (relayRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    runCatching {
+                        HayCastRelayClient.start(
+                            context,
+                            onPairRequest = { requestId, deviceName -> HayTvPhoneRemote.registerRelayPairing(requestId, deviceName) },
+                            onRpc = { id, deviceHash, method, path, headers, body ->
+                                HayTvPhoneRemote.handleRelayRpc(id, deviceHash, method, path, headers, body)
+                            }
+                        )
+                    }.onSuccess {
+                        relayUrl = it
+                        relayRunning = true
+                        relayStatus = "HTTPS rölesi hazır. QR kodu farklı ağdaki telefondan okut."
+                    }.onFailure {
+                        relayRunning = false
+                        relayUrl = ""
+                        relayStatus = it.message ?: "Cloudflare rölesi başlatılamadı."
+                    }
+                }, enabled = connectionUrl.isNotBlank() && !relayRunning) { Text("HTTPS Rölesini Başlat") }
+                OutlinedButton(onClick = {
+                    HayCastRelayClient.stop()
+                    relayUrl = ""
+                    relayRunning = false
+                    relayStatus = HayCastRelayClient.status()
+                }, enabled = relayRunning) { Text("Röleyi Kapat") }
+            }
+            if (relayUrl.isNotBlank()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val relayQr = remember(relayUrl) { runCatching { HayTvPhoneRemote.qrCode(relayUrl, 360) }.getOrNull() }
+                    if (relayQr != null) Image(relayQr.asImageBitmap(), contentDescription = "HayCast HTTPS röle eşleştirme QR kodu", modifier = Modifier.size(150.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("İnternet bağlantısı QR kodu", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(relayUrl, color = Color(0xFFDDEAFF), fontSize = 9.sp, lineHeight = 12.sp)
+                        OutlinedButton(onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("HayCast HTTPS röle", relayUrl))
+                            Toast.makeText(context, "HTTPS bağlantısı kopyalandı.", Toast.LENGTH_SHORT).show()
+                        }) { Text("HTTPS adresini kopyala") }
+                    }
+                }
+            }
+            Text("Not: Röle TLS üzerinden bağlantı sağlar; Android'in izin vermediği DRM ses/video, mikrofon veya Bluetooth donanım özelliklerini aşamaz. Büyük dosya indirme aktarımı henüz röle üzerinden parçalara ayrılmadı.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
         }
         Column(
             Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
@@ -331,7 +393,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(device.deviceName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(device.deviceName + if (device.isRelay) " • HTTPS" else " • Yerel ağ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text("İzinler: " + device.scopes.sorted().joinToString(", "), color = Color(0xFF9EACC1), fontSize = 10.sp)
                         }
                         TextButton(onClick = {
