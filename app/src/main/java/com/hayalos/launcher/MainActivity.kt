@@ -423,6 +423,20 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         }
     }
     LaunchedEffect(Unit) {
+        HayTvPhoneRemote.textRequests.collect { remoteText ->
+            if (HayalRemoteAccessibilityService.connected) {
+                ctx.sendBroadcast(
+                    Intent(HayalRemoteAccessibilityService.ACTION_INSERT_TEXT)
+                        .setPackage(ctx.packageName)
+                        .putExtra(HayalRemoteAccessibilityService.EXTRA_TEXT, remoteText)
+                )
+            } else {
+                Toast.makeText(ctx, "Telefondan metin yazmak için HayalOS Erişilebilirlik hizmetini etkinleştir.", Toast.LENGTH_LONG).show()
+                page = "permissions"
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
         HayTvPhoneRemote.castRequests.collect { sharedUrl ->
             // Web sayfasından yalnızca açıkça sunulan HTML5 medya adreslerini çöz.
             // DRM lisanslarını, uygulama içi özel API'leri veya korumalı oynatıcıları aşmaya çalışma.
