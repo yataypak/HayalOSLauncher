@@ -312,8 +312,23 @@ fun FocusBox(
                 // Özel arka plan/çerçeve kullanan butonların iç çizimi genel odak
                 // halkasını kapatmasın; renk ve kalınlık ayarları burada da geçerli.
                 if (focused && showFocusBorder && bareSurface) {
+                    val outline = surfaceShape.createOutline(size, layoutDirection, this)
+                    when (focusStyle) {
+                        1 -> drawOutline(
+                            outline,
+                            focusTint.copy(alpha = 0.10f + focusAlpha * 0.65f),
+                            style = androidx.compose.ui.graphics.drawscope.Fill
+                        )
+                        2 -> drawLine(
+                            focusTint.copy(alpha = 0.45f + focusIntensity * 0.12f),
+                            start = Offset(0f, size.height - 2.dp.toPx()),
+                            end = Offset(size.width, size.height - 2.dp.toPx()),
+                            strokeWidth = 2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
                     drawOutline(
-                        surfaceShape.createOutline(size, layoutDirection, this),
+                        outline,
                         focusTint.copy(alpha = 0.36f + focusIntensity * 0.06f),
                         style = Stroke(width = focusBorderWidth.dp.toPx())
                     )
