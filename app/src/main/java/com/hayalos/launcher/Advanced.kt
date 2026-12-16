@@ -705,7 +705,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             previewPrefs.cycleDelay()
             previewPrefsRevision++
         })
-        add(SRow("Düşük veri modu", "Önizleme kullanımı için tasarruflu davranış", if (previewPrefs.lowDataMode()) "Açık" else "Kapalı") {
+        add(SRow("Düşük veri modu", "Açıkken kartlardaki video önizlemelerini kapatır", if (previewPrefs.lowDataMode()) "Açık" else "Kapalı") {
             previewPrefs.setLowDataMode(!previewPrefs.lowDataMode())
             previewPrefsRevision++
         })
