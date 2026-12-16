@@ -2112,7 +2112,8 @@ private data class MosaicMediaEntry(
     val releaseYear: String = "",
     val rating: String = "",
     val imdbId: String = "",
-    val sourceName: String = ""
+    val sourceName: String = "",
+    val cast: String = ""
 )
 
 private object ContinueShelfPrefs {
@@ -2352,7 +2353,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         releaseYear = item.releaseYear,
                                         rating = item.rating,
                                         imdbId = item.imdbId,
-                                        sourceName = item.sourceName
+                                        sourceName = item.sourceName,
+                                        cast = item.cast
                                     ))
                                 }
                             }
@@ -3657,6 +3659,7 @@ private fun MosaicContentShelf(
                         releaseYear = item.releaseYear.ifBlank { media.releaseYear },
                         rating = item.rating.ifBlank { media.rating },
                         imdbId = item.imdbId.ifBlank { media.imdbId },
+                        cast = item.cast.ifBlank { media.cast },
                         artwork = item.logo.ifBlank { media.artwork }
                     )
                 }
@@ -3696,6 +3699,10 @@ private fun MosaicContentShelf(
                     if (media.description.isNotBlank()) {
                         Text(media.description, color = Color(0xFFD5DFEB), fontSize = 9.sp,
                             maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (media.cast.isNotBlank()) {
+                        Text("OYUNCULAR  •  ${media.cast}", color = Color(0xFFB9C7D9), fontSize = 8.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     if (trailerVideoId != null) {
                         FocusBox(Modifier.fillMaxWidth().height(if (compact) 54.dp else 68.dp),
