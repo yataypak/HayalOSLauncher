@@ -564,13 +564,13 @@ fun ThemeElementAppearanceDialog(
                         if (previewModel == null) Text("✦", color = themeElementIconTint(appearance, Color(appearance.foreground), Color(0xFF75D8FF)), fontSize = 18.sp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(title, color = Color(appearance.foreground),
-                                fontSize = listOf(7, 8, 9, 10, 11)[appearance.titleTextSize.coerceIn(0, 4)].sp,
+                                fontSize = listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(context, themeId, elementId, "titleTextSize")) appearance.titleTextSize else appearance.textSize).coerceIn(0, 4)].sp,
                                 fontFamily = previewFont, maxLines = 1, modifier = Modifier.fillMaxWidth().offset(y = ((appearance.titlePositionY.coerceIn(0, 4) - 2) * 3).dp),
-                                textAlign = when (appearance.titleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start })
+                                textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(context, themeId, elementId, "titleAlignment")) appearance.titleAlignment else appearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start })
                             Text("Alt başlık", color = Color(appearance.foreground).copy(alpha = .78f),
-                                fontSize = listOf(6, 7, 8, 9, 10)[appearance.subtitleTextSize.coerceIn(0, 4)].sp,
+                                fontSize = listOf(6, 7, 8, 9, 10)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(context, themeId, elementId, "subtitleTextSize")) appearance.subtitleTextSize else appearance.textSize).coerceIn(0, 4)].sp,
                                 fontFamily = previewFont, maxLines = 1, modifier = Modifier.fillMaxWidth().offset(y = ((appearance.subtitlePositionY.coerceIn(0, 4) - 2) * 3).dp),
-                                textAlign = when (appearance.subtitleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start })
+                                textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(context, themeId, elementId, "subtitleAlignment")) appearance.subtitleAlignment else appearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start })
                         }
                     }
                 }
