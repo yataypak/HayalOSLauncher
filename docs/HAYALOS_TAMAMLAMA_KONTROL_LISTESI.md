@@ -272,7 +272,7 @@
 - [ ] Telefon ekranında TV görüntüsüne dokununca dokunulan koordinatı TV arayüzüne eylem olarak gönder; koordinatları TV çözünürlüğüne doğru ölçekle.
 - [x] Telefon kontrol sayfasında ekran önizlemesini duraklat/devam ettir; duraklatıldığında yeni ekran görüntüsü isteği gönderme.
 - [ ] DRM korumalı/video güvenli pencereleri, sistem izin ekranlarını ve Android'in yakalamaya izin vermediği alanları atlatmaya çalışma; siyah/boş görüntü yerine açıklama göster.
-- [ ] TV'de gizli parola, kişisel veri veya hassas ekranlar paylaşılmadan önce kullanıcı onayı iste; parola alanlarını mümkünse maskele.
+- [x] Erişilebilirlik odağındaki parola alanını telefondaki odak bilgisinde 'Parola alanı' olarak göster; parola alanı odaktayken yeni ekran görüntüsü yakalamayı durdur.
 - [ ] Görüntü aktarımı kapalıyken arka planda ekran görüntüsü alma veya gönderme yapma.
 - [ ] Telefon ve TV arayüz durumlarını olay kimliği/sıra numarası ile senkronize et; eski olayların yeni seçimi ezmesini engelle.
 - [ ] Gecikme, bağlantı kalitesi ve son senkronizasyon zamanını göster; komutların gönderildi/alındı/uygulandı durumunu ayırt et.
