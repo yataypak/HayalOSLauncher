@@ -43,6 +43,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 
 /**
  * Ortak görünüm modeli. Her kayıt tema + bileşen anahtarıyla saklanır;
@@ -261,7 +262,8 @@ fun ThemeElementAppearanceDialog(
     elementId: String,
     title: String,
     onDismiss: () -> Unit,
-    defaultRadius: Int = 2
+    defaultRadius: Int = 2,
+    previewModel: Any? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var appearance by remember(themeId, elementId, defaultRadius) {
@@ -395,11 +397,20 @@ fun ThemeElementAppearanceDialog(
                 .background(themeElementBackgroundBrush(appearance, Color(appearance.background), Color(0xFF75D8FF)), previewShape)
                 .border(appearance.borderWidth.coerceIn(0, 4).dp, Color(appearance.border), previewShape)
                 .padding(10.dp), contentAlignment = Alignment.Center) {
+                if (previewModel != null) {
+                    AsyncImage(
+                        model = previewModel,
+                        contentDescription = title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                }
                 if (appearance.overlay > 0) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
                 }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .72f)))))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("✦", color = themeElementIconTint(appearance, Color(appearance.foreground), Color(0xFF75D8FF)), fontSize = 18.sp)
+                    if (previewModel == null) Text("✦", color = themeElementIconTint(appearance, Color(appearance.foreground), Color(0xFF75D8FF)), fontSize = 18.sp)
                     Text(title, color = Color(appearance.foreground),
                         fontSize = listOf(7, 8, 9, 10, 11)[appearance.textSize.coerceIn(0, 4)].sp,
                         fontFamily = previewFont, maxLines = 1)
