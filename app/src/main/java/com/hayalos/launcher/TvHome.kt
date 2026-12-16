@@ -421,7 +421,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var toastTitle by remember { mutableStateOf("") }
     var toastBody by remember { mutableStateOf("") }
     var showNotificationToast by remember { mutableStateOf(false) }
-    var lastToastKey by remember { mutableStateOf("") }
+    var lastToastKey by remember { mutableStateOf(HayalNotificationListener.items.firstOrNull()?.key.orEmpty()) }
     LaunchedEffect(Unit) {
         while (true) {
             val latest = HayalNotificationListener.items.firstOrNull()
@@ -862,7 +862,7 @@ private fun ProfileControlPanel(name: String, imageUri: String?, onPickImage: ()
             Column(Modifier.fillMaxWidth(.90f).widthIn(max = 520.dp).heightIn(max = maxHeight * .9f)
                 .clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xF51C293D), Color(0xF5101828))))
                 .border(1.dp, Brush.linearGradient(listOf(theme.hues.a, theme.hues.b.copy(alpha = .5f))), RoundedCornerShape(22.dp))
-                .padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                .padding(14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF26364D)), contentAlignment = Alignment.Center) {
                         if (!imageUri.isNullOrBlank()) AsyncImage(model = imageUri, contentDescription = "Profil", modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
