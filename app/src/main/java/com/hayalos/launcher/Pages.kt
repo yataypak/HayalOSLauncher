@@ -1459,6 +1459,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         }
     }
     var settingQuery by rememberSaveable { mutableStateOf("") }
+    var appearanceEditorTarget by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     // Kategori değişince aramayı temizle ve son kullanılan alt menüyü hatırla.
     LaunchedEffect(tab) {
         settingQuery = ""
@@ -1596,6 +1597,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
             SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Duvar Kâğıdı Merkezi") { ui.go("wallpaper") },
+            SRow("Ana ekran arka planı • Gelişmiş görünüm", "Arka planın renk, çerçeve, boyut ve efekt ayarlarını düzenle", "Düzenle") { appearanceEditorTarget = "background.main" to "Ana sayfa arka planı" },
+            SRow("Dock menüsü • Genel görünüm", "Dock çerçevesi, zemin, boyut ve efektlerini seçili temaya özel düzenle", "Düzenle") { appearanceEditorTarget = "dock.container" to "Dock menüsü" },
+            SRow("Üst menü saati • Görünüm", "Saat bileşeninin renk, yazı tipi, boyut ve animasyon ayarlarını düzenle", "Düzenle") { appearanceEditorTarget = "top.clock" to "Üst menü saati" },
+            SRow("Dock ana ekran düğmesi • Görünüm", "Ana ekran düğmesinin rengini, çerçevesini, boyutunu ve efektlerini düzenle", "Düzenle") { appearanceEditorTarget = "dock.home" to "Dock ana ekran düğmesi" },
         )
         2 -> listOf(
             SRow("Saat biçimi", "Ana ekrandaki saat için 24 veya 12 saat gösterimi", if (c.clock24.value) "24 saat" else "12 saat") { c.flip("clock24", c.clock24) },
@@ -2088,6 +2093,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
             }
         }
+    }
+    appearanceEditorTarget?.let { target ->
+        ThemeElementAppearanceDialog(
+            themeId = activeTheme.id,
+            elementId = target.first,
+            title = target.second,
+            onDismiss = { appearanceEditorTarget = null }
+        )
     }
     if (showUsageClearConfirm) {
         AlertDialog(
