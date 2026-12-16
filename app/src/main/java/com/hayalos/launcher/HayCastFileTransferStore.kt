@@ -76,6 +76,15 @@ internal class HayCastFileTransferStore(
     }
 
     @Synchronized
+    fun findResumable(fileName: String, totalBytes: Long): Transfer? {
+        val safeName = runCatching { sanitizeFileName(fileName) }.getOrNull() ?: return null
+        return entries.values.firstOrNull {
+            it.transfer.fileName == safeName && it.transfer.totalBytes == totalBytes &&
+                it.partFile.isFile && it.partFile.length() == it.transfer.receivedBytes
+        }?.transfer
+    }
+
+    @Synchronized
     fun append(id: String, offset: Long, chunk: ByteArray): Transfer {
         val entry = entries[id] ?: throw IllegalArgumentException("Aktarım bulunamadı veya süresi doldu.")
         require(chunk.isNotEmpty() && chunk.size <= maxChunkBytes) { "Aktarım parçası boyutu geçersiz." }
