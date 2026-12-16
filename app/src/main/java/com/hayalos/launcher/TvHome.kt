@@ -1232,12 +1232,12 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
                         if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                         if (previewFocused && trailerVideoId != null) SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
-                        if (appearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
+                        if (appearanceCustomized && appearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[appearance.overlay.coerceIn(0, 4)])))
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (item.playing) Text("ŞİMDİ OYNATIYOR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
                             Text(item.title, color = Color(appearance.foreground), fontSize = listOf(7, 8, 9, 10, 11)[appearance.textSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(item.appName, color = Color(appearance.foreground).copy(alpha = .82f), fontSize = listOf(6, 7, 7, 8, 9)[appearance.textSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.appName, color = if (appearanceCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(6, 7, 7, 8, 9)[appearance.textSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -1354,7 +1354,7 @@ private fun IptvCatalogRail(
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(entry.title, color = Color(appearance.foreground), fontSize = listOf(6, 7, 8, 9, 10)[appearance.textSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(entry.group.ifBlank { entry.sourceName }, color = Color(appearance.foreground).copy(alpha = .82f), fontSize = listOf(5, 6, 7, 8, 9)[appearance.textSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(entry.group.ifBlank { entry.sourceName }, color = if (appearanceCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(5, 6, 7, 8, 9)[appearance.textSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -3640,10 +3640,11 @@ private fun MosaicContentShelf(
                             if (focused && trailerVideoId != null) {
                                 SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                             }
-                            if (shelfAppearance.cardOverlay || (itemCustomized && itemAppearance.overlay > 0)) Box(Modifier.fillMaxSize().background(
-                                if (itemCustomized && itemAppearance.overlay > 0) Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[itemAppearance.overlay.coerceIn(0, 4)])
-                                else Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))
-                            ))
+                            if (itemCustomized && itemAppearance.overlay > 0) {
+                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[itemAppearance.overlay.coerceIn(0, 4)])))
+                            } else if (shelfAppearance.cardOverlay) {
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
+                            }
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
                             if (LocalTheme.current.id == "glass-label" && cardLabel.isNotBlank()) {
                                 val badgePalette = if (glassTheme) HayalDockAccentPalette else HayalMainDockPalette
