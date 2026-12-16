@@ -1506,6 +1506,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     var backupSettingsRevision by remember { mutableIntStateOf(0) }
     var pendingBackupRestore by remember { mutableStateOf<String?>(null) }
     var showSettingsResetConfirm by rememberSaveable { mutableStateOf(false) }
+    var showUsageClearConfirm by rememberSaveable { mutableStateOf(false) }
+    var showFavoritesClearConfirm by rememberSaveable { mutableStateOf(false) }
+    var showNamesResetConfirm by rememberSaveable { mutableStateOf(false) }
+    var showDockResetConfirm by rememberSaveable { mutableStateOf(false) }
     val backupWidgets = remember(backupSettingsRevision) { backupOptions.getBoolean("include_widgets", true) }
     val backupPrayer = remember(backupSettingsRevision) { backupOptions.getBoolean("include_prayer", true) }
     val backupFeeds = remember(backupSettingsRevision) { backupOptions.getBoolean("include_feeds", true) }
@@ -1643,9 +1647,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 SRow("Favorileri öne al", "Uygulama listelerinde favori önceliği", onOff(c.favFirst.value)) { c.flip("favFirst", c.favFirst) },
                 SRow("Favorileri yönet", "${store.favorites.size} uygulama", "Aç") { ui.goApps("Favoriler") },
                 SRow("Açık / son uygulamaları yönet", "Son kullanılan uygulamalar ve sistemden durdurma", "Aç") { ui.go("recent") },
-                SRow("Kullanım geçmişini temizle", "HayalOS sayaçlarını sıfırlar", "Temizle") { store.clearUsage() },
-                SRow("Favorileri temizle", "Favori listesini sıfırlar", "Temizle") { store.clearFavorites() },
-                SRow("Özel adları sıfırla", "${store.names.size} özel ad", "Sıfırla") { store.names.keys.toList().forEach { store.rename(it, "") } },
+                SRow("Kullanım geçmişini temizle", "HayalOS sayaçlarını sıfırlar", "Temizle") { showUsageClearConfirm = true },
+                SRow("Favorileri temizle", "Favori listesini sıfırlar", "Temizle") { showFavoritesClearConfirm = true },
+                SRow("Özel adları sıfırla", "${store.names.size} özel ad", "Sıfırla") { showNamesResetConfirm = true },
                 SRow("Icon Studio", "Uygulama simgelerine özel görsel ata", "Aç") { ui.go("icons") },
             ) + hidden.map { app -> SRow(app.label, app.pkg, "Gizliden çıkar") { store.toggleHidden(app.pkg) } }
         }
