@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 
@@ -350,6 +351,10 @@ fun ThemeElementAppearanceDialog(
             val previewFont = themeElementFontFamily(appearance)
             Box(Modifier.fillMaxWidth().height(62.dp * (0.70f + appearance.height.coerceIn(0, 4) * 0.15f))
                 .then(themeElementMotion(appearance))
+                .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, previewShape) else Modifier)
+                .then(if (appearance.glow > 0) Modifier.shadow((appearance.glow * 4).dp, previewShape, clip = false,
+                    ambientColor = Color(appearance.border).copy(alpha = .58f),
+                    spotColor = Color(appearance.border).copy(alpha = .72f)) else Modifier)
                 .clip(previewShape)
                 .background(themeElementBackgroundBrush(appearance, Color(appearance.background), Color(0xFF75D8FF)), previewShape)
                 .border(appearance.borderWidth.coerceIn(0, 4).dp, Color(appearance.border), previewShape)
