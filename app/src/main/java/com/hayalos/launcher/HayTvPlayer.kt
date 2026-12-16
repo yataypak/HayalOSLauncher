@@ -1154,6 +1154,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "library" -> libraryDialog = true
                 "settings" -> settingsDialog = true
                 "search" -> searchDialog = true
+                "quick_settings" -> { controlsVisible = true; quickMenuDialog = true }
             }
         }
     }
