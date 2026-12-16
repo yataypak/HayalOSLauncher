@@ -549,33 +549,6 @@ object HayTvStreamLanguageCache {
     }
 }
 
-/** Akış oynatıldığında Media3'ün gerçekten bildirdiği ses/altyazı dillerini kaynak bazında saklar. */
-data class HayTvTrackLanguages(val audio: List<String>, val subtitles: List<String>, val checked: Boolean)
-
-object HayTvStreamLanguageCache {
-    private const val PREFS = "hayalos_stream_track_languages"
-    private fun itemKey(sourceId: String, itemId: String): String = android.net.Uri.encode("$sourceId|$itemId")
-    fun save(context: Context, sourceId: String, itemId: String, audio: List<String>, subtitles: List<String>) {
-        if (sourceId.isBlank() || itemId.isBlank()) return
-        val key = itemKey(sourceId, itemId)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putStringSet("audio.$key", audio.filter { it.isNotBlank() }.toSet())
-            .putStringSet("subtitles.$key", subtitles.filter { it.isNotBlank() }.toSet())
-            .putLong("checked.$key", System.currentTimeMillis())
-            .apply()
-    }
-    fun read(context: Context, sourceId: String, itemId: String): HayTvTrackLanguages? {
-        if (sourceId.isBlank() || itemId.isBlank()) return null
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val key = itemKey(sourceId, itemId)
-        if (prefs.getLong("checked.$key", 0L) <= 0L) return null
-        return HayTvTrackLanguages(
-            prefs.getStringSet("audio.$key", emptySet())?.toList()?.sorted().orEmpty(),
-            prefs.getStringSet("subtitles.$key", emptySet())?.toList()?.sorted().orEmpty(),
-            true
-        )
-    }
-}
 
 object IptvHomeContentRepository {
     private val previewStreamCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Map<String, String>>>()
