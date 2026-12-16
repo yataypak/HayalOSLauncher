@@ -90,6 +90,8 @@ internal object HayTvPhoneRemote {
                     path == "/screen" && session.method == Method.GET -> {
                         if (!isExpectedHost(session) || !isAuthorized(session)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else if (mutableScreenCaptureRequests.subscriptionCount.value == 0) {
+                            newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV'de HayalOS Erişilebilirlik hizmetini etkinleştir.").toString())
                         } else {
                             mutableScreenCaptureRequests.tryEmit(Unit)
                             val bytes = screenSnapshot
