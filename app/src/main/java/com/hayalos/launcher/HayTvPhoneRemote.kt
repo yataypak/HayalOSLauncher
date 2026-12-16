@@ -321,7 +321,7 @@ internal object HayTvPhoneRemote {
         *{box-sizing:border-box}body{margin:0;background:#090c12;color:#f5f6fa;font:15px system-ui,sans-serif;min-height:100vh}
         main{width:min(100%,560px);margin:auto;padding:16px 14px 28px}.head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px 16px}
         h1{font-size:19px;margin:0;color:#d4b8ff}.sub{font-size:12px;color:#aab1bf;margin:4px 0 0}.pill{font-size:11px;border:1px solid #3b554a;border-radius:20px;padding:6px 10px;color:#8de0b1}
-        nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 14px}nav button{min-height:42px;font-size:12px;border-radius:12px;background:#1a202b;color:#aeb8c8;border:1px solid #2a3341}nav button.active{background:#35284b;color:#e8d8ff;border-color:#7554a0}
+        nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 14px}nav button{min-height:42px;font-size:12px;border-radius:12px;background:#1a202b;color:#aeb8c8;border:1px solid #2a3341}nav button.active{background:#35284b;color:#e8d8ff;border-color:#7554a0}
         section.panel{display:none;background:#141a24;border:1px solid #283342;border-radius:20px;padding:16px;margin-bottom:12px}section.panel.active{display:block}
         h2{font-size:15px;margin:0 0 12px;color:#d8c4ff}.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-width:330px;margin:16px auto}
         button{border:1px solid #343d4d;border-radius:15px;background:#252d3a;color:#fff;min-height:58px;font-size:20px;touch-action:manipulation;user-select:none}
@@ -332,7 +332,7 @@ internal object HayTvPhoneRemote {
         </style></head><body><main>
         <header class="head"><div><h1>HAYALOS · HAYCAST</h1><p class="sub">TV telefon kontrol merkezi</p></div><span class="pill" id="connection">Bağlı</span></header>
         <nav aria-label="Kontrol bölümleri">
-          <button class="active" data-tab="remote">Kumanda</button><button data-tab="contentPanel">İçerik</button><button data-tab="player">Player</button><button data-tab="connectionPanel">Bağlantı</button>
+          <button class="active" data-tab="remote">Kumanda</button><button data-tab="screenPanel">TV Ekranı</button><button data-tab="contentPanel">İçerik</button><button data-tab="player">Player</button><button data-tab="connectionPanel">Bağlantı</button>
         </nav>
         <section class="panel active" id="remote"><h2>Dokunmatik kumanda</h2>
           <div class="pad">
@@ -348,6 +348,9 @@ internal object HayTvPhoneRemote {
           <button data-a="seek_back">−30 saniye</button><button data-a="seek_forward">+30 saniye</button><button data-a="mute">Sessiz</button>
           <button data-a="vol_down">Ses −</button><button data-a="vol_up">Ses +</button><button data-a="aspect">Görüntü</button>
         </div><p class="hint">Komutlar TV'deki açık Player'a iletilir. Bu kumanda kendi başına kanal veya içerik seçmez.</p></section>
+        <section class="panel" id="screenPanel"><h2>TV ekranı</h2><p class="hint">TV ekranının güvenli önizlemesi. Bu görüntü yalnızca bu bölüm açıkken istenir; DRM veya güvenli pencereler Android tarafından gizlenebilir.</p>
+          <img id="tvScreen" alt="TV ekran önizlemesi" style="display:block;width:100%;min-height:180px;max-height:60vh;object-fit:contain;background:#05070b;border:1px solid #303a49;border-radius:14px">
+          <div id="screenStatus" class="status">TV ekranı bekleniyor…</div><button id="refreshScreen" class="wide" style="width:100%">Ekranı yenile</button></section>
         <section class="panel" id="contentPanel"><h2>TV içerik kütüphanesi</h2><p class="hint">TV'de yüklü kaynaklardan gelen kanal, film, dizi ve bölüm listesi. Bir içerik seçtiğinde TV ekranında oynatma onayı istenir.</p>
           <input id="contentSearch" type="search" placeholder="İçerik ara…" autocomplete="off"><div id="contentList" class="media" style="grid-template-columns:1fr">İçerikler yükleniyor…</div><button id="refreshContent" class="wide" style="width:100%;margin-top:10px">Listeyi yenile</button><div id="contentStatus" class="status"></div></section>
         <section class="panel" id="connectionPanel"><h2>Bağlantı bilgisi</h2><p class="hint">Bu kontrol oturumu geçicidir. QR kodu yenilendiğinde eski oturum kapanır. Telefon ve TV aynı yerel Wi-Fi ağında olmalıdır.</p><button class="wide" id="disconnect" style="width:100%">Bağlantıyı kes</button><div id="connectionStatus" class="status"></div></section>
@@ -355,7 +358,7 @@ internal object HayTvPhoneRemote {
         <script>
         const token=new URLSearchParams(location.search).get('token')||'';
         const status=document.getElementById('status');
-        document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));}));
+        document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='screenPanel')refreshScreen();}));
         async function post(path,data){const r=await fetch(path+'?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});let result={};try{result=await r.json()}catch(e){}if(!r.ok)throw new Error(result.error||'İstek reddedildi');return result;}
         async function send(action){try{await post('/command',{action});status.textContent='Komut TV’ye iletildi';}catch(e){status.textContent=e.message||'TV bağlantısı kesildi';document.getElementById('connection').textContent='Bağlantı yok';}}
         let holdDelay=null,holdTimer=null,held=false;
@@ -367,6 +370,9 @@ internal object HayTvPhoneRemote {
         });
         window.addEventListener('pointerup',stopHold);
         document.getElementById('textForm').addEventListener('submit',async e=>{e.preventDefault();const input=document.getElementById('remoteText');if(!input.value.trim())return;try{const result=await post('/text',{text:input.value});status.textContent=result.message||'Metin gönderildi';input.value='';}catch(err){status.textContent=err.message||'Metin gönderilemedi';}});
+        function refreshScreen(){const panel=document.getElementById('screenPanel');if(!panel.classList.contains('active'))return;const img=document.getElementById('tvScreen');document.getElementById('screenStatus').textContent='TV ekranı alınıyor…';img.onload=()=>document.getElementById('screenStatus').textContent='Canlı ekran önizlemesi';img.onerror=()=>document.getElementById('screenStatus').textContent='Ekran alınamadı. Android 11+ ve HayalOS Erişilebilirlik izni gerekebilir.';img.src='/screen?token='+encodeURIComponent(token)+'&t='+Date.now();}
+        document.getElementById('refreshScreen').addEventListener('click',refreshScreen);
+        setInterval(refreshScreen,2000);
         let contentItems=[];
         function renderContent(){const q=document.getElementById('contentSearch').value.trim().toLocaleLowerCase('tr');const list=document.getElementById('contentList');list.replaceChildren();const shown=contentItems.filter(x=>(x.title+' '+x.kind+' '+x.group).toLocaleLowerCase('tr').includes(q));if(!shown.length){list.textContent='TV’de listelenecek içerik bulunamadı.';return;}shown.forEach(item=>{const b=document.createElement('button');b.className='wide';b.style.textAlign='left';b.style.padding='10px 12px';b.textContent=({live:'CANLI TV',radio:'RADYO',movie:'FİLM',series:'DİZİ',episode:'BÖLÜM'}[item.kind]||'İÇERİK')+' · '+item.title+(item.group?' — '+item.group:'');b.addEventListener('click',async()=>{if(!window.confirm('“'+item.title+'” içeriği TV’de açılsın mı? Mevcut oynatma değişebilir.'))return;const out=document.getElementById('contentStatus');out.textContent='TV’den onay bekleniyor…';try{const result=await post('/play',{sourceId:item.sourceId,id:item.id});out.textContent=result.message||'TV’ye iletildi';}catch(e){out.textContent=e.message||'İçerik gönderilemedi';}});list.appendChild(b);});}
         async function refreshContent(){const out=document.getElementById('contentStatus');out.textContent='TV içerikleri alınıyor…';try{const r=await fetch('/content?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('TV içerik listesine erişilemiyor');const data=await r.json();contentItems=data.items||[];renderContent();out.textContent=contentItems.length+' içerik bulundu.';}catch(e){out.textContent=e.message;document.getElementById('contentList').textContent='TV içerikleri yüklenemedi.';}}
