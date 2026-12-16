@@ -45,7 +45,8 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                 ACTION_INSERT_TEXT -> {
                     val text = intent.getStringExtra(EXTRA_TEXT).orEmpty().take(512)
                     val input = runCatching { rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull()
-                    val inserted = input?.let { node ->
+                    val editableInput = input?.takeIf { it.isFocused && it.isEditable }
+                    val inserted = editableInput?.let { node ->
                         runCatching {
                             node.performAction(
                                 AccessibilityNodeInfo.ACTION_SET_TEXT,
