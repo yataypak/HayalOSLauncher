@@ -131,6 +131,8 @@ internal object HayTvPhoneRemote {
                     path == "/cast" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Eşleştirme doğrulanamadı.\"}")
+                        } else if (!allowCommand()) {
+                            newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı istek gönderildi.\"}")
                         } else {
                             try {
                                 val files = HashMap<String, String>()
@@ -323,8 +325,9 @@ internal object HayTvPhoneRemote {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
                                 } else if (!allowCommand()) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı komut gönderildi.\"}")
+                                } else if (!mutableCommands.tryEmit(action)) {
+                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV komut kuyruğu şu anda meşgul.\"}")
                                 } else {
-                                    mutableCommands.tryEmit(action)
                                     newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true}")
                                 }
                             } catch (_: Exception) {
@@ -358,6 +361,12 @@ internal object HayTvPhoneRemote {
         lastCommandAt = 0L
         screenSnapshot = null
         screenError = ""
+        focusedElement = ""
+        nowPlayingTitle = ""
+        nowPlayingKind = ""
+        nowPlayingProgram = ""
+        nowPlaying = false
+        contentCatalog = emptyList()
     }
 
     fun publishScreenSnapshot(bytes: ByteArray) {
