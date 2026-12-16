@@ -667,8 +667,10 @@ fun ThemeElementAppearanceDialog(
             step("Yatay konum", appearance.artworkPositionX, listOf("En sol", "Sol", "Orta", "Sağ", "En sağ")) { update(appearance.copy(artworkPositionX = it)) }
             inheritButton("artworkPositionX")
             step("Dikey konum", appearance.artworkPositionY, listOf("En üst", "Üst", "Orta", "Alt", "En alt")) { update(appearance.copy(artworkPositionY = it)) }
-            step("Görsel yakınlaştırma", appearance.artworkZoom, listOf("Uzaklaştır", "Biraz uzak", "Normal", "Yakınlaştır", "Daha yakın")) { update(appearance.copy(artworkZoom = it)) }
-            inheritButton("artworkZoom")
+            if (isContentCard) {
+                step("Görsel yakınlaştırma", appearance.artworkZoom, listOf("Uzaklaştır", "Biraz uzak", "Normal", "Yakınlaştır", "Daha yakın")) { update(appearance.copy(artworkZoom = it)) }
+                inheritButton("artworkZoom")
+            }
             inheritButton("artworkPositionY")
             if (elementId.startsWith("shelf.")) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
