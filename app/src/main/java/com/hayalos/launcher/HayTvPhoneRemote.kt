@@ -79,6 +79,11 @@ internal object HayTvPhoneRemote {
     fun receivedMediaFiles(): List<File> = transferStore?.completedFiles().orEmpty()
 
     @Synchronized
+    fun publishGeneratedMedia(file: File): File? =
+        runCatching { transferStore?.importGeneratedFile(file) }.getOrNull()
+
+
+    @Synchronized
     fun deleteReceivedMediaFile(fileName: String): Boolean =
         transferStore?.deleteCompletedFile(fileName) ?: false
 
