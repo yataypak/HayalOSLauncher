@@ -74,48 +74,53 @@ internal object HayalTrailerRepository {
 /** Yalnızca kart odaktayken/üzerindeyken sessiz fragman oynatır; ayrılınca view serbest bırakılır. */
 @Composable
 internal fun SilentYouTubeTrailerPreview(videoId: String, modifier: Modifier = Modifier) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val playerViewState = remember(videoId) { mutableStateOf<YouTubePlayerView?>(null) }
-    val playerState = remember(videoId) { mutableStateOf<YouTubePlayer?>(null) }
-
-    AndroidView(
-        modifier = modifier,
-        factory = { viewContext ->
-            YouTubePlayerView(viewContext).apply {
-                enableAutomaticInitialization = false
-                isFocusable = false
-                isFocusableInTouchMode = false
-                keepScreenOn = false
-                lifecycleOwner.lifecycle.addObserver(this)
-                val options = IFramePlayerOptions.Builder(viewContext)
-                    .controls(0)
-                    .fullscreen(0)
-                    .autoplay(0)
-                    .build()
-                initialize(object : AbstractYouTubePlayerListener() {
-                    override fun onReady(youTubePlayer: YouTubePlayer) {
-                        playerState.value = youTubePlayer
-                        youTubePlayer.mute()
-                        youTubePlayer.loadVideo(videoId, 0f)
-                    }
-                }, options)
-                playerViewState.value = this
+    val token = remember(videoId) { Any() }
+    androidx.compose.runtime.LaunchedEffect(token) { CardPreviewCoordinator.claim(token) }
+    DisposableEffect(token) { onDispose { CardPreviewCoordinator.release(token) } }
+    if (CardPreviewCoordinator.isActive(token)) {
+        val lifecycleOwner = LocalLifecycleOwner.current
+        val playerViewState = remember(videoId) { mutableStateOf<YouTubePlayerView?>(null) }
+        val playerState = remember(videoId) { mutableStateOf<YouTubePlayer?>(null) }
+    
+        AndroidView(
+            modifier = modifier,
+            factory = { viewContext ->
+                YouTubePlayerView(viewContext).apply {
+                    enableAutomaticInitialization = false
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    keepScreenOn = false
+                    lifecycleOwner.lifecycle.addObserver(this)
+                    val options = IFramePlayerOptions.Builder(viewContext)
+                        .controls(0)
+                        .fullscreen(0)
+                        .autoplay(0)
+                        .build()
+                    initialize(object : AbstractYouTubePlayerListener() {
+                        override fun onReady(youTubePlayer: YouTubePlayer) {
+                            playerState.value = youTubePlayer
+                            youTubePlayer.mute()
+                            youTubePlayer.loadVideo(videoId, 0f)
+                        }
+                    }, options)
+                    playerViewState.value = this
+                }
+            },
+            update = { view ->
+                view.isFocusable = false
+                view.isFocusableInTouchMode = false
             }
-        },
-        update = { view ->
-            view.isFocusable = false
-            view.isFocusableInTouchMode = false
-        }
-    )
-
-    DisposableEffect(playerViewState.value, lifecycleOwner) {
-        val view = playerViewState.value
-        onDispose {
-            view?.let {
-                lifecycleOwner.lifecycle.removeObserver(it)
-                it.release()
+        )
+    
+        DisposableEffect(playerViewState.value, lifecycleOwner) {
+            val view = playerViewState.value
+            onDispose {
+                view?.let {
+                    lifecycleOwner.lifecycle.removeObserver(it)
+                    it.release()
+                }
+                playerState.value = null
             }
-            playerState.value = null
         }
     }
 }
