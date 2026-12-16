@@ -1353,6 +1353,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
                 if (event.type == KeyEventType.KeyUp && pressedKeyCode == capturedRemoteKeyCode) {
                     capturedRemoteKeyCode = -1
+                    HayTvRemoteActionBus.capturingKey = false
                     return@onPreviewKeyEvent true
                 }
                 if (event.type == KeyEventType.KeyUp && pressedKeyCode in remoteLongOnlyKeys) {
@@ -1403,7 +1404,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     remoteKeyMappings = remoteKeyMappings.filterValues { it != pressedKeyCode } + (captureAction to pressedKeyCode)
                     prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
                     keyCaptureAction = null
-                    HayTvRemoteActionBus.capturingKey = false
                     return@onPreviewKeyEvent true
                 }
                 val mappedAction = remoteKeyMappings.entries.firstOrNull { it.value == pressedKeyCode }?.key
