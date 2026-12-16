@@ -65,6 +65,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope ->
             scope.launch { HayTvPhoneRemote.screenCaptureRequests.collect { captureTvScreen() } }
             scope.launch { HayTvPhoneRemote.tapRequests.collect { performRemoteTap(it) } }
+            scope.launch { HayTvPhoneRemote.swipeRequests.collect { performRemoteSwipe(it) } }
         }
         if (!receiverRegistered) {
             val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_INSERT_TEXT) }
@@ -126,6 +127,29 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
             captureInProgress = false
             HayTvPhoneRemote.publishScreenError("Ekran paylaşımı başlatılamadı.")
         }
+    }
+
+    private fun performRemoteSwipe(raw: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        val parts = raw.split(',')
+        if (parts.size < 5) return
+        val values = parts.take(4).map { it.toFloatOrNull() ?: return }
+        val nx1 = values[0].coerceIn(0f, 1f)
+        val ny1 = values[1].coerceIn(0f, 1f)
+        val nx2 = values[2].coerceIn(0f, 1f)
+        val ny2 = values[3].coerceIn(0f, 1f)
+        val duration = parts[4].toLongOrNull()?.coerceIn(100L, 1_200L) ?: 280L
+        val metrics = resources.displayMetrics
+        val width = metrics.widthPixels.toFloat()
+        val height = metrics.heightPixels.toFloat()
+        val path = Path().apply {
+            moveTo(nx1 * width, ny1 * height)
+            lineTo(nx2 * width, ny2 * height)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, duration))
+            .build()
+        runCatching { dispatchGesture(gesture, null, null) }
     }
 
     private fun performRemoteTap(raw: String) {
