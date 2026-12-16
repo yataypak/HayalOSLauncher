@@ -1191,7 +1191,7 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                 val elementId = "media.${item.packageName}.${item.id}"
                 val appearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, elementId)
                 val appearanceCustomized = ThemeElementAppearancePrefs.isCustomized(context, LocalTheme.current.id, elementId)
-                val shape = RoundedCornerShape((4 + appearance.radius * 4).dp)
+                val shape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[appearance.radius.coerceIn(0, 5)].dp)
                 val baseWidth = if (compact) 104.dp else 124.dp
                 val baseHeight = if (compact) 132.dp else 150.dp
                 val width = baseWidth * (0.85f + appearance.width * 0.075f)
@@ -1294,7 +1294,7 @@ private fun IptvCatalogRail(
                 val elementId = "iptv.$kind.${entry.sourceId}.${entry.id}"
                 val appearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, elementId)
                 val appearanceCustomized = ThemeElementAppearancePrefs.isCustomized(context, LocalTheme.current.id, elementId)
-                val shape = RoundedCornerShape((4 + appearance.radius * 4).dp)
+                val shape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[appearance.radius.coerceIn(0, 5)].dp)
                 val baseWidth = if (poster) if (compact) 76.dp else 88.dp else if (compact) 94.dp else 108.dp
                 val baseHeight = if (poster) if (compact) 92.dp else 106.dp else if (compact) 66.dp else 76.dp
                 FocusBox(
