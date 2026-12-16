@@ -64,7 +64,8 @@ data class ThemeElementAppearance(
     val backgroundPack: Int = 0,
     val borderWidth: Int = 1,
     val textSize: Int = 2,
-    val overlay: Int = 0
+    val overlay: Int = 0,
+    val artworkFit: Int = 0
 )
 
 fun themeElementBackgroundBrush(appearance: ThemeElementAppearance, base: Color, accent: Color): Brush =
@@ -159,14 +160,15 @@ object ThemeElementAppearancePrefs {
                 backgroundPack = p.getInt(prefix + "backgroundPack", 0),
                 borderWidth = p.getInt(prefix + "borderWidth", 1),
                 textSize = p.getInt(prefix + "textSize", 2),
-                overlay = p.getInt(prefix + "overlay", 0)
+                overlay = p.getInt(prefix + "overlay", 0),
+                artworkFit = p.getInt(prefix + "artworkFit", 0)
             )
         }
     }
 
     private val appearanceProperties = listOf(
         "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
-        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay"
+        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit"
     )
 
     private fun defaultPropertyValue(property: String): Int = when (property) {
@@ -179,6 +181,7 @@ object ThemeElementAppearancePrefs {
         "glow", "animation", "font", "iconPack", "backgroundPack", "overlay" -> 0
         "borderWidth" -> 1
         "textSize" -> 2
+        "artworkFit" -> 0
         else -> 0
     }
 
@@ -217,6 +220,7 @@ object ThemeElementAppearancePrefs {
             .putInt(prefix + "borderWidth", value.borderWidth.coerceIn(0, 4))
             .putInt(prefix + "textSize", value.textSize.coerceIn(0, 4))
             .putInt(prefix + "overlay", value.overlay.coerceIn(0, 4))
+            .putInt(prefix + "artworkFit", value.artworkFit.coerceIn(0, 3))
             .apply {
                 val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
                 val radiusMarker = prefix + "radius_explicit"
@@ -280,12 +284,12 @@ fun ThemeElementAppearanceDialog(
     val animations = listOf("Kapalı", "Yumuşak", "Yakınlaşma", "Kayma", "Işıma")
     val paletteNames = listOf("Beyaz", "Gece", "Lacivert", "Turkuaz", "Mor", "Altın", "Yeşil", "Mercan", "Lila", "Çelik", "Siyah")
     val stylePresets = listOf(
-        "Tema uyumlu" to appearance.copy(background = 0x332A3548, foreground = 0xFFFFFFFF.toInt(), border = 0x667E9AB8, shadow = 1, glow = 0, animation = 0, font = 0, iconPack = 0, backgroundPack = 0, borderWidth = 1, textSize = 2, overlay = 0),
-        "Minimal" to appearance.copy(background = 0xFF17202D.toInt(), foreground = 0xFFF3F6FA.toInt(), border = 0x337E9AB8, shadow = 0, glow = 0, animation = 0, iconPack = 1, backgroundPack = 3, borderWidth = 1, textSize = 2, overlay = 0),
-        "Cam" to appearance.copy(background = 0x663B5875, foreground = 0xFFFFFFFF.toInt(), border = 0x8875D8FF.toInt(), shadow = 2, glow = 1, animation = 1, iconPack = 2, backgroundPack = 1, borderWidth = 2, textSize = 2, overlay = 2),
-        "Neon" to appearance.copy(background = 0xFF17152B.toInt(), foreground = 0xFFFFFFFF.toInt(), border = 0xFFB56CFF.toInt(), shadow = 2, glow = 3, animation = 4, iconPack = 5, backgroundPack = 4, borderWidth = 3, textSize = 3, overlay = 3),
-        "Aurora" to appearance.copy(background = 0xFF17243A.toInt(), foreground = 0xFFFFFFFF.toInt(), border = 0xFF63DCC6.toInt(), shadow = 2, glow = 2, animation = 2, iconPack = 4, backgroundPack = 5, borderWidth = 2, textSize = 2, overlay = 2),
-        "Mat" to appearance.copy(background = 0xFF202630.toInt(), foreground = 0xFFE5EAF0.toInt(), border = 0x667E8A9A, shadow = 0, glow = 0, animation = 0, iconPack = 3, backgroundPack = 3, borderWidth = 1, textSize = 2, overlay = 1)
+        "Tema uyumlu" to appearance.copy(background = 0x332A3548, foreground = 0xFFFFFFFF.toInt(), border = 0x667E9AB8, shadow = 1, glow = 0, animation = 0, font = 0, iconPack = 0, backgroundPack = 0, borderWidth = 1, textSize = 2, overlay = 0, artworkFit = 0),
+        "Minimal" to appearance.copy(background = 0xFF17202D.toInt(), foreground = 0xFFF3F6FA.toInt(), border = 0x337E9AB8, shadow = 0, glow = 0, animation = 0, iconPack = 1, backgroundPack = 3, borderWidth = 1, textSize = 2, overlay = 0, artworkFit = 0),
+        "Cam" to appearance.copy(background = 0x663B5875, foreground = 0xFFFFFFFF.toInt(), border = 0x8875D8FF.toInt(), shadow = 2, glow = 1, animation = 1, iconPack = 2, backgroundPack = 1, borderWidth = 2, textSize = 2, overlay = 2, artworkFit = 0),
+        "Cam" to appearance.copy(background = 0xFF17152B.toInt(), foreground = 0xFFFFFFFF.toInt(), border = 0xFFB56CFF.toInt(), shadow = 2, glow = 3, animation = 4, iconPack = 5, backgroundPack = 4, borderWidth = 3, textSize = 3, overlay = 3, artworkFit = 0),
+        "Neon" to appearance.copy(background = 0xFF17243A.toInt(), foreground = 0xFFFFFFFF.toInt(), border = 0xFF63DCC6.toInt(), shadow = 2, glow = 2, animation = 2, iconPack = 4, backgroundPack = 5, borderWidth = 2, textSize = 2, overlay = 2, artworkFit = 0),
+        "Aurora" to appearance.copy(background = 0xFF202630.toInt(), foreground = 0xFFE5EAF0.toInt(), border = 0x667E8A9A, shadow = 0, glow = 0, animation = 0, iconPack = 3, backgroundPack = 3, borderWidth = 1, textSize = 2, overlay = 1, artworkFit = 0)
     )
     val elementLabel = when {
         elementId.startsWith("top.") -> "Üst menü öğesi"
@@ -322,6 +326,7 @@ fun ThemeElementAppearanceDialog(
         if (appearance.borderWidth != value.borderWidth) changedProperties += "borderWidth"
         if (appearance.textSize != value.textSize) changedProperties += "textSize"
         if (appearance.overlay != value.overlay) changedProperties += "overlay"
+        if (appearance.artworkFit != value.artworkFit) changedProperties += "artworkFit"
         val radiusChanged = appearance.radius != value.radius
         val borderWidthChanged = appearance.borderWidth != value.borderWidth
         val overlayChanged = appearance.overlay != value.overlay
@@ -333,7 +338,7 @@ fun ThemeElementAppearanceDialog(
             explicitOverlay = explicitOverlay ?: if (overlayChanged) true else null,
             explicitProperties = if (forceExplicit) setOf(
                 "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
-                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay"
+                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit"
             ) else changedProperties
         )
     }
@@ -469,6 +474,7 @@ fun ThemeElementAppearanceDialog(
             step("Çerçeve kalınlığı", appearance.borderWidth, listOf("Kapalı", "İnce", "Normal", "Kalın", "Çok kalın")) { update(appearance.copy(borderWidth = it)) }
             step("Yazı boyutu", appearance.textSize, listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")) { update(appearance.copy(textSize = it)) }
             step("Kapak karartma", appearance.overlay, listOf("Yok", "Çok hafif", "Hafif", "Orta", "Sinematik")) { update(appearance.copy(overlay = it)) }
+            step("Afiş görsel yerleşimi", appearance.artworkFit, listOf("Otomatik", "Kırp / kapla", "Tamamını sığdır", "Esnet"),) { update(appearance.copy(artworkFit = it)) }
             if (elementId.startsWith("shelf.")) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp),
