@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,12 +55,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     val context = LocalContext.current
+    val uiScope = rememberCoroutineScope()
     var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
     var errorMessage by remember { mutableStateOf("") }
     var pendingPairings by remember { mutableStateOf<List<HayCastPairingRequest>>(emptyList()) }
@@ -122,6 +126,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
         }
         while (true) {
             pairedDevices = HayTvPhoneRemote.pairedDevices()
+            relayRunning = HayCastRelayClient.isConnected()
+            if (relayRunning) relayStatus = HayCastRelayClient.status()
             delay(1200)
         }
     }
@@ -206,22 +212,27 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
             Text(relayStatus, color = if (relayRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    runCatching {
-                        HayCastRelayClient.start(
-                            context,
-                            onPairRequest = { requestId, deviceName -> HayTvPhoneRemote.registerRelayPairing(requestId, deviceName) },
-                            onRpc = { id, deviceHash, method, path, headers, body ->
-                                HayTvPhoneRemote.handleRelayRpc(id, deviceHash, method, path, headers, body)
+                    uiScope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching {
+                                HayCastRelayClient.start(
+                                    context,
+                                    onPairRequest = { requestId, deviceName -> HayTvPhoneRemote.registerRelayPairing(requestId, deviceName) },
+                                    onRpc = { id, deviceHash, method, path, headers, body ->
+                                        HayTvPhoneRemote.handleRelayRpc(id, deviceHash, method, path, headers, body)
+                                    }
+                                )
                             }
-                        )
-                    }.onSuccess {
-                        relayUrl = it
-                        relayRunning = true
-                        relayStatus = "HTTPS rölesi hazır. QR kodu farklı ağdaki telefondan okut."
-                    }.onFailure {
-                        relayRunning = false
-                        relayUrl = ""
-                        relayStatus = it.message ?: "Cloudflare rölesi başlatılamadı."
+                        }
+                        result.onSuccess {
+                            relayUrl = it
+                            relayRunning = true
+                            relayStatus = "HTTPS rölesi hazır. QR kodu farklı ağdaki telefondan okut."
+                        }.onFailure {
+                            relayRunning = false
+                            relayUrl = ""
+                            relayStatus = it.message ?: "Cloudflare rölesi başlatılamadı."
+                        }
                     }
                 }, enabled = connectionUrl.isNotBlank() && !relayRunning) { Text("HTTPS Rölesini Başlat") }
                 OutlinedButton(onClick = {
