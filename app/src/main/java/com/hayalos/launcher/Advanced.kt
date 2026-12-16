@@ -75,6 +75,22 @@ class AdvancedPrefs(context: Context) {
     private var dataStoreValues by mutableStateOf<Map<String, Any>>(emptyMap())
     private val themeDockRows = mutableStateMapOf<String, Int>()
 
+    init {
+        // Eski sürümlerde F2 widget'a, F3 ise boş komuta atanıyordu.
+        // Bir defalık geçişle gerçek Netflix ve Prime/YouTube varsayılanlarını kur.
+        if (!p.getBoolean("remote_media_keys_migrated_v2", false)) {
+            val f2 = p.getString("remote_${KeyEvent.KEYCODE_F2}_short", null)
+            val f3 = p.getString("remote_${KeyEvent.KEYCODE_F3}_short", null)
+            if (f2 == null || f2 == "none" || f2 == "widgets") {
+                setRemoteAction(KeyEvent.KEYCODE_F2, defaultMediaKeyAction(KeyEvent.KEYCODE_F2))
+            }
+            if (f3 == null || f3 == "none") {
+                setRemoteAction(KeyEvent.KEYCODE_F3, defaultMediaKeyAction(KeyEvent.KEYCODE_F3))
+            }
+            p.edit().putBoolean("remote_media_keys_migrated_v2", true).apply()
+        }
+    }
+
     private fun saveValue(key: String, value: Any) {
         when (value) {
             is String -> p.edit().putString(key, value).apply()
