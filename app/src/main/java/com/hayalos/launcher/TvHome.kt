@@ -2125,6 +2125,15 @@ private object ContinueShelfPrefs {
     val heightInset = mutableIntStateOf(1)
     val border = mutableIntStateOf(1)
     val textScale = mutableIntStateOf(2)
+    val headingBackground = mutableIntStateOf(0)
+    val headingTextColor = mutableIntStateOf(0)
+    val headingSize = mutableIntStateOf(1)
+    val headingWidth = mutableIntStateOf(1)
+    val headingHeight = mutableIntStateOf(0)
+    val headingRadius = mutableIntStateOf(2)
+    val headingX = mutableIntStateOf(1)
+    val headingY = mutableIntStateOf(0)
+    val headingWeight = mutableIntStateOf(1)
     fun load(context: android.content.Context) {
         if (loaded) return
         val p = context.getSharedPreferences("hayalos_continue_shelf", 0)
@@ -2135,6 +2144,15 @@ private object ContinueShelfPrefs {
         heightInset.intValue = p.getInt("heightInset", p.getInt("inset", 1)).coerceIn(0, 4)
         border.intValue = p.getInt("border", 1).coerceIn(0, 3)
         textScale.intValue = p.getInt("textScale", 2).coerceIn(0, 4)
+        headingBackground.intValue = p.getInt("headingBackground", 0).coerceIn(0, 7)
+        headingTextColor.intValue = p.getInt("headingTextColor", 0).coerceIn(0, 7)
+        headingSize.intValue = p.getInt("headingSize", 1).coerceIn(0, 4)
+        headingWidth.intValue = p.getInt("headingWidth", 1).coerceIn(0, 3)
+        headingHeight.intValue = p.getInt("headingHeight", 0).coerceIn(0, 3)
+        headingRadius.intValue = p.getInt("headingRadius", 2).coerceIn(0, 5)
+        headingX.intValue = p.getInt("headingX", 1).coerceIn(0, 3)
+        headingY.intValue = p.getInt("headingY", 0).coerceIn(0, 3)
+        headingWeight.intValue = p.getInt("headingWeight", 1).coerceIn(0, 2)
         loaded = true
     }
     fun set(context: android.content.Context, key: String, value: Int) {
@@ -2144,6 +2162,10 @@ private object ContinueShelfPrefs {
             "radius" -> value.coerceIn(0, 5)
             "widthInset", "heightInset" -> value.coerceIn(0, 4)
             "border" -> value.coerceIn(0, 3)
+            "headingBackground", "headingTextColor" -> value.coerceIn(0, 7)
+            "headingSize", "headingWeight" -> value.coerceIn(0, 4).coerceAtMost(if (key == "headingWeight") 2 else 4)
+            "headingWidth", "headingHeight", "headingX", "headingY" -> value.coerceIn(0, 3)
+            "headingRadius" -> value.coerceIn(0, 5)
             else -> value.coerceIn(0, 4)
         }
         when (key) {
@@ -2154,6 +2176,15 @@ private object ContinueShelfPrefs {
             "heightInset" -> heightInset.intValue = bounded
             "border" -> border.intValue = bounded
             "textScale" -> textScale.intValue = bounded
+            "headingBackground" -> headingBackground.intValue = bounded
+            "headingTextColor" -> headingTextColor.intValue = bounded
+            "headingSize" -> headingSize.intValue = bounded
+            "headingWidth" -> headingWidth.intValue = bounded
+            "headingHeight" -> headingHeight.intValue = bounded
+            "headingRadius" -> headingRadius.intValue = bounded
+            "headingX" -> headingX.intValue = bounded
+            "headingY" -> headingY.intValue = bounded
+            "headingWeight" -> headingWeight.intValue = bounded.coerceAtMost(2)
         }
         context.getSharedPreferences("hayalos_continue_shelf", 0).edit().putInt(key, bounded).apply()
     }
@@ -2225,6 +2256,26 @@ private fun ContinueShelfAppearanceDialog(onDismiss: () -> Unit) {
             setting("Kart yüksekliği", "${insets[ContinueShelfPrefs.heightInset.intValue]} dp iç pay", "heightInset", ContinueShelfPrefs.heightInset.intValue, 4)
             setting("Çerçeve kalınlığı", "${borders[ContinueShelfPrefs.border.intValue]} dp", "border", ContinueShelfPrefs.border.intValue, 3)
             setting("Yazı boyutu", textSizes[ContinueShelfPrefs.textScale.intValue], "textScale", ContinueShelfPrefs.textScale.intValue, 4)
+            Divider(color = Color.White.copy(alpha = .12f))
+            Text("BAŞLIK YAZISI • RENK, ŞEKİL VE KONUM", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            val headingBgNames = listOf("Tema", "Gece mavi", "Lacivert", "Mor", "Turkuaz", "Bronz", "Bordo", "Siyah")
+            val headingTextNames = listOf("Tema rengi", "Beyaz", "Altın", "Buz mavi", "Yeşil", "Mercan", "Koyu", "Siyah")
+            val headingSizeNames = listOf("7 sp", "8 sp", "9 sp", "10 sp", "12 sp")
+            val headingWidthNames = listOf("Dar", "Orta", "Geniş", "Çok geniş")
+            val headingHeightNames = listOf("22 dp", "26 dp", "30 dp", "34 dp")
+            val headingRadiusNames = listOf("Kare", "4 dp", "8 dp", "12 dp", "18 dp", "26 dp")
+            val headingXNames = listOf("Sol", "Hafif sağ", "Orta sağ", "Daha sağ")
+            val headingYNames = listOf("Üst", "Biraz aşağı", "Orta", "Daha aşağı")
+            val headingWeightNames = listOf("Normal", "Kalın", "Çok kalın")
+            setting("Başlık arka plan rengi", headingBgNames[ContinueShelfPrefs.headingBackground.intValue], "headingBackground", ContinueShelfPrefs.headingBackground.intValue, 7)
+            setting("Başlık yazı rengi", headingTextNames[ContinueShelfPrefs.headingTextColor.intValue], "headingTextColor", ContinueShelfPrefs.headingTextColor.intValue, 7)
+            setting("Başlık yazı boyutu", headingSizeNames[ContinueShelfPrefs.headingSize.intValue], "headingSize", ContinueShelfPrefs.headingSize.intValue, 4)
+            setting("Başlık genişliği", headingWidthNames[ContinueShelfPrefs.headingWidth.intValue], "headingWidth", ContinueShelfPrefs.headingWidth.intValue, 3)
+            setting("Başlık yüksekliği", headingHeightNames[ContinueShelfPrefs.headingHeight.intValue], "headingHeight", ContinueShelfPrefs.headingHeight.intValue, 3)
+            setting("Başlık köşe şekli", headingRadiusNames[ContinueShelfPrefs.headingRadius.intValue], "headingRadius", ContinueShelfPrefs.headingRadius.intValue, 5)
+            setting("Yatay konum", headingXNames[ContinueShelfPrefs.headingX.intValue], "headingX", ContinueShelfPrefs.headingX.intValue, 3)
+            setting("Dikey konum", headingYNames[ContinueShelfPrefs.headingY.intValue], "headingY", ContinueShelfPrefs.headingY.intValue, 3)
+            setting("Yazı kalınlığı", headingWeightNames[ContinueShelfPrefs.headingWeight.intValue], "headingWeight", ContinueShelfPrefs.headingWeight.intValue, 2)
             Text("1–3 kart: tek sıra ve tam yükseklik • 4–6 kart: 3 sütun • 7–10 kart: 5 sütun ve daha küçük kartlar.",
                 color = Color(0xFF9FB0C5), fontSize = 8.sp)
             FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
@@ -2673,11 +2724,36 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         if (themedGlass) Brush.verticalGradient(listOf(themeHues.a, themeHues.b))
                         else if (LocalTheme.current.id == "midnight") Brush.verticalGradient(listOf(HayalMainDockPalette[2], HayalMainDockPalette[6]))
                         else Brush.verticalGradient(listOf(Color(0xFFFFC400), Color(0xFFFFC400)))))
-                    FocusBox(Modifier.height(22.dp).padding(horizontal = 4.dp), RoundedCornerShape(6.dp),
-                        onLongClick = { showContinueAppearance = true }, onClick = { }) { focused ->
-                        Text("İZLEMEYE DEVAM ET", color = if (focused) Color.White else if (themedGlass) themeHues.a else if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2] else Color.White,
-                            fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp,
-                            modifier = Modifier.background(if (focused) accent.copy(alpha = .18f) else Color.Transparent, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp, vertical = 2.dp))
+                    val headingBackgrounds = listOf(Color.Transparent, Color(0xFF17243A), Color(0xFF263B59), Color(0xFF7657FF), Color(0xFF0C756B), Color(0xFF9A5420), Color(0xFF8C2945), Color(0xFF101010))
+                    val headingColors = listOf(if (themedGlass) themeHues.a else if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2] else Color.White, Color.White, Color(0xFFFFD166), Color(0xFF8DE1FF), Color(0xFFB7F34A), Color(0xFFFF8E9E), Color(0xFF101820), Color(0xFF000000))
+                    val headingSizes = listOf(7, 8, 9, 10, 12)
+                    val headingWidths = listOf(108, 138, 168, 198)
+                    val headingHeights = listOf(22, 26, 30, 34)
+                    val headingRadii = listOf(0, 4, 8, 12, 18, 26)
+                    val headingWeights = listOf(FontWeight.Normal, FontWeight.Bold, FontWeight.Black)
+                    val headingXOffsets = listOf(0, 6, 12, 18)
+                    val headingYOffsets = listOf(0, 2, 4, 6)
+                    FocusBox(
+                        Modifier.padding(start = headingXOffsets[ContinueShelfPrefs.headingX.intValue].dp, top = headingYOffsets[ContinueShelfPrefs.headingY.intValue].dp)
+                            .width(headingWidths[ContinueShelfPrefs.headingWidth.intValue].dp)
+                            .height(headingHeights[ContinueShelfPrefs.headingHeight.intValue].dp),
+                        RoundedCornerShape(headingRadii[ContinueShelfPrefs.headingRadius.intValue].dp),
+                        onLongClick = { showContinueAppearance = true }, onClick = { }
+                    ) { focused ->
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                if (focused) accent.copy(alpha = .30f) else headingBackgrounds[ContinueShelfPrefs.headingBackground.intValue],
+                                RoundedCornerShape(headingRadii[ContinueShelfPrefs.headingRadius.intValue].dp)
+                            ).padding(horizontal = 5.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("İZLEMEYE DEVAM ET",
+                                color = if (focused) Color.White else headingColors[ContinueShelfPrefs.headingTextColor.intValue],
+                                fontSize = headingSizes[ContinueShelfPrefs.headingSize.intValue].sp,
+                                fontWeight = headingWeights[ContinueShelfPrefs.headingWeight.intValue],
+                                letterSpacing = if (ContinueShelfPrefs.headingWeight.intValue == 0) .2.sp else .8.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 val continueCount = ContinueShelfPrefs.count.intValue
