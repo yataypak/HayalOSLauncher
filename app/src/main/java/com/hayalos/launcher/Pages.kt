@@ -387,7 +387,9 @@ fun AppSheet(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Uygulamayı kendi oluşturduğun kategoriye ekle. Aynı adı kullanan uygulamalar aynı grupta görünür.")
-                    OutlinedTextField(value = customGroupName, onValueChange = { customGroupName = it.take(28) }, singleLine = true, label = { Text("Grup adı") })
+                    val (groupEditing, groupKeyboardGate) = rememberTvKeyboardGate()
+                    OutlinedTextField(value = customGroupName, onValueChange = { customGroupName = it.take(28) }, readOnly = !groupEditing, modifier = Modifier.fillMaxWidth().then(groupKeyboardGate), singleLine = true, label = { Text("Grup adı") })
+                    TvTextEditActions(customGroupName, onValueChange = { customGroupName = it.take(28) })
                 }
             },
             confirmButton = {
@@ -409,7 +411,9 @@ fun AppSheet(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Yeni bir klasör adı yaz veya mevcut klasör adını gir. Aynı adı kullanan uygulamalar aynı klasörde listelenir.")
-                    OutlinedTextField(value = folderName, onValueChange = { folderName = it.take(32) }, singleLine = true, label = { Text("Klasör adı") })
+                    val (folderEditing, folderKeyboardGate) = rememberTvKeyboardGate()
+                    OutlinedTextField(value = folderName, onValueChange = { folderName = it.take(32) }, readOnly = !folderEditing, modifier = Modifier.fillMaxWidth().then(folderKeyboardGate), singleLine = true, label = { Text("Klasör adı") })
+                    TvTextEditActions(folderName, onValueChange = { folderName = it.take(32) })
                 }
             },
             confirmButton = {
@@ -440,6 +444,7 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
                 modifier = Modifier.fillMaxWidth().then(keyboardGate),
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink.text, unfocusedTextColor = Ink.text, focusedBorderColor = h.a, unfocusedBorderColor = Ink.line, cursorColor = h.a)
             )
+            TvTextEditActions(text, onValueChange = { text = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassButton("Kaydet", Icons.Rounded.Edit) { store.rename(app.pkg, text); onDismiss() }
                 GlassButton("Varsayılan ad", Icons.Rounded.Home) { store.rename(app.pkg, ""); onDismiss() }
@@ -860,6 +865,7 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
                 focusedLeadingIconColor = h.a, unfocusedLeadingIconColor = Ink.muted
             )
         )
+        TvTextEditActions(q, onValueChange = { q = it })
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(0.6f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (normalizedQuery.isBlank()) "${results.size} uygulama" else "${results.size} sonuç", color = Ink.muted, fontSize = 10.sp)
@@ -2242,6 +2248,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                             focusedBorderColor = LocalTheme.current.hues.a,
                             unfocusedBorderColor = Ink.line, cursorColor = LocalTheme.current.hues.a)
                     )
+                    TvTextEditActions(settingQuery, onValueChange = { settingQuery = it })
                 }
 
                 if (filteredRows.isEmpty()) {
@@ -2371,12 +2378,18 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                         }
                     }
                 }
-                OutlinedTextField(value = customShelfTitle, onValueChange = { customShelfTitle = it }, modifier = Modifier.fillMaxWidth(),
+                val (shelfTitleEditing, shelfTitleGate) = rememberTvKeyboardGate()
+                OutlinedTextField(value = customShelfTitle, onValueChange = { customShelfTitle = it }, readOnly = !shelfTitleEditing, modifier = Modifier.fillMaxWidth().then(shelfTitleGate),
                     singleLine = true, label = { Text("Kart başlığı") })
-                OutlinedTextField(value = customShelfPoster, onValueChange = { customShelfPoster = it }, modifier = Modifier.fillMaxWidth(),
+                TvTextEditActions(customShelfTitle, onValueChange = { customShelfTitle = it })
+                val (shelfPosterEditing, shelfPosterGate) = rememberTvKeyboardGate()
+                OutlinedTextField(value = customShelfPoster, onValueChange = { customShelfPoster = it }, readOnly = !shelfPosterEditing, modifier = Modifier.fillMaxWidth().then(shelfPosterGate),
                     singleLine = true, label = { Text("Afiş / logo HTTPS bağlantısı") })
-                OutlinedTextField(value = customShelfUrl, onValueChange = { customShelfUrl = it }, modifier = Modifier.fillMaxWidth(),
+                TvTextEditActions(customShelfPoster, onValueChange = { customShelfPoster = it })
+                val (shelfUrlEditing, shelfUrlGate) = rememberTvKeyboardGate()
+                OutlinedTextField(value = customShelfUrl, onValueChange = { customShelfUrl = it }, readOnly = !shelfUrlEditing, modifier = Modifier.fillMaxWidth().then(shelfUrlGate),
                     singleLine = true, label = { Text("Açılacak içerik bağlantısı") })
+                TvTextEditActions(customShelfUrl, onValueChange = { customShelfUrl = it })
                 FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(9.dp), onClick = {
                     val validUrl = customShelfUrl.trim().startsWith("https://", true) || customShelfUrl.trim().startsWith("http://", true)
                     if (customShelfTitle.isNotBlank() && validUrl) {
