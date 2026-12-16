@@ -1302,7 +1302,7 @@ private fun IptvCatalogRail(
                                 contentScale = if (poster) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit
                             )
                         }
-                        if (previewFocused && kind == "live" && livePreviewUrl != null) {
+                        if (previewFocused && kind in setOf("live", "series") && livePreviewUrl != null) {
                             SilentLiveCardPreview(livePreviewUrl!!, Modifier.fillMaxSize())
                         }
                         if (previewFocused && trailerVideoId != null) {
@@ -3451,7 +3451,7 @@ private fun MosaicContentShelf(
                                 modifier = Modifier.fillMaxSize(), contentScale = if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
                                 tint = Color.White.copy(alpha = .55f), modifier = Modifier.align(Alignment.Center).size(24.dp))
-                            if (previewFocused && item.kind == "live" && livePreviewUrl != null) {
+                            if (previewFocused && item.kind in setOf("live", "series") && livePreviewUrl != null) {
                                 SilentLiveCardPreview(livePreviewUrl!!, Modifier.fillMaxSize())
                             }
                             if (focused && trailerVideoId != null) {
