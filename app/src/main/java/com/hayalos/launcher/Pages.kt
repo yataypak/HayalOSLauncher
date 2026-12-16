@@ -601,10 +601,59 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 }
             }
         }
-        if (list.isEmpty()) Text(
-            when { tab == "Favoriler" -> "Henüz favori yok."; tab == "Son kullanılan" -> "Henüz uygulama açılmadı."; tab == "Gizli" -> "Gizli uygulama yok."; tab.startsWith("Grup:") -> "Bu grupta henüz uygulama yok."; else -> "Bu kategoride uygulama yok." },
-            color = Ink.muted, fontSize = 12.sp
-        )
+        if (list.isEmpty()) {
+            val emptyTitle = when {
+                tab == "Favoriler" -> "Favori uygulama bulunmuyor"
+                tab == "Son kullanılan" -> "Henüz uygulama açılmadı"
+                tab == "Gizli" -> "Gizli uygulama bulunmuyor"
+                tab.startsWith("Grup:") -> "Bu grup henüz boş"
+                tab.startsWith("Klasör:") -> "Bu klasör henüz boş"
+                else -> "Bu kategoride uygulama yok"
+            }
+            val emptyHint = when {
+                tab == "Favoriler" -> "Uygulama kartına basılı tutarak favorilerine ekleyebilirsin."
+                tab == "Son kullanılan" -> "Bir uygulama açtığında burada son kullanılanlar listelenecek."
+                tab == "Gizli" -> "Gizlediğin uygulamalar bu alanda listelenir."
+                tab.startsWith("Grup:") || tab.startsWith("Klasör:") -> "Uygulamaları düzenleyerek bu alana ekleyebilirsin."
+                all.isEmpty() -> "Cihaza yüklenmiş uygulamalar taranıyor olabilir. Biraz sonra yeniden dene."
+                else -> "Başka bir kategoriye geçerek yüklü uygulamalarına göz at."
+            }
+            Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = if (compactLayout) 4.dp else 18.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(if (compactLayout) 18.dp else 26.dp))
+                        .background(Brush.linearGradient(listOf(h.a.copy(alpha = .18f), Color(0xD91A2638), h.b.copy(alpha = .10f))))
+                        .border(1.dp, h.a.copy(alpha = .30f), RoundedCornerShape(if (compactLayout) 18.dp else 26.dp))
+                        .padding(if (compactLayout) 16.dp else 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(if (compactLayout) 7.dp else 11.dp)
+                ) {
+                    Box(Modifier.size(if (compactLayout) 42.dp else 58.dp).clip(RoundedCornerShape(18.dp))
+                        .background(h.a.copy(alpha = .18f)).border(1.dp, h.a.copy(alpha = .34f), RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Apps, null, tint = h.a, modifier = Modifier.size(if (compactLayout) 22.dp else 30.dp))
+                    }
+                    Text(emptyTitle, color = Color.White, fontSize = if (compactLayout) 11.sp else 16.sp,
+                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(emptyHint, color = Color(0xFFAFBED1), fontSize = if (compactLayout) 8.sp else 10.sp,
+                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (tab != "Tümü") {
+                        FocusBox(Modifier.height(if (compactLayout) 30.dp else 38.dp), RoundedCornerShape(11.dp),
+                            onClick = { tab = "Tümü" }) { focused ->
+                            Row(Modifier.clip(RoundedCornerShape(11.dp))
+                                .background(if (focused) h.a.copy(alpha = .42f) else h.a.copy(alpha = .20f))
+                                .border(1.dp, h.a.copy(alpha = .55f), RoundedCornerShape(11.dp))
+                                .padding(horizontal = if (compactLayout) 12.dp else 18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                Text("Tüm uygulamaları göster", color = Color.White, fontSize = if (compactLayout) 8.sp else 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(appGridDp), modifier = Modifier.focusRestorer(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
             contentPadding = PaddingValues(if (compactLayout) 2.dp else 5.dp)
