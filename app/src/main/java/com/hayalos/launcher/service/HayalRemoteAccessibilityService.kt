@@ -9,6 +9,8 @@ import android.os.Build
 import android.graphics.Bitmap
 import android.hardware.HardwareBuffer
 import android.view.Display
+import android.graphics.Path
+import android.accessibilityservice.GestureDescription
 import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
@@ -61,6 +63,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         connected = true
         serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope ->
             scope.launch { HayTvPhoneRemote.screenCaptureRequests.collect { captureTvScreen() } }
+            scope.launch { HayTvPhoneRemote.tapRequests.collect { performRemoteTap(it) } }
         }
         if (!receiverRegistered) {
             val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_INSERT_TEXT) }
@@ -122,6 +125,21 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
             captureInProgress = false
             HayTvPhoneRemote.publishScreenError("Ekran paylaşımı başlatılamadı.")
         }
+    }
+
+    private fun performRemoteTap(raw: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        val parts = raw.split(',')
+        val nx = parts.getOrNull(0)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: return
+        val ny = parts.getOrNull(1)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: return
+        val metrics = resources.displayMetrics
+        val x = (nx * metrics.widthPixels).coerceIn(1f, (metrics.widthPixels - 1).coerceAtLeast(1).toFloat())
+        val y = (ny * metrics.heightPixels).coerceIn(1f, (metrics.heightPixels - 1).coerceAtLeast(1).toFloat())
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 90L))
+            .build()
+        runCatching { dispatchGesture(gesture, null, null) }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
