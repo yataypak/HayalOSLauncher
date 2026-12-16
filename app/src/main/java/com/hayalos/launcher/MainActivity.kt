@@ -155,9 +155,15 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun dispatchPhoneRemoteKey(context: Context, keyCode: Int) {
-    val activity = context as? android.app.Activity ?: return
-    activity.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
-    activity.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+    var current: Context? = context
+    while (current != null) {
+        if (current is android.app.Activity) {
+            current.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
+            current.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+            return
+        }
+        current = (current as? android.content.ContextWrapper)?.baseContext
+    }
 }
 
 @Composable
