@@ -426,7 +426,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         HayTvPhoneRemote.updateContentCatalog(
             allEntries.asSequence()
                 .filter { it.kind in setOf("live", "radio", "movie", "series", "episode") }
-                .map { HayCastRemoteItem(it.sourceId, it.id, it.title, it.kind, it.group) }
+                .map { HayCastRemoteItem(it.sourceId, it.id, it.name, it.kind, it.group) }
                 .toList()
         )
     }
@@ -499,7 +499,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         }
     }
 
-    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, currentChannel?.title, currentChannel?.kind, currentProgram?.title, isPlaying) {
+    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, currentChannel?.name, currentChannel?.kind, currentProgram?.title, isPlaying) {
         HayTvPhoneRemote.updatePlayerStatus(
             title = currentChannel?.title.orEmpty(),
             kind = currentChannel?.kind.orEmpty(),
@@ -2636,7 +2636,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             AlertDialog(
                 onDismissRequest = { remotePendingEntry = null },
                 title = { Text("Telefondan gelen içerik") },
-                text = { Text("${requestedEntry.title}\n\nBu içeriği TV'de açmak mevcut oynatmayı değiştirebilir. Devam edilsin mi?") },
+                text = { Text("${requestedEntry.name}\n\nBu içeriği TV'de açmak mevcut oynatmayı değiştirebilir. Devam edilsin mi?") },
                 confirmButton = {
                     TextButton(onClick = {
                         remotePendingEntry = null
