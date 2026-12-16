@@ -3631,7 +3631,7 @@ private fun MosaicContentShelf(
         val catalogMatches = remember(media.id) {
             IptvHomeContentRepository.read(shelfContext)
                 .filter { it.kind == media.kind && it.title.trim().equals(media.title.trim(), ignoreCase = true) }
-                .distinctBy { it.sourceId }
+                .distinctBy { item -> if (item.sourceId.isNotBlank()) "source:${item.sourceId}" else "item:${item.sourceName}:${item.id}:${item.title}" }
                 .map { item ->
                     media.copy(
                         id = item.id,
@@ -3649,7 +3649,7 @@ private fun MosaicContentShelf(
                 }
         }
         var chosenSource by remember(media.id) { mutableStateOf(media) }
-        val sourceOptions = (listOf(media) + catalogMatches).distinctBy { it.sourceId }
+        val sourceOptions = (listOf(media) + catalogMatches).distinctBy { option -> if (option.sourceId.isNotBlank()) "source:${option.sourceId}" else "item:${option.sourceName}:${option.id}:${option.title}" }
         Dialog(onDismissRequest = { selectedMediaDetails = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Row(
                 Modifier.fillMaxWidth(.92f).widthIn(max = 760.dp).heightIn(min = 280.dp, max = 520.dp)
@@ -3690,8 +3690,8 @@ private fun MosaicContentShelf(
                         modifier = Modifier.fillMaxWidth().height(34.dp).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        items(sourceOptions, key = { it.sourceId }) { option ->
-                            val active = chosenSource.sourceId == option.sourceId
+                        items(sourceOptions, key = { option -> if (option.sourceId.isNotBlank()) "source:${option.sourceId}" else "item:${option.sourceName}:${option.id}:${option.title}" }) { option ->
+                            val active = (chosenSource.sourceId.isNotBlank() && chosenSource.sourceId == option.sourceId) || (chosenSource.sourceId.isBlank() && chosenSource.id == option.id && chosenSource.sourceName == option.sourceName)
                             FocusBox(Modifier.height(31.dp), RoundedCornerShape(8.dp), selected = active,
                                 onClick = { chosenSource = option }) { focused ->
                                 Box(
