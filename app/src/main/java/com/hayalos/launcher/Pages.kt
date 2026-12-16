@@ -1741,11 +1741,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val focusScale = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("scale", 1).coerceIn(0, 2) }
     val focusSpeed = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("speed", 1).coerceIn(0, 2) }
     val focusSurface = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("surface", 0).coerceIn(0, 2) }
+    val focusColor = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("color", 0).coerceIn(0, 5) }
+    val focusBorderThickness = remember(focusSettingsRevision) { focusAppearancePrefs.getInt("borderThickness", 1).coerceIn(0, 2) }
     val focusStyleNames = listOf("İnce çerçeve", "Yumuşak dolgu", "Alt vurgu")
     val focusIntensityNames = listOf("Hafif", "Dengeli", "Belirgin")
     val focusScaleNames = listOf("Büyüme yok", "Çok hafif", "Hafif")
     val focusSpeedNames = listOf("Hızlı", "Dengeli", "Yumuşak")
     val focusSurfaceNames = listOf("Tema camı", "Şeffaf", "Dolu kart")
+    val focusColorNames = listOf("Tema rengi", "Beyaz", "Buz mavisi", "Altın", "Mor", "Yeşil")
+    val focusBorderThicknessNames = listOf("İnce", "Normal", "Kalın")
     fun cycleFocusPreference(key: String, current: Int) {
         FocusAppearanceState.set(ctx, key, (current + 1) % 3)
         focusSettingsRevision++
@@ -1974,11 +1978,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Kumanda tuş eşleme", "Desteklenen özel tuşlara kısa, uzun ve çoklu basış eylemi ata", "Yönet") { ui.go("advanced_remote") },
             SRow("Tuş test ekranı", "Tuş kodu ve scancode değerlerini görüntüleyerek kumanda tuşlarını sınar", "Test et") { ui.go("keytest") },
             SRow("Odak görünümü", "Launcher genelinde kumanda ile seçilen öğenin vurgulama biçimi", focusStyleNames[focusStyle]) { cycleFocusPreference("style", focusStyle) },
+            SRow("Odak rengi", "Seçili öğenin çerçeve, dolgu ve alt vurgu rengini belirler", focusColorNames[focusColor]) { cycleFocusPreference("color", focusColor) },
+            SRow("Odak çerçeve kalınlığı", "Kumanda odağı çerçevesinin görünür kalınlığını ayarlar", focusBorderThicknessNames[focusBorderThickness]) { cycleFocusPreference("borderThickness", focusBorderThickness) },
             SRow("Buton arka planı", "Ana ekran ve menü butonlarının normal durumdaki zemin stilini belirler", focusSurfaceNames[focusSurface]) { cycleFocusPreference("surface", focusSurface) },
             SRow("Odak belirginliği", "Odak rengi ve dolgu yoğunluğunu tüm ekranlarda ayarlar", focusIntensityNames[focusIntensity]) { cycleFocusPreference("intensity", focusIntensity) },
             SRow("Odak büyümesi", "Seçilen öğenin odaklandığında ne kadar büyüyeceğini belirler", focusScaleNames[focusScale]) { cycleFocusPreference("scale", focusScale) },
             SRow("Odak geçiş hızı", "Kumanda odağının yeni öğeye geçerken ne kadar hızlı yumuşayacağını ayarlar", focusSpeedNames[focusSpeed]) { cycleFocusPreference("speed", focusSpeed) },
-            SRow("Odak varsayılanları", "İnce çerçeve, dengeli vurgu, çok hafif büyüme ve dengeli geçiş ayarlarını uygular", "Sıfırla") {
+            SRow("Odak varsayılanları", "İnce çerçeve, dengeli vurgu, çok hafif büyüme, tema rengi ve dengeli geçiş ayarlarını uygular", "Sıfırla") {
                 FocusAppearanceState.reset(ctx)
                 focusSettingsRevision++
             }
