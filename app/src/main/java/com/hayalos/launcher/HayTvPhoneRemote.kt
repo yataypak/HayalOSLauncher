@@ -108,7 +108,7 @@ internal object HayTvPhoneRemote {
                                 val files = HashMap<String, String>()
                                 session.parseBody(files)
                                 val value = JSONObject(files["postData"].orEmpty()).optString("text").take(512)
-                                if (value.isBlank() || value.any { it == '\\u0000' }) {
+                                if (value.isBlank() || value.any { it.code == 0 }) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", "Metin boş veya geçersiz.").toString())
                                 } else if (!mutableTextRequests.tryEmit(value)) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Metin gönderilemiyor.").toString())
