@@ -181,8 +181,8 @@ object ThemeElementAppearancePrefs {
                 textPadding = p.getInt(prefix + "textPadding", 2),
                 titleAlignment = p.getInt(prefix + "titleAlignment", 0),
                 subtitleAlignment = p.getInt(prefix + "subtitleAlignment", 0),
-                titleTextSize = p.getInt(prefix + "titleTextSize", 2),
-                subtitleTextSize = p.getInt(prefix + "subtitleTextSize", 1),
+                titleTextSize = p.getInt(prefix + "titleTextSize", p.getInt(prefix + "textSize", 2)),
+                subtitleTextSize = p.getInt(prefix + "subtitleTextSize", p.getInt(prefix + "textSize", 2)),
                 shadowColor = p.getInt(prefix + "shadowColor", 0xFF000000.toInt()),
                 glowColor = p.getInt(prefix + "glowColor", 0xFF75D8FF.toInt()),
                 borderStyle = p.getInt(prefix + "borderStyle", 0)
@@ -210,7 +210,7 @@ object ThemeElementAppearancePrefs {
         "textAlignment" -> 0
         "textPositionY", "textPadding", "titleAlignment", "subtitleAlignment", "borderStyle" -> 0
         "titleTextSize" -> 2
-        "subtitleTextSize" -> 1
+        "subtitleTextSize" -> 2
         "shadowColor" -> 0xFF000000.toInt()
         "glowColor" -> 0xFF75D8FF.toInt()
         else -> 0
