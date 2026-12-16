@@ -1041,6 +1041,11 @@ private fun IptvCatalogRail(
     compact: Boolean
 ) {
     val context = LocalContext.current
+    val previewPrefs = remember(context) { CardPreviewPrefs(context) }
+    val lowDataPreviewMode = previewPrefs.lowDataMode()
+    val trailersEnabled = previewPrefs.trailersEnabled() && !lowDataPreviewMode
+    val livePreviewEnabled = previewPrefs.liveEnabled() && !lowDataPreviewMode
+    val previewDelayMs = previewPrefs.delayMs()
     var appearanceTarget by remember { mutableStateOf<String?>(null) }
     // Bazı IPTV listeleri aynı kanal/film kimliğini birden fazla kez yayınlayabilir.
     // LazyRow anahtarları benzersiz olmalı; aksi halde Compose çalışma anında çöker.
