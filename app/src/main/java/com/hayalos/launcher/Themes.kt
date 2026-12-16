@@ -100,7 +100,6 @@ val Themes = listOf(
     AppTheme("minimal-white", "MİNİMAL BEYAZ", "Kırık beyaz, taş grisi ve yumuşak füme tonlarında sade arayüz", Hues("Taş", Color(0xFF65788C), Color(0xFFB9C3CE), Color(0xFF344252)), Color(0xFFF7F8FA), Color(0x1F65788C), Color(0x1465788C), 18.dp, false, FontWeight.Medium, false, light = true, tile = 1, dockStyle = 1),
     AppTheme("aether-glass", "AETHER GLASS", "Kozmik mavi, buzlu cam ve Dünya ufku", Hues("Aether", Color(0xFF36BFFF), Color(0xFF063B79), Color(0xFFB8E8FF)), Color(0xCC071D3A), Color(0xAA35BFFF), Color(0x663B8DDB), 22.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
     AppTheme("noir-luxe", "NOIR LUXE", "Siyah ve altın şehir gecesi", Hues("Noir", Color(0xFFFFD477), Color(0xFF3B2810), Color(0xFFFFE8AD)), Color(0xE6100D09), Color(0xAAE5B85C), Color(0x66A87828), 18.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
-    AppTheme("blank-studio", "BOŞ STÜDYO", "Sıfırdan kendi ana ekranını tasarla", Hues("Studio", Color(0xFF7B65FF), Color(0xFF182C4A), Color(0xFF8DE1FF)), Color(0xFF080D17), Color(0x887B65FF), Color(0x448DE1FF), 18.dp, false, FontWeight.Medium, false, light = false, tile = 2, dockStyle = 2)
 )
 
 val HayalMainDockPalette = listOf(
