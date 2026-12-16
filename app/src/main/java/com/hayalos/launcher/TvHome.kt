@@ -844,7 +844,7 @@ private fun ProfileControlPanel(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
             val compact = maxWidth < 600.dp
-            val pad = if (compact) 7.dp else 12.dp
+            val pad = if (compact) 4.dp else 12.dp
             Column(
                 Modifier.fillMaxWidth(if (compact) .97f else .72f).widthIn(max = 470.dp)
                     .heightIn(max = maxHeight * .92f)
@@ -852,9 +852,9 @@ private fun ProfileControlPanel(
                     .background(Brush.linearGradient(listOf(Color(0xF51C293D), Color(0xF5101828))))
                     .border(1.dp, Brush.linearGradient(listOf(theme.hues.a, theme.hues.b.copy(alpha = .5f))), RoundedCornerShape(if (compact) 13.dp else 19.dp))
                     .padding(pad).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 8.dp)
             ) {
-                Row(Modifier.fillMaxWidth().height(if (compact) 29.dp else 42.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().height(if (compact) 23.dp else 42.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.size(if (compact) 27.dp else 38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF26364D)), contentAlignment = Alignment.Center) {
                         if (!imageUri.isNullOrBlank()) AsyncImage(model = imageUri, contentDescription = "Profil", modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                         else Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(if (compact) 17.dp else 23.dp))
@@ -875,27 +875,27 @@ private fun ProfileControlPanel(
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else theme.hues.a, modifier = Modifier.size(if (compact) 14.dp else 18.dp)) }
                     }
                 }
-                Text("HIZLI KONTROLLER", color = theme.hues.a, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                if (!compact) Text("HIZLI KONTROLLER", color = theme.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)) {
                     ProfilePanelButton("Wi-Fi / Bluetooth", Icons.Rounded.Bluetooth, Modifier.weight(1f), onQuickSettings, compact)
                     ProfilePanelButton("Ekran", Icons.Rounded.Tune, Modifier.weight(1f), onDisplay, compact)
                     ProfilePanelButton("Tema değiştir", Icons.Rounded.Palette, Modifier.weight(1f), onTheme, compact)
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Rounded.VolumeUp, null, tint = theme.hues.a, modifier = Modifier.size(if (compact) 12.dp else 17.dp))
+                Row(Modifier.fillMaxWidth().height(if (compact) 10.dp else 17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.VolumeUp, null, tint = theme.hues.a, modifier = Modifier.size(if (compact) 9.dp else 17.dp))
                     Text("SES", color = Color.White, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold)
                     Text("${(volume.toInt() * 100 / maxVolume)}%", color = theme.hues.a, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold)
                 }
                 Slider(value = volume.coerceIn(0f, maxVolume.toFloat()), onValueChange = {
                     volume = it
                     runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, it.toInt().coerceIn(0, maxVolume), 0) }
-                }, valueRange = 0f..maxVolume.toFloat(), modifier = Modifier.fillMaxWidth().height(if (compact) 22.dp else 30.dp))
+                }, valueRange = 0f..maxVolume.toFloat(), modifier = Modifier.fillMaxWidth().height(if (compact) 14.dp else 30.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)) {
                     ProfilePanelButton("Arka plan uygulamaları", Icons.Rounded.Apps, Modifier.weight(1f), onRecent, compact)
                     ProfilePanelButton("Bildirimler", Icons.Rounded.Notifications, Modifier.weight(1f), onNotifications, compact)
                     ProfilePanelButton("Ayarlar", Icons.Rounded.Settings, Modifier.weight(1f), onSettings, compact)
                 }
-                FocusBox(Modifier.fillMaxWidth().height(if (compact) 22.dp else 30.dp), RoundedCornerShape(7.dp),
+                FocusBox(Modifier.fillMaxWidth().height(if (compact) 18.dp else 30.dp), RoundedCornerShape(7.dp),
                     onClick = { onNameChange(editedName.ifBlank { "Profilim" }); onDismiss() }) { focused ->
                     Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .35f else .18f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
                         Text("PROFİLİ KAYDET", color = Color.White, fontSize = if (compact) 7.sp else 8.sp, fontWeight = FontWeight.Bold)
@@ -908,7 +908,7 @@ private fun ProfileControlPanel(
 
 @Composable
 private fun ProfilePanelButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit, compact: Boolean = false) {
-    FocusBox(modifier.height(if (compact) 26.dp else 44.dp), RoundedCornerShape(if (compact) 7.dp else 10.dp), onClick = onClick) { focused ->
+    FocusBox(modifier.height(if (compact) 21.dp else 44.dp), RoundedCornerShape(if (compact) 7.dp else 10.dp), onClick = onClick) { focused ->
         Row(Modifier.fillMaxSize().background(if (focused) LocalTheme.current.hues.a.copy(alpha = .24f) else Color.White.copy(alpha = .055f), RoundedCornerShape(if (compact) 7.dp else 10.dp)).padding(horizontal = if (compact) 4.dp else 7.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)) {
             Icon(icon, null, tint = if (focused) Color.White else LocalTheme.current.hues.a, modifier = Modifier.size(if (compact) 11.dp else 15.dp))
