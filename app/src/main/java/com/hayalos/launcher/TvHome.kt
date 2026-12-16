@@ -3692,8 +3692,8 @@ private fun MosaicContentShelf(
                                 when {
                                     borderWidthCustomized && itemAppearance.borderWidth == 0 -> Color.Transparent
                                     !shelfAppearance.cardOutline && !borderWidthCustomized && !borderColorCustomized -> Color.Transparent
-                                    focused -> Color.White.copy(alpha = .94f)
                                     borderColorCustomized -> Color(itemAppearance.border)
+                                    focused -> Color.White.copy(alpha = .94f)
                                     else -> cardAccent.copy(alpha = if (glassTheme) .98f else .82f)
                                 },
                                 elementShape
