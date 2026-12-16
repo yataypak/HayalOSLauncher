@@ -104,7 +104,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        HayTvPhoneRemote.stop()
+        // HayCast sunucusu ekran/ayar sayfasından ayrılırken kapanmamalı.
+        // Bağlantı yalnızca HayCast merkezindeki "Bağlantıyı Kapat" veya QR yenileme ile sonlandırılır.
         super.onDestroy()
     }
 
