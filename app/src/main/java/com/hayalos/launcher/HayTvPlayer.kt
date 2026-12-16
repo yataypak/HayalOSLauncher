@@ -489,6 +489,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
     }
 
+    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, currentChannel?.title, currentChannel?.kind, currentProgram?.title, isPlaying) {
+        HayTvPhoneRemote.updatePlayerStatus(
+            title = currentChannel?.title.orEmpty(),
+            kind = currentChannel?.kind.orEmpty(),
+            program = currentProgram?.title.orEmpty(),
+            playing = isPlaying
+        )
+    }
+
     val nextProgram = programs
         .filter { program ->
             isLiveContent && currentChannel?.let { hayEpgChannelMatches(program.channelId, it) } == true &&
@@ -1129,7 +1138,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
         }
     }
-    DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.stop() } }
+    DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.updatePlayerStatus("", "", "", false); HayTvPhoneRemote.stop() } }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
