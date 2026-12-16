@@ -2577,13 +2577,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         if (phoneRemoteDialog) AlertDialog(
             onDismissRequest = { phoneRemoteDialog = false; phoneRemoteUrl = "" },
             containerColor = Color(0xFF171522),
-            title = { Text("Telefon kumandası", color = Color.White) },
+            title = { Text("HayCast telefon kontrol merkezi", color = Color.White) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("Telefon ve TV aynı Wi-Fi ağına bağlı olmalı. QR kodu telefon kamerasıyla okut.", color = HayTextMuted, fontSize = 12.sp)
+                    Text("QR kodunu okut. Telefonda Kumanda, TV Ekranı, İçerik ve Şimdi Oynatılıyor bölümleri açılır. İlk bağlantıyı TV ekranından onaylaman gerekir. Telefon ve TV aynı Wi-Fi ağında olmalı.", color = HayTextMuted, fontSize = 12.sp)
                     if (phoneRemoteUrl.isNotBlank()) {
                         val qr = remember(phoneRemoteUrl) { HayTvPhoneRemote.qrCode(phoneRemoteUrl) }
-                        Image(bitmap = qr.asImageBitmap(), contentDescription = "Telefon kumandası QR kodu", modifier = Modifier.size(220.dp))
+                        Image(bitmap = qr.asImageBitmap(), contentDescription = "HayCast telefon kontrol merkezi QR kodu", modifier = Modifier.size(220.dp))
                         Text(phoneRemoteUrl.substringBefore("?"), color = Color(0xFFBDA4FF), fontSize = 11.sp)
                     }
                     if (phoneRemoteError.isNotBlank()) Text(phoneRemoteError, color = Color(0xFFFFA0A0), fontSize = 11.sp)
