@@ -2027,7 +2027,66 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             PageHeader("HAYALOS • Ayarlar Merkezi", "Ana kategoriler ve düzenli alt menüler • tüm değişiklikler otomatik kaydedilir", onBack)
             val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
                 .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
-            if (compact) {
+            if (compact && maxHeight < 360.dp) {
+                // Kısa ekranlı yatay telefonlarda (landscape) normal başlık + iki menü
+                // + arama alanı içerik paneline yükseklik bırakmıyordu. Bu düzende
+                // başlık tek satıra iner, menüler sıkışır ve ayarlar listesi kalan alanı alır.
+                Row(
+                    Modifier.fillMaxWidth().height(27.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "HAYALOS • AYARLAR MERKEZİ",
+                        color = Ink.text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    GlassButton("Ana", Icons.Rounded.Home, onClick = onBack)
+                }
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.fillMaxWidth().height(31.dp).focusRestorer().focusGroup()
+                ) {
+                    items(settingsGroups.size) { index ->
+                        SettingsCategoryItem(
+                            settingsGroups[index].first,
+                            mainGroup == index,
+                            Modifier.width(160.dp).height(30.dp)
+                        ) { openSettingsGroup(index) }
+                    }
+                }
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.fillMaxWidth().height(29.dp).focusRestorer().focusGroup()
+                ) {
+                    items(activeSubcategories.size) { index ->
+                        val (targetTab, title) = activeSubcategories[index]
+                        SettingsCategoryItem(
+                            title,
+                            tab == targetTab,
+                            Modifier.width(125.dp).height(28.dp)
+                        ) { tab = targetTab }
+                    }
+                }
+                if (rows.isEmpty()) {
+                    Text(
+                        "Bu kategoride gösterilecek ayar bulunamadı.",
+                        color = Ink.muted,
+                        fontSize = 10.sp,
+                        modifier = Modifier.weight(1f).padding(8.dp)
+                    )
+                } else {
+                    SettingsList(
+                        rows,
+                        Modifier.weight(1f).fillMaxWidth(),
+                        compactCards = true,
+                        showDescriptions = false
+                    )
+                }
+            } else if (compact) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
                     items(settingsGroups.size) { index ->
                         val title = settingsGroups[index].first
