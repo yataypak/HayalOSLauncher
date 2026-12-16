@@ -1154,7 +1154,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             remotePendingEntry = allEntries.firstOrNull { it.sourceId == sourceId && it.id == entryId }
         }
     }
-    DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.updatePlayerStatus("", "", "", false); HayTvPhoneRemote.stop() } }
+    DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.updatePlayerStatus("", "", "", false); HayTvPhoneRemote.updateContentCatalog(emptyList()) } }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -2567,7 +2567,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
         )
         if (phoneRemoteDialog) AlertDialog(
-            onDismissRequest = { phoneRemoteDialog = false; phoneRemoteUrl = ""; HayTvPhoneRemote.stop() },
+            onDismissRequest = { phoneRemoteDialog = false; phoneRemoteUrl = "" },
             containerColor = Color(0xFF171522),
             title = { Text("Telefon kumandası", color = Color.White) },
             text = {
@@ -2589,7 +2589,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             .onSuccess { phoneRemoteUrl = it }
                             .onFailure { phoneRemoteError = it.message ?: "Telefon kumandası başlatılamadı." }
                     }) { Text(if (phoneRemoteUrl.isBlank()) "Eşleştir / QR oluştur" else "QR yenile") }
-                    TextButton(onClick = { phoneRemoteDialog = false; phoneRemoteUrl = ""; HayTvPhoneRemote.stop() }) { Text("Kapat") }
+                    TextButton(onClick = { phoneRemoteDialog = false; phoneRemoteUrl = "" }) { Text("Kapat") }
+                    TextButton(onClick = { HayTvPhoneRemote.stop(); phoneRemoteDialog = false; phoneRemoteUrl = "" }) { Text("Bağlantıyı kes") }
                 }
             }
         )
