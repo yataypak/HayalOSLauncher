@@ -219,7 +219,7 @@ private fun hayCategoryIcon(title: String, mode: String): ImageVector {
 }
 
 @Composable
-fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
+fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApps: (() -> Unit)? = null) {
     val context = LocalContext.current
     val playerActivity = context as? Activity
     val originalScreenBrightness = remember(context) { playerActivity?.window?.attributes?.screenBrightness ?: -1f }
@@ -1122,6 +1122,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
             when (action) {
+                "home" -> onBack()
+                "apps" -> onOpenApps?.invoke() ?: onBack()
                 "up" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(-1) else adjustVolume(.05f)
                 "down" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(1) else adjustVolume(-.05f)
                 "left" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(-1) else seekBy(-10_000L)
