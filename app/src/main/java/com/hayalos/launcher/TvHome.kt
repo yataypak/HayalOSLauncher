@@ -493,7 +493,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             Text(toastBody, color = Color(0xFFD1DCEB), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
-    if (showProfilePanel) ProfileControlPanel(profileName, profileImage, onPickImage = { profilePicker.launch(arrayOf("image/*")) }, onNameChange = { profileName = it; context.getSharedPreferences("hayalos_profile", 0).edit().putString("name", it).apply() }, onQuickSettings = { showProfilePanel = false; showQuickSettings = true }, onWeather = { showProfilePanel = false; showWeatherForecast = true }, onSettings = { showProfilePanel = false; ui.go("settings") }, onDismiss = { showProfilePanel = false })
+    if (showProfilePanel) ProfileControlPanel(profileName, profileImage, onPickImage = { profilePicker.launch(arrayOf("image/*")) }, onNameChange = { profileName = it; context.getSharedPreferences("hayalos_profile", 0).edit().putString("name", it).apply() }, onQuickSettings = { showProfilePanel = false; showQuickSettings = true }, onWeather = { showProfilePanel = false; showWeatherForecast = true }, onSettings = { showProfilePanel = false; ui.go("settings") }, onNotifications = { showProfilePanel = false; showNotifications = true }, onDismiss = { showProfilePanel = false })
     LaunchedEffect(showWeatherForecast) {
         if (showWeatherForecast && ui.live.weather == null) {
             val fresh = runCatching { withContext(Dispatchers.IO) { fetchWeather(Cities[ui.cfg.city.intValue.coerceIn(0, Cities.lastIndex)]) } }.getOrNull()
@@ -855,7 +855,7 @@ private fun ProfileAvatarButton(imageUri: String?, name: String, size: androidx.
 
 @Composable
 private fun ProfileControlPanel(name: String, imageUri: String?, onPickImage: () -> Unit, onNameChange: (String) -> Unit,
-    onQuickSettings: () -> Unit, onWeather: () -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit) {
+    onQuickSettings: () -> Unit, onWeather: () -> Unit, onSettings: () -> Unit, onNotifications: () -> Unit, onDismiss: () -> Unit) {
     val theme = LocalTheme.current
     var editedName by remember(name) { mutableStateOf(name) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -885,8 +885,9 @@ private fun ProfileControlPanel(name: String, imageUri: String?, onPickImage: ()
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     ProfilePanelButton("Ses / ekran", Icons.Rounded.VolumeUp, Modifier.weight(1f), onQuickSettings)
-                    ProfilePanelButton("Tüm ayarlar", Icons.Rounded.Tune, Modifier.weight(1f), onSettings)
+                    ProfilePanelButton("Bildirimler", Icons.Rounded.Notifications, Modifier.weight(1f), onNotifications)
                 }
+                ProfilePanelButton("Tüm ayarlar", Icons.Rounded.Tune, Modifier.fillMaxWidth(), onSettings)
                 androidx.compose.material3.OutlinedTextField(value = editedName, onValueChange = { editedName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Profil adı") }, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 11.sp))
                 FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(9.dp), onClick = { onNameChange(editedName.ifBlank { "Profilim" }); onDismiss() }) { focused -> Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .35f else .18f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text("PROFİLİ KAYDET", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) } }
             }
