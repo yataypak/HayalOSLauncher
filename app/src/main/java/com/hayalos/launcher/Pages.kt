@@ -414,6 +414,13 @@ fun AppSheet(
                     val (folderEditing, folderKeyboardGate) = rememberTvKeyboardGate()
                     OutlinedTextField(value = folderName, onValueChange = { folderName = it.take(32) }, readOnly = !folderEditing, modifier = Modifier.fillMaxWidth().then(folderKeyboardGate), singleLine = true, label = { Text("Klasör adı") })
                     TvTextEditActions(folderName, onValueChange = { folderName = it.take(32) })
+                    (store.appFolderNames + store.appFolders.values).distinct().sorted().forEach { existingFolder ->
+                        GlassButton(existingFolder, Icons.Rounded.Dashboard, Modifier.fillMaxWidth(), selected = store.appFolders[app.pkg] == existingFolder) {
+                            store.assignAppFolder(app.pkg, existingFolder)
+                            folderDialog = false
+                            onDismiss()
+                        }
+                    }
                 }
             },
             confirmButton = {
