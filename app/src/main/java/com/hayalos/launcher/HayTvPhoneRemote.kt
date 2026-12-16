@@ -17,6 +17,8 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.Collections
 
 /**
@@ -43,6 +45,7 @@ internal object HayTvPhoneRemote {
     private val mutableSwipeRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val swipeRequests = mutableSwipeRequests.asSharedFlow()
     @Volatile private var screenSnapshot: ByteArray? = null
+    @Volatile private var screenCaptureLatch: CountDownLatch? = null
     @Volatile private var screenError: String = ""
     @Volatile private var contentCatalog: List<HayCastRemoteItem> = emptyList()
     @Volatile private var transferStore: HayCastFileTransferStore? = null
@@ -242,10 +245,11 @@ internal object HayTvPhoneRemote {
                         } else if (mutableScreenCaptureRequests.subscriptionCount.value == 0) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV'de HayalOS Erişilebilirlik hizmetini etkinleştir.").toString())
                         } else {
-                            mutableScreenCaptureRequests.tryEmit(Unit)
-                            val bytes = screenSnapshot
+                            val bytes = requestScreenSnapshot(timeoutMs = 2_200L)
                             if (bytes == null) {
-                                newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", screenError.ifBlank { "TV ekran görüntüsü hazırlanıyor…" }).toString())
+                                newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", screenError.ifBlank { "TV ekran görüntüsü alınamadı. Erişilebilirlik hizmetini kontrol et." }).toString()).apply {
+                                    addHeader("Cache-Control", "no-store")
+                                }
                             } else {
                                 newFixedLengthResponse(Response.Status.OK, "image/jpeg", bytes.inputStream(), bytes.size.toLong()).apply {
                                     addHeader("Cache-Control", "no-store, no-cache, must-revalidate")
@@ -464,6 +468,25 @@ internal object HayTvPhoneRemote {
         contentCatalog = emptyList()
     }
 
+    private fun requestScreenSnapshot(timeoutMs: Long): ByteArray? {
+        if (mutableScreenCaptureRequests.subscriptionCount.value == 0) {
+            screenError = "TV'de HayalOS Erişilebilirlik hizmetini etkinleştir."
+            return null
+        }
+        val latch = CountDownLatch(1)
+        screenCaptureLatch = latch
+        screenSnapshot = null
+        screenError = "TV ekran görüntüsü alınıyor…"
+        if (!mutableScreenCaptureRequests.tryEmit(Unit)) {
+            screenCaptureLatch = null
+            screenError = "Ekran görüntüsü isteği kuyruğa alınamadı."
+            return null
+        }
+        latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+        if (screenCaptureLatch === latch) screenCaptureLatch = null
+        return screenSnapshot
+    }
+
     fun publishScreenSnapshot(bytes: ByteArray) {
         if (bytes.isNotEmpty() && bytes.size <= 1_500_000) {
             screenSnapshot = bytes
@@ -471,11 +494,13 @@ internal object HayTvPhoneRemote {
         } else {
             screenError = "Ekran görüntüsü boyutu desteklenmiyor."
         }
+        screenCaptureLatch?.countDown()
     }
 
     fun publishScreenError(message: String) {
         screenError = message.take(180)
         screenSnapshot = null
+        screenCaptureLatch?.countDown()
     }
 
     fun updateContentCatalog(items: List<HayCastRemoteItem>) {
