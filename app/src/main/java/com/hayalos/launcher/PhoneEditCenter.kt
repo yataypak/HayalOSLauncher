@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +61,16 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     var allowLivePreview by remember { mutableStateOf(true) }
     var previewQuality by remember { mutableStateOf(62f) }
     var previewInterval by remember { mutableStateOf(2f) }
+    var bleStatus by remember { mutableStateOf(HayCastBleBridge.status()) }
+    var bleRunning by remember { mutableStateOf(HayCastBleBridge.isRunning()) }
+    val blePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) {
+            bleStatus = HayCastBleBridge.start(context)
+            bleRunning = HayCastBleBridge.isRunning()
+        } else {
+            bleStatus = "BLE için Bluetooth yayın ve bağlantı izinleri verilmedi."
+        }
+    }
     val volumeFocus = remember { FocusRequester() }
     val qrBitmap = remember(connectionUrl) {
         if (connectionUrl.isBlank()) null else runCatching {
@@ -132,6 +145,36 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                     Text("QR", color = Color(0xFF25334A), fontSize = 42.sp, fontWeight = FontWeight.Black)
                     Text("HayCast başlatılınca burada görünür", color = Color(0xFF52627A), fontSize = 10.sp)
                 }
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text("BLUETOOTH • BLE CİHAZ KEŞFİ", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Telefon, TV'yi yerel ağ adresini elle yazmadan BLE üzerinden keşfedebilir. Bağlantı adresi ve QR anahtarı yalnızca Bluetooth üzerinden şifreli şekilde eşleştirilmiş telefona verilir. BLE kumanda izni vermez; web oturumu yine TV'de ayrıca onaylanır.",
+                color = Color(0xFFB5C3D8), fontSize = 11.sp, lineHeight = 17.sp
+            )
+            Text(bleStatus, color = if (bleRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val needed = HayCastBleBridge.requiredRuntimePermissions()
+                    if (needed.isEmpty() || HayCastBleBridge.hasPermissions(context)) {
+                        bleStatus = HayCastBleBridge.start(context)
+                        bleRunning = HayCastBleBridge.isRunning()
+                    } else {
+                        blePermissionLauncher.launch(needed)
+                    }
+                }) { Text(if (bleRunning) "BLE Durumunu Yenile" else "BLE Keşfini Başlat") }
+                OutlinedButton(onClick = {
+                    HayCastBleBridge.stop()
+                    bleRunning = false
+                    bleStatus = HayCastBleBridge.status()
+                }, enabled = bleRunning) { Text("BLE'yi Kapat") }
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                Text("Bu Android sürümünde BLE izinleri sistem tarafından farklı yönetilir.", color = Color(0xFF9EACC1), fontSize = 10.sp)
             }
         }
         Column(
