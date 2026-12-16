@@ -1306,6 +1306,10 @@ private fun IptvCatalogRail(
 private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     val context = LocalContext.current
     val mobile = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    val previewPrefs = remember(context) { CardPreviewPrefs(context) }
+    val previewsEnabled = previewPrefs.trailersEnabled() && !previewPrefs.lowDataMode()
+    val previewDelay = previewPrefs.delayMs()
+    var touchPreviewItemId by remember { mutableStateOf<String?>(null) }
     var programs by remember { mutableStateOf(emptyList<TvContentItem>()) }
     var mobileItems by remember { mutableStateOf(emptyList<MobileMediaContent>()) }
     var iptvCatalog by remember { mutableStateOf(emptyList<IptvHomeItem>()) }
@@ -1466,13 +1470,27 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             itemShape,
                             onLongClick = { contentAppearanceTarget = itemAppearanceId to item.title },
                             onClick = {
-                                if (app != null) ui.open(app) else {
-                                    runCatching {
-                                        launchPkg(context, item.packageName)
+                                if (mobile && !item.playing && touchPreviewItemId != item.id) {
+                                    touchPreviewItemId = item.id
+                                } else {
+                                    touchPreviewItemId = null
+                                    if (app != null) ui.open(app) else {
+                                        runCatching { launchPkg(context, item.packageName) }
                                     }
                                 }
                             }
                         ) { focused ->
+                            val previewFocused = focused || (mobile && !item.playing && touchPreviewItemId == item.id)
+                            var trailerVideoId by remember(item.id) { mutableStateOf<String?>(null) }
+                            LaunchedEffect(previewFocused, item.id, item.title, app?.kind, previewsEnabled, previewDelay) {
+                                trailerVideoId = null
+                                if (previewFocused && previewsEnabled && app?.kind == Kind.VIDEO) {
+                                    delay(previewDelay)
+                                    trailerVideoId = withContext(Dispatchers.IO) {
+                                        HayalTrailerRepository.findLatestTrailer(context, item.title, "movie")
+                                    }
+                                }
+                            }
                             Box(
                                 Modifier.fillMaxSize()
                                     .clip(itemShape)
@@ -1503,6 +1521,9 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                         modifier = Modifier.fillMaxSize(),
                                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                     )
+                                }
+                                if (previewFocused && trailerVideoId != null) {
+                                    SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                                 }
                                 Box(
                                     Modifier.fillMaxSize()
