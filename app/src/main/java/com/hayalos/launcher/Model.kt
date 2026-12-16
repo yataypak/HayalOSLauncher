@@ -585,6 +585,25 @@ class Store(private val p: SharedPreferences, context: Context) {
         }
     }
 
+    fun renameAppFolder(oldName: String, newName: String) {
+        val old = oldName.trim()
+        val normalized = newName.trim().take(32)
+        if (old.isBlank() || normalized.isBlank()) return
+        appFolders.filterValues { it == old }.keys.toList().forEach { pkg ->
+            appFolders[pkg] = normalized
+            p.edit().putString("app_folder.$pkg", normalized).apply()
+        }
+    }
+
+    fun removeAppFolder(folderName: String) {
+        val folder = folderName.trim()
+        if (folder.isBlank()) return
+        appFolders.filterValues { it == folder }.keys.toList().forEach { pkg ->
+            appFolders.remove(pkg)
+            p.edit().remove("app_folder.$pkg").apply()
+        }
+    }
+
     fun toggleFav(pkg: String) {
         favorites = if (pkg in favorites) favorites - pkg else favorites + pkg
         p.edit().putStringSet("fav", favorites.toSet()).apply()
