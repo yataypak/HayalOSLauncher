@@ -101,7 +101,7 @@ export class HayCastRoom {
     }
     const permission = ROUTES.find(([pattern]) => pattern.test(url.pathname + url.search))?.[1];
     if (!permission || !["GET", "POST"].includes(request.method)) return new Response("Not found", { status: 404 });
-    const token = url.searchParams.get("token") || "", record = await this.phoneRecord(token);
+    const token = url.searchParams.get("token") || "", record = await this.phoneRecord(token), phoneHash = token ? await this.hash(token) : "";
     if (!record) return Response.json({ ok: false, error: "Cihaz oturumu geçersiz veya iptal edildi." }, { status: 403 });
     if (!(record.scopes || []).includes(permission)) return Response.json({ ok: false, error: "Bu cihaz için TV izni verilmedi." }, { status: 403 });
     let body = "";
@@ -117,7 +117,7 @@ export class HayCastRoom {
     const result = await new Promise(resolve => {
       const timeout = setTimeout(() => { this.pendingRequests.delete(id); resolve({ status: 504, body: "TV yanıt vermedi." }); }, 25000);
       this.pendingRequests.set(id, value => { clearTimeout(timeout); resolve(value); });
-      tv.send(JSON.stringify({ type: "rpc", id, method: request.method, path: url.pathname + url.search, headers, body }));
+      tv.send(JSON.stringify({ type: "rpc", id, deviceId: phoneHash, method: request.method, path: url.pathname + url.search, headers, body }));
     });
     const responseHeaders = new Headers(result.headers || {});
     responseHeaders.set("Cache-Control", "no-store");
