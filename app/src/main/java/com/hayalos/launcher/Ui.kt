@@ -156,6 +156,7 @@ object FocusAppearanceState {
     }
 
     fun set(context: Context, key: String, value: Int) {
+        initialize(context)
         val safeValue = value.coerceIn(0, if (key == "color") 5 else 2)
         context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
             .edit().putInt(key, safeValue).apply()
