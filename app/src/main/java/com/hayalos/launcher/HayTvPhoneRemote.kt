@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Collections
 
@@ -26,6 +27,8 @@ internal object HayTvPhoneRemote {
 
     @Volatile private var server: NanoHTTPD? = null
     @Volatile private var accessToken: String = ""
+    @Volatile private var sessionExpiresAt: Long = 0L
+    private const val SESSION_TTL_MS = 10 * 60 * 1000L
 
     @Synchronized
     fun start(): Pair<String, String> {
@@ -33,16 +36,21 @@ internal object HayTvPhoneRemote {
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
         accessToken = bytes.joinToString("") { "%02x".format(it) }
         val token = accessToken
+        sessionExpiresAt = System.currentTimeMillis() + SESSION_TTL_MS
         val instance = object : NanoHTTPD("0.0.0.0", 0) {
             override fun serve(session: IHTTPSession): Response {
                 val path = session.uri ?: "/"
                 return when {
                     path == "/" -> {
-                        val html = remotePage(token)
-                        newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html)
+                        if (!isAuthorized(session)) {
+                            newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
+                        } else {
+                            val html = remotePage(token)
+                            newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html)
+                        }
                     }
                     path == "/cast" && session.method == Method.POST -> {
-                        if (session.parameters["token"]?.firstOrNull() != token) {
+                        if (!isAuthorized(session)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Eşleştirme doğrulanamadı.\"}")
                         } else {
                             try {
@@ -64,7 +72,7 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/command" && session.method == Method.POST -> {
-                        if (session.parameters["token"]?.firstOrNull() != token) {
+                        if (!isAuthorized(session)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
                         } else {
                             try {
@@ -101,6 +109,17 @@ internal object HayTvPhoneRemote {
         runCatching { server?.stop() }
         server = null
         accessToken = ""
+        sessionExpiresAt = 0L
+    }
+
+    private fun isAuthorized(session: NanoHTTPD.IHTTPSession): Boolean {
+        val expected = accessToken
+        val supplied = session.parameters["token"]?.firstOrNull().orEmpty()
+        if (expected.isBlank() || System.currentTimeMillis() > sessionExpiresAt || supplied.isBlank()) return false
+        return MessageDigest.isEqual(
+            supplied.toByteArray(Charsets.UTF_8),
+            expected.toByteArray(Charsets.UTF_8)
+        )
     }
 
     fun qrCode(value: String, size: Int = 420): Bitmap {
@@ -137,7 +156,7 @@ internal object HayTvPhoneRemote {
         button{border:0;border-radius:16px;background:#29243b;color:white;font-size:22px;min-height:64px;touch-action:manipulation}
         button:active{background:#754ac5;transform:scale(.97)}.wide{font-size:15px;min-height:54px}
         .status{font-size:12px;min-height:20px}.cast{margin:18px 0;padding:16px;text-align:left;background:#211d32;border:1px solid #59417b;border-radius:18px}.cast h3{margin:0;color:#c6a7ff;font-size:17px}.cast input{width:100%;min-height:50px;margin:10px 0;padding:12px;border:1px solid #65558a;border-radius:12px;background:#0d1020;color:white;font-size:15px}.cast button{width:100%;background:#7045b8;font-size:15px}
-        </style></head><body><main><h2>HayCast · Bağlantı Merkezi</h2><p>Telefon ve TV aynı Wi-Fi ağına bağlı olmalı.</p>
+        </style></head><body><main><h2>HayCast · Bağlantı Merkezi</h2><p>Telefon ve TV aynı Wi-Fi ağında olmalı. Güvenlik için bu bağlantı 10 dakika geçerlidir.</p>
         <section class="cast"><h3>HayCast · Player’a yansıt</h3><p>Video sayfasının bağlantısını yapıştır. HayTv Player kaynağı analiz etmeyi denesin.</p><form id="castForm"><input id="castUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://site.com/video" required><button class="wide" type="submit">Player’a gönder</button></form><div id="castStatus" class="status"></div></section>
         <div class="pad">
         <button disabled></button><button data-a="up">▲</button><button disabled></button>
