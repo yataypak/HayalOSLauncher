@@ -475,6 +475,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.castRequests.collect { sharedUrl ->
+            if (pendingCastConfirmation.isNotBlank()) {
+                Toast.makeText(ctx, "Önce TV'deki bekleyen HayCast isteğini yanıtlayın.", Toast.LENGTH_LONG).show()
+                return@collect
+            }
             // Web sayfasından yalnızca açıkça sunulan HTML5 medya adreslerini çöz.
             // DRM lisanslarını, uygulama içi özel API'leri veya korumalı oynatıcıları aşmaya çalışma.
             val mediaUrl = withContext(kotlinx.coroutines.Dispatchers.IO) {
