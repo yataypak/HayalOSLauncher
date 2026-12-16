@@ -476,13 +476,13 @@ class AdvancedPrefs(context: Context) {
         p.edit().putString("remote_profile", safeProfile).apply()
         saveValue("remote_profile", safeProfile)
         val profileDefaults = when (safeProfile) {
-            "mibox" -> mapOf(KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_ASSIST to "search")
+            "mibox" -> mapOf(KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_ASSIST to "search", KeyEvent.KEYCODE_TV to "haytv")
             "hiremco" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_GUIDE to "control")
-            "samsung" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_TV to "home")
-            "fire_tv" -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_MEDIA_NEXT to "apps", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "favorites", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search")
+            "samsung" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif")
+            "fire_tv" -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "media_toggle", KeyEvent.KEYCODE_MEDIA_NEXT to "media_next", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "media_previous", KeyEvent.KEYCODE_MEDIA_REWIND to "media_rewind", KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to "media_fast_forward", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search")
             "lg" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_GUIDE to "control", KeyEvent.KEYCODE_INFO to "notif")
             "arcelik" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_GUIDE to "control", KeyEvent.KEYCODE_INFO to "notif")
-            else -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search")
+            else -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "media_toggle", KeyEvent.KEYCODE_MEDIA_PLAY to "media_play", KeyEvent.KEYCODE_MEDIA_PAUSE to "media_pause", KeyEvent.KEYCODE_MEDIA_STOP to "media_stop", KeyEvent.KEYCODE_MEDIA_REWIND to "media_rewind", KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to "media_fast_forward", KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search")
         }
         // F2/F3 üretici kumandalarında sık kullanılan Netflix ve Prime/YouTube
         // kısayollarıdır. Profil sıfırlaması bunları "none" ile ezmemeli.
@@ -600,7 +600,7 @@ private val remoteActions = listOf(
     "haytv" to "Canlı TV (HayTv)",
     "open_apps" to "Sistem açık uygulamalar",
     "volume_up" to "Ses artır", "volume_down" to "Ses azalt", "mute" to "Sessize al",
-    "media_play" to "Oynat", "media_pause" to "Duraklat", "media_next" to "Sonraki içerik", "media_previous" to "Önceki içerik"
+    "media_toggle" to "Oynat / Duraklat", "media_play" to "Oynat", "media_pause" to "Duraklat", "media_stop" to "Durdur", "media_rewind" to "Geri sar", "media_fast_forward" to "İleri sar", "media_next" to "Sonraki içerik", "media_previous" to "Önceki içerik"
 )
 
 
@@ -625,7 +625,7 @@ fun performRemoteAction(
         action == "nowplaying" -> go("nowplaying")
         action == "notif" -> go("notif")
         action == "haytv" -> go("haytv")
-        action in setOf("volume_up", "volume_down", "mute", "media_play", "media_pause", "media_next", "media_previous") -> systemAction?.invoke(action)
+        action in setOf("volume_up", "volume_down", "mute", "media_toggle", "media_play", "media_pause", "media_stop", "media_rewind", "media_fast_forward", "media_next", "media_previous") -> systemAction?.invoke(action)
     }
 }
 
