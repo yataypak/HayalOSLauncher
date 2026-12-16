@@ -1194,8 +1194,8 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                 val shape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[appearance.radius.coerceIn(0, 5)].dp)
                 val baseWidth = if (compact) 104.dp else 124.dp
                 val baseHeight = if (compact) 132.dp else 150.dp
-                val width = baseWidth * (0.85f + appearance.width * 0.075f)
-                val height = baseHeight * (0.85f + appearance.height * 0.075f)
+                val width = baseWidth * (0.70f + appearance.width * 0.15f)
+                val height = baseHeight * (0.70f + appearance.height * 0.15f)
                 FocusBox(
                     Modifier.width(width).height(height)
                         .then(if (appearance.shadow > 0 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, shape) else Modifier),
@@ -1298,8 +1298,8 @@ private fun IptvCatalogRail(
                 val baseWidth = if (poster) if (compact) 76.dp else 88.dp else if (compact) 94.dp else 108.dp
                 val baseHeight = if (poster) if (compact) 92.dp else 106.dp else if (compact) 66.dp else 76.dp
                 FocusBox(
-                    Modifier.width(baseWidth * (0.85f + appearance.width * 0.075f))
-                        .height(baseHeight * (0.85f + appearance.height * 0.075f))
+                    Modifier.width(baseWidth * (0.70f + appearance.width * 0.15f))
+                        .height(baseHeight * (0.70f + appearance.height * 0.15f))
                         .then(if (appearance.shadow > 0 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, shape) else Modifier),
                     shape,
                     onLongClick = { appearanceTarget = elementId },
@@ -1533,8 +1533,8 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                         val itemCustomized = ThemeElementAppearancePrefs.isCustomized(context, itemTheme.id, itemAppearanceId)
                         val itemShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[itemAppearance.radius.coerceIn(0, 5)].dp)
                         FocusBox(
-                            Modifier.width((if (compact) 128.dp else 154.dp) * (if (itemCustomized) 0.85f + itemAppearance.width * 0.075f else 1f))
-                                .height((if (compact) 156.dp else 184.dp) * (if (itemCustomized) 0.85f + itemAppearance.height * 0.075f else 1f))
+                            Modifier.width((if (compact) 128.dp else 154.dp) * (if (itemCustomized) 0.70f + itemAppearance.width * 0.15f else 1f))
+                                .height((if (compact) 156.dp else 184.dp) * (if (itemCustomized) 0.70f + itemAppearance.height * 0.15f else 1f))
                                 .then(if (itemCustomized && (itemAppearance.shadow > 0 || itemAppearance.glow > 0)) Modifier.shadow((itemAppearance.shadow * 2 + itemAppearance.glow * 3).dp, itemShape) else Modifier)
                                 .then(if (itemCustomized) themeElementMotion(itemAppearance) else Modifier),
                             itemShape,
@@ -1669,8 +1669,8 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     val itemCustomized = ThemeElementAppearancePrefs.isCustomized(context, itemTheme.id, itemAppearanceId)
                     val itemShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[itemAppearance.radius.coerceIn(0, 5)].dp)
                     FocusBox(
-                        Modifier.width((if (compact) 116.dp else 142.dp) * (if (itemCustomized) 0.85f + itemAppearance.width * 0.075f else 1f))
-                            .height((if (compact) 142.dp else 170.dp) * (if (itemCustomized) 0.85f + itemAppearance.height * 0.075f else 1f))
+                        Modifier.width((if (compact) 116.dp else 142.dp) * (if (itemCustomized) 0.70f + itemAppearance.width * 0.15f else 1f))
+                            .height((if (compact) 142.dp else 170.dp) * (if (itemCustomized) 0.70f + itemAppearance.height * 0.15f else 1f))
                             .then(if (itemCustomized && (itemAppearance.shadow > 0 || itemAppearance.glow > 0)) Modifier.shadow((itemAppearance.shadow * 2 + itemAppearance.glow * 3).dp, itemShape) else Modifier)
                             .then(if (itemCustomized) themeElementMotion(itemAppearance) else Modifier),
                         itemShape,
@@ -3558,8 +3558,8 @@ private fun MosaicContentShelf(
                     val itemCustomized = ThemeElementAppearancePrefs.isCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey)
                     val cardShape = RoundedCornerShape(listOf(0.dp, 4.dp, 7.dp, 12.dp, 18.dp)[shelfAppearance.cardRadius])
                     val elementShape = RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[itemAppearance.radius.coerceIn(0, 5)])
-                    val itemWidthScale = 0.85f + itemAppearance.width * 0.075f
-                    val itemHeightScale = 0.85f + itemAppearance.height * 0.075f
+                    val itemWidthScale = 0.70f + itemAppearance.width * 0.15f
+                    val itemHeightScale = 0.70f + itemAppearance.height * 0.15f
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FocusBox(Modifier.width((if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }) * dimensionScale[shelfAppearance.cardWidth] * itemWidthScale).height(shelfCardHeight * itemHeightScale),
                         elementShape, onLongClick = { cardAppearanceTarget = itemAppearanceKey to item.title },
