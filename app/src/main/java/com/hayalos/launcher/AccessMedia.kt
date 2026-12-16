@@ -46,6 +46,28 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Accessibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -114,103 +136,174 @@ private fun mediaPermissions(): Array<String> = when {
 private fun FirstRunSetupWizard(ui: UiCtx, onFinish: () -> Unit) {
     val ctx = LocalContext.current
     var step by remember { mutableIntStateOf(0) }
+    var selectedThemeIndex by remember {
+        mutableIntStateOf(ui.cfg.theme.intValue.coerceIn(0, Themes.lastIndex))
+    }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    val mediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val steps = listOf(
-        "HayalOS'a hoş geldin",
-        "Bildirimler ve güncellemeler",
-        "Konum ve yerel bilgiler",
-        "Dosyalar ve medya",
-        "TV kumandası ve sistem erişimi",
-        "Gizlilik ve tamamla"
+        "Temanı seç", "Bildirimler", "Konum ve hava durumu", "Dosyalar ve medya",
+        "Mikrofon ve canlı altyazı", "Bildirim erişimi", "TV kumandası",
+        "Ekran üstü gösterim", "Uygulama kullanım bilgisi", "Arka plan çalışması",
+        "Zamanlanmış bildirimler", "Gizlilik ve tamamla"
     )
     val explanations = listOf(
-        "Kurulumu birkaç kısa adımda tamamlayacağız. Hiçbir izin gizlice açılmaz. İstemediğin adımı atlayabilir, tüm izinleri daha sonra İzin ve Erişim Merkezi'nden değiştirebilirsin.",
-        "Bildirim izni, HayalOS'un güncelleme ve durum bildirimlerini gösterebilmesini sağlar. Bildirim Erişimi ise seçtiğin uygulamaların bildirimlerini ve desteklenen medya oturumlarını HayalOS içinde göstermek için ayrı bir Android ayarıdır. Bu erişim tüm bildirim içeriğini okuyabilir; yalnızca gerçekten kullanmak istiyorsan aç.",
-        "Konum yalnızca bulunduğun şehri otomatik seçmek ve yerel hava durumu bilgilerini iyileştirmek için kullanılır. Arka plan konumu istenmez. İzin vermezsen şehri ayarlardan elle seçebilirsin.",
-        "Fotoğraf, video ve müzik dosyaları için Android'in kendi dosya seçicisi kullanılır. Tüm depolamaya sınırsız erişim istemiyoruz. Seçtiğin dosya veya klasörle sınırlı erişim verilir; TV cihazlarında dosya seçici üreticiye göre farklı görünebilir.",
-        "Erişilebilirlik, ekran üstü gösterim, kesin alarm ve pil ayarları özel sistem erişimleridir. Bunlar yalnızca ilgili özelliği kullanmak istediğinde gereklidir. Android'in kendi güvenlik ekranı açılır; HayalOS bunları senin yerine etkinleştiremez. Fire TV ana ekran yönlendirmesi gibi isteğe bağlı özellikleri açmadıysan erişilebilirlik izni verme.",
-        "HayalOS izinleri özellikler için kullanır; izin vermek tek başına mikrofon kaydını veya arka plan konum takibini başlatmaz. Mikrofon yalnızca HayTv canlı altyazıyı sen başlattığında istenir. İzinleri dilediğin zaman Android Ayarları'ndan geri alabilirsin."
+        "HayalOS'un görünümünü seç. Bir temaya dokunduğunda renkler, kartlar ve arka plan hemen uygulanır; kurulum adımları ilerlerken tema arka planda yüklenmiş olur. Seçimin kaydedilir ve cihaz yeniden başlatıldığında varsayılan tema olarak açılır.",
+        "Bu izin HayalOS'un kendi güncelleme ve durum bildirimlerini gösterebilmesi içindir. Bildirim izni kapalı olsa da launcher çalışır; Android'in bildirim erişimi bundan ayrı bir ayardır.",
+        "Konum yalnızca bulunduğun şehri otomatik seçmek ve yerel hava durumu bilgisini iyileştirmek için kullanılır. Arka plan konumu istenmez. İzin vermezsen şehri ayarlardan elle seçebilirsin.",
+        "Fotoğraf, video ve müzik erişimi yalnızca dosya seçtiğinde kullanılır. Android'in izin penceresi açılır; desteklenen sürümlerde tüm depolama yerine seçtiğin medya türleri istenir. Dosya seçiciyle verdiğin erişimi dilediğinde geri alabilirsin.",
+        "Mikrofon yalnızca HayTv içindeki canlı altyazı veya senin başlattığın ses yakalama özelliğinde kullanılır. Bu adımı atlayabilirsin; mikrofon izni tek başına kayıt başlatmaz.",
+        "Bu özel erişim, yalnızca etkinleştirdiğin uygulama bildirimlerini ve desteklenen medya oturumlarını HayalOS içinde göstermek içindir. Android'in güvenlik ayarını açar; erişim tüm bildirim içeriğini okuyabileceğinden isteğe bağlıdır.",
+        "Kumanda köprüsü veya desteklenen ana ekran yönlendirmesi gibi özellikler için Android'in Erişilebilirlik ayarı gerekir. Yalnızca kullanacağın işlev için aç. HayalOS'u varsayılan ana ekran yapmak ayrı bir sistem tercihidir.",
+        "Ekran üstü gösterim yalnızca desteklenen yüzen kontroller ve mini araçlar için gereklidir. Kullanmayacaksan kapalı bırakabilirsin.",
+        "Kullanım erişimi, desteklenen uygulama kullanım istatistiklerini ve son kullanılanlar bölümünü göstermek için kullanılır. İçerik veya parola okumaz; tamamen isteğe bağlıdır.",
+        "Pil optimizasyonu muafiyeti, yalnızca arka planda sürdürülmesini istediğin bağlantı ve zamanlanmış işler için yararlı olabilir. TV üreticisinin pil yönetimi bu seçeneği göstermeyebilir.",
+        "Kesin alarm erişimi, ezan/vakit ve zamanlanmış hatırlatmaların tam vaktinde çalışmasına yardımcı olur. Rahatsız Etmeyin erişimi ayrıca isteğe bağlıdır; ikisini de kullanmıyorsan açma.",
+        "Kurulum tamamlandı. İzinleri istediğin zaman İzin ve Erişim Merkezi'nden yönetebilirsin. Hiçbir özel erişim gizlice açılmaz; Android'in sistem onayı her zaman sende kalır."
     )
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 34.dp, vertical = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("HAYALOS • İLK KURULUM", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(steps[step], color = Ink.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                Text("ADIM ${step + 1} / ${steps.size}", color = Ink.muted, fontSize = 10.sp)
+                Text("HAYALOS • KİŞİSEL KURULUM", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text(steps[step], color = Ink.text, fontSize = 25.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                Text("ADIM ${step + 1} / ${steps.size}", color = Ink.muted, fontSize = 9.sp)
             }
             GlassButton("Şimdi değil", Icons.Rounded.Settings) { onFinish() }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             steps.indices.forEach { index ->
-                Panel(Modifier.weight(1f).padding(vertical = 2.dp)) {
-                    Text(if (index < step) "✓" else "${index + 1}", color = if (index <= step) LocalTheme.current.hues.a else Ink.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
+                Box(
+                    Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(8.dp))
+                        .background(if (index <= step) LocalTheme.current.hues.a else Color.White.copy(alpha = .10f))
+                )
             }
         }
-        Panel(Modifier.fillMaxWidth().weight(1f), "Bu adımda bilmen gerekenler") {
-            Text(explanations[step], color = Ink.text, fontSize = 15.sp, lineHeight = 23.sp)
-            when (step) {
-                1 -> {
-                    Spacer(Modifier.size(8.dp))
-                    GlassButton("Bildirim iznini iste", Icons.Rounded.Notifications) {
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = {
+                (fadeIn(tween(260)) + scaleIn(initialScale = .975f, animationSpec = tween(260))) togetherWith fadeOut(tween(180))
+            },
+            label = "hayalos_setup_step"
+        ) { activeStep ->
+            Panel(Modifier.fillMaxWidth().weight(1f), pad = 16.dp) {
+                Text(
+                    when (activeStep) {
+                        0 -> "GÖRÜNÜMÜNÜ OLUŞTUR"
+                        1 -> "BİLDİRİM İZNİ"
+                        2 -> "KONUM İZNİ"
+                        3 -> "MEDYA İZNİ"
+                        4 -> "MİKROFON İZNİ"
+                        5 -> "BİLDİRİM ERİŞİMİ"
+                        6 -> "KUMANDA ERİŞİMİ"
+                        7 -> "EKRAN ÜSTÜ İZNİ"
+                        8 -> "KULLANIM ERİŞİMİ"
+                        9 -> "ARKA PLAN İZNİ"
+                        10 -> "ZAMANLANMIŞ İŞLER"
+                        else -> "KURULUM TAMAMLANDI"
+                    },
+                    color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(explanations[activeStep], color = Ink.text, fontSize = 13.sp, lineHeight = 20.sp)
+                when (activeStep) {
+                    0 -> {
+                        Spacer(Modifier.size(10.dp))
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            itemsIndexed(Themes) { index, theme ->
+                                val selected = selectedThemeIndex == index
+                                FocusBox(
+                                    Modifier.width(142.dp).height(106.dp),
+                                    RoundedCornerShape(14.dp),
+                                    selected = selected,
+                                    onClick = {
+                                        selectedThemeIndex = index
+                                        ui.cfg.setInt("theme", ui.cfg.theme, index)
+                                    }
+                                ) { focused ->
+                                    Column(
+                                        Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                                            .background(Brush.linearGradient(listOf(theme.panelFill, theme.hues.a.copy(alpha = .34f), theme.hues.b.copy(alpha = .48f))))
+                                            .border(if (selected || focused) 2.dp else 1.dp, if (selected || focused) theme.hues.c else Color.White.copy(alpha = .16f), RoundedCornerShape(14.dp))
+                                            .padding(10.dp),
+                                        verticalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            listOf(theme.hues.a, theme.hues.b, theme.hues.c).forEach { color ->
+                                                Box(Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(6.dp)).background(color))
+                                            }
+                                        }
+                                        Column {
+                                            Text(theme.title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                            Text(if (selected) "SEÇİLİ • VARSAYILAN" else theme.tagline, color = Color.White.copy(alpha = .82f), fontSize = 7.sp, maxLines = 2)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.size(8.dp))
+                        GlassButton("Seçili temayı varsayılan yap", Icons.Rounded.CheckCircle) {
+                            ui.cfg.setInt("theme", ui.cfg.theme, selectedThemeIndex)
+                        }
+                        Text("Tema seçimi anında kaydedilir; yeniden başlatmada da korunur.", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    1 -> GlassButton("Bildirim iznini iste", Icons.Rounded.Notifications) {
                         if (Build.VERSION.SDK_INT >= 33) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
                     }
-                    GlassButton("Bildirim erişimi ayarlarını aç", Icons.Rounded.Notifications) {
+                    2 -> GlassButton("Konum iznini iste", Icons.Rounded.LocationOn) {
+                        locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+                    }
+                    3 -> GlassButton("Medya iznini iste", Icons.Rounded.FolderOpen) {
+                        mediaLauncher.launch(mediaPermissions().associateWith { true }.keys.toTypedArray())
+                    }
+                    4 -> GlassButton("Mikrofon iznini iste", Icons.Rounded.Mic) {
+                        microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                    5 -> GlassButton("Bildirim erişimi ayarlarını aç", Icons.Rounded.Notifications) {
                         runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                             .onFailure { Toast.makeText(ctx, "Bu cihazda bildirim erişimi ayarı açılamadı.", Toast.LENGTH_LONG).show() }
                     }
-                }
-                2 -> GlassButton("Konum iznini iste", Icons.Rounded.LocationOn) {
-                    locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
-                }
-                3 -> Text("İpucu: Medya eklemek için dosya seçiciyi açtığında yalnızca seçtiğin içeriğe erişim verilir.", color = Ink.muted, fontSize = 12.sp)
-                4 -> {
-                    Text("Aşağıdaki ayarlar isteğe bağlıdır. Yalnızca kullanacağın özelliğe izin ver; her düğme Android'in kendi sistem ayarını açar.", color = Ink.muted, fontSize = 11.sp)
-                    GlassButton("HayalOS'u varsayılan ana ekran yap", Icons.Rounded.Home) {
-                        requestHayalOsHomeRole(ctx)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton("Erişilebilirlik", Icons.Rounded.Settings) {
+                    6 -> {
+                        GlassButton("Erişilebilirlik ayarlarını aç", Icons.Rounded.Accessibility) {
                             runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                                 .onFailure { Toast.makeText(ctx, "Erişilebilirlik ayarı açılamadı.", Toast.LENGTH_LONG).show() }
                         }
-                        GlassButton("Ekran üstü gösterim", Icons.Rounded.Settings) {
-                            runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }
-                                .onFailure { Toast.makeText(ctx, "Bu cihazda ekran üstü ayarı açılamadı.", Toast.LENGTH_LONG).show() }
-                        }
+                        GlassButton("HayalOS'u varsayılan ana ekran yap", Icons.Rounded.Home) { requestHayalOsHomeRole(ctx) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton("Kullanım erişimi", Icons.Rounded.Settings) {
-                            runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-                                .onFailure { Toast.makeText(ctx, "Kullanım erişimi ayarı açılamadı.", Toast.LENGTH_LONG).show() }
-                        }
-                        GlassButton("Pil kısıtlaması", Icons.Rounded.Settings) {
-                            runCatching {
-                                if (Build.VERSION.SDK_INT >= 23) ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
-                                else ctx.startActivity(Intent(Settings.ACTION_SETTINGS))
-                            }.onFailure { Toast.makeText(ctx, "Pil ayarı açılamadı.", Toast.LENGTH_LONG).show() }
-                        }
+                    7 -> GlassButton("Ekran üstü gösterim iznini aç", Icons.Rounded.Settings) {
+                        runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }
+                            .onFailure { Toast.makeText(ctx, "Bu cihazda ekran üstü ayarı açılamadı.", Toast.LENGTH_LONG).show() }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton("Kesin alarm", Icons.Rounded.Settings) {
+                    8 -> GlassButton("Kullanım erişimi ayarlarını aç", Icons.Rounded.Settings) {
+                        runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+                            .onFailure { Toast.makeText(ctx, "Kullanım erişimi ayarı açılamadı.", Toast.LENGTH_LONG).show() }
+                    }
+                    9 -> GlassButton("Pil kısıtlamalarını yönet", Icons.Rounded.Settings) {
+                        runCatching {
+                            if (Build.VERSION.SDK_INT >= 23) ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+                            else ctx.startActivity(Intent(Settings.ACTION_SETTINGS))
+                        }.onFailure { Toast.makeText(ctx, "Pil ayarı açılamadı.", Toast.LENGTH_LONG).show() }
+                    }
+                    10 -> {
+                        GlassButton("Kesin alarm erişimi", Icons.Rounded.Settings) {
                             runCatching {
                                 if (Build.VERSION.SDK_INT >= 31) ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
                                 else ctx.startActivity(Intent(Settings.ACTION_SETTINGS))
                             }.onFailure { Toast.makeText(ctx, "Alarm ayarı açılamadı.", Toast.LENGTH_LONG).show() }
                         }
-                        GlassButton("Rahatsız Etmeyin", Icons.Rounded.Settings) {
+                        GlassButton("Rahatsız Etmeyin erişimi", Icons.Rounded.Settings) {
                             runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
                                 .onFailure { Toast.makeText(ctx, "Rahatsız Etmeyin ayarı açılamadı.", Toast.LENGTH_LONG).show() }
                         }
                     }
-                    GlassButton("Uygulama izinleri ve özel erişimler", Icons.Rounded.Settings) {
-                        runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))) }
-                            .onFailure { Toast.makeText(ctx, "Uygulama ayarları açılamadı.", Toast.LENGTH_LONG).show() }
+                    else -> {
+                        Text("HayalOS hazır. Seçtiğin tema kalıcı varsayılanın olarak kaydedildi.", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        GlassButton("İzin ve erişim merkezini aç", Icons.Rounded.Security) { ui.go("permissions") }
                     }
                 }
             }
