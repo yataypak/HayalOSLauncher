@@ -65,7 +65,9 @@ data class ThemeElementAppearance(
     val borderWidth: Int = 1,
     val textSize: Int = 2,
     val overlay: Int = 0,
-    val artworkFit: Int = 0
+    val artworkFit: Int = 0,
+    val artworkPositionX: Int = 2,
+    val artworkPositionY: Int = 2
 )
 
 fun themeElementBackgroundBrush(appearance: ThemeElementAppearance, base: Color, accent: Color): Brush =
@@ -161,14 +163,16 @@ object ThemeElementAppearancePrefs {
                 borderWidth = p.getInt(prefix + "borderWidth", 1),
                 textSize = p.getInt(prefix + "textSize", 2),
                 overlay = p.getInt(prefix + "overlay", 0),
-                artworkFit = p.getInt(prefix + "artworkFit", 0)
+                artworkFit = p.getInt(prefix + "artworkFit", 0),
+                artworkPositionX = p.getInt(prefix + "artworkPositionX", 2),
+                artworkPositionY = p.getInt(prefix + "artworkPositionY", 2)
             )
         }
     }
 
     private val appearanceProperties = listOf(
         "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
-        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit"
+        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY"
     )
 
     private fun defaultPropertyValue(property: String): Int = when (property) {
@@ -182,6 +186,7 @@ object ThemeElementAppearancePrefs {
         "borderWidth" -> 1
         "textSize" -> 2
         "artworkFit" -> 0
+        "artworkPositionX", "artworkPositionY" -> 2
         else -> 0
     }
 
@@ -221,6 +226,8 @@ object ThemeElementAppearancePrefs {
             .putInt(prefix + "textSize", value.textSize.coerceIn(0, 4))
             .putInt(prefix + "overlay", value.overlay.coerceIn(0, 4))
             .putInt(prefix + "artworkFit", value.artworkFit.coerceIn(0, 3))
+            .putInt(prefix + "artworkPositionX", value.artworkPositionX.coerceIn(0, 4))
+            .putInt(prefix + "artworkPositionY", value.artworkPositionY.coerceIn(0, 4))
             .apply {
                 val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
                 val radiusMarker = prefix + "radius_explicit"
@@ -443,6 +450,10 @@ fun ThemeElementAppearanceDialog(
                         model = previewModel,
                         contentDescription = title,
                         modifier = Modifier.fillMaxSize(),
+                        alignment = androidx.compose.ui.Alignment(
+                            (appearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f,
+                            (appearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f
+                        ),
                         contentScale = when (appearance.artworkFit) {
                             2 -> androidx.compose.ui.layout.ContentScale.Fit
                             3 -> androidx.compose.ui.layout.ContentScale.FillBounds
@@ -515,6 +526,11 @@ fun ThemeElementAppearanceDialog(
             step("Kapak karartma", appearance.overlay, listOf("Yok", "Çok hafif", "Hafif", "Orta", "Sinematik")) { update(appearance.copy(overlay = it)) }
             step("Afiş görsel yerleşimi", appearance.artworkFit, listOf("Otomatik", "Kırp / kapla", "Tamamını sığdır", "Esnet")) { update(appearance.copy(artworkFit = it)) }
             inheritButton("artworkFit")
+            Text("GÖRSEL KONUMLANDIRMA", color = Color(0xFF75D8FF), fontSize = 10.sp)
+            step("Yatay konum", appearance.artworkPositionX, listOf("En sol", "Sol", "Orta", "Sağ", "En sağ")) { update(appearance.copy(artworkPositionX = it)) }
+            inheritButton("artworkPositionX")
+            step("Dikey konum", appearance.artworkPositionY, listOf("En üst", "Üst", "Orta", "Alt", "En alt")) { update(appearance.copy(artworkPositionY = it)) }
+            inheritButton("artworkPositionY")
             if (elementId.startsWith("shelf.")) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp),
