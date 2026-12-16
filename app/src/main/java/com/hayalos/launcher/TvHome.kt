@@ -3988,9 +3988,9 @@ private fun MosaicContentShelf(
                         detailMedia.rating.takeIf { it.isNotBlank() }?.let { "IMDb ★ $it" }
                     ).joinToString("  •  ")
                     if (metadataLine.isNotBlank()) Text(metadataLine, color = Color(0xFFB9C7D9), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (detailMedia.sourceName.isNotBlank() || detailMedia.group.isNotBlank()) {
+                    if (detailMedia.sourceName.isNotBlank() || detailMedia.genres.isNotBlank() || detailMedia.subtitle.isNotBlank()) {
                         Text(
-                            listOf(detailMedia.sourceName, detailMedia.group).filter { it.isNotBlank() }.joinToString("  •  "),
+                            listOf(detailMedia.sourceName, detailMedia.genres.ifBlank { detailMedia.subtitle }).filter { it.isNotBlank() }.distinct().joinToString("  •  "),
                             color = detailAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
                     }
