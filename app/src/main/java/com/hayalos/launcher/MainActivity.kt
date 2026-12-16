@@ -682,6 +682,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
                 // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
                 } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security") &&
+                    !(page == "haytv" && HayTvRemoteActionBus.capturingKey) &&
                     native.keyCode in advanced.mappedRemoteKeyCodes()) {
                     val code = native.keyCode
                     val shortAction = advanced.remoteAction(code, false)
