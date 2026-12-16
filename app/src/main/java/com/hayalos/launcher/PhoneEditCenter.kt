@@ -221,13 +221,15 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                     uiScope.launch {
                         val result = withContext(Dispatchers.IO) {
                             runCatching {
-                                HayCastRelayClient.start(
+                                val url = HayCastRelayClient.start(
                                     context,
                                     onPairRequest = { requestId, deviceName -> HayTvPhoneRemote.registerRelayPairing(requestId, deviceName) },
                                     onRpc = { id, deviceHash, method, path, headers, body ->
                                         HayTvPhoneRemote.handleRelayRpc(id, deviceHash, method, path, headers, body)
                                     }
                                 )
+                                HayTvPhoneRemote.restoreRelayDevices()
+                                url
                             }
                         }
                         result.onSuccess {
