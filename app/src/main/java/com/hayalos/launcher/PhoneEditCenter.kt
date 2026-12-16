@@ -113,9 +113,10 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     }
     val volumeFocus = remember { FocusRequester() }
     val qrBitmap = remember(connectionUrl) {
-        if (connectionUrl.isBlank()) null else runCatching {
-            HayTvPhoneRemote.qrCode(connectionUrl, 480)
-        }.getOrNull()
+        if (connectionUrl.isBlank()) null else runCatching { HayTvPhoneRemote.qrCode(connectionUrl, 480) }.getOrNull()
+    }
+    val relayQrBitmap = remember(relayUrl) {
+        if (relayUrl.isBlank()) null else runCatching { HayTvPhoneRemote.qrCode(relayUrl, 360) }.getOrNull()
     }
 
     LaunchedEffect(Unit) {
@@ -244,8 +245,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
             }
             if (relayUrl.isNotBlank()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val relayQr = remember(relayUrl) { runCatching { HayTvPhoneRemote.qrCode(relayUrl, 360) }.getOrNull() }
-                    if (relayQr != null) Image(relayQr.asImageBitmap(), contentDescription = "HayCast HTTPS röle eşleştirme QR kodu", modifier = Modifier.size(150.dp))
+                    if (relayQrBitmap != null) Image(relayQrBitmap.asImageBitmap(), contentDescription = "HayCast HTTPS röle eşleştirme QR kodu", modifier = Modifier.size(150.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("İnternet bağlantısı QR kodu", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(relayUrl, color = Color(0xFFDDEAFF), fontSize = 9.sp, lineHeight = 12.sp)
