@@ -60,26 +60,42 @@ fun RemoteControlVisual(
         accent: Color = RemoteKey,
         height: androidx.compose.ui.unit.Dp = 32.dp
     ) {
-        val mapped = code in configured
-        FocusBox(
-            modifier.height(height),
-            shape,
-            selected = mapped,
-            onClick = { onSelect(code) }
-        ) { focused ->
+        val systemHandled = isRemoteKeySystemHandled(code)
+        val mapped = !systemHandled && code in configured
+        if (systemHandled) {
             Box(
-                Modifier.fillMaxWidth().clip(shape).background(
-                    if (focused || mapped) themeColor(Color(0xFF087F78), LocalTheme.current) else themeColor(accent, LocalTheme.current)
-                ).padding(horizontal = 5.dp, vertical = 5.dp),
+                modifier.height(height).clip(shape)
+                    .background(themeColor(Color(0xFF20242A), LocalTheme.current))
+                    .border(1.dp, themeColor(Color(0xFF414750), LocalTheme.current), shape)
+                    .padding(horizontal = 5.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    label,
-                    color = if (focused || mapped) Color.White else themeColor(RemoteText, LocalTheme.current),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(label, color = themeColor(RemoteMuted, LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("SİSTEM", color = themeColor(Color(0xFF8A929D), LocalTheme.current), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            FocusBox(
+                modifier.height(height),
+                shape,
+                selected = mapped,
+                onClick = { onSelect(code) }
+            ) { focused ->
+                Box(
+                    Modifier.fillMaxWidth().clip(shape).background(
+                        if (focused || mapped) themeColor(Color(0xFF087F78), LocalTheme.current) else themeColor(accent, LocalTheme.current)
+                    ).padding(horizontal = 5.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        label,
+                        color = if (focused || mapped) Color.White else themeColor(RemoteText, LocalTheme.current),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
