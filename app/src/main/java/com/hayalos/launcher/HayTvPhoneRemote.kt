@@ -11,6 +11,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import fi.iki.elonen.NanoHTTPD
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -21,6 +22,7 @@ import java.security.SecureRandom
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.Collections
+import java.util.UUID
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -686,6 +688,36 @@ internal object HayTvPhoneRemote {
         .filter { it.approved && (it.isRelay || System.currentTimeMillis() <= sessionExpiresAt) }
         .sortedByDescending { it.createdAt }
         .map { HayCastPairedDevice(it.id, it.deviceName, it.scopes, it.createdAt, it.isRelay) }
+
+    fun restoreRelayDevices() {
+        val devices = HayCastRelayClient.listDevices()
+        val now = System.currentTimeMillis()
+        for (index in 0 until devices.length()) {
+            val item = devices.optJSONObject(index) ?: continue
+            val id = item.optString("id")
+            if (!id.matches(Regex("[a-f0-9]{64}")) || item.optBoolean("revoked") || item.optLong("expires", 0L) <= now) continue
+            val scopesJson = item.optJSONArray("scopes") ?: JSONArray()
+            val scopes = buildSet {
+                for (scopeIndex in 0 until scopesJson.length()) {
+                    scopesJson.optString(scopeIndex).takeIf { it in ALL_SCOPES }?.let { add(it) }
+                }
+            }
+            if (scopes.isEmpty()) continue
+            deviceSessions.putIfAbsent(
+                id,
+                BrowserDeviceSession(
+                    id = id,
+                    deviceName = item.optString("name", "Telefon / tablet"),
+                    cookie = UUID.randomUUID().toString().replace("-", ""),
+                    createdAt = item.optLong("created", now),
+                    isRelay = true,
+                    approved = true,
+                    scopes = scopes,
+                    relayTokenHash = id
+                )
+            )
+        }
+    }
 
     fun revokePairedDevice(deviceId: String) {
         val device = deviceSessions.remove(deviceId)
