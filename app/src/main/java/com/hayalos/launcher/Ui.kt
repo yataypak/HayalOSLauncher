@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -382,8 +383,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
     val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 3)
     val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else RoundedCornerShape(if (mobile) 11.dp else 14.dp)
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
-    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 ||
-        appearance.backgroundPack > 0
+    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
     FocusBox(
@@ -440,8 +440,7 @@ fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
     val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 5)
     val shape = if (appearance.radius != 5) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else CircleShape
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
-    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 ||
-        appearance.backgroundPack > 0
+    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
     FocusBox(Modifier.size((if (mobile) 34.dp else 40.dp) * widthScale, (if (mobile) 34.dp else 40.dp) * heightScale).then(themeElementMotion(appearance)), shape,
