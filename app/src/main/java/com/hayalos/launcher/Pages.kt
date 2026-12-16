@@ -488,7 +488,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             runCatching { firstAppFocusRequester.requestFocus() }
         }
     }
-    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF101A2B), Color(0xFF0A111D), Color(0xFF121C2C)))).padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = if (compactLayout) 7.dp else 14.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(h.a.copy(alpha = .20f), Color(0xFF101522), h.b.copy(alpha = .12f), Color(0xFF090E18)))).padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = if (compactLayout) 7.dp else 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 3.dp else 13.dp, vertical = if (compactLayout) 5.dp else 10.dp).clip(RoundedCornerShape(if (compactLayout) 12.dp else 17.dp)).background(Color.White.copy(alpha = .045f)).border(1.dp, Color.White.copy(alpha = .075f), RoundedCornerShape(if (compactLayout) 12.dp else 17.dp)).padding(horizontal = if (compactLayout) 7.dp else 12.dp, vertical = if (compactLayout) 5.dp else 8.dp).padding(bottom = if (compactLayout) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("UYGULAMA MERKEZİ", color = Ink.text, fontSize = if (compactLayout) 13.sp else 21.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .5.sp else 1.35.sp, maxLines = 1)
@@ -615,11 +615,11 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         .background(
                             if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), h.a)
                             else if (f) Brush.linearGradient(listOf(h.a.copy(alpha = .30f), Color(0xFF263A54), Color(0xFF17263A)))
-                            else Brush.linearGradient(listOf(Color(0xFF203149), Color(0xFF111D2D), Color(0xFF0D1725)))
+                            else Brush.linearGradient(listOf(h.a.copy(alpha = if (f) .30f else .15f), Color(0xFF182235), h.b.copy(alpha = .12f), Color(0xFF0D1421)))
                         )
                         .border(
                             if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 1.dp,
-                            if (appCustomized) Color(appAppearance.border) else if (f) h.a.copy(alpha = .82f) else Color.White.copy(alpha = .09f),
+                            if (appCustomized) Color(appAppearance.border) else if (f) h.a.copy(alpha = .95f) else h.b.copy(alpha = .22f),
                             appShape
                         )
                         .padding(9.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -638,7 +638,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         }
                         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                             Box(Modifier.size(appIconDp + 14.dp).clip(RoundedCornerShape(19.dp))
-                                .background(Brush.radialGradient(listOf(h.a.copy(alpha = if (f) .32f else .18f), h.b.copy(alpha = .10f), Color.Transparent)))
+                                .background(Brush.linearGradient(listOf(h.a.copy(alpha = if (f) .42f else .24f), h.b.copy(alpha = .20f), Color.Transparent)))
                                 .border(1.dp, Color.White.copy(alpha = if (f) .22f else .09f), RoundedCornerShape(19.dp)),
                                 contentAlignment = Alignment.Center) {
                                 Image(app.icon, null, Modifier.size(appIconDp).clip(RoundedCornerShape(14.dp)))
