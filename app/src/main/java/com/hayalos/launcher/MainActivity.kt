@@ -844,14 +844,14 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             if (pendingCastConfirmation.isNotBlank()) {
                 AlertDialog(
                     onDismissRequest = { pendingCastConfirmation = "" },
-                    title = { Text("HayCast medya isteği") },
-                    text = { Text("Telefondan bir medya bağlantısı gönderildi. Bu bağlantıyı HayTv Player'da açmak mevcut oynatmayı değiştirebilir. Devam edilsin mi?") },
+                    title = { Text("HayCast • Player'a yansıt") },
+                    text = { Text("Telefondan bir site veya uygulama bağlantısı geldi. HayCast açık video akışını buldu. Video HayTv Player'da açılacak ve mevcut oynatmayı değiştirebilir. Devam edilsin mi?") },
                     confirmButton = {
                         TextButton(onClick = {
                             pendingSharedMedia = pendingCastConfirmation
                             pendingCastConfirmation = ""
                             page = "haytv"
-                        }) { Text("Player'da aç") }
+                        }) { Text("Player'a yansıt") }
                     },
                     dismissButton = {
                         TextButton(onClick = { pendingCastConfirmation = "" }) { Text("Vazgeç") }
