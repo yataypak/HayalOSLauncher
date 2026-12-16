@@ -172,6 +172,11 @@ object FocusAppearanceState {
         initialized = true
     }
 
+    fun reload(context: Context) {
+        initialized = false
+        initialize(context)
+    }
+
     fun reset(context: Context) {
         val prefs = context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
         prefs.edit().putInt("style", 0).putInt("intensity", 1).putInt("scale", 1).putInt("speed", 1)
