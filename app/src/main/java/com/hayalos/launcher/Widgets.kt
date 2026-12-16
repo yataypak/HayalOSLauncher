@@ -1435,7 +1435,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val themedGlass = glassTheme || oceanTheme
     val g = LocalGlass.current
     val context = LocalContext.current
-    val advanced = remember(context) { AdvancedPrefs(context) }
+    val advanced = remember(context) { AdvancedPrefs.get(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
     var showDockAppearance by remember { mutableStateOf(false) }
