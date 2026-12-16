@@ -163,30 +163,40 @@ object ThemeElementAppearancePrefs {
         }
     }
 
+    private val appearanceProperties = listOf(
+        "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
+        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay"
+    )
+
+    private fun defaultPropertyValue(property: String): Int = when (property) {
+        "background" -> 0x332A3548
+        "foreground" -> 0xFFFFFFFF.toInt()
+        "border" -> 0x667E9AB8
+        "radius" -> 2
+        "width", "height" -> 2
+        "shadow" -> 1
+        "glow", "animation", "font", "iconPack", "backgroundPack", "overlay" -> 0
+        "borderWidth" -> 1
+        "textSize" -> 2
+        else -> 0
+    }
+
     fun isPropertyCustomized(context: Context, themeId: String, elementId: String, property: String): Boolean {
         val prefix = key(themeId, elementId) + "."
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val marker = prefix + property + "_explicit"
         if (p.contains(marker)) return p.getBoolean(marker, false)
-        return when (property) {
-            "radius" -> p.contains(prefix + property) && p.getInt(prefix + property, 2) != 2
-            "borderWidth" -> p.contains(prefix + property) && p.getInt(prefix + property, 1) != 1
-            "overlay" -> p.contains(prefix + property) && p.getInt(prefix + property, 0) > 0
-            else -> p.contains(prefix + property)
-        }
+        val valueKey = prefix + property
+        return p.contains(valueKey) && p.getInt(valueKey, defaultPropertyValue(property)) != defaultPropertyValue(property)
     }
 
-    fun isCustomized(context: Context, themeId: String, elementId: String): Boolean {
-        val prefix = key(themeId, elementId) + "."
-        val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        return listOf("background", "foreground", "border", "radius", "width", "height",
-            "shadow", "glow", "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay")
-            .any { preferences.contains(prefix + it) }
-    }
+    fun isCustomized(context: Context, themeId: String, elementId: String): Boolean =
+        appearanceProperties.any { isPropertyCustomized(context, themeId, elementId, it) }
 
     fun set(
         context: Context, themeId: String, elementId: String, value: ThemeElementAppearance,
-        explicitRadius: Boolean? = null, explicitBorderWidth: Boolean? = null, explicitOverlay: Boolean? = null
+        explicitRadius: Boolean? = null, explicitBorderWidth: Boolean? = null, explicitOverlay: Boolean? = null,
+        explicitProperties: Set<String>? = null
     ) {
         val key = key(themeId, elementId)
         val prefix = key + "."
@@ -217,6 +227,15 @@ object ThemeElementAppearancePrefs {
                 else if (!prefs.contains(borderMarker)) putBoolean(borderMarker, prefs.contains(prefix + "borderWidth") && prefs.getInt(prefix + "borderWidth", 1) != 1)
                 if (explicitOverlay != null) putBoolean(overlayMarker, explicitOverlay)
                 else if (!prefs.contains(overlayMarker)) putBoolean(overlayMarker, prefs.contains(prefix + "overlay") && prefs.getInt(prefix + "overlay", 0) > 0)
+                explicitProperties.orEmpty().forEach { property ->
+                    val overriddenBySpecialMarker =
+                        (property == "radius" && explicitRadius != null) ||
+                        (property == "borderWidth" && explicitBorderWidth != null) ||
+                        (property == "overlay" && explicitOverlay != null)
+                    if (!overriddenBySpecialMarker && property in appearanceProperties) {
+                        putBoolean(prefix + property + "_explicit", true)
+                    }
+                }
             }
             .apply()
         cache[key] = value
@@ -285,6 +304,22 @@ fun ThemeElementAppearanceDialog(
         explicitRadius: Boolean? = null,
         explicitOverlay: Boolean? = null
     ) {
+        val changedProperties = mutableSetOf<String>()
+        if (appearance.background != value.background) changedProperties += "background"
+        if (appearance.foreground != value.foreground) changedProperties += "foreground"
+        if (appearance.border != value.border) changedProperties += "border"
+        if (appearance.radius != value.radius) changedProperties += "radius"
+        if (appearance.width != value.width) changedProperties += "width"
+        if (appearance.height != value.height) changedProperties += "height"
+        if (appearance.shadow != value.shadow) changedProperties += "shadow"
+        if (appearance.glow != value.glow) changedProperties += "glow"
+        if (appearance.animation != value.animation) changedProperties += "animation"
+        if (appearance.font != value.font) changedProperties += "font"
+        if (appearance.iconPack != value.iconPack) changedProperties += "iconPack"
+        if (appearance.backgroundPack != value.backgroundPack) changedProperties += "backgroundPack"
+        if (appearance.borderWidth != value.borderWidth) changedProperties += "borderWidth"
+        if (appearance.textSize != value.textSize) changedProperties += "textSize"
+        if (appearance.overlay != value.overlay) changedProperties += "overlay"
         val radiusChanged = appearance.radius != value.radius
         val borderWidthChanged = appearance.borderWidth != value.borderWidth
         val overlayChanged = appearance.overlay != value.overlay
@@ -293,7 +328,8 @@ fun ThemeElementAppearanceDialog(
             context, themeId, elementId, value,
             explicitRadius = explicitRadius ?: if (radiusChanged) true else null,
             explicitBorderWidth = if (borderWidthChanged) true else null,
-            explicitOverlay = explicitOverlay ?: if (overlayChanged) true else null
+            explicitOverlay = explicitOverlay ?: if (overlayChanged) true else null,
+            explicitProperties = changedProperties
         )
     }
     @Composable
