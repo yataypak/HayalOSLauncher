@@ -1738,7 +1738,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         Row(
             Modifier.align(Alignment.BottomCenter)
                 .width(if (compactPortrait) maxWidth * 0.96f else maxWidth * 0.54f)
-                .padding(bottom = bottomBarHeight + channelStripHeight + 12.dp)
+                .padding(bottom = bottomBarHeight + channelStripHeight + 56.dp)
                 .height((modeRowHeight * 0.975f).coerceAtLeast(42.dp))
                 .clip(RoundedCornerShape(16.dp))
                 .background(Brush.horizontalGradient(listOf(Color(0xE609111D), Color(0xE60B111C), Color(0xE609111D))))
@@ -1779,6 +1779,52 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 wide, 0.65f, Modifier.weight(1f)) {
                 setMediaMode("radio")
                 category = "Favori Radyo"
+            }
+        }
+
+        // Kategori şeridi: TV/Film/Dizi modlarının hemen altında, kanal kartlarının hemen üstünde kalır.
+        if (visibleCategoryItems.isNotEmpty()) {
+            Row(
+                Modifier.align(Alignment.BottomCenter)
+                    .width(if (compactPortrait) maxWidth * 0.96f else maxWidth * 0.72f)
+                    .padding(bottom = bottomBarHeight + channelStripHeight + 7.dp)
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xD90B101B))
+                    .border(1.dp, Color.White.copy(.18f), RoundedCornerShape(14.dp))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                visibleCategoryItems.forEach { item ->
+                    val selected = category == item.title
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) item.accent.copy(alpha = .28f) else Color.White.copy(.055f))
+                            .border(if (selected) 1.2.dp else .6.dp,
+                                if (selected) item.accent else Color.White.copy(.14f), RoundedCornerShape(10.dp))
+                            .clickable {
+                                category = item.title
+                                channelIndex = 0
+                                browseChannelIndex = 0
+                            }
+                            .focusable()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(item.icon, null, tint = if (selected) item.accent else Color.White.copy(.78f),
+                            modifier = Modifier.size(13.dp))
+                        Text(item.title, color = if (selected) Color.White else Color.White.copy(.82f),
+                            fontSize = if (wide) 10.sp else 8.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1)
+                        Text(item.count.toString(), color = if (selected) item.accent else HayTextMuted,
+                            fontSize = if (wide) 8.sp else 7.sp, maxLines = 1)
+                    }
+                }
             }
         }
 
