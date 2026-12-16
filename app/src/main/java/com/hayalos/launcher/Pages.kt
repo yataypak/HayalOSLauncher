@@ -620,53 +620,64 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     else RoundedCornerShape(21.dp)
                 val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
                 FocusBox(
-                    Modifier.fillMaxWidth().aspectRatio(.95f).then(appScale).then(
+                    Modifier.fillMaxWidth().aspectRatio(1.08f).then(appScale).then(
                         if (app.pkg == list.firstOrNull()?.pkg) Modifier.focusRequester(firstAppFocusRequester) else Modifier
                     ),
                     appShape,
                     onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }
                 ) { f ->
-                    Column(Modifier.fillMaxSize().clip(appShape)
+                    Box(Modifier.fillMaxSize().clip(appShape)
                         .background(
                             if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), h.a)
-                            else if (f) Brush.linearGradient(listOf(h.a.copy(alpha = .30f), Color(0xFF263A54), Color(0xFF17263A)))
-                            else Brush.linearGradient(listOf(h.a.copy(alpha = if (f) .30f else .15f), Color(0xFF182235), h.b.copy(alpha = .12f), Color(0xFF0D1421)))
+                            else Brush.linearGradient(if (f)
+                                listOf(h.a.copy(alpha = .42f), Color(0xFF253A55), Color(0xFF101B2B))
+                            else listOf(Color(0xE51A293D), Color(0xE6101928), h.b.copy(alpha = .18f), Color(0xF00B121E)))
                         )
                         .border(
-                            if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 1.dp,
-                            if (appCustomized) Color(appAppearance.border) else if (f) h.a.copy(alpha = .95f) else h.b.copy(alpha = .22f),
+                            if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else if (f) 1.8.dp else 1.dp,
+                            if (appCustomized) Color(appAppearance.border) else if (f) h.a else Color.White.copy(alpha = .10f),
                             appShape
                         )
-                        .padding(9.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(when (app.kind) {
-                                Kind.GAME -> "OYUN"
-                                Kind.VIDEO -> "VİDEO"
-                                Kind.MUSIC -> "MÜZİK"
-                                else -> if (app.system) "SİSTEM" else "UYGULAMA"
-                            }, color = if (f) Color.White else h.a, fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.weight(1f))
-                            if (cfg.appShowFavoriteMarks.value && app.pkg in store.favorites) {
-                                Icon(Icons.Rounded.Star, null, tint = h.a, modifier = Modifier.size(12.dp))
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(3.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, h.a, h.b, Color.Transparent))).align(Alignment.TopCenter))
+                        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.clip(RoundedCornerShape(50.dp)).background(h.a.copy(alpha = if (f) .35f else .16f)).padding(horizontal = 7.dp, vertical = 3.dp)) {
+                                    Text(when (app.kind) {
+                                        Kind.GAME -> "OYUN"
+                                        Kind.VIDEO -> "VİDEO"
+                                        Kind.MUSIC -> "MÜZİK"
+                                        else -> if (app.system) "SİSTEM" else "UYGULAMA"
+                                    }, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = .65.sp, maxLines = 1)
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (cfg.appShowFavoriteMarks.value && app.pkg in store.favorites) {
+                                    Icon(Icons.Rounded.Star, null, tint = h.a, modifier = Modifier.size(13.dp))
+                                }
                             }
-                        }
-                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(appIconDp + 14.dp).clip(RoundedCornerShape(17.dp))
-                                .background(Brush.linearGradient(listOf(h.a.copy(alpha = if (f) .46f else .28f), h.b.copy(alpha = .25f), Color.Transparent)))
-                                .border(1.dp, Color.White.copy(alpha = if (f) .22f else .09f), RoundedCornerShape(19.dp)),
-                                contentAlignment = Alignment.Center) {
-                                Image(app.icon, null, Modifier.size(appIconDp).clip(RoundedCornerShape(14.dp)))
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(appIconDp + 17.dp).clip(RoundedCornerShape(20.dp))
+                                    .background(Brush.radialGradient(listOf(h.a.copy(alpha = if (f) .42f else .22f), h.b.copy(alpha = .13f), Color.Transparent)))
+                                    .border(1.dp, Color.White.copy(alpha = if (f) .25f else .10f), RoundedCornerShape(20.dp)),
+                                    contentAlignment = Alignment.Center) {
+                                    Image(app.icon, null, Modifier.size(appIconDp).clip(RoundedCornerShape(15.dp)))
+                                }
                             }
-                        }
-                        if (cfg.appShowLabels.value) {
-                            Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else if (f) Ink.text else Color(0xFFE2EAF5),
-                                fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start)
-                        }
-                        if (cfg.appShowUsageCount.value) {
-                            Text("${store.counts[app.pkg] ?: 0} kez açıldı", color = if (appCustomized) Color(appAppearance.foreground).copy(alpha = .72f) else Ink.muted, fontSize = 7.sp, maxLines = 1)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                if (cfg.appShowLabels.value) {
+                                    Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else Color(0xFFF0F5FC),
+                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                        fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    if (cfg.appShowUsageCount.value) {
+                                        Text("${store.counts[app.pkg] ?: 0} kez açıldı", color = if (appCustomized) Color(appAppearance.foreground).copy(alpha = .72f) else Color(0xFF9EADC1), fontSize = 7.sp, maxLines = 1)
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    Icon(Icons.Rounded.ChevronRight, null, tint = if (f) Color.White else h.a.copy(alpha = .8f), modifier = Modifier.size(14.dp))
+                                }
+                            }
                         }
                     }
                     if (cfg.appShowNewBadge.value && app.installed > 0L && System.currentTimeMillis() - app.installed in 0L..604_800_000L) {
