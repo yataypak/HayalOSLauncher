@@ -1206,10 +1206,10 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                 val height = baseHeight * (if (heightCustomized) 0.70f + appearance.height * 0.15f else 1f)
                 FocusBox(
                     Modifier.width(width).height(height).then(themeElementMotion(appearance))
-                        .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, shape) else Modifier)
+                        .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, shape, ambientColor = Color(appearance.shadowColor), spotColor = Color(appearance.shadowColor)) else Modifier)
                         .then(if (appearance.glow > 0) Modifier.shadow((appearance.glow * 4).dp, shape, clip = false,
-                            ambientColor = (if (borderCustomized) Color(appearance.border) else LocalTheme.current.hues.a).copy(alpha = .58f),
-                            spotColor = (if (borderCustomized) Color(appearance.border) else LocalTheme.current.hues.a).copy(alpha = .72f)) else Modifier),
+                            ambientColor = Color(appearance.glowColor).copy(alpha = .58f),
+                            spotColor = Color(appearance.glowColor).copy(alpha = .72f)) else Modifier),
                     shape,
                     onLongClick = {
                         appearancePreviewModel = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
@@ -1257,8 +1257,8 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                         if (!overlayCustomized) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xF0000000), LocalTheme.current)))))
                         Column(Modifier.align(when (appearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth().padding(listOf(3, 5, 7, 9, 12)[appearance.textPadding.coerceIn(0, 4)].dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (item.playing) Text("ŞİMDİ OYNATIYOR", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                            Text(item.title, color = if (foregroundCustomized) Color(appearance.foreground) else Color.White, fontSize = listOf(7, 8, 9, 10, 11)[appearance.textSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth(), textAlign = when (appearance.textAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(item.appName, color = if (foregroundCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(6, 7, 7, 8, 9)[appearance.textSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth(), textAlign = when (appearance.textAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.title, color = if (foregroundCustomized) Color(appearance.foreground) else Color.White, fontSize = listOf(7, 8, 9, 10, 11)[appearance.textSize.coerceIn(0, 4)].sp, fontWeight = FontWeight.Bold, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth(), textAlign = when (appearance.titleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(item.appName, color = if (foregroundCustomized) Color(appearance.foreground).copy(alpha = .82f) else themeColor(Color(0xFFCAD6E8), LocalTheme.current), fontSize = listOf(6, 7, 7, 8, 9)[appearance.textSize.coerceIn(0, 4)].sp, fontFamily = themeElementFontFamily(appearance), modifier = Modifier.fillMaxWidth(), textAlign = when (appearance.subtitleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -1331,10 +1331,10 @@ private fun IptvCatalogRail(
                     Modifier.width(baseWidth * (if (widthCustomized) 0.70f + appearance.width * 0.15f else 1f))
                         .height(baseHeight * (if (heightCustomized) 0.70f + appearance.height * 0.15f else 1f))
                         .then(themeElementMotion(appearance))
-                        .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, shape) else Modifier)
+                        .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, shape, ambientColor = Color(appearance.shadowColor), spotColor = Color(appearance.shadowColor)) else Modifier)
                         .then(if (appearance.glow > 0) Modifier.shadow((appearance.glow * 4).dp, shape, clip = false,
-                            ambientColor = (if (borderCustomized) Color(appearance.border) else hues.a).copy(alpha = .58f),
-                            spotColor = (if (borderCustomized) Color(appearance.border) else hues.a).copy(alpha = .72f)) else Modifier),
+                            ambientColor = Color(appearance.glowColor).copy(alpha = .58f),
+                            spotColor = Color(appearance.glowColor).copy(alpha = .72f)) else Modifier),
                     shape,
                     onLongClick = {
                         appearancePreviewModel = entry.logo.takeIf { it.isNotBlank() }
@@ -1583,7 +1583,8 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                         FocusBox(
                             Modifier.width((if (compact) 128.dp else 154.dp) * (if (itemCustomized) 0.70f + itemAppearance.width * 0.15f else 1f))
                                 .height((if (compact) 156.dp else 184.dp) * (if (itemCustomized) 0.70f + itemAppearance.height * 0.15f else 1f))
-                                .then(if (itemCustomized && (itemAppearance.shadow > 0 || itemAppearance.glow > 0)) Modifier.shadow((itemAppearance.shadow * 2 + itemAppearance.glow * 3).dp, itemShape) else Modifier)
+                                .then(if (itemCustomized && itemAppearance.shadow > 0) Modifier.shadow((itemAppearance.shadow * 2).dp, itemShape, ambientColor = Color(itemAppearance.shadowColor), spotColor = Color(itemAppearance.shadowColor)) else Modifier)
+                                .then(if (itemCustomized && itemAppearance.glow > 0) Modifier.shadow((itemAppearance.glow * 4).dp, itemShape, clip = false, ambientColor = Color(itemAppearance.glowColor).copy(alpha = .58f), spotColor = Color(itemAppearance.glowColor).copy(alpha = .72f)) else Modifier)
                                 .then(if (itemCustomized) themeElementMotion(itemAppearance) else Modifier),
                             itemShape,
                             onLongClick = { contentAppearanceTarget = itemAppearanceId to item.title },
@@ -1663,7 +1664,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 2,
                                         modifier = Modifier.fillMaxWidth(),
-                                        textAlign = when (itemAppearance.textAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
+                                        textAlign = when (itemAppearance.titleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
@@ -1673,7 +1674,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                                         fontSize = if (itemCustomized) listOf(6, 7, 7, 8, 9)[itemAppearance.textSize.coerceIn(0, 4)].sp else 7.sp,
                                         maxLines = 1,
                                         modifier = Modifier.fillMaxWidth(),
-                                        textAlign = when (itemAppearance.textAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
+                                        textAlign = when (itemAppearance.subtitleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     if (item.durationMs > 0L) {
@@ -1724,7 +1725,8 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                     FocusBox(
                         Modifier.width((if (compact) 116.dp else 142.dp) * (if (itemCustomized) 0.70f + itemAppearance.width * 0.15f else 1f))
                             .height((if (compact) 142.dp else 170.dp) * (if (itemCustomized) 0.70f + itemAppearance.height * 0.15f else 1f))
-                            .then(if (itemCustomized && (itemAppearance.shadow > 0 || itemAppearance.glow > 0)) Modifier.shadow((itemAppearance.shadow * 2 + itemAppearance.glow * 3).dp, itemShape) else Modifier)
+                            .then(if (itemCustomized && itemAppearance.shadow > 0) Modifier.shadow((itemAppearance.shadow * 2).dp, itemShape, ambientColor = Color(itemAppearance.shadowColor), spotColor = Color(itemAppearance.shadowColor)) else Modifier)
+                                .then(if (itemCustomized && itemAppearance.glow > 0) Modifier.shadow((itemAppearance.glow * 4).dp, itemShape, clip = false, ambientColor = Color(itemAppearance.glowColor).copy(alpha = .58f), spotColor = Color(itemAppearance.glowColor).copy(alpha = .72f)) else Modifier)
                             .then(if (itemCustomized) themeElementMotion(itemAppearance) else Modifier),
                         itemShape,
                         onLongClick = { contentAppearanceTarget = itemAppearanceId to program.title },
@@ -3679,11 +3681,11 @@ private fun MosaicContentShelf(
                         Box(Modifier.fillMaxSize()
                             .then(if (animationCustomized) themeElementMotion(itemAppearance) else Modifier)
                             .then(if (shadowCustomized) {
-                                if (itemAppearance.shadow > 0) Modifier.shadow((itemAppearance.shadow * 2).dp, elementShape) else Modifier
+                                if (itemAppearance.shadow > 0) Modifier.shadow((itemAppearance.shadow * 2).dp, elementShape, ambientColor = Color(itemAppearance.shadowColor), spotColor = Color(itemAppearance.shadowColor)) else Modifier
                             } else Modifier.shadow(3.dp, elementShape))
                             .then(if (glowCustomized && itemAppearance.glow > 0) Modifier.shadow((itemAppearance.glow * 4).dp, elementShape, clip = false,
-                                ambientColor = (if (borderColorCustomized) Color(itemAppearance.border) else cardAccent).copy(alpha = .58f),
-                                spotColor = (if (borderColorCustomized) Color(itemAppearance.border) else cardAccent).copy(alpha = .72f)) else Modifier)
+                                ambientColor = Color(itemAppearance.glowColor).copy(alpha = .58f),
+                                spotColor = Color(itemAppearance.glowColor).copy(alpha = .72f)) else Modifier)
                             .clip(elementShape)
                             .background(
                                 if (backgroundPackCustomized && itemAppearance.backgroundPack > 0) themeElementBackgroundBrush(
@@ -3776,13 +3778,13 @@ private fun MosaicContentShelf(
                                     }
                                 }
                                 Column(Modifier.align(when (itemAppearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth(.72f).padding(listOf(3, 5, 7, 9, 12)[itemAppearance.textPadding.coerceIn(0, 4)].dp)) {
-                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized) listOf(7, 8, 9, 10, 11)[itemAppearance.textSize.coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = when (itemAppearance.textAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
+                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized) listOf(7, 8, 9, 10, 11)[itemAppearance.textSize.coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = when (itemAppearance.titleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             } else {
                                 Column(Modifier.align(when (itemAppearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth().padding(listOf(3, 5, 7, 9, 12)[itemAppearance.textPadding.coerceIn(0, 4)].dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized) listOf(7, 8, 9, 10, 11)[itemAppearance.textSize.coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = when (itemAppearance.textAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
+                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized) listOf(7, 8, 9, 10, 11)[itemAppearance.textSize.coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = when (itemAppearance.subtitleAlignment.coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (cardLabel.isNotBlank()) {
                                         Box(
