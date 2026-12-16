@@ -1,6 +1,9 @@
 package com.hayalos.launcher
 
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.URI
 import java.net.URL
 import java.util.Locale
@@ -17,17 +20,8 @@ internal object HayCastMediaResolver {
         val initial = safeHttpUrl(input) ?: return null
         if (isDirectMedia(initial)) return initial
 
-        val connection = (URL(initial).openConnection() as? HttpURLConnection) ?: return null
+        val (connection, finalUrl) = openPublicConnection(initial) ?: return null
         return try {
-            connection.instanceFollowRedirects = true
-            connection.connectTimeout = 8_000
-            connection.readTimeout = 8_000
-            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 HayCast/1.0")
-            connection.setRequestProperty("Accept", "text/html,application/xhtml+xml,video/*,audio/*;q=0.9,*/*;q=0.7")
-            connection.setRequestProperty("Range", "bytes=0-${MAX_PAGE_BYTES - 1}")
-            connection.connect()
-
-            val finalUrl = safeHttpUrl(connection.url.toString()) ?: return null
             val type = connection.contentType.orEmpty().lowercase(Locale.ROOT)
             if (isMediaContentType(type) || isDirectMedia(finalUrl)) return finalUrl
             if (!type.contains("html") && !type.contains("xhtml")) return null
@@ -57,6 +51,64 @@ internal object HayCastMediaResolver {
             runCatching { connection.disconnect() }
         }
     }
+
+    private fun openPublicConnection(input: String): Pair<HttpURLConnection, String>? {
+        var current = input
+        repeat(6) { redirectCount ->
+            val safe = safeHttpUrl(current) ?: return null
+            if (!isPublicDestination(safe)) return null
+            val connection = (URL(safe).openConnection() as? HttpURLConnection) ?: return null
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 8_000
+            connection.readTimeout = 8_000
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 HayCast/1.0")
+            connection.setRequestProperty("Accept", "text/html,application/xhtml+xml,video/*,audio/*;q=0.9,*/*;q=0.7")
+            connection.setRequestProperty("Range", "bytes=0-${MAX_PAGE_BYTES - 1}")
+            connection.connect()
+            val code = connection.responseCode
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (location.isNullOrBlank() || redirectCount >= 5) return null
+                current = runCatching { URI(safe).resolve(location).toString() }.getOrNull() ?: return null
+            } else {
+                return connection to safe
+            }
+        }
+        return null
+    }
+
+    private fun isPublicDestination(raw: String): Boolean = runCatching {
+        val uri = URI(raw)
+        val host = uri.host?.lowercase(Locale.ROOT) ?: return@runCatching false
+        if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return@runCatching false
+        val addresses = InetAddress.getAllByName(host)
+        addresses.isNotEmpty() && addresses.all { address ->
+            if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
+                address.isSiteLocalAddress || address.isMulticastAddress) return@all false
+            val bytes = address.address.map { it.toInt() and 0xff }
+            when (address) {
+                is Inet4Address -> {
+                    val a = bytes[0]; val b = bytes[1]; val d = bytes[2]
+                    a != 0 && a != 10 && a != 127 && a < 224 &&
+                        !(a == 100 && b in 64..127) &&
+                        !(a == 169 && b == 254) &&
+                        !(a == 172 && b in 16..31) &&
+                        !(a == 192 && b == 168) &&
+                        !(a == 192 && b == 0 && d == 0) &&
+                        !(a == 192 && b == 0 && d == 2) &&
+                        !(a == 198 && b in 18..19) &&
+                        !(a == 198 && b == 51 && d == 100) &&
+                        !(a == 203 && b == 0 && d == 113)
+                }
+                is Inet6Address -> {
+                    val first = bytes[0]
+                    (first and 0xfe) != 0xfc && !(first == 0xfe && (bytes[1] and 0xc0) == 0x80)
+                }
+                else -> true
+            }
+        }
+    }.getOrDefault(false)
 
     private fun safeHttpUrl(raw: String): String? {
         val value = raw.trim().removeSurrounding("\"", "\"")
