@@ -476,7 +476,9 @@ class AdvancedPrefs(context: Context) {
 
     fun setRemoteProfile(profile: String) {
         val safeProfile = remoteProfiles.firstOrNull { it.first == profile }?.first ?: "android_tv"
-        p.edit().putString("remote_profile", safeProfile).apply()
+        // Getter önce DataStore snapshot'ını okuduğundan profil değişiminde
+        // bellekteki değeri de hemen güncelle; aksi halde ekranda eski profil kalır.
+        dataStoreValues = dataStoreValues + ("remote_profile" to safeProfile)
         saveValue("remote_profile", safeProfile)
         val profileDefaults = when (safeProfile) {
             "mibox" -> mapOf(KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_ASSIST to "search", KeyEvent.KEYCODE_TV to "haytv")
