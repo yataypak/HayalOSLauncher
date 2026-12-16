@@ -176,11 +176,17 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     }
 
     private fun refreshPasswordFocus() {
+        val root = runCatching { rootInActiveWindow }.getOrNull()
         val focusedInput = runCatching {
-            rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         }.getOrNull()
-        // If Android temporarily exposes no focused node, keep the last secure state (fail closed).
-        if (focusedInput != null) passwordFieldFocused = focusedInput.isPassword
+        // Keep the secure state if Android temporarily exposes no active window.
+        // A live window with no focused input means the password field is no longer active.
+        if (focusedInput != null) {
+            passwordFieldFocused = focusedInput.isPassword
+        } else if (root != null) {
+            passwordFieldFocused = false
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
