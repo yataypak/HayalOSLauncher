@@ -327,7 +327,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var historyDialog by remember { mutableStateOf(false) }
     var libraryDialog by remember { mutableStateOf(false) }
     var receivedMediaFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var receivedMediaFilter by remember { mutableStateOf("Tümü") }
     var receivedDeleteCandidate by remember { mutableStateOf<File?>(null) }
+    val receivedMediaBytes = remember(receivedMediaFiles) { receivedMediaFiles.sumOf { it.length() } }
+    val filteredReceivedMediaFiles = remember(receivedMediaFiles, receivedMediaFilter) {
+        receivedMediaFiles.filter { file ->
+            val ext = file.extension.lowercase(Locale.ROOT)
+            when (receivedMediaFilter) {
+                "Video" -> ext in setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "mpeg", "mpg")
+                "Ses" -> ext in setOf("mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")
+                "Görsel" -> ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+                else -> true
+            }
+        }
+    }
     var toolsDrawer by remember { mutableStateOf(false) }
     var pinDialog by remember { mutableStateOf(false) }
     var pinSetupDialog by remember { mutableStateOf(false) }
@@ -2375,11 +2388,47 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     Divider(color = Color.White.copy(.12f))
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("HAYCAST İLE GELEN DOSYALAR", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        val storageLimit = HayCastFileTransferStore.MAX_STORED_BYTES.toFloat()
+                        Text("Depolama  •  ${"%.1f".format(Locale.getDefault(), receivedMediaBytes / (1024f * 1024f))} MB / 1024 MB", color = HayTextMuted, fontSize = 10.sp)
+                        Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.10f))) {
+                            Box(Modifier.fillMaxWidth((receivedMediaBytes.toFloat() / storageLimit).coerceIn(0f, 1f)).fillMaxHeight()
+                                .background(Brush.horizontalGradient(listOf(HayPurple, HayPurpleBright))))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            listOf("Tümü", "Video", "Ses", "Görsel").forEach { filter ->
+                                TextButton(
+                                    onClick = { receivedMediaFilter = filter },
+                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(filter, color = if (receivedMediaFilter == filter) HayPurpleBright else HayTextMuted,
+                                        fontSize = 9.sp, fontWeight = if (receivedMediaFilter == filter) FontWeight.Bold else FontWeight.Normal)
+                                }
+                            }
+                        }
                         if (receivedMediaFiles.isEmpty()) {
                             Text("Telefonundan aktardığın medya dosyaları burada görünür.", color = HayTextMuted, fontSize = 11.sp)
+                        } else if (filteredReceivedMediaFiles.isEmpty()) {
+                            Text("Bu kategoride dosya yok.", color = HayTextMuted, fontSize = 11.sp)
                         } else {
-                            receivedMediaFiles.forEach { file ->
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            filteredReceivedMediaFiles.forEach { file ->
+                                val extension = file.extension.lowercase(Locale.ROOT)
+                                val isImageFile = extension in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+                                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (isImageFile) {
+                                        AsyncImage(
+                                            model = file,
+                                            contentDescription = file.name,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.size(width = 58.dp, height = 42.dp).clip(RoundedCornerShape(7.dp))
+                                        )
+                                    } else {
+                                        Box(Modifier.size(width = 58.dp, height = 42.dp).clip(RoundedCornerShape(7.dp))
+                                            .background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
+                                            Text(if (extension in setOf("mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")) "♫" else "▶",
+                                                color = HayPurpleBright, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                     TextButton(
                                         onClick = {
                                             libraryDialog = false
@@ -2404,6 +2453,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                             }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Text("${filteredReceivedMediaFiles.size} dosya", color = HayTextMuted, fontSize = 9.sp,
+                                modifier = Modifier.align(Alignment.CenterVertically))
                             TextButton(onClick = { receivedMediaFiles = HayTvPhoneRemote.receivedMediaFiles() }) {
                                 Text("Listeyi yenile", color = HayPurpleBright, fontSize = 10.sp)
                             }
