@@ -251,6 +251,9 @@
 
 ### Dosya göndermeden TV arayüzünü yönetme
 - [ ] Telefonu tam dokunmatik kumanda olarak kullan: yön tuşları (yukarı/aşağı/sağ/sol), OK/Seç, Geri, Ana Sayfa ve Menü.
+- [ ] Telefon kumandasında Son Uygulamalar ve Hızlı Ayarlar kısayollarını sun.
+- [ ] Player sekmesinde EPG, PiP/çoklu ekran, kaynaklar, araçlar, kütüphane, arama ve Player ayarları kısayolları bulunsun.
+- [ ] TV ekranı önizlemesinde tek dokunma ve kaydırma hareketlerini TV'ye aktar.
 - [ ] Dokunmatik kaydırma alanını ekle; parmak hareketlerini TV D-pad hareketlerine kontrollü şekilde dönüştür.
 - [ ] Uzun basma, çift dokunma ve basılı tutma komutlarını destekle; yanlışlıkla çift komut gönderilmesini engelle.
 - [ ] TV'deki mevcut odak/aktif öğe bilgisini telefona aktar; hangi kartın/menünün seçili olduğu telefonda görünsün.
