@@ -13,17 +13,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,49 +43,60 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    var connectionUrl by rememberSaveable { mutableStateOf("") }
-    var errorMessage by rememberSaveable { mutableStateOf("") }
+    var connectionUrl by remember { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf("") }
+    var pendingDeviceName by remember { mutableStateOf<String?>(null) }
     val qrBitmap = remember(connectionUrl) {
         if (connectionUrl.isBlank()) null else runCatching {
             HayTvPhoneRemote.qrCode(connectionUrl, 480)
         }.getOrNull()
     }
 
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.pairingRequests.collect { deviceName ->
+            pendingDeviceName = deviceName
+        }
+    }
+
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PageHeader("TELEFONDAN DÜZENLE", "Telefon veya tablet ile HayalOS'u uzaktan düzenle ve yönet", onBack)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PageHeader("HAYCAST • SİSTEM BAĞLANTILARI", "Telefonu TV'ye güvenli şekilde bağla; kumanda, Player ve medya aktarımını yönet.", onBack)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
             Column(
                 Modifier.weight(1f).background(Color(0xFF121D30), RoundedCornerShape(18.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("CİHAZ EŞLEŞTİRME", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("HAYCAST EŞLEŞTİRME", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (connectionUrl.isBlank()) "TV bağlantısı henüz başlatılmadı." else "Bağlantı hazır. Telefonun kamerasıyla QR kodu okut.",
+                    if (connectionUrl.isBlank()) "Bağlantı kapalı. QR kod oluşturmak için başlat." else "HayCast hazır. Telefon kamerasıyla QR kodu okut.",
                     color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Telefon ve TV aynı yerel Wi-Fi ağına bağlı olmalı. İnternet erişimi gerekmez; yerel ağ bağlantısı gerekir.",
+                    "Telefon ve TV aynı Wi-Fi veya yerel Ethernet ağına bağlı olmalı. VPN adresleri eşleştirme için kullanılmaz. QR kodu 10 dakika geçerlidir.",
                     color = Color(0xFFB5C3D8), fontSize = 12.sp
                 )
                 if (errorMessage.isNotBlank()) Text(errorMessage, color = Color(0xFFFF9B9B), fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
-                        val address = runCatching { BlankCanvasRemoteServer.start(context) }.getOrDefault("")
-                        if (address.startsWith("http://")) {
-                            connectionUrl = address
-                            errorMessage = ""
-                        } else {
-                            errorMessage = "TV'nin yerel ağ adresi bulunamadı. Wi-Fi veya Ethernet bağlantısını kontrol et."
+                        errorMessage = ""
+                        runCatching {
+                            HayTvPhoneRemote.configureTransferStore(context.cacheDir)
+                            HayTvPhoneRemote.start(context).first
+                        }.onSuccess {
+                            connectionUrl = it
+                        }.onFailure {
+                            connectionUrl = ""
+                            errorMessage = it.message ?: "HayCast bağlantısı başlatılamadı."
                         }
                     }) {
-                        Text(if (connectionUrl.isBlank()) "Bağlantıyı Başlat" else "QR Kodunu Yenile")
+                        Text(if (connectionUrl.isBlank()) "HayCast'ı Başlat" else "QR Kodunu Yenile")
                     }
                     OutlinedButton(onClick = {
-                        BlankCanvasRemoteServer.stop()
+                        HayTvPhoneRemote.stop()
                         connectionUrl = ""
+                        pendingDeviceName = null
                         errorMessage = ""
                     }, enabled = connectionUrl.isNotBlank()) {
                         Text("Bağlantıyı Kapat")
@@ -94,12 +111,12 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                 if (qrBitmap != null) {
                     Image(
                         qrBitmap.asImageBitmap(),
-                        contentDescription = "HayalOS telefon eşleştirme QR kodu",
+                        contentDescription = "HayCast güvenli telefon eşleştirme QR kodu",
                         modifier = Modifier.size(190.dp)
                     )
                 } else {
                     Text("QR", color = Color(0xFF25334A), fontSize = 42.sp, fontWeight = FontWeight.Black)
-                    Text("Bağlantıyı başlatınca burada görünür", color = Color(0xFF52627A), fontSize = 10.sp)
+                    Text("HayCast başlatılınca burada görünür", color = Color(0xFF52627A), fontSize = 10.sp)
                 }
             }
         }
@@ -109,30 +126,100 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(connectionUrl, color = Color(0xFFDDEAFF), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                Text(connectionUrl.substringBefore("?"), color = Color(0xFFDDEAFF), fontSize = 11.sp, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("HayalOS bağlantısı", connectionUrl))
-                    Toast.makeText(context, "Bağlantı adresi kopyalandı.", Toast.LENGTH_SHORT).show()
-                }) {
-                    Text("Kopyala")
-                }
+                    clipboard.setPrimaryClip(ClipData.newPlainText("HayCast bağlantısı", connectionUrl))
+                    Toast.makeText(context, "Güvenli HayCast bağlantısı kopyalandı.", Toast.LENGTH_SHORT).show()
+                }) { Text("Adres + QR anahtarını kopyala") }
             }
         }
         Column(
             Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text("BU AŞAMADA", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("BAĞLANTI İZİNLERİ", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(
-                "• QR kodu tarayınca Blank Studio uzaktan düzenleme sayfası açılır.\n• Üstteki Kumanda Tuşları düğmesinden Netflix, Prime Video, YouTube, Canlı TV ve diğer işlemler için kısa/uzun/çift basış eşlemesi yapabilirsin.\n• Tema taslağı, bileşenler ve arka plan üzerinde de çalışılabilir.\n• Bağlantıyı kapatınca telefon erişimi kesilir.",
+                "Telefon QR kodunu açtığında TV'de izin onayı görünür. Temel kumanda, ekran görüntüsü, uygulamalar, Player kontrolü, içerik seçimi ve medya aktarımını ayrı ayrı açabilirsin. İzin vermediğin özellikler telefonda kullanılamaz.",
                 color = Color(0xFFD4DFEF), fontSize = 12.sp, lineHeight = 19.sp
             )
-            Spacer(Modifier.height(2.dp))
             Text(
-                "Boş Stüdyo üzerinden görsel/video aktarımı ve 50 MB'a kadar belge, arşiv, ses ve medya dosyası gönderme/alma kullanılabilir. Tüm launcher temalarının uzaktan senkronizasyonu ve ekran yansıtma sıradaki geliştirme aşamalarıdır. Ekran yansıtma için Android MediaProjection izni ve karşı cihaz desteği gerekir.",
+                "Güvenlik: Her QR yenilemede eski erişim anahtarı iptal edilir. Bağlantıyı kapatmak aktif oturumu ve erişim izinlerini sonlandırır. Blank Studio bağlantısı bu merkezden bağımsızdır.",
                 color = Color(0xFF9EACC1), fontSize = 11.sp, lineHeight = 17.sp
             )
         }
+        Spacer(Modifier.height(4.dp))
+    }
+
+    pendingDeviceName?.let { deviceName ->
+        var allowRemote by remember(deviceName) { mutableStateOf(true) }
+        var allowScreen by remember(deviceName) { mutableStateOf(false) }
+        var allowApps by remember(deviceName) { mutableStateOf(false) }
+        var allowPlayer by remember(deviceName) { mutableStateOf(false) }
+        var allowContent by remember(deviceName) { mutableStateOf(false) }
+        var allowMedia by remember(deviceName) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = {
+                HayTvPhoneRemote.rejectPairing()
+                pendingDeviceName = null
+            },
+            title = { Text("HayCast telefon bağlantı izinleri") },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text("$deviceName cihazı bağlanmak istiyor. Yalnızca gerekli izinleri aç.", fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(checked = allowRemote, onCheckedChange = { allowRemote = it })
+                        Text("Temel kumanda ve metin girişi", fontSize = 12.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(checked = allowScreen, onCheckedChange = { allowScreen = it })
+                        Text("TV ekran görüntüsünü paylaşma", fontSize = 12.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(checked = allowApps, onCheckedChange = { allowApps = it })
+                        Text("Uygulamalar ve son uygulamalar", fontSize = 12.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(checked = allowPlayer, onCheckedChange = { allowPlayer = it })
+                        Text("Player kontrolleri ve durum bilgisi", fontSize = 12.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(checked = allowContent, onCheckedChange = { allowContent = it })
+                        Text("TV içerik listesini görme ve seçme", fontSize = 12.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(checked = allowMedia, onCheckedChange = { allowMedia = it })
+                        Text("Telefon bağlantısı ve dosya aktarımı", fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val scopes = buildSet {
+                        if (allowRemote) add("remote")
+                        if (allowScreen) add("screen")
+                        if (allowApps) add("apps")
+                        if (allowPlayer) add("player")
+                        if (allowContent) add("content")
+                        if (allowMedia) add("media")
+                    }
+                    if (scopes.isEmpty()) {
+                        HayTvPhoneRemote.rejectPairing()
+                    } else {
+                        HayTvPhoneRemote.approvePairing(scopes)
+                    }
+                    pendingDeviceName = null
+                }) { Text("Seçilen izinlerle bağlan") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    HayTvPhoneRemote.rejectPairing()
+                    pendingDeviceName = null
+                }) { Text("Reddet") }
+            }
+        )
     }
 }
