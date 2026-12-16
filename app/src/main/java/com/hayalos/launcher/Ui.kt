@@ -330,7 +330,15 @@ fun FocusBox(
                     true
                 } else false
             }
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                // Odak, tuş bırakılmadan başka öğeye geçerse eski basış durumu
+                // taşınmasın; yeniden odaklanınca sahte OK/uzun basma oluşmasın.
+                if (!it.isFocused) {
+                    pressed = false
+                    longFired = false
+                }
+            }
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick)
     ) { content(focused || hovered || pressedByPointer) }
