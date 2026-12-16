@@ -81,6 +81,7 @@ internal object HayCastRelayClient {
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 connected = false
+                pairingUrl = ""
                 statusText = response?.let { "Cloudflare bağlantı hatası: HTTP ${it.code}" } ?: (t.message ?: "Cloudflare bağlantısı kesildi.")
                 if (ready.count > 0) {
                     failure = statusText
@@ -89,6 +90,7 @@ internal object HayCastRelayClient {
             }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 connected = false
+                pairingUrl = ""
                 statusText = "Cloudflare bağlantısı kapandı: $reason"
             }
         })
@@ -157,7 +159,8 @@ internal object HayCastRelayClient {
                 val headers = message.optJSONObject("headers") ?: JSONObject()
                 val body = message.optString("body")
                 if (id.isNotBlank() && path.startsWith("/") && !path.startsWith("//")) {
-                    rpcHandler?.invoke(id, message.optString("deviceId"), method, path, headers, body)
+                    val handler = rpcHandler
+                    if (handler != null) Thread({ handler.invoke(id, message.optString("deviceId"), method, path, headers, body) }, "HayCast-Relay-RPC-${id.take(8)}").start()
                 }
             }
         }
