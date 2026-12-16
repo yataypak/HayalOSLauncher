@@ -125,7 +125,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
         ) {
             Text("BU AŞAMADA", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(
-                "• Blank Studio uzaktan düzenleme sayfası açılır.\n• Tema taslağı, bileşenler ve arka plan üzerinde çalışılabilir.\n• Bağlantı anahtarı QR kod ile paylaşılır; bağlantıyı kapatınca erişim kesilir.",
+                "• QR kodu tarayınca Blank Studio uzaktan düzenleme sayfası açılır.\n• Üstteki Kumanda Tuşları düğmesinden Netflix, Prime Video, YouTube, Canlı TV ve diğer işlemler için kısa/uzun/çift basış eşlemesi yapabilirsin.\n• Tema taslağı, bileşenler ve arka plan üzerinde de çalışılabilir.\n• Bağlantıyı kapatınca telefon erişimi kesilir.",
                 color = Color(0xFFD4DFEF), fontSize = 12.sp, lineHeight = 19.sp
             )
             Spacer(Modifier.height(2.dp))
