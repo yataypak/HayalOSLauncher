@@ -444,7 +444,10 @@ class AdvancedPrefs(context: Context) {
     }
 
     fun removeCustomRemoteKey(keyCode: Int) {
-        if (keyCode in remoteKeyCodes || keyCode in reservedRemoteNavigationKeys) return
+        if (keyCode in remoteKeyCodes) return
+        val hasCustomLabel = (dataStoreValues["remote_label_$keyCode"] as? String)
+            ?: p.getString("remote_label_$keyCode", null)
+        if (hasCustomLabel.isNullOrBlank()) return
         val comboKeys = p.all.keys.filter { key ->
             key.startsWith("remote_combo_") &&
                 key.removePrefix("remote_combo_").split("_").any { it.toIntOrNull() == keyCode }
@@ -502,7 +505,7 @@ class AdvancedPrefs(context: Context) {
     /** Tüm özel tuş ve kombinasyon komutlarını temizler; seçili cihaz profilinin varsayılanlarını geri yükler. */
     fun resetRemoteMappings() {
         val keyCodes = (remoteKeyCodes + customRemoteKeys().map { it.first }).filterNot { it in reservedRemoteNavigationKeys }.toSet()
-        val comboKeys = p.all.keys.filter { it.startsWith("remote_combo_") }
+        val comboKeys = (p.all.keys + dataStoreValues.keys).filter { it.startsWith("remote_combo_") }.distinct()
         val actionKeys = keyCodes.flatMap { code ->
             listOf("remote_$code", "remote_${code}_short", "remote_${code}_long", "remote_${code}_double", "remote_${code}_triple")
         } + comboKeys
