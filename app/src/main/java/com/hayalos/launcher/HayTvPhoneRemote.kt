@@ -62,7 +62,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var activeConnectionUrl: String = ""
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
-    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null)
+    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null, @field:Volatile var processing: Boolean = false)
     private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
     @Volatile private var lastCommandAt: Long = 0L
     @Volatile private var nowPlayingTitle: String = ""
@@ -649,7 +649,7 @@ internal object HayTvPhoneRemote {
         if (!device.approved && (device.isRelay || System.currentTimeMillis() <= sessionExpiresAt)) {
             device.scopes = sanitizeApprovedScopes(scopes)
             if (device.isRelay && device.scopes.isNotEmpty()) {
-                device.approved = false
+                device.processing = true
                 Thread({
                     val tokenHash = HayCastRelayClient.approvePairing(requestId, device.scopes)
                     if (tokenHash.isNullOrBlank()) {
@@ -658,6 +658,7 @@ internal object HayTvPhoneRemote {
                         device.relayTokenHash = tokenHash
                         device.approved = true
                     }
+                    device.processing = false
                 }, "HayCast-Relay-Approve").start()
             } else {
                 device.approved = device.scopes.isNotEmpty()
@@ -681,7 +682,7 @@ internal object HayTvPhoneRemote {
 
     fun pendingPairings(): List<HayCastPairingRequest> {
         val now = System.currentTimeMillis()
-        return deviceSessions.values.filter { !it.approved && now - it.createdAt <= SESSION_TTL_MS }
+        return deviceSessions.values.filter { !it.approved && !it.processing && now - it.createdAt <= SESSION_TTL_MS }
             .sortedBy { it.createdAt }
             .map { HayCastPairingRequest(it.id, it.deviceName) }
     }
