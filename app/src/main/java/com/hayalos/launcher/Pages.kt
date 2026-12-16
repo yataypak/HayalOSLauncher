@@ -489,27 +489,42 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         }
     }
     Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(h.a.copy(alpha = .20f), Color(0xFF101522), h.b.copy(alpha = .12f), Color(0xFF090E18)))).padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = if (compactLayout) 7.dp else 14.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 3.dp else 13.dp, vertical = if (compactLayout) 5.dp else 10.dp).clip(RoundedCornerShape(if (compactLayout) 12.dp else 17.dp)).background(Brush.horizontalGradient(listOf(h.a.copy(alpha = .20f), Color.White.copy(alpha = .035f), h.b.copy(alpha = .12f)))).border(1.dp, h.a.copy(alpha = .25f), RoundedCornerShape(if (compactLayout) 12.dp else 17.dp)).padding(horizontal = if (compactLayout) 7.dp else 12.dp, vertical = if (compactLayout) 5.dp else 8.dp).padding(bottom = if (compactLayout) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = if (compactLayout) 5.dp else 9.dp)
+                .clip(RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
+                .background(Brush.linearGradient(listOf(h.a.copy(alpha = .25f), Color(0xE51A2638), h.b.copy(alpha = .16f), Color(0xD90D1523))))
+                .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = .72f), Color.White.copy(alpha = .12f), h.b.copy(alpha = .55f))), RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
+                .padding(horizontal = if (compactLayout) 9.dp else 17.dp, vertical = if (compactLayout) 7.dp else 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(if (compactLayout) 34.dp else 48.dp).clip(RoundedCornerShape(14.dp))
+                    .background(Brush.linearGradient(listOf(h.a.copy(alpha = .42f), h.b.copy(alpha = .22f))))
+                    .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 18.dp else 25.dp)) }
+            Spacer(Modifier.width(if (compactLayout) 8.dp else 13.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("UYGULAMA MERKEZİ", color = Ink.text, fontSize = if (compactLayout) 13.sp else 21.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .5.sp else 1.35.sp, maxLines = 1)
-                Text("${list.size} uygulama • Kütüphaneni keşfet ve düzenle",
-                    color = Ink.muted, fontSize = if (compactLayout) 7.sp else 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("UYGULAMA MERKEZİ", color = Color.White, fontSize = if (compactLayout) 12.sp else 20.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .7.sp else 1.7.sp, maxLines = 1)
+                Text("${list.size} uygulama  ·  ${tab.uppercase(TrLocale)}", color = Color(0xFFB5C5D9), fontSize = if (compactLayout) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FocusBox(Modifier.size(if (compactLayout) 29.dp else 38.dp), RoundedCornerShape(if (compactLayout) 9.dp else 12.dp), onClick = { ui.go("search") }) { focused ->
-                    Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(if (compactLayout) 9.dp else 13.dp)),
-                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, null, tint = if(focused) Color.White else Ink.muted) }
-                }
-                FocusBox(Modifier.width(if (compactLayout) 76.dp else 108.dp).height(if (compactLayout) 29.dp else 38.dp), RoundedCornerShape(if (compactLayout) 9.dp else 12.dp), onClick = { cfg.cycle("sort", cfg.sort, 7) }) { focused ->
-                    Row(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(13.dp)).padding(horizontal = if (compactLayout) 5.dp else 9.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 3.dp else 6.dp)) {
-                        Icon(Icons.Rounded.Tune, null, tint = if(focused) Color.White else Ink.muted, modifier = Modifier.size(if (compactLayout) 11.dp else 16.dp))
-                        Text(sortNames[cfg.sort.intValue.coerceIn(0, sortNames.lastIndex)], color = if(focused) Color.White else Ink.muted, fontSize = if (compactLayout) 6.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { ui.go("search") }) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 15.dp else 19.dp))
                     }
                 }
-                FocusBox(Modifier.size(if (compactLayout) 29.dp else 38.dp), RoundedCornerShape(if (compactLayout) 9.dp else 12.dp), onClick = onBack) { focused ->
-                    Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha=.24f) else Color.White.copy(alpha=.055f), RoundedCornerShape(if (compactLayout) 9.dp else 13.dp)),
-                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, tint = if(focused) Color.White else Ink.muted) }
+                FocusBox(Modifier.width(if (compactLayout) 74.dp else 112.dp).height(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { cfg.cycle("sort", cfg.sort, 7) }) { focused ->
+                    Row(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .35f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Rounded.SwapVert, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 11.dp else 15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(sortNames[cfg.sort.intValue.coerceIn(0, sortNames.lastIndex)], color = Color.White, fontSize = if (compactLayout) 6.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = onBack) { focused ->
+                    Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 15.dp else 19.dp))
+                    }
                 }
             }
         }
