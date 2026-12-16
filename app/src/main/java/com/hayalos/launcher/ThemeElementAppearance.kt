@@ -77,7 +77,9 @@ data class ThemeElementAppearance(
     val subtitleTextSize: Int = 1,
     val shadowColor: Int = 0xFF000000.toInt(),
     val glowColor: Int = 0xFF75D8FF.toInt(),
-    val borderStyle: Int = 0
+    val borderStyle: Int = 0,
+    val titlePositionY: Int = 2,
+    val subtitlePositionY: Int = 2
 )
 
 fun themeElementBackgroundBrush(appearance: ThemeElementAppearance, base: Color, accent: Color): Brush =
@@ -185,14 +187,16 @@ object ThemeElementAppearancePrefs {
                 subtitleTextSize = p.getInt(prefix + "subtitleTextSize", p.getInt(prefix + "textSize", 2)),
                 shadowColor = p.getInt(prefix + "shadowColor", 0xFF000000.toInt()),
                 glowColor = p.getInt(prefix + "glowColor", 0xFF75D8FF.toInt()),
-                borderStyle = p.getInt(prefix + "borderStyle", 0)
+                borderStyle = p.getInt(prefix + "borderStyle", 0),
+                titlePositionY = p.getInt(prefix + "titlePositionY", 2),
+                subtitlePositionY = p.getInt(prefix + "subtitlePositionY", 2)
             )
         }
     }
 
     private val appearanceProperties = listOf(
         "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
-        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment", "textPositionY", "textPadding", "titleAlignment", "subtitleAlignment", "titleTextSize", "subtitleTextSize", "shadowColor", "glowColor", "borderStyle"
+        "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment", "textPositionY", "textPadding", "titleAlignment", "subtitleAlignment", "titleTextSize", "subtitleTextSize", "shadowColor", "glowColor", "borderStyle", "titlePositionY", "subtitlePositionY"
     )
 
     private fun defaultPropertyValue(property: String): Int = when (property) {
@@ -264,6 +268,8 @@ object ThemeElementAppearancePrefs {
             .putInt(prefix + "shadowColor", value.shadowColor)
             .putInt(prefix + "glowColor", value.glowColor)
             .putInt(prefix + "borderStyle", value.borderStyle.coerceIn(0, 3))
+            .putInt(prefix + "titlePositionY", value.titlePositionY.coerceIn(0, 4))
+            .putInt(prefix + "subtitlePositionY", value.subtitlePositionY.coerceIn(0, 4))
             .apply {
                 val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
                 val radiusMarker = prefix + "radius_explicit"
@@ -397,6 +403,8 @@ fun ThemeElementAppearanceDialog(
         if (appearance.shadowColor != value.shadowColor) changedProperties += "shadowColor"
         if (appearance.glowColor != value.glowColor) changedProperties += "glowColor"
         if (appearance.borderStyle != value.borderStyle) changedProperties += "borderStyle"
+        if (appearance.titlePositionY != value.titlePositionY) changedProperties += "titlePositionY"
+        if (appearance.subtitlePositionY != value.subtitlePositionY) changedProperties += "subtitlePositionY"
         val radiusChanged = appearance.radius != value.radius
         val borderWidthChanged = appearance.borderWidth != value.borderWidth
         val overlayChanged = appearance.overlay != value.overlay
@@ -408,7 +416,7 @@ fun ThemeElementAppearanceDialog(
             explicitOverlay = explicitOverlay ?: if (overlayChanged) true else null,
             explicitProperties = if (forceExplicit) setOf(
                 "background", "foreground", "border", "radius", "width", "height", "shadow", "glow",
-                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment", "textPositionY", "textPadding", "titleAlignment", "subtitleAlignment", "titleTextSize", "subtitleTextSize", "shadowColor", "glowColor", "borderStyle"
+                "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay", "artworkFit", "artworkPositionX", "artworkPositionY", "textAlignment", "textPositionY", "textPadding", "titleAlignment", "subtitleAlignment", "titleTextSize", "subtitleTextSize", "shadowColor", "glowColor", "borderStyle", "titlePositionY", "subtitlePositionY"
             ) else changedProperties
         )
     }
@@ -602,8 +610,12 @@ fun ThemeElementAppearanceDialog(
             inheritButton("subtitleAlignment")
             step("Başlık boyutu", appearance.titleTextSize, listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")) { update(appearance.copy(titleTextSize = it)) }
             inheritButton("titleTextSize")
+            step("Başlık dikey konumu", appearance.titlePositionY, listOf("Daha yukarı", "Yukarı", "Normal", "Aşağı", "Daha aşağı")) { update(appearance.copy(titlePositionY = it)) }
+            inheritButton("titlePositionY")
             step("Alt başlık boyutu", appearance.subtitleTextSize, listOf("Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük")) { update(appearance.copy(subtitleTextSize = it)) }
             inheritButton("subtitleTextSize")
+            step("Alt başlık dikey konumu", appearance.subtitlePositionY, listOf("Daha yukarı", "Yukarı", "Normal", "Aşağı", "Daha aşağı")) { update(appearance.copy(subtitlePositionY = it)) }
+            inheritButton("subtitlePositionY")
             step("Yazı bloğu dikey konumu", appearance.textPositionY, listOf("Üst", "Orta", "Alt")) { update(appearance.copy(textPositionY = it)) }
             inheritButton("textPositionY")
             step("Yazı kenar boşluğu", appearance.textPadding, listOf("Çok dar", "Dar", "Normal", "Geniş", "Çok geniş")) { update(appearance.copy(textPadding = it)) }
