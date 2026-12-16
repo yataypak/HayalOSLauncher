@@ -86,6 +86,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.io.File
 
 
 private val HayPurple = Color(0xFF8B35F5)
@@ -325,6 +326,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var infoDialog by remember { mutableStateOf(false) }
     var historyDialog by remember { mutableStateOf(false) }
     var libraryDialog by remember { mutableStateOf(false) }
+    var receivedMediaFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var receivedDeleteCandidate by remember { mutableStateOf<File?>(null) }
     var toolsDrawer by remember { mutableStateOf(false) }
     var pinDialog by remember { mutableStateOf(false) }
     var pinSetupDialog by remember { mutableStateOf(false) }
@@ -1241,7 +1244,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         if (toolsDrawer) { kotlinx.coroutines.yield(); runCatching { toolsFirstFocusRequester.requestFocus() } }
     }
     LaunchedEffect(libraryDialog) {
-        if (libraryDialog) { kotlinx.coroutines.yield(); runCatching { libraryFirstFocusRequester.requestFocus() } }
+        if (libraryDialog) {
+            receivedMediaFiles = HayTvPhoneRemote.receivedMediaFiles()
+            kotlinx.coroutines.yield()
+            runCatching { libraryFirstFocusRequester.requestFocus() }
+        }
     }
     LaunchedEffect(sourceListDialog) {
         if (sourceListDialog) { kotlinx.coroutines.yield(); runCatching { sourceListFocusRequester.requestFocus() } }
@@ -2367,6 +2374,41 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     }
                     Divider(color = Color.White.copy(.12f))
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("HAYCAST İLE GELEN DOSYALAR", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        if (receivedMediaFiles.isEmpty()) {
+                            Text("Telefonundan aktardığın medya dosyaları burada görünür.", color = HayTextMuted, fontSize = 11.sp)
+                        } else {
+                            receivedMediaFiles.forEach { file ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(
+                                        onClick = {
+                                            libraryDialog = false
+                                            mediaMode = "movie"
+                                            selectedSeries = null
+                                            player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(file)))
+                                            player.prepare()
+                                            player.playWhenReady = true
+                                            controlsVisible = false
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            Text(file.name.substringAfter('-', file.name), color = Color.White, maxLines = 1)
+                                            Text("${(file.length() / (1024 * 1024)).coerceAtLeast(1)} MB • Oynatmak için seç", color = HayTextMuted, fontSize = 9.sp)
+                                        }
+                                    }
+                                    TextButton(onClick = { receivedDeleteCandidate = file }) {
+                                        Text("Sil", color = Color(0xFFFF9A9A), fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { receivedMediaFiles = HayTvPhoneRemote.receivedMediaFiles() }) {
+                                Text("Listeyi yenile", color = HayPurpleBright, fontSize = 10.sp)
+                            }
+                        }
+                        Divider(color = Color.White.copy(.12f))
                         Text("İZLEMEYE DEVAM ET", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
                         val continueItems = recentEntries.filter { it.kind == "movie" || it.kind == "episode" }
                         if (continueItems.isEmpty()) Text("Henüz devam eden film veya dizi yok.", color = HayTextMuted, fontSize = 11.sp)
@@ -2410,6 +2452,23 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     TextButton(onClick = { libraryDialog = false; historyDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("İzleme geçmişi", color = HayPurpleBright) }
                 }
             }
+        }
+        receivedDeleteCandidate?.let { candidate ->
+            AlertDialog(
+                onDismissRequest = { receivedDeleteCandidate = null },
+                containerColor = Color(0xFF171522),
+                title = { Text("Dosya silinsin mi?", color = Color.White) },
+                text = { Text(candidate.name.substringAfter('-', candidate.name), color = HayTextMuted) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val storedName = candidate.name.substringAfter('-', candidate.name)
+                        runCatching { HayTvPhoneRemote.deleteReceivedMediaFile(storedName) }
+                        receivedMediaFiles = HayTvPhoneRemote.receivedMediaFiles()
+                        receivedDeleteCandidate = null
+                    }) { Text("Sil", color = Color(0xFFFF9A9A)) }
+                },
+                dismissButton = { TextButton(onClick = { receivedDeleteCandidate = null }) { Text("Vazgeç") } }
+            )
         }
         if (historyDialog) AlertDialog(
             onDismissRequest = { historyDialog = false }, containerColor = Color(0xFF171522),
