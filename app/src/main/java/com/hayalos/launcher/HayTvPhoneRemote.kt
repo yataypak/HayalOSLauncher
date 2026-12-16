@@ -325,8 +325,6 @@ internal object HayTvPhoneRemote {
                                 val action = JSONObject(body).optString("action")
                                 if (action !in ALLOWED_ACTIONS) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
-                                } else if (!allowCommand()) {
-                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı komut gönderildi.\"}")
                                 } else if (!mutableCommands.tryEmit(action)) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV komut kuyruğu şu anda meşgul.\"}")
                                 } else {
