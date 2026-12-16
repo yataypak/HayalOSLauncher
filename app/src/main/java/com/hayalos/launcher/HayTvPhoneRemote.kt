@@ -20,6 +20,11 @@ import java.security.SecureRandom
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.Collections
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
 
 /**
  * Short-lived, token-protected phone remote on the local network.
@@ -57,7 +62,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var activeConnectionUrl: String = ""
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
-    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet())
+    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null)
     private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
     @Volatile private var lastCommandAt: Long = 0L
     @Volatile private var nowPlayingTitle: String = ""
@@ -607,8 +612,10 @@ internal object HayTvPhoneRemote {
         .split(';').map { it.trim() }.firstOrNull { it.startsWith("haycast_session=") }
         ?.substringAfter('=')?.takeIf { it.matches(Regex("[a-f0-9]{48}")) }
 
-    private fun browserDeviceSession(session: NanoHTTPD.IHTTPSession): BrowserDeviceSession? =
-        browserSessionCookie(session)?.let { deviceSessions[it] }
+    private fun browserDeviceSession(session: NanoHTTPD.IHTTPSession): BrowserDeviceSession? {
+        val cookie = browserSessionCookie(session) ?: return null
+        return deviceSessions.values.firstOrNull { it.cookie == cookie }
+    }
 
     private fun isAuthorized(session: NanoHTTPD.IHTTPSession, requiredScope: String? = null): Boolean {
         val device = browserDeviceSession(session) ?: return false
@@ -628,11 +635,28 @@ internal object HayTvPhoneRemote {
         if (!device.approved && System.currentTimeMillis() <= sessionExpiresAt) {
             device.scopes = sanitizeApprovedScopes(scopes)
             device.approved = device.scopes.isNotEmpty()
+            if (device.isRelay && device.approved) {
+                device.relayTokenHash = HayCastRelayClient.approvePairing(requestId, device.scopes)
+                if (device.relayTokenHash.isNullOrBlank()) {
+                    device.approved = false
+                    device.scopes = emptySet()
+                }
+            }
         }
     }
 
     fun rejectPairing(requestId: String) {
-        deviceSessions.remove(requestId)
+        val device = deviceSessions.remove(requestId)
+        if (device?.isRelay == true) HayCastRelayClient.rejectPairing(requestId)
+    }
+
+    fun registerRelayPairing(requestId: String, deviceName: String) {
+        if (requestId.isBlank() || deviceSessions.containsKey(requestId)) return
+        val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
+        val cookie = bytes.joinToString("") { "%02x".format(it) }
+        val safeName = deviceName.trim().take(100).ifBlank { "Telefon / tablet" }
+        deviceSessions[requestId] = BrowserDeviceSession(requestId, safeName, cookie, System.currentTimeMillis(), isRelay = true)
+        mutablePairingRequests.tryEmit(HayCastPairingRequest(requestId, safeName))
     }
 
     fun pairedDevices(): List<HayCastPairedDevice> = deviceSessions.values
@@ -641,7 +665,53 @@ internal object HayTvPhoneRemote {
         .map { HayCastPairedDevice(it.id, it.deviceName, it.scopes, it.createdAt) }
 
     fun revokePairedDevice(deviceId: String) {
-        deviceSessions.remove(deviceId)
+        val device = deviceSessions.remove(deviceId)
+        if (device?.isRelay == true) device.relayTokenHash?.let(HayCastRelayClient::revokeDevice)
+    }
+
+    fun handleRelayRpc(id: String, deviceHash: String, method: String, path: String, headers: JSONObject, body: String) {
+        val device = deviceSessions.values.firstOrNull { it.isRelay && it.approved && it.relayTokenHash == deviceHash }
+        val port = server?.listeningPort
+        if (device == null || port == null || accessToken.isBlank()) {
+            HayCastRelayClient.sendRpcResponse(JSONObject().put("type", "rpc_response").put("id", id).put("status", 403).put("body", "TV cihaz izni bulunamadı."))
+            return
+        }
+        runCatching {
+            val incoming = android.net.Uri.parse("http://127.0.0.1:$port$path")
+            val query = incoming.buildUpon().clearQuery()
+            incoming.queryParameterNames.filterNot { it == "token" }.forEach { key ->
+                incoming.getQueryParameters(key).forEach { value -> query.appendQueryParameter(key, value) }
+            }
+            query.appendQueryParameter("token", accessToken)
+            val localUrl = query.build().toString()
+            val expectedHost = "$serverHostAddress:$port"
+            val builder = Request.Builder().url(localUrl)
+                .header("Host", expectedHost)
+                .header("Origin", "http://$expectedHost")
+                .header("Cookie", "haycast_session=${device.cookie}")
+            if (method.equals("POST", true)) {
+                val mediaType = headers.optString("content-type", "application/json").toMediaTypeOrNull()
+                builder.post(body.toRequestBody(mediaType))
+            } else builder.get()
+            val client = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()
+            client.newCall(builder.build()).execute().use { response ->
+                val bytes = response.body?.bytes() ?: ByteArray(0)
+                val contentType = response.header("Content-Type") ?: "application/json; charset=utf-8"
+                if (bytes.size > 600 * 1024) {
+                    HayCastRelayClient.sendRpcResponse(JSONObject().put("type", "rpc_response").put("id", id).put("status", 413).put("body", "Bu dosya boyutu internet rölesi tek-parça yanıt sınırını aşıyor."))
+                } else {
+                    val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                    val responseHeaders = JSONObject().put("content-type", contentType)
+                    response.header("Content-Disposition")?.let { responseHeaders.put("content-disposition", it) }
+                    response.header("Cache-Control")?.let { responseHeaders.put("cache-control", it) }
+                    HayCastRelayClient.sendRpcResponse(JSONObject().put("type", "rpc_response").put("id", id)
+                        .put("status", response.code).put("headers", responseHeaders).put("body", encoded).put("encoding", "base64"))
+                }
+            }
+        }.onFailure { error ->
+            HayCastRelayClient.sendRpcResponse(JSONObject().put("type", "rpc_response").put("id", id)
+                .put("status", 502).put("body", error.message ?: "TV iç API isteği başarısız."))
+        }
     }
 
     fun qrCode(value: String, size: Int = 420): Bitmap {
