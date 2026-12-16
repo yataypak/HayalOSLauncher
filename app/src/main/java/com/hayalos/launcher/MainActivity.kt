@@ -512,7 +512,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             sheet != null -> sheet = null
             page == "perf" -> page = perfReturnPage
             page == "permissions" -> page = permissionReturnPage
-            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "icons", "advanced", "advanced_remote", "advanced_security", "network_privacy") -> page = "settings"
+            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "icons", "advanced", "advanced_remote", "advanced_security", "network_privacy", "modules", "phone_edit", "prayer_settings", "studio") -> page = "settings"
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
