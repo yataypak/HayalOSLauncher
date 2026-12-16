@@ -412,8 +412,15 @@ internal object HayTvPhoneRemote {
         pendingDeviceName = ""
         pendingBrowserSession = ""
         pairedBrowserSession = ""
+        lastCommandAt = 0L
         screenSnapshot = null
         screenError = ""
+        focusedElement = ""
+        nowPlayingTitle = ""
+        nowPlayingKind = ""
+        nowPlayingProgram = ""
+        nowPlaying = false
+        contentCatalog = emptyList()
     }
 
     private fun isExpectedHost(session: NanoHTTPD.IHTTPSession): Boolean {
