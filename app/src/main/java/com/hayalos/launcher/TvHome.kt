@@ -3700,13 +3700,13 @@ private fun MosaicContentShelf(
                                 if (isDoubleTap) {
                                     touchPreviewItemId = null
                                     lastTouchTapAt = 0L
-                                    if (categoryType == "movie" || categoryType == "series") selectedMediaDetails = item else onEntryClick?.invoke(item) ?: onAction()
+                                    selectedMediaDetails = item
                                 } else {
                                     touchPreviewItemId = item.id
                                     lastTouchTapAt = tapNow
                                 }
                             } else {
-                                if (categoryType == "movie" || categoryType == "series") selectedMediaDetails = item else onEntryClick?.invoke(item) ?: onAction()
+                                selectedMediaDetails = item
                             }
                         }) { focused ->
                         val previewFocused = focused || (mobilePreviewInput && touchPreviewItemId == item.id)
@@ -3871,18 +3871,50 @@ private fun MosaicContentShelf(
         val detailContext = LocalContext.current
         var trailerVideoId by remember(media.id, media.title) { mutableStateOf<String?>(null) }
         var trailerLookupFinished by remember(media.id, media.title) { mutableStateOf(false) }
+        var liveChannelEntry by remember(media.id) { mutableStateOf<IptvEntry?>(null) }
+        var liveEpgPrograms by remember(media.id) { mutableStateOf<List<IptvProgram>>(emptyList()) }
+        var liveEpgLoading by remember(media.id) { mutableStateOf(false) }
+        val detailCloseFocus = remember(media.id) { FocusRequester() }
         LaunchedEffect(media.id, media.title, media.kind) {
-            trailerVideoId = withContext(Dispatchers.IO) {
-                HayalTrailerRepository.findLatestTrailer(
-                    detailContext,
-                    media.title,
-                    if (media.kind == "series") "series" else "movie"
-                )
+            if (media.kind == "movie" || media.kind == "series") {
+                trailerVideoId = withContext(Dispatchers.IO) {
+                    HayalTrailerRepository.findLatestTrailer(
+                        detailContext,
+                        media.title,
+                        if (media.kind == "series") "series" else "movie"
+                    )
+                }
+            } else {
+                trailerVideoId = null
             }
             trailerLookupFinished = true
         }
+        LaunchedEffect(media.id, media.sourceId, media.sourceItemId, media.kind) {
+            if (media.kind == "live" && media.sourceId.isNotBlank()) {
+                liveEpgLoading = true
+                val loaded = withContext(Dispatchers.IO) {
+                    val source = (HAYALOS_BUILTIN_IPTV_SOURCES + IptvVault.load(detailContext))
+                        .distinctBy { it.id }.firstOrNull { it.id == media.sourceId }
+                    if (source == null) null else {
+                        val sourceEntries = runCatching { loadHayTvEntries(detailContext, source) }.getOrDefault(emptyList())
+                        val entry = sourceEntries.firstOrNull {
+                            it.id == media.sourceItemId || it.id == media.id || it.name.equals(media.title, true)
+                        }
+                        val guide = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
+                        entry to guide
+                    }
+                }
+                liveChannelEntry = loaded?.first
+                liveEpgPrograms = loaded?.second.orEmpty()
+                liveEpgLoading = false
+            }
+        }
+        LaunchedEffect(media.id) {
+            kotlinx.coroutines.delay(120)
+            runCatching { detailCloseFocus.requestFocus() }
+        }
         val detailAccent = LocalTheme.current.hues.a
-        val catalogMatches = remember(media.id) {
+        val catalogMatches = remember(media.id, media.kind, media.title) {
             IptvHomeContentRepository.read(shelfContext)
                 .filter { it.kind == media.kind && it.title.trim().equals(media.title.trim(), ignoreCase = true) }
                 .distinctBy { item -> if (item.sourceId.isNotBlank()) "source:${item.sourceId}" else "item:${item.sourceName}:${item.id}:${item.title}" }
@@ -3909,52 +3941,126 @@ private fun MosaicContentShelf(
         val cachedTrackLanguages = remember(chosenSource.sourceId, chosenSource.id) {
             HayTvStreamLanguageCache.read(detailContext, chosenSource.sourceId, chosenSource.id)
         }
+        val epgKeys = setOf(
+            liveChannelEntry?.id.orEmpty(),
+            liveChannelEntry?.epgId.orEmpty(),
+            media.sourceItemId,
+            media.id,
+            media.title
+        ).filter { it.isNotBlank() }.map { it.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit) }.toSet()
+        val nowMillis = System.currentTimeMillis()
+        val matchedEpg = liveEpgPrograms.filter { program ->
+            program.channelId.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit) in epgKeys
+        }.sortedBy { it.startMillis }
+        val nowProgram = matchedEpg.firstOrNull { it.startMillis <= nowMillis && it.endMillis > nowMillis }
+        val nextProgram = matchedEpg.firstOrNull { it.startMillis > nowMillis }
+        val epgTimeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
         Dialog(onDismissRequest = { selectedMediaDetails = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Row(
-                Modifier.fillMaxWidth(.92f).widthIn(max = 760.dp).heightIn(min = 280.dp, max = 520.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xF0141D2C))
-                    .border(1.dp, detailAccent.copy(alpha = .72f), RoundedCornerShape(20.dp))
+                Modifier.fillMaxWidth(.94f).widthIn(max = 820.dp).heightIn(min = 300.dp, max = 560.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF1B2A40), Color(0xF0101725), Color(0xFF111C2B))))
+                    .border(1.dp, detailAccent.copy(alpha = .72f), RoundedCornerShape(22.dp))
                     .padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (detailMedia.artwork.isNotBlank()) {
                     AsyncImage(model = detailMedia.artwork, contentDescription = detailMedia.title,
-                        modifier = Modifier.width(if (compact) 104.dp else 164.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)),
+                        modifier = Modifier.width(if (compact) 104.dp else 174.dp).fillMaxHeight().clip(RoundedCornerShape(13.dp)),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                } else {
+                    Box(Modifier.width(if (compact) 104.dp else 174.dp).fillMaxHeight().clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xFF0B1421)), contentAlignment = Alignment.Center) {
+                        Text(if (detailMedia.kind == "live") "TV" else "H", color = detailAccent, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                    }
                 }
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (detailMedia.kind == "series") "DİZİ DETAYI" else "FİLM DETAYI",
+                        Text(
+                            when (detailMedia.kind) {
+                                "live" -> "TV KANALI • EPG BİLGİSİ"
+                                "series" -> "DİZİ DETAYI"
+                                else -> "FİLM DETAYI"
+                            },
                             color = detailAccent, fontSize = 9.sp, fontWeight = FontWeight.Black,
-                            modifier = Modifier.weight(1f))
-                        FocusBox(Modifier.size(30.dp), RoundedCornerShape(8.dp), onClick = { selectedMediaDetails = null }) {
+                            modifier = Modifier.weight(1f)
+                        )
+                        FocusBox(Modifier.size(30.dp).focusRequester(detailCloseFocus), RoundedCornerShape(8.dp), onClick = { selectedMediaDetails = null }) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.Close, "Kapat", tint = Color.White)
                             }
                         }
                     }
-                    Text(detailMedia.title, color = Color.White, fontSize = if (compact) 15.sp else 21.sp,
+                    Text(detailMedia.title, color = Color.White, fontSize = if (compact) 16.sp else 22.sp,
                         fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(listOf(detailMedia.releaseYear, detailMedia.genres.ifBlank { detailMedia.subtitle }, detailMedia.rating.takeIf { it.isNotBlank() }?.let { "IMDb $it" }.orEmpty())
-                        .filter { it.isNotBlank() }.joinToString("  •  "),
-                        color = Color(0xFFB9C7D9), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val metadataLine = listOfNotNull(
+                        detailMedia.releaseYear.takeIf { it.isNotBlank() },
+                        detailMedia.genres.ifBlank { detailMedia.subtitle }.takeIf { it.isNotBlank() },
+                        detailMedia.rating.takeIf { it.isNotBlank() }?.let { "IMDb ★ $it" }
+                    ).joinToString("  •  ")
+                    if (metadataLine.isNotBlank()) Text(metadataLine, color = Color(0xFFB9C7D9), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (detailMedia.sourceName.isNotBlank() || detailMedia.group.isNotBlank()) {
+                        Text(
+                            listOf(detailMedia.sourceName, detailMedia.group).filter { it.isNotBlank() }.joinToString("  •  "),
+                            color = detailAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     if (detailMedia.description.isNotBlank()) {
-                        Text(detailMedia.description, color = Color(0xFFD5DFEB), fontSize = 9.sp,
-                            maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        Text(detailMedia.description, color = Color(0xFFD5DFEB), fontSize = 9.sp, lineHeight = 15.sp,
+                            maxLines = 5, overflow = TextOverflow.Ellipsis)
                     }
                     if (detailMedia.cast.isNotBlank()) {
                         Text("OYUNCULAR  •  ${detailMedia.cast}", color = Color(0xFFB9C7D9), fontSize = 8.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    Text(
-                        "SES  •  " + (cachedTrackLanguages?.audio?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: if (cachedTrackLanguages?.checked == true) "Bulunamadı" else "Akış oynatıldığında okunacak"),
-                        color = Color(0xFFB9C7D9), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "ALTYAZI  •  " + (cachedTrackLanguages?.subtitles?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: if (cachedTrackLanguages?.checked == true) "Bulunamadı" else "Akış oynatıldığında okunacak"),
-                        color = Color(0xFFB9C7D9), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
-                    )
+                    if (detailMedia.kind == "live") {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = .055f))
+                                .border(1.dp, detailAccent.copy(alpha = .28f), RoundedCornerShape(12.dp))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("ELEKTRONİK PROGRAM REHBERİ", color = detailAccent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                            if (liveEpgLoading) {
+                                Text("Kanal programı yükleniyor…", color = Color(0xFFB9C7D9), fontSize = 9.sp)
+                            } else {
+                                Text(
+                                    "ŞİMDİ  •  ${nowProgram?.let { "${epgTimeFormat.format(Date(it.startMillis))} – ${epgTimeFormat.format(Date(it.endMillis))}  ${it.title}" } ?: "Şu an için EPG bilgisi bulunamadı."}",
+                                    color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "SONRA  •  ${nextProgram?.let { "${epgTimeFormat.format(Date(it.startMillis))}  ${it.title}" } ?: "Sonraki program bilgisi yok."}",
+                                    color = Color(0xFFB9C7D9), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            "SES  •  " + (cachedTrackLanguages?.audio?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: if (cachedTrackLanguages?.checked == true) "Bulunamadı" else "Akış oynatıldığında okunacak"),
+                            color = Color(0xFFB9C7D9), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "ALTYAZI  •  " + (cachedTrackLanguages?.subtitles?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: if (cachedTrackLanguages?.checked == true) "Bulunamadı" else "Akış oynatıldığında okunacak"),
+                            color = Color(0xFFB9C7D9), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (detailMedia.imdbId.isNotBlank()) {
+                        FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(9.dp), onClick = {
+                            runCatching {
+                                detailContext.startActivity(Intent(Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://www.imdb.com/title/${detailMedia.imdbId}/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }) { focused ->
+                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                                .background(if (focused) Color(0xFFDFB54A).copy(alpha = .28f) else Color(0xFFDFB54A).copy(alpha = .12f))
+                                .border(1.dp, Color(0xFFDFB54A).copy(alpha = .55f), RoundedCornerShape(9.dp)),
+                                contentAlignment = Alignment.Center) {
+                                Text("IMDb SAYFASINI AÇ", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                    }
                     if (trailerVideoId != null) {
                         FocusBox(Modifier.fillMaxWidth().height(if (compact) 54.dp else 68.dp),
                             RoundedCornerShape(9.dp), onClick = {
@@ -3984,7 +4090,7 @@ private fun MosaicContentShelf(
                                 Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.padding(end = 9.dp))
                             }
                         }
-                    } else if (!trailerLookupFinished) {
+                    } else if (!trailerLookupFinished && detailMedia.kind != "live") {
                         Text("Fragman aranıyor…", color = Color(0xFF8798AE), fontSize = 8.sp)
                     }
                     Text(if (sourceOptions.size > 1) "İZLEME KAYNAĞI SEÇ" else "KAYNAK",
@@ -4011,10 +4117,11 @@ private fun MosaicContentShelf(
                             }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text("Yalnızca katalogda bulunan bilgiler gösterilir; eksik oyuncu, fragman ve dil bilgileri uydurulmaz.",
-                        color = Color(0xFF8798AE), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    FocusBox(Modifier.fillMaxWidth().height(40.dp), RoundedCornerShape(10.dp),
+                    Text(
+                        "Yalnızca katalog ve EPG kaynaklarında bulunan bilgiler gösterilir; eksik puan, oyuncu veya yayın bilgisi uydurulmaz.",
+                        color = Color(0xFF8798AE), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(10.dp),
                         onClick = {
                             selectedMediaDetails = null
                             onEntryClick?.invoke(chosenSource) ?: onAction()
@@ -4023,7 +4130,8 @@ private fun MosaicContentShelf(
                             contentAlignment = Alignment.Center) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Icon(Icons.Rounded.PlayArrow, null, tint = Color.White)
-                                Text("SEÇİLİ KAYNAKTAN OYNAT", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                Text(if (detailMedia.kind == "live") "KANALI HAYTV PLAYER'DA AÇ" else "SEÇİLİ KAYNAKTAN OYNAT",
+                                    color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
                             }
                         }
                     }
