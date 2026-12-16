@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-16",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
-  "observability": { "enabled": true },
+  "observability": { "enabled": true, "redact_query_string": true },
   "durable_objects": {
     "bindings": [{ "name": "HAYCAST_ROOMS", "class_name": "HayCastRoom" }]
   },
