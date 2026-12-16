@@ -366,3 +366,20 @@
 | Tüm Uygulamalar/kumanda | İncelenecek | Bekliyor | Bekliyor |
 | İzinler/ilk kurulum | İncelenecek | Bekliyor | Bekliyor |
 | HayStore/Oyun pasif ekranları | Kod mevcut, doğrulanacak | Bekliyor | Bekliyor |
+
+
+### HayCast dosya aktarımı — kod altyapısı (16.12.2026)
+
+- [x] Uygulama özel önbelleğinde geçici `.part` dosyalarıyla parça parça aktarım deposu oluştur.
+- [x] Varsayılan tek dosya sınırını 512 MB, parça sınırını 1 MB olarak uygula; aktarım konumu ve toplam boyutu her parçada doğrula.
+- [x] Güvenli dosya adı temizliği, medya uzantısı/MIME kontrolü ve rastgele aktarım kimliği uygula.
+- [x] Aktarım metadata bilgisini uygulama özel alanda saklayarak süreç yeniden başladığında kaldığı bayttan devam etmeyi destekle.
+- [x] Tamamlanmayan dosyanın yayınlanan medya klasörüne taşınmasını engelle; iptal edilen aktarımın geçici dosyalarını temizle.
+- [x] Tamamlanan dosyayı yalnızca uygulama özel `received` klasörüne atomik yeniden adlandırmayla taşı; dosyayı çalıştırma/kurma.
+- [x] Devam, yanlış offset, eksik tamamlama, yol geçişi ve desteklenmeyen paket türü için enstrümantasyon testleri ekle.
+- [ ] Bu depoyu QR web arayüzündeki yetkili dosya aktarım API'sine bağla; içerik uzunluğu, parça boyutu ve medya iznini her istekte sunucu tarafında doğrula.
+- [ ] Telefon tarafında çoklu dosya kuyruğu, ilerleme, duraklat/devam, iptal ve hata/yeniden deneme kontrollerini ekle.
+- [ ] TV tarafında gelen dosyaları listele, güvenli önizleme/silme ve kullanıcı onayıyla Player'a gönderme akışını bağla.
+- [ ] Büyük dosya, kesilen Wi-Fi, uygulama yeniden başlatma, depolama dolması ve bozuk parça testlerini gerçek cihazlarda tamamla.
+
+> Not: İlk yedi madde kod deposu ve test olarak eklendi; henüz HTTP aktarım uç noktasına veya telefon arayüzüne bağlanmadı. Bu nedenle uçtan uca dosya aktarımı tamamlandı sayılmaz.
