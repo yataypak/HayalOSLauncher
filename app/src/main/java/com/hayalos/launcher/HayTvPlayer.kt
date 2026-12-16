@@ -2751,7 +2751,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = {
                         phoneRemoteError = ""
-                        runCatching { HayTvPhoneRemote.configureTransferStore(context.cacheDir); HayTvPhoneRemote.start().first }
+                        runCatching { HayTvPhoneRemote.configureTransferStore(context.cacheDir); HayTvPhoneRemote.start(context).first }
                             .onSuccess { phoneRemoteUrl = it }
                             .onFailure { phoneRemoteError = it.message ?: "Telefon kumandası başlatılamadı." }
                     }) { Text(if (phoneRemoteUrl.isBlank()) "Eşleştir / QR oluştur" else "QR yenile") }
