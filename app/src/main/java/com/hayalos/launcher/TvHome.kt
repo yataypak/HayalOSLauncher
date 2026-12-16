@@ -2256,7 +2256,7 @@ private fun ContinueShelfAppearanceDialog(onDismiss: () -> Unit) {
             setting("Kart yüksekliği", "${insets[ContinueShelfPrefs.heightInset.intValue]} dp iç pay", "heightInset", ContinueShelfPrefs.heightInset.intValue, 4)
             setting("Çerçeve kalınlığı", "${borders[ContinueShelfPrefs.border.intValue]} dp", "border", ContinueShelfPrefs.border.intValue, 3)
             setting("Yazı boyutu", textSizes[ContinueShelfPrefs.textScale.intValue], "textScale", ContinueShelfPrefs.textScale.intValue, 4)
-            Divider(color = Color.White.copy(alpha = .12f))
+            Spacer(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
             Text("BAŞLIK YAZISI • RENK, ŞEKİL VE KONUM", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             val headingBgNames = listOf("Tema", "Gece mavi", "Lacivert", "Mor", "Turkuaz", "Bronz", "Bordo", "Siyah")
             val headingTextNames = listOf("Tema rengi", "Beyaz", "Altın", "Buz mavi", "Yeşil", "Mercan", "Koyu", "Siyah")
