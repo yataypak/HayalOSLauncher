@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.focusRequester
@@ -43,6 +44,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
@@ -238,6 +240,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     val playerActivity = context as? Activity
     val originalScreenBrightness = remember(context) { playerActivity?.window?.attributes?.screenBrightness ?: -1f }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     val playerRootFocusRequester = remember { FocusRequester() }
     val channelEntryFocusRequester = remember { FocusRequester() }
@@ -1342,6 +1345,51 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         if (sourceDialog) { kotlinx.coroutines.yield(); runCatching { sourceFormFocusRequester.requestFocus() } }
     }
 
+    // Çekmece kapandığında odak kaybolmasın; her modal kendi ilk kontrolüne,
+    // kapanınca oynatıcıdaki son güvenli hedefe geri dönsün.
+    LaunchedEffect(
+        toolsDrawer, libraryDialog, sourceListDialog, sourceDialog, searchDialog,
+        epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, controlsVisible
+    ) {
+        val modalOpen = toolsDrawer || libraryDialog || sourceListDialog || sourceDialog ||
+            searchDialog || epgDialog || settingsDialog || quickMenuDialog || multiViewDialog
+        if (!modalOpen) {
+            kotlinx.coroutines.yield()
+            if (controlsVisible && shownChannels.isNotEmpty()) {
+                runCatching { channelEntryFocusRequester.requestFocus() }
+            } else {
+                runCatching { playerRootFocusRequester.requestFocus() }
+            }
+        }
+    }
+
+    fun movePlayerFocus(direction: FocusDirection): Boolean {
+        val moved = runCatching { focusManager.moveFocus(direction) }.getOrDefault(false)
+        if (moved) return true
+        // Sınırda kalındığında odak çekmeceden/oynatıcıdan dışarı kaçmasın.
+        when {
+            toolsDrawer -> runCatching { toolsFirstFocusRequester.requestFocus() }
+            libraryDialog -> runCatching { libraryFirstFocusRequester.requestFocus() }
+            sourceListDialog -> runCatching { sourceListFocusRequester.requestFocus() }
+            sourceDialog -> runCatching { sourceFormFocusRequester.requestFocus() }
+            direction == FocusDirection.Up || direction == FocusDirection.Down -> {
+                if (shownChannels.isNotEmpty()) {
+                    moveBrowseChannel(if (direction == FocusDirection.Up) -1 else 1)
+                    runCatching { channelEntryFocusRequester.requestFocus() }
+                }
+            }
+            direction == FocusDirection.Left || direction == FocusDirection.Right -> {
+                if (mediaMode != "live" && mediaMode != "radio") {
+                    seekBy(if (direction == FocusDirection.Left) -10_000L else 10_000L)
+                } else if (shownChannels.isNotEmpty()) {
+                    moveBrowseChannel(if (direction == FocusDirection.Left) -1 else 1)
+                    runCatching { channelEntryFocusRequester.requestFocus() }
+                }
+            }
+        }
+        return true
+    }
+
     BackHandler(onBack = ::handlePlayerBack)
 
     var playerClockText by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
@@ -1463,18 +1511,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 }
                 when (event.key) {
                     Key.DirectionUp -> {
-                        if (controlsVisible) false else { stepChannel(-repeatStep); true }
+                        if (controlsVisible) movePlayerFocus(FocusDirection.Up)
+                        else { stepChannel(-repeatStep); true }
                     }
                     Key.DirectionDown -> {
-                        if (controlsVisible) false else { stepChannel(repeatStep); true }
+                        if (controlsVisible) movePlayerFocus(FocusDirection.Down)
+                        else { stepChannel(repeatStep); true }
                     }
                     Key.DirectionLeft -> {
-                        if (controlsVisible) false
+                        if (controlsVisible) movePlayerFocus(FocusDirection.Left)
                         else if (mediaMode == "live" || mediaMode == "radio") true
                         else { seekBy(-10_000L * repeatStep); true }
                     }
                     Key.DirectionRight -> {
-                        if (controlsVisible) false
+                        if (controlsVisible) movePlayerFocus(FocusDirection.Right)
                         else if (mediaMode == "live" || mediaMode == "radio") true
                         else { seekBy(10_000L * repeatStep); true }
                     }
