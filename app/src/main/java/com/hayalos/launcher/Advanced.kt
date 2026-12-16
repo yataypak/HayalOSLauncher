@@ -681,6 +681,13 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val soundNames = mapOf("standard" to "Standart", "cinema" to "Sinema", "night" to "Gece", "dialogue" to "Diyalog", "music" to "Müzik")
     val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }
     val configuredRemoteKeys = (remoteKeys + advanced.customRemoteKeys()).distinctBy { it.first }
+    val activeRemoteKeys = configuredRemoteKeys.filter { (key, _) ->
+        advanced.remoteAction(key, false) != "none" ||
+            advanced.remoteAction(key, true) != "none" ||
+            advanced.remoteDoubleAction(key) != "none" ||
+            advanced.remoteTripleAction(key) != "none" ||
+            advanced.remoteCombos().any { it.first == key || it.second == key }
+    }
     val editableRemoteKeys = configuredRemoteKeys.filterNot { isRemoteKeySystemHandled(it.first) }
     val rows = buildList {
         previewPrefsRevisionSnapshot.hashCode()
@@ -819,7 +826,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             }
         }
         if (section == 1) {
-            RemoteControlVisual(advanced.remoteProfile(), configuredRemoteKeys) { code ->
+            RemoteControlVisual(advanced.remoteProfile(), activeRemoteKeys) { code ->
                 remoteActionTarget = code to "short"
             }
             val (remoteSearchEditing, remoteSearchGate) = rememberTvKeyboardGate()
