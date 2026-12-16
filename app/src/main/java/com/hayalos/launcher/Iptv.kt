@@ -661,15 +661,19 @@ object IptvHomeContentRepository {
                 }
             }
             val source = IptvVault.load(context).firstOrNull { it.id == sourceId }
-                ?.takeIf { it.type.equals("stremio", true) } ?: return@withContext null
+                ?.takeIf { it.type.lowercase(Locale.ROOT) in setOf("stremio", "xtream", "stalker") } ?: return@withContext null
             val catalog = runCatching { IptvRepository.load(context.applicationContext, source) }
                 .getOrDefault(emptyList())
             val series = catalog.firstOrNull { it.id == itemId && it.kind == "series" }
                 ?: return@withContext null
-            val latestEpisode = runCatching { IptvRepository.loadStremioEpisodes(source, series).lastOrNull() }
-                .getOrNull() ?: return@withContext null
-            val stream = runCatching { IptvRepository.resolveStremioStream(source, latestEpisode).streamUrl.trim() }
-                .getOrDefault("")
+            val latestEpisode = runCatching {
+                if (source.type.equals("stremio", true)) IptvRepository.loadStremioEpisodes(source, series).lastOrNull()
+                else IptvRepository.loadEpisodes(source, series.seriesId).lastOrNull()
+            }.getOrNull() ?: return@withContext null
+            val stream = runCatching {
+                if (source.type.equals("stremio", true)) IptvRepository.resolveStremioStream(source, latestEpisode).streamUrl.trim()
+                else latestEpisode.streamUrl.trim()
+            }.getOrDefault("")
             val safeStream = stream.takeIf {
                 val uri = runCatching { Uri.parse(it) }.getOrNull()
                 uri != null && (uri.scheme.equals("http", true) || uri.scheme.equals("https", true))
