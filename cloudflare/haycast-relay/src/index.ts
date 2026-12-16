@@ -43,7 +43,7 @@ export class HayCastRoom {
       const body = await request.json().catch(() => ({})), code = String(body.code || "");
       if (code.length < 24 || code.length > 128) return new Response("Invalid code", { status: 400 });
       await this.state.storage.put("pair", { code, expires: Date.now() + 600000 });
-      return Response.json({ ok: true, expiresIn: 180 });
+      return Response.json({ ok: true, expiresIn: 600 });
     }
     if (request.method === "GET" && url.pathname === "/pairing-status") {
       const token = url.searchParams.get("token") || "";
