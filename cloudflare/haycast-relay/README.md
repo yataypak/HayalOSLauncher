@@ -1,9 +1,43 @@
-# HayCast Relay
+# HayCast Cloudflare HTTPS Relay
 
-Cloudflare Worker + Durable Objects relay for HayCast remote pairing. The production Worker is deployed as `haycast-relay` under the `hayalos-relay.workers.dev` subdomain.
+HayCast uses a Cloudflare Worker with one Durable Object room per TV device. The Worker serves the mobile/tablet control page over HTTPS and forwards allowlisted API requests over an authenticated TV-initiated WebSocket. The TV never exposes its LAN port to the public internet.
 
-Endpoint: `https://haycast-relay.hayalos-relay.workers.dev/v1/{32-char-device-id}`
+## Deployed endpoint
 
-The TV client must establish the authenticated `role=tv` WebSocket using a locally generated 256-bit secret. Phones pair with short-lived codes approved on the TV, then reconnect with their issued token. Do not commit device secrets or phone tokens.
+- Worker: `haycast-relay`
+- Origin: `https://haycast-relay.hayalos-relay.workers.dev`
+- Device endpoint: `/v1/{32-character-tv-device-id}/`
+- Health: `/health`
 
-This source defines the relay protocol; the Android TV WebSocket bridge and browser transport still need to be integrated and tested before remote control is considered operational.
+The Android TV app generates a persistent 128-bit device ID and 256-bit secret. The secret is stored in Android encrypted preferences backed by Android Keystore. The TV connects to the Worker using WSS and opens a short-lived pairing code. A phone/tablet opens the HTTPS QR URL, requests pairing, and waits for explicit TV approval. Each approved device receives its own 256-bit token and independent scopes. TV-side revocation invalidates only that device.
+
+## Request flow
+
+1. TV connects to `wss://.../v1/{deviceId}/?role=tv` with its secret in the Authorization header.
+2. TV opens a three-minute pairing code using `POST /pair/open`.
+3. Phone opens `https://.../v1/{deviceId}/?pairCode=...`; the Worker serves the bundled HayCast PWA and creates one pending pairing request.
+4. TV approves/rejects that request with per-device scopes.
+5. PWA exchanges the pairing code for a scoped token.
+6. PWA HTTP requests are authenticated and scope-checked by the Durable Object, then forwarded over WSS to the TV. The TV bridges each request into its existing local HayCast API using a separate per-device cookie session.
+
+## Scope mapping
+
+- `remote`: remote commands, text, touch and swipe
+- `screen`: TV screen preview
+- `apps`: app actions
+- `player`: Player status and controls
+- `content`: TV content catalogue and playback selection
+- `media`: casting and file transfer APIs
+
+The relay rejects unknown routes, unsupported methods, oversized request bodies, missing scopes, expired tokens, and revoked devices. It does not provide a general-purpose URL proxy.
+
+## Limits and test status
+
+- Uploads use bounded chunks. A single proxied response is currently limited to about 600 KiB; large TV-to-phone file downloads need a future ranged/chunked relay implementation.
+- MediaProjection recording, microphone capture and Android playback capture remain subject to Android runtime consent, app capture policy, DRM and secure-window restrictions.
+- BLE discovery still depends on compatible TV hardware and a browser supporting Web Bluetooth in a secure context.
+- The Cloudflare Worker deployment and source are updated through the connected account. Physical TV/phone interoperability, mobile-network failover, long-duration reconnects and large-file transfer still require real-device testing.
+
+## Deploy
+
+From this folder, run `npx wrangler deploy` after authenticating Wrangler to the Cloudflare account. The Durable Object SQLite migration is declared in `wrangler.jsonc` for a fresh environment. Existing deployments must retain the already-applied migration rather than replaying it.
