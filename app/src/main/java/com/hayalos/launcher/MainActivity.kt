@@ -343,6 +343,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     // Gezinme durumu
     var page by remember { mutableStateOf(if (firstRunPermissionCenter) "permissions" else "home") }
     var pendingSharedMedia by remember { mutableStateOf("") }
+    var pendingCastConfirmation by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
     var perfReturnPage by remember { mutableStateOf("settings") }
     var appsTab by remember { mutableStateOf("Tümü") }
@@ -478,8 +479,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 HayCastMediaResolver.resolve(sharedUrl)
             }
             if (mediaUrl != null) {
-                pendingSharedMedia = mediaUrl
-                page = "haytv"
+                pendingCastConfirmation = mediaUrl
             } else {
                 android.widget.Toast.makeText(
                     ctx,
@@ -772,6 +772,23 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     elementId = "app.${target.pkg}",
                     title = target.label,
                     onDismiss = { appearanceTarget = null }
+                )
+            }
+            if (pendingCastConfirmation.isNotBlank()) {
+                AlertDialog(
+                    onDismissRequest = { pendingCastConfirmation = "" },
+                    title = { Text("HayCast medya isteği") },
+                    text = { Text("Telefondan bir medya bağlantısı gönderildi. Bu bağlantıyı HayTv Player'da açmak mevcut oynatmayı değiştirebilir. Devam edilsin mi?") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            pendingSharedMedia = pendingCastConfirmation
+                            pendingCastConfirmation = ""
+                            page = "haytv"
+                        }) { Text("Player'da aç") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingCastConfirmation = "" }) { Text("Vazgeç") }
+                    }
                 )
             }
             if (quick) QuickSettingsDialog(ui) { quick = false }
