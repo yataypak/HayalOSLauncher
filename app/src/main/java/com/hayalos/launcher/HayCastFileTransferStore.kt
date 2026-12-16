@@ -15,7 +15,8 @@ import java.util.UUID
 internal class HayCastFileTransferStore(
     private val root: File,
     private val maxFileBytes: Long = DEFAULT_MAX_FILE_BYTES,
-    private val maxChunkBytes: Int = DEFAULT_MAX_CHUNK_BYTES
+    private val maxChunkBytes: Int = DEFAULT_MAX_CHUNK_BYTES,
+    private val maxStoredBytes: Long = MAX_STORED_BYTES
 ) {
     data class Transfer(
         val id: String,
@@ -40,6 +41,7 @@ internal class HayCastFileTransferStore(
     init {
         require(maxFileBytes > 0L)
         require(maxChunkBytes in 1..DEFAULT_MAX_CHUNK_BYTES)
+        require(maxStoredBytes > 0L)
         root.mkdirs()
         completedDirectory.mkdirs()
         restoreInterruptedTransfers()
@@ -50,7 +52,7 @@ internal class HayCastFileTransferStore(
         require(totalBytes in 1..maxFileBytes) { "Dosya boyutu izin verilen sınırın dışında." }
         require(entries.size < MAX_ACTIVE_TRANSFERS) { "Aynı anda en fazla $MAX_ACTIVE_TRANSFERS aktarım kuyruğa alınabilir." }
         val storedBytes = root.walkTopDown().filter { it.isFile && !it.name.endsWith(".meta") }.sumOf { it.length() }
-        require(storedBytes + totalBytes <= MAX_STORED_BYTES) { "HayCast özel depolama alanı dolu. Önce eski aktarımları temizleyin." }
+        require(storedBytes + totalBytes <= maxStoredBytes) { "HayCast özel depolama alanı dolu. Önce eski aktarımları temizleyin." }
         val safeName = sanitizeFileName(fileName)
         require(isSupportedMedia(safeName, mimeType)) { "Bu dosya türü HayCast aktarımında desteklenmiyor." }
 
