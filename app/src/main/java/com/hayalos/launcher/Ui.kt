@@ -136,6 +136,10 @@ object FocusAppearanceState {
         private set
     var surface by mutableStateOf(0)
         private set
+    var color by mutableStateOf(0)
+        private set
+    var borderThickness by mutableStateOf(1)
+        private set
     private var initialized = false
 
     fun initialize(context: Context) {
@@ -146,11 +150,13 @@ object FocusAppearanceState {
         scale = prefs.getInt("scale", 1).coerceIn(0, 2)
         speed = prefs.getInt("speed", 1).coerceIn(0, 2)
         surface = prefs.getInt("surface", 0).coerceIn(0, 2)
+        color = prefs.getInt("color", 0).coerceIn(0, 5)
+        borderThickness = prefs.getInt("borderThickness", 1).coerceIn(0, 2)
         initialized = true
     }
 
     fun set(context: Context, key: String, value: Int) {
-        val safeValue = value.coerceIn(0, 2)
+        val safeValue = value.coerceIn(0, if (key == "color") 5 else 2)
         context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
             .edit().putInt(key, safeValue).apply()
         when (key) {
@@ -159,19 +165,33 @@ object FocusAppearanceState {
             "scale" -> scale = safeValue
             "speed" -> speed = safeValue
             "surface" -> surface = safeValue
+            "color" -> color = safeValue
+            "borderThickness" -> borderThickness = safeValue
         }
         initialized = true
     }
 
     fun reset(context: Context) {
         val prefs = context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
-        prefs.edit().putInt("style", 0).putInt("intensity", 0).putInt("scale", 0).putInt("speed", 1).putInt("surface", 0).apply()
+        prefs.edit().putInt("style", 0).putInt("intensity", 1).putInt("scale", 1).putInt("speed", 1)
+            .putInt("surface", 0).putInt("color", 0).putInt("borderThickness", 1).apply()
         style = 0
-        intensity = 0
-        scale = 0
+        intensity = 1
+        scale = 1
         speed = 1
         surface = 0
+        color = 0
+        borderThickness = 1
         initialized = true
+    }
+
+    fun tint(accent: Color, baseTheme: Boolean): Color = when (color) {
+        1 -> Color.White
+        2 -> Color(0xFF59D8FF)
+        3 -> Color(0xFFFFC45E)
+        4 -> Color(0xFFB69CFF)
+        5 -> Color(0xFF65D99A)
+        else -> if (baseTheme) Color.White else accent
     }
 }
 
@@ -223,10 +243,16 @@ fun FocusBox(
         else listOf(75, 115, 175)[FocusAppearanceState.speed]
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(focusMotionDuration), label = "focusScale")
     val focusAlpha = listOf(0.08f, 0.15f, 0.22f)[focusIntensity]
+    val focusTint = FocusAppearanceState.tint(h.a, LocalTheme.current.isBaseVisualTheme())
+    val focusBorderWidth = listOf(0.8f, 1.25f, 1.8f)[FocusAppearanceState.borderThickness]
     val fillBrush = when {
         bareSurface -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+        focused && focusStyle == 0 -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+        focused && focusStyle == 1 -> androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(focusTint.copy(alpha = .24f + focusAlpha), Color(0xAA385C82).copy(alpha = .48f + focusAlpha), Color(0xCC34465F).copy(alpha = .54f + focusAlpha))
+        )
         focused -> androidx.compose.ui.graphics.Brush.linearGradient(
-            listOf(h.a.copy(alpha = if (focusStyle == 1) .46f else .34f), Color(0xAA385C82), Color(0xCC34465F))
+            listOf(focusTint.copy(alpha = .10f + focusAlpha * .65f), Color(0x66385C82), Color(0x8834465F))
         )
         selected -> androidx.compose.ui.graphics.Brush.linearGradient(
             listOf(h.a.copy(alpha = .30f), Color(0xAA34465F), Color(0x883D5270))
@@ -255,7 +281,7 @@ fun FocusBox(
             .drawBehind {
                 if (focused && focusStyle == 2) {
                     drawRoundRect(
-                        color = h.a.copy(alpha = 0.45f + focusIntensity * 0.16f),
+                        color = focusTint.copy(alpha = 0.45f + focusIntensity * 0.16f),
                         topLeft = Offset(0f, size.height - 2.dp.toPx()),
                         size = Size(size.width, 2.dp.toPx()),
                         cornerRadius = CornerRadius(2.dp.toPx())
@@ -265,11 +291,10 @@ fun FocusBox(
             .clip(surfaceShape)
             .background(fillBrush)
             .border(
-                if (showFocusBorder && !bareSurface) { if (focused) (if (focusStyle == 1) 0.85.dp else 0.95.dp) else 0.65.dp } else 0.dp,
+                if (showFocusBorder && !bareSurface) { if (focused) focusBorderWidth.dp else 0.65.dp } else 0.dp,
                 if (focused) {
                     val focusBorderAlpha = 0.36f + focusIntensity * 0.06f
-                    if (LocalTheme.current.isBaseVisualTheme()) Color.White.copy(alpha = focusBorderAlpha)
-                    else h.a.copy(alpha = focusBorderAlpha)
+                    focusTint.copy(alpha = focusBorderAlpha)
                 } else if (selected) h.a.copy(alpha = 0.58f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
             )
