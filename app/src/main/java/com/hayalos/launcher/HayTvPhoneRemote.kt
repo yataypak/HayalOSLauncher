@@ -79,6 +79,10 @@ internal object HayTvPhoneRemote {
                             newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
                                 addHeader("Set-Cookie", "haycast_session=$pendingBrowserSession; HttpOnly; SameSite=Strict; Path=/")
                                 addHeader("Cache-Control", "no-store")
+                                addHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+                                addHeader("X-Content-Type-Options", "nosniff")
+                                addHeader("X-Frame-Options", "DENY")
+                                addHeader("Referrer-Policy", "no-referrer")
                             }
                         } else if (!hasBrowserSession(session, pendingBrowserSession)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain; charset=utf-8", "Bu QR kod başka bir telefonla eşleştiriliyor.")
