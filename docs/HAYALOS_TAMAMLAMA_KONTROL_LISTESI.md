@@ -305,11 +305,13 @@
 ### Güvenlik, yetkilendirme ve mahremiyet
 - [ ] Kontrol API'sini yalnızca loopback/TV'nin yerel ağ arayüzünde dinlet; internete açık sunucu gibi yayınlama.
 - [x] Origin/Host doğrulaması, CSRF koruması, kısa ömürlü oturum token'ı ve eşleştirme onayına bağlı komut yetkilendirmesi uygula.
-- [x] POST isteklerinde Content-Length üzerinden 8 KB gövde boyutu sınırı uygula; diğer aktarım biçimleri için ayrıca doğrulama/test gerekli.
+- [x] POST isteklerinde Content-Length zorunluluğu ve 8 KB gövde sınırı uygula; uzunluğu belirtilmeyen/chunked istekleri gövde ayrıştırılmadan reddet.
 - [ ] WebSocket mesajlarında boyut, tür, hız ve komut allowlist kontrolü yap; keyfi kod/komut çalıştırma olmasın.
 - [ ] Ekran görüntüsü, uygulama başlatma, Player kontrolü ve içerik değiştirme izinlerini ayrı yetki kapsamlarına ayır.
 - [ ] Her cihaz için oturum sonlandırma, izin geri alma ve tüm bağlantıları kapatma seçeneği sun.
 - [ ] Eşleştirme denemelerini sınırla; kod tahmini, tekrar oynatma (replay), sahte Origin ve yetkisiz cihaz testleri yap.
+- [x] URL aktarımı ve genel kumanda komutlarına ortak hız sınırı uygula; komut kuyruğu doluysa başarılı yanıt verme.
+- [x] QR oturumu kapatılırken önceki içerik kataloğu, ekran görüntüsü ve Player/odak durumunu temizle.
 - [ ] Kontrol geçmişinde hassas URL/token/parola saklama; günlüklerde sırları maskele.
 - [ ] QR kodu TV'de yenilendiğinde eski kod ve oturumların geçersizleştiğini doğrula.
 - [ ] Ekran paylaşımı her zaman TV'de görünür göstergeyle belli olsun ve TV'den tek tuşla kapatılabilsin.
