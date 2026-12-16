@@ -415,7 +415,11 @@ fun ThemeElementAppearanceDialog(
                         model = previewModel,
                         contentDescription = title,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                        contentScale = when (appearance.artworkFit) {
+                            2 -> androidx.compose.ui.layout.ContentScale.Fit
+                            3 -> androidx.compose.ui.layout.ContentScale.FillBounds
+                            else -> androidx.compose.ui.layout.ContentScale.Crop
+                        }
                     )
                 }
                 if (appearance.overlay > 0) {
