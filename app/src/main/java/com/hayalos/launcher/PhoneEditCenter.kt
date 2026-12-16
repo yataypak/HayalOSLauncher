@@ -167,23 +167,6 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
             }
         }
         Column(
-            Modifier.fillMaxWidth().background(Color(0xFF17243A), RoundedCornerShape(16.dp)).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("KUMANDA SES KONTROLÜ", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("Ses düzeyi kontrol alanı", color = Color.White, fontSize = 13.sp)
-            Slider(
-                value = 50f, onValueChange = {},
-                valueRange = 0f..100f,
-                modifier = Modifier.fillMaxWidth().focusRequester(volumeFocus).focusProperties { canFocus = true }
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) false
-                        else event.key == Key.DirectionLeft || event.key == Key.DirectionRight
-                    }
-            )
-            Text("Ses kontrolü telefon kumandasındaki canlı oturum üzerinden çalışır.", color = Color(0xFFB5C3D8), fontSize = 10.sp)
-        }
-        Column(
             Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
