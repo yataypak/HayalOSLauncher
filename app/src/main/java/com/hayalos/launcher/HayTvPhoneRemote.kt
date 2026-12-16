@@ -678,8 +678,15 @@ internal object HayTvPhoneRemote {
         mutablePairingRequests.tryEmit(HayCastPairingRequest(requestId, safeName))
     }
 
+    fun pendingPairings(): List<HayCastPairingRequest> {
+        val now = System.currentTimeMillis()
+        return deviceSessions.values.filter { !it.approved && now - it.createdAt <= SESSION_TTL_MS }
+            .sortedBy { it.createdAt }
+            .map { HayCastPairingRequest(it.id, it.deviceName) }
+    }
+
     fun pairedDevices(): List<HayCastPairedDevice> = deviceSessions.values
-        .filter { it.approved }
+        .filter { it.approved && (it.isRelay || System.currentTimeMillis() <= sessionExpiresAt) }
         .sortedByDescending { it.createdAt }
         .map { HayCastPairedDevice(it.id, it.deviceName, it.scopes, it.createdAt, it.isRelay) }
 
