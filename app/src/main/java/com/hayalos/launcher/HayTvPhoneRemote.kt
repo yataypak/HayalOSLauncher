@@ -128,7 +128,7 @@ internal object HayTvPhoneRemote {
                 return when {
                     path == "/haycast" || path == "/haycast/" || path == "/haycast/index.html" ||
                         path == "/haycast/manifest.webmanifest" || path == "/haycast/sw.js" -> {
-                        val paired = pairingApproved && isExpectedHost(session) && isTokenValid(session) &&
+                        val paired = pairingApproved && isExpectedHost(session) &&
                             hasBrowserSession(session, pairedBrowserSession)
                         if (!paired) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain; charset=utf-8", "HayCast PWA için önce TV ile eşleşin ve izin verin.")
