@@ -68,6 +68,14 @@ enum class HayalProfile(val title: String) { MAIN("Ana kullanıcı"), CHILD("Ço
 
 /** HayalOS gelişmiş özellikleri. PIN hiçbir zaman açık metin olarak saklanmaz. */
 class AdvancedPrefs(context: Context) {
+    companion object {
+        @Volatile private var sharedInstance: AdvancedPrefs? = null
+
+        fun get(context: Context): AdvancedPrefs = sharedInstance ?: synchronized(this) {
+            sharedInstance ?: AdvancedPrefs(context.applicationContext).also { sharedInstance = it }
+        }
+    }
+
     private val appContext = context.applicationContext
     private val p = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
     private val repository = HayalSettingsRepository(context)
@@ -637,7 +645,7 @@ fun performRemoteAction(
 @Composable
 fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialSection: Int = 0) {
     val ctx = LocalContext.current
-    val advanced = remember { AdvancedPrefs(ctx) }
+    val advanced = remember { AdvancedPrefs.get(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val previewPrefs = remember { CardPreviewPrefs(ctx) }
     var previewPrefsRevision by remember { mutableStateOf(0) }
