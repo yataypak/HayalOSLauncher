@@ -321,6 +321,8 @@ fun AppSheet(
     LaunchedEffect(Unit) { delay(80); try { fr.requestFocus() } catch (_: Exception) {} }
     var folderDialog by rememberSaveable { mutableStateOf(false) }
     var folderName by rememberSaveable(app.pkg) { mutableStateOf(store.appFolders[app.pkg].orEmpty()) }
+    var customGroupDialog by rememberSaveable { mutableStateOf(false) }
+    var customGroupName by rememberSaveable(app.pkg) { mutableStateOf(store.appGroups[app.pkg].orEmpty()) }
     val fav = app.pkg in store.favorites
     val inDock = app.pkg in store.dock
     val inAppWidgets = app.pkg in store.appWidgets
@@ -350,6 +352,7 @@ fun AppSheet(
                 }
             }
             if (app.pkg in store.appGroups) GlassButton("Grubu kaldır", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { store.assignAppGroup(app.pkg, ""); onDismiss() }
+            GlassButton("Özel grup oluştur / ata", Icons.Rounded.Add, Modifier.fillMaxWidth()) { customGroupDialog = true }
             GlassButton(if (store.appFolders[app.pkg].isNullOrBlank()) "Klasör oluştur / ata" else "Klasörü değiştir", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { folderDialog = true }
             if (app.pkg in store.appFolders) GlassButton("Klasörden çıkar", Icons.Rounded.Delete, Modifier.fillMaxWidth()) { store.assignAppFolder(app.pkg, ""); onDismiss() }
             GlassButton("Yeniden adlandır", Icons.Rounded.Edit, Modifier.fillMaxWidth(), onClick = onRename)
@@ -357,6 +360,26 @@ fun AppSheet(
             GlassButton("Uygulama bilgisi", Icons.Rounded.Info, Modifier.fillMaxWidth(), onClick = onInfo)
             GlassButton("Kaldır (sistem ekranı)", Icons.Rounded.Delete, Modifier.fillMaxWidth(), onClick = onRemove)
         }
+    }
+    if (customGroupDialog) {
+        AlertDialog(
+            onDismissRequest = { customGroupDialog = false },
+            title = { Text("Özel uygulama grubu") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Uygulamayı kendi oluşturduğun kategoriye ekle. Aynı adı kullanan uygulamalar aynı grupta görünür.")
+                    OutlinedTextField(value = customGroupName, onValueChange = { customGroupName = it.take(28) }, singleLine = true, label = { Text("Grup adı") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.assignAppGroup(app.pkg, customGroupName)
+                    customGroupDialog = false
+                    onDismiss()
+                }, enabled = customGroupName.isNotBlank()) { Text("Kaydet") }
+            },
+            dismissButton = { TextButton(onClick = { customGroupDialog = false }) { Text("Vazgeç") } }
+        )
     }
     if (folderDialog) {
         AlertDialog(
