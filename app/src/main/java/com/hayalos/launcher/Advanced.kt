@@ -1089,7 +1089,7 @@ fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
                     .focusRequester(requester).focusable()
                     .onPreviewKeyEvent { event ->
                         val code = event.nativeKeyEvent.keyCode
-                        if (event.type == KeyEventType.KeyDown && code > 0 &&
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0 && code > 0 &&
                             code !in reservedRemoteNavigationKeys && code != KeyEvent.KEYCODE_DPAD_CENTER &&
                             code != KeyEvent.KEYCODE_ENTER
                         ) {
