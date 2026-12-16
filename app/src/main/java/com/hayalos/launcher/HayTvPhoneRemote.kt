@@ -182,7 +182,11 @@ internal object HayTvPhoneRemote {
                         else try {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val body = JSONObject(fields["postData"].orEmpty())
-                            val transfer = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).begin(body.optString("name"), body.optString("type", "application/octet-stream"), body.optLong("size", -1L))
+                            val store = transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")
+                            val name = body.optString("name")
+                            val type = body.optString("type", "application/octet-stream")
+                            val size = body.optLong("size", -1L)
+                            val transfer = store.findResumable(name, size) ?: store.begin(name, type, size)
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("id", transfer.id).put("offset", transfer.receivedBytes).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım başlatılamadı.").toString()) }
                     }
