@@ -311,6 +311,7 @@
 - [ ] Her cihaz için oturum sonlandırma, izin geri alma ve tüm bağlantıları kapatma seçeneği sun.
 - [ ] Eşleştirme denemelerini sınırla; kod tahmini, tekrar oynatma (replay), sahte Origin ve yetkisiz cihaz testleri yap.
 - [x] URL aktarımı ve genel kumanda komutlarına ortak hız sınırı uygula; komut kuyruğu doluysa başarılı yanıt verme.
+- [x] `/command` uç noktasının da ortak hız sınırını kullanmasını sağla; spam komutları kuyruğa ulaşmadan reddet.
 - [x] QR oturumu kapatılırken önceki içerik kataloğu, ekran görüntüsü ve Player/odak durumunu temizle.
 - [ ] Kontrol geçmişinde hassas URL/token/parola saklama; günlüklerde sırları maskele.
 - [ ] QR kodu TV'de yenilendiğinde eski kod ve oturumların geçersizleştiğini doğrula.
