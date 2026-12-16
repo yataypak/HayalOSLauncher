@@ -18,6 +18,8 @@ class HayCastMediaResolverSecurityTest {
             "http://192.168.1.1",
             "http://169.254.169.254",
             "http://100.64.0.1",
+            "http://[fc00::1]",
+            "http://[fe80::1]",
             "http://localhost",
             "http://router.local"
         ).forEach { url ->
