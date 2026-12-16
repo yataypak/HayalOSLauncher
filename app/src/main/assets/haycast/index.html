@@ -32,7 +32,8 @@ const $=id=>document.getElementById(id);let base=location.origin+(location.pathn
 const tokenStorageKey=()=> 'haycast_token_'+base.replace(/\/+$/,'').replace(/[^a-z0-9]/gi,'_');
 let token=new URLSearchParams(location.search).get('token')||localStorage.getItem(tokenStorageKey())||'';
 $('base').value=base;$('token').value=token;
-try{clientId=sessionStorage.getItem('haycast_pair_client')||crypto.randomUUID();sessionStorage.setItem('haycast_pair_client',clientId)}catch(e){clientId=crypto.randomUUID()}
+const clientStorageKey=()=> 'haycast_pair_client_'+base.replace(/\/+$/,'').replace(/[^a-z0-9]/gi,'_');
+try{clientId=localStorage.getItem(clientStorageKey())||crypto.randomUUID();localStorage.setItem(clientStorageKey(),clientId)}catch(e){clientId=crypto.randomUUID()}
 function setStatus(s){$('connection').textContent=s;$('statusdetail').textContent='Durum: '+s}
 function api(path,opts={}){if(!base)throw Error('Önce TV bağlantı adresini girin.');const root=base.replace(/\/?$/,'/');const u=new URL(path.replace(/^\//,''),root);if(token)u.searchParams.set('token',token);else if(pairCode){u.searchParams.set('pairCode',pairCode);u.searchParams.set('clientId',clientId)}return fetch(u,{credentials:'include',cache:'no-store',...opts})}
 async function command(action){try{const r=await api('/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});if(!r.ok)throw Error((await r.text()).slice(0,180)||'Komut reddedildi');}catch(e){setStatus('Komut gönderilemedi');$('hint').textContent=e.message}}
