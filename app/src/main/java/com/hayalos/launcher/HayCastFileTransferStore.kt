@@ -185,9 +185,9 @@ internal class HayCastFileTransferStore(
                     require(id.matches(Regex("[a-f0-9]{32}")))
                     val name = sanitizeFileName(properties.getProperty("fileName").orEmpty())
                     val mime = properties.getProperty("mimeType").orEmpty().lowercase()
-                    val total = properties.getProperty("totalBytes")?.toLongOrNull() ?: return@runCatching
-                    val recorded = properties.getProperty("receivedBytes")?.toLongOrNull() ?: return@runCatching
-                    val created = properties.getProperty("createdAt")?.toLongOrNull() ?: return@runCatching
+                    val total = properties.getProperty("totalBytes")?.toLongOrNull() ?: throw IllegalArgumentException("Aktarım boyutu metadata içinde geçersiz.")
+                    val recorded = properties.getProperty("receivedBytes")?.toLongOrNull() ?: throw IllegalArgumentException("Aktarım konumu metadata içinde geçersiz.")
+                    val created = properties.getProperty("createdAt")?.toLongOrNull() ?: throw IllegalArgumentException("Aktarım tarihi metadata içinde geçersiz.")
                     val part = File(root, "$id.part")
                     val actual = part.length()
                     require(total in 1..maxFileBytes && actual == recorded && actual <= total)
