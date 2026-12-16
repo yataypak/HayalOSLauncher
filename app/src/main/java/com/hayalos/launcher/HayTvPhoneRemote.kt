@@ -68,6 +68,13 @@ internal object HayTvPhoneRemote {
     }
 
     @Synchronized
+    fun receivedMediaFiles(): List<File> = transferStore?.completedFiles().orEmpty()
+
+    @Synchronized
+    fun deleteReceivedMediaFile(fileName: String): Boolean =
+        transferStore?.deleteCompletedFile(fileName) ?: false
+
+    @Synchronized
     fun start(): Pair<String, String> {
         stop()
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
