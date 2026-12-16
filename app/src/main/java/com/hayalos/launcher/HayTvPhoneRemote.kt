@@ -299,7 +299,6 @@ internal object HayTvPhoneRemote {
         sessionExpiresAt = 0L
         screenSnapshot = null
         screenError = ""
-        contentCatalog = emptyList()
     }
 
     private fun isExpectedHost(session: NanoHTTPD.IHTTPSession): Boolean {
