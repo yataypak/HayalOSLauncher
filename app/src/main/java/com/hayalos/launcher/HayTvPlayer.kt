@@ -219,6 +219,15 @@ private fun hayCategoryIcon(title: String, mode: String): ImageVector {
     }
 }
 
+object HayTvRemoteActionBus {
+    private val actionFlow = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val actions = actionFlow
+
+    fun dispatch(action: String) {
+        actionFlow.tryEmit(action)
+    }
+}
+
 @Composable
 fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApps: (() -> Unit)? = null) {
     val context = LocalContext.current
@@ -911,6 +920,25 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     fun toggleMute() {
         muted = !muted
         player.volume = if (muted) 0f else volume.coerceIn(0f, 1f)
+    }
+
+    LaunchedEffect(player) {
+        HayTvRemoteActionBus.actions.collect { action ->
+            when (action) {
+                "volume_up" -> adjustVolume(.05f)
+                "volume_down" -> adjustVolume(-.05f)
+                "mute" -> toggleMute()
+                "media_toggle" -> if (player.isPlaying) player.pause() else player.play()
+                "media_play" -> player.play()
+                "media_pause" -> player.pause()
+                "media_stop" -> { player.pause(); player.seekToDefaultPosition() }
+                "media_rewind" -> seekBy(-30_000L)
+                "media_fast_forward" -> seekBy(30_000L)
+                "media_next" -> stepChannel(1)
+                "media_previous" -> stepChannel(-1)
+            }
+            controlsVisible = true
+        }
     }
 
     fun exitPlayerPlayback() {
