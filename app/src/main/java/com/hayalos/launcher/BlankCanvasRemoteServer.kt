@@ -232,13 +232,18 @@ internal object BlankCanvasRemoteServer {
 
     private fun installedApps(context: Context): JSONArray {
         val result = JSONArray()
-        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
         val manager = context.packageManager
-        val activities = if (android.os.Build.VERSION.SDK_INT >= 33) {
-            manager.queryIntentActivities(intent, android.content.pm.PackageManager.ResolveInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION")
-            manager.queryIntentActivities(intent, 0)
+        val intents = listOf(
+            android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER),
+            android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory("android.intent.category.LEANBACK_LAUNCHER")
+        )
+        val activities = intents.flatMap { intent ->
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                manager.queryIntentActivities(intent, android.content.pm.PackageManager.ResolveInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                manager.queryIntentActivities(intent, 0)
+            }
         }
         activities.distinctBy { it.activityInfo.packageName }.forEach { info ->
             val pkg = info.activityInfo.packageName
