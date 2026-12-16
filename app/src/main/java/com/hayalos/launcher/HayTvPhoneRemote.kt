@@ -611,7 +611,9 @@ internal object HayTvPhoneRemote {
     private fun isTokenValid(session: NanoHTTPD.IHTTPSession): Boolean {
         val expected = accessToken
         val supplied = session.parameters["token"]?.firstOrNull().orEmpty()
-        if (expected.isBlank() || System.currentTimeMillis() > sessionExpiresAt || supplied.isBlank()) return false
+        val device = browserDeviceSession(session)
+        val relaySession = device?.isRelay == true && device.approved && !device.relayTokenHash.isNullOrBlank()
+        if (expected.isBlank() || (!relaySession && System.currentTimeMillis() > sessionExpiresAt) || supplied.isBlank()) return false
         return MessageDigest.isEqual(
             supplied.toByteArray(Charsets.UTF_8),
             expected.toByteArray(Charsets.UTF_8)
@@ -642,7 +644,7 @@ internal object HayTvPhoneRemote {
 
     fun approvePairing(requestId: String, scopes: Set<String> = setOf(SCOPE_REMOTE)) {
         val device = deviceSessions[requestId] ?: return
-        if (!device.approved && System.currentTimeMillis() <= sessionExpiresAt) {
+        if (!device.approved && (device.isRelay || System.currentTimeMillis() <= sessionExpiresAt)) {
             device.scopes = sanitizeApprovedScopes(scopes)
             if (device.isRelay && device.scopes.isNotEmpty()) {
                 device.approved = false
