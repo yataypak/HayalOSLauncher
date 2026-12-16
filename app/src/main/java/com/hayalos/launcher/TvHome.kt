@@ -657,7 +657,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     val alertNow = prayerAlert != null || adhanPlaying
                     val pulseAlpha = if (alertNow) adhanPulse else 1f
                     FocusBox(
-                        Modifier.weight(1f).height(if (ultraCompact) 15.dp else 18.dp).then(themeElementMotion(adhanAdvanced)),
+                        Modifier.weight(.5f).height(if (ultraCompact) 15.dp else 18.dp).then(themeElementMotion(adhanAdvanced)),
                         RoundedCornerShape(5.dp),
                         selected = adhanPlaying || adhanEnabled,
                         onLongClick = { editingTopIcon = "adhan" },
@@ -714,6 +714,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 }
                 Text(
                     "$nextPrayerText  •  $imsakText",
+                    modifier = Modifier.fillMaxWidth(),
                     color = Color(prayerAdvanced.foreground),
                     fontSize = if (ultraCompact) 4.3.sp else if (narrow) 5.1.sp else 6.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -724,7 +725,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 )
                 Text(
                     dailyVerse?.let { "Günün ayeti • ${it.translation}  (${it.numberInSurah})" } ?: "Günün ayeti yükleniyor…",
-                    Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
+                    Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, velocity = 7.dp),
                     color = Color(prayerAdvanced.foreground).copy(alpha = .82f),
                     fontSize = if (ultraCompact) 4.1.sp else if (narrow) 4.8.sp else 5.6.sp,
                     fontWeight = FontWeight.Medium,
@@ -753,7 +754,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             }
         }
         Row(
-            Modifier.width(if (ultraCompact) 61.dp else if (narrow) 64.dp else 72.dp).height(if (ultraCompact) 25.dp else 38.dp),
+            Modifier.width(if (ultraCompact) 87.dp else if (narrow) 92.dp else 104.dp).height(if (ultraCompact) 27.dp else 38.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
