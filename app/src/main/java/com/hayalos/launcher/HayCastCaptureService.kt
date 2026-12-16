@@ -42,6 +42,11 @@ internal class HayCastCaptureService : Service() {
     private var playbackAudioRecord: AudioRecord? = null
     private var playbackAudioThread: Thread? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        HayTvPhoneRemote.configureTransferStore(cacheDir)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -238,6 +243,7 @@ internal class HayCastCaptureService : Service() {
         projection = null
         val file = outputFile
         if (file != null && file.exists() && file.length() > 1024L) {
+            HayTvPhoneRemote.publishGeneratedMedia(file)
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putString(KEY_LAST_FILE, file.absolutePath)
                 .putBoolean(KEY_RECORDING, false)
@@ -246,6 +252,7 @@ internal class HayCastCaptureService : Service() {
             file?.delete()
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_RECORDING, false).apply()
         }
+        playbackAudioFile?.takeIf { it.exists() && it.length() > 44L }?.let { HayTvPhoneRemote.publishGeneratedMedia(it) }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
