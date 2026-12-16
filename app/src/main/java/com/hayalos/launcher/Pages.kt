@@ -528,7 +528,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 }
             }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 4.dp else 7.dp), modifier = Modifier.fillMaxWidth().padding(bottom = if (compactLayout) 5.dp else 10.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(h.a.copy(alpha = .10f), Color.White.copy(alpha = .025f), h.b.copy(alpha = .08f)))).border(1.dp, h.a.copy(alpha = .16f), RoundedCornerShape(14.dp)).padding(horizontal = if (compactLayout) 3.dp else 5.dp, vertical = if (compactLayout) 3.dp else 5.dp).focusRestorer().focusGroup()) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 4.dp else 7.dp), modifier = Modifier.fillMaxWidth().padding(bottom = if (compactLayout) 6.dp else 11.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Color(0xD91A2638), h.a.copy(alpha = .12f), Color(0xD90D1523)))).border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(16.dp)).padding(horizontal = if (compactLayout) 4.dp else 7.dp, vertical = if (compactLayout) 4.dp else 7.dp).focusRestorer().focusGroup()) {
             items(AppTabs) { t ->
                 val categoryIcon = when (t) {
                     "Tümü" -> Icons.Rounded.Apps
@@ -541,11 +541,11 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     "Son yüklenen" -> Icons.Rounded.Notifications
                     else -> Icons.Rounded.VisibilityOff
                 }
-                FocusBox(Modifier.height(if (compactLayout) 32.dp else 42.dp), RoundedCornerShape(if (compactLayout) 9.dp else 12.dp), selected = tab == t, onClick = { tab = t }) { focused ->
+                FocusBox(Modifier.height(if (compactLayout) 34.dp else 44.dp), RoundedCornerShape(50.dp), selected = tab == t, onClick = { tab = t }) { focused ->
                     val active = focused || tab == t
                     Row(Modifier.clip(RoundedCornerShape(12.dp))
-                        .background(if(active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.linearGradient(listOf(h.a.copy(alpha=.12f), Color.White.copy(alpha=.035f), h.b.copy(alpha=.07f))))
-                        .border(1.dp, if(active) h.a.copy(alpha=.8f) else h.b.copy(alpha=.24f), RoundedCornerShape(15.dp))
+                        .background(if(active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.52f), h.b.copy(alpha=.28f))) else Brush.linearGradient(listOf(Color.White.copy(alpha=.055f), Color.White.copy(alpha=.018f))))
+                        .border(1.dp, if(active) h.a.copy(alpha=.95f) else Color.White.copy(alpha=.09f), RoundedCornerShape(50.dp))
                          .padding(horizontal=if (compactLayout) 7.dp else 11.dp, vertical=if (compactLayout) 4.dp else 6.dp),
                         verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(if (compactLayout) 4.dp else 8.dp)) {
                         Icon(categoryIcon, null, tint=if(active) Color.White else Ink.muted, modifier=Modifier.size(if (compactLayout) 11.dp else 15.dp))
@@ -572,7 +572,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
             items(store.appGroups.values.distinct().sorted()) { group ->
                 val selectedGroup = tab == "Grup:$group"
-                FocusBox(Modifier.height(if (compactLayout) 32.dp else 42.dp), RoundedCornerShape(if (compactLayout) 9.dp else 12.dp), selected = selectedGroup, onClick = { tab = "Grup:$group" }) { focused ->
+                FocusBox(Modifier.height(if (compactLayout) 32.dp else 42.dp), RoundedCornerShape(50.dp), selected = selectedGroup, onClick = { tab = "Grup:$group" }) { focused ->
                     val active = focused || selectedGroup
                     Row(Modifier.clip(RoundedCornerShape(15.dp))
                         .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
@@ -586,7 +586,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
             items(store.appFolders.values.distinct().sorted()) { folder ->
                 val selectedFolder = tab == "Klasör:$folder"
-                FocusBox(Modifier.height(if (compactLayout) 32.dp else 42.dp), RoundedCornerShape(if (compactLayout) 9.dp else 12.dp), selected = selectedFolder, onClick = { tab = "Klasör:$folder" }) { focused ->
+                FocusBox(Modifier.height(if (compactLayout) 32.dp else 42.dp), RoundedCornerShape(50.dp), selected = selectedFolder, onClick = { tab = "Klasör:$folder" }) { focused ->
                     val active = focused || selectedFolder
                     Row(Modifier.clip(RoundedCornerShape(15.dp))
                         .background(if (active) Brush.horizontalGradient(listOf(h.a.copy(alpha=.28f), h.b.copy(alpha=.13f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.065f), Color.White.copy(alpha=.025f))))
