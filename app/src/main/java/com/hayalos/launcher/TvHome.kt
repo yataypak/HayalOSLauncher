@@ -2,6 +2,7 @@
 package com.hayalos.launcher
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -415,11 +416,22 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val prayerCity = remember(context) { Cities[PrayerPrefs.city(context)] }
     val nextPrayer = remember(now, prayerCity) { Prayer.next(prayerCity, now) }
     val prayerTimesToday = remember(now, prayerCity) { Prayer.times(prayerCity, java.util.Calendar.getInstance().apply { timeInMillis = now }) }
-    val prayerAlert = prayerTimesToday.firstOrNull { it.name != "Güneş" && now >= it.millis - 60_000L && now <= it.millis + 8 * 60_000L }
+    val prayerAlert = prayerTimesToday.firstOrNull { it.name != "Güneş" && now >= it.millis - 60_000L && now <= it.millis }
     val weatherValue = weather?.let { "${it.temp}°C" } ?: if (ui.live.weatherFailed) "Veri yok" else "Bekleniyor"
     val prayerValue = nextPrayer?.let {
         if (narrow) Prayer.fmt(it.millis) else "${it.name} ${Prayer.fmt(it.millis)}"
     } ?: "Vakit bilgisi yok"
+    val dayOfYear = remember(now) { java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.DAY_OF_YEAR) }
+    var dailyVerse by remember { mutableStateOf<QuranVerse?>(null) }
+    LaunchedEffect(dayOfYear) {
+        dailyVerse = withContext(Dispatchers.IO) {
+            runCatching {
+                val surahNumber = ((dayOfYear - 1) % 114) + 1
+                val verses = QuranRepository.verses(surahNumber)
+                verses.getOrNull((dayOfYear * 7) % verses.size)
+            }.getOrNull()
+        }
+    }
     var showWeatherForecast by remember { mutableStateOf(false) }
     var showWeatherAppearance by remember { mutableStateOf(false) }
     var showClockAppearance by remember { mutableStateOf(false) }
@@ -609,74 +621,116 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             onLongClick = { editingTopIcon = "weather" }
         )
         val prayerAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.prayer")
-        // Eski oval/daire ayarı dikdörtgene dönüştürülür; kullanıcı yine de
-        // uzun basma stüdyosundan farklı köşe ölçülerini seçebilir.
-        val prayerAdvancedShape = TopIconAppearancePrefs.shape(context, "prayer")
-        FocusBox(Modifier.width((if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp) * (0.85f + prayerAdvanced.width * 0.075f))
-            .height((if (ultraCompact) 36.dp else 38.dp) * (0.85f + prayerAdvanced.height * 0.075f))
-            .then(themeElementMotion(prayerAdvanced)),
+        val prayerAdvancedShape = RoundedCornerShape((8 + prayerAdvanced.radius * 3).dp)
+        val prayerNames = prayerTimesToday.filter { it.name != "Güneş" }
+        val imsakTime = prayerNames.firstOrNull { it.name.equals("İmsak", true) }?.millis
+        val nextPrayerText = nextPrayer?.let { "${it.name} ${Prayer.fmt(it.millis)}" } ?: "Vakit bilgisi yok"
+        val imsakText = imsakTime?.let { "İmsak ${Prayer.fmt(it)}" } ?: "İmsak --:--"
+        FocusBox(
+            Modifier.width((if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp) * (0.85f + prayerAdvanced.width * 0.075f))
+                .height((if (ultraCompact) 48.dp else if (narrow) 54.dp else 58.dp) * (0.85f + prayerAdvanced.height * 0.075f))
+                .then(themeElementMotion(prayerAdvanced)),
             prayerAdvancedShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
-            onLongClick = { editingTopIcon = "prayer" }, onClick = { ui.go("prayer_settings") }) { focused ->
-            Row(Modifier.fillMaxSize().clip(prayerAdvancedShape)
-                .background(if (prayerAdvanced.backgroundPack > 0) themeElementBackgroundBrush(prayerAdvanced, Color(prayerAdvanced.background), hues.a) else Brush.linearGradient(listOf(Color(prayerAdvanced.background).let { if (focused) it.copy(alpha = (it.alpha + .12f).coerceAtMost(1f)) else it }, Color(prayerAdvanced.background).let { if (focused) it.copy(alpha = (it.alpha + .12f).coerceAtMost(1f)) else it })))
-                .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                val prayerAppearance = TopIconAppearancePrefs.get(context, "prayer")
-                Text(prayerAppearance.customGlyph.ifBlank { "☪" },
-                    color = themeElementIconTint(prayerAdvanced, TopIconAppearancePrefs.tint(context, "prayer", hues.a), hues.a),
-                    fontSize = (if (ultraCompact) 12.sp else 16.sp) * TopIconAppearancePrefs.scale(context, "prayer"),
-                    fontWeight = FontWeight.Bold, modifier = Modifier.rotate(prayerAppearance.rotation.toFloat()))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    val prayerNames = prayerTimesToday.filter { it.name != "Güneş" }
-                    val firstLine = prayerAppearance.customLabel.ifBlank { "NAMAZ" } + " • " + prayerNames.take(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
-                    val secondLine = prayerNames.drop(3).joinToString("  •  ") { it.name.take(5) + " " + Prayer.fmt(it.millis) }
-                    Text(firstLine.ifBlank { "Namaz vakitleri yükleniyor" }, color = Color(prayerAdvanced.foreground), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
-                        fontWeight = FontWeight.SemiBold, fontFamily = themeElementFontFamily(prayerAdvanced), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                    Text(secondLine, color = Color(prayerAdvanced.foreground).copy(alpha = .72f), fontSize = if (ultraCompact) 4.2.sp else if (narrow) 5.sp else 6.1.sp,
-                        fontWeight = FontWeight.SemiBold, fontFamily = themeElementFontFamily(prayerAdvanced), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                }
-                val adhanAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.adhan")
-                FocusBox(
-                    Modifier.width((if (prayerAlert != null || adhanPlaying) if (ultraCompact) 42.dp else 64.dp else if (ultraCompact) 30.dp else 36.dp) * (0.85f + adhanAdvanced.width * 0.075f))
-                        .height((if (ultraCompact) 28.dp else 32.dp) * (0.85f + adhanAdvanced.height * 0.075f)).then(themeElementMotion(adhanAdvanced)),
-                    RoundedCornerShape(7.dp),
-                    selected = adhanPlaying || adhanEnabled,
-                    onLongClick = { editingTopIcon = "adhan" },
-                    showFocusBorder = !glassTheme,
-                    bareSurface = glassTheme,
-                    onClick = {
-                        val nextEnabled = !adhanEnabled
-                        adhanEnabled = nextEnabled
-                        PrayerPrefs.setEnabled(context, nextEnabled)
-                        if (!nextEnabled && adhanPlaying) {
-                            val intent = Intent(context, AdhanPlaybackService::class.java).apply { action = AdhanPlaybackService.ACTION_STOP }
-                            if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
-                        } else if (nextEnabled && prayerAlert != null && now >= prayerAlert.millis && !adhanPlaying) {
-                            val intent = Intent(context, AdhanPlaybackService::class.java).apply { action = AdhanPlaybackService.ACTION_PLAY_TEST }
-                            if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+            onLongClick = { editingTopIcon = "prayer" }, onClick = { ui.go("prayer_settings") }
+        ) { focused ->
+            Column(
+                Modifier.fillMaxSize().clip(prayerAdvancedShape)
+                    .background(
+                        if (prayerAdvanced.backgroundPack > 0) themeElementBackgroundBrush(prayerAdvanced, Color(prayerAdvanced.background), hues.a)
+                        else Brush.linearGradient(listOf(Color(prayerAdvanced.background), Color(prayerAdvanced.background)))
+                    )
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().height(if (ultraCompact) 15.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val prayerAppearance = TopIconAppearancePrefs.get(context, "prayer")
+                    Text(
+                        prayerAppearance.customGlyph.ifBlank { "☪" },
+                        color = themeElementIconTint(prayerAdvanced, TopIconAppearancePrefs.tint(context, "prayer", hues.a), hues.a),
+                        fontSize = (if (ultraCompact) 9.sp else 11.sp) * TopIconAppearancePrefs.scale(context, "prayer"),
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.rotate(prayerAppearance.rotation.toFloat())
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    val adhanAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.adhan")
+                    val alertNow = prayerAlert != null || adhanPlaying
+                    val pulseAlpha = if (alertNow) adhanPulse else 1f
+                    FocusBox(
+                        Modifier.weight(1f).height(if (ultraCompact) 15.dp else 18.dp).then(themeElementMotion(adhanAdvanced)),
+                        RoundedCornerShape(5.dp),
+                        selected = adhanPlaying || adhanEnabled,
+                        onLongClick = { editingTopIcon = "adhan" },
+                        showFocusBorder = !glassTheme,
+                        bareSurface = glassTheme,
+                        onClick = {
+                            val nextEnabled = !adhanEnabled
+                            adhanEnabled = nextEnabled
+                            PrayerPrefs.setEnabled(context, nextEnabled)
+                            if (!nextEnabled && adhanPlaying) {
+                                val intent = Intent(context, AdhanPlaybackService::class.java).apply { action = AdhanPlaybackService.ACTION_STOP }
+                                if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+                            } else if (nextEnabled && prayerAlert != null && now >= prayerAlert.millis && !adhanPlaying) {
+                                val intent = Intent(context, AdhanPlaybackService::class.java).apply { action = AdhanPlaybackService.ACTION_PLAY_TEST }
+                                if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+                            }
+                        }
+                    ) { toggleFocused ->
+                        Row(
+                            Modifier.fillMaxSize().clip(RoundedCornerShape(5.dp))
+                                .background(
+                                    if (toggleFocused) Color(0x554A9DFF)
+                                    else if (alertNow) Color(0x55FF7A83).copy(alpha = pulseAlpha)
+                                    else if (adhanEnabled || adhanPlaying) Color(0x3355DDA2)
+                                    else Color(0x222FCB83)
+                                )
+                                .border(if (toggleFocused) 1.dp else 0.dp, if (toggleFocused) Color.White else Color.Transparent, RoundedCornerShape(5.dp))
+                                .padding(horizontal = 3.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (adhanEnabled || adhanPlaying) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                                contentDescription = if (adhanEnabled) "Ezan sesini kapat" else "Ezan sesini aç",
+                                tint = if (toggleFocused) Color.White else if (alertNow) Color(0xFFFFA3AA) else if (adhanEnabled) Color(0xFF65DDA8) else Color(0xFFB8C5D6),
+                                modifier = Modifier.size(if (ultraCompact) 9.dp else 11.dp)
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                when {
+                                    alertNow -> "EZAN DİNLE"
+                                    adhanEnabled -> "EZAN SESİ KAPAT"
+                                    else -> "EZAN SESİ AÇ"
+                                },
+                                color = Color.White.copy(alpha = if (alertNow) pulseAlpha else 1f),
+                                fontSize = if (ultraCompact) 4.6.sp else 5.8.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip
+                            )
                         }
                     }
-                ) { toggleFocused ->
-                    val pulseAlpha = if (prayerAlert != null && !adhanEnabled && !adhanPlaying) adhanPulse else 1f
-                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                        .background(if (toggleFocused) Color(0x554A9DFF) else if (adhanEnabled || adhanPlaying) Color(0x3355DDA2) else if (prayerAlert != null) Color(0x44FF7A83).copy(alpha = pulseAlpha) else Color(0x332FCB83))
-                        .border(if (toggleFocused) 1.dp else 0.dp, if (toggleFocused) Color.White else Color.Transparent, RoundedCornerShape(7.dp)),
-                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        val adhanAppearance = TopIconAppearancePrefs.get(context, "adhan")
-                        if (adhanAppearance.customGlyph.isNotBlank()) Text(adhanAppearance.customGlyph,
-                            color = TopIconAppearancePrefs.tint(context, "adhan", if (adhanPlaying) Color(0xFF55E3A1) else if (prayerAlert != null) Color(0xFFFF858D) else Color(0xFF9DB1C8)),
-                            fontSize = (if (ultraCompact) 8 else 10).sp * TopIconAppearancePrefs.scale(context, "adhan"))
-                        else Icon(if (adhanEnabled || adhanPlaying) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                            contentDescription = if (adhanPlaying) "Ezan sesini kapat" else "Ezan sesini aç",
-                            tint = TopIconAppearancePrefs.tint(context, "adhan", if (adhanPlaying) Color(0xFF55E3A1) else if (prayerAlert != null) Color(0xFFFF858D) else Color(0xFF9DB1C8)),
-                            modifier = Modifier.size((if (ultraCompact) 13.dp else 16.dp) * TopIconAppearancePrefs.scale(context, "adhan"))
-                                .rotate(adhanAppearance.rotation.toFloat()))
-                        if (prayerAlert != null || adhanPlaying) {
-                            Text(if (adhanEnabled || adhanPlaying) "EZAN SESİNİ KAPAT" else "EZAN SESİNİ AÇ",
-                                color = Color.White.copy(alpha = pulseAlpha), fontSize = if (ultraCompact) 6.sp else 7.sp,
-                                fontWeight = FontWeight.Black, maxLines = 2, lineHeight = 6.sp)
-                        }
-                    }
                 }
+                Text(
+                    "$nextPrayerText  •  $imsakText",
+                    color = Color(prayerAdvanced.foreground),
+                    fontSize = if (ultraCompact) 4.3.sp else if (narrow) 5.1.sp else 6.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = themeElementFontFamily(prayerAdvanced),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip
+                )
+                Text(
+                    dailyVerse?.let { "Günün ayeti • ${it.translation}  (${it.numberInSurah})" } ?: "Günün ayeti yükleniyor…",
+                    Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
+                    color = Color(prayerAdvanced.foreground).copy(alpha = .82f),
+                    fontSize = if (ultraCompact) 4.1.sp else if (narrow) 4.8.sp else 5.6.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = themeElementFontFamily(prayerAdvanced),
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
         val clockAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.clock")
@@ -697,35 +751,35 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 )
             }
         }
-        Column(
-            Modifier.width(if (ultraCompact) 36.dp else 40.dp).height(if (ultraCompact) 25.dp else 38.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        Row(
+            Modifier.width(if (ultraCompact) 61.dp else if (narrow) 64.dp else 72.dp).height(if (ultraCompact) 25.dp else 38.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
-                DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact, tiny = true, onLongClick = { editingTopIcon = "wifi" }) { showQuickSettings = true }
-                DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true, onLongClick = { editingTopIcon = "sound" }) { showQuickSettings = true }
-            }
+            DeviceQuickChip(Icons.Rounded.Wifi, "Wi-Fi", compact = narrow, ultraCompact = ultraCompact, tiny = true, onLongClick = { editingTopIcon = "wifi" }) { showQuickSettings = true }
+            DeviceQuickChip(Icons.Rounded.VolumeUp, "Ses", compact = narrow, ultraCompact = ultraCompact, tiny = true, onLongClick = { editingTopIcon = "sound" }) { showQuickSettings = true }
             val notificationAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.notifications")
             val notificationShape = RoundedCornerShape((4 + notificationAdvanced.radius * 4).dp)
-            FocusBox(Modifier.size((if (ultraCompact) 19.dp else 21.dp) * (0.85f + notificationAdvanced.width * 0.075f),
-                (if (ultraCompact) 19.dp else 21.dp) * (0.85f + notificationAdvanced.height * 0.075f))
-                .then(themeElementMotion(notificationAdvanced)),
+            FocusBox(
+                Modifier.size(19.dp).then(themeElementMotion(notificationAdvanced)),
                 notificationShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
-                onLongClick = { editingTopIcon = "notifications" }, onClick = { showNotifications = true }) { focused ->
-                Box(Modifier.fillMaxSize().clip(notificationShape)
-                    .background(if (notificationAdvanced.backgroundPack > 0) themeElementBackgroundBrush(notificationAdvanced, Color(notificationAdvanced.background), hues.a) else Brush.linearGradient(listOf(Color(notificationAdvanced.background), Color(notificationAdvanced.background))))
-                    , contentAlignment = Alignment.Center) {
+                onLongClick = { editingTopIcon = "notifications" }, onClick = { showNotifications = true }
+            ) { focused ->
+                Box(Modifier.fillMaxSize().clip(notificationShape), contentAlignment = Alignment.Center) {
                     val notificationAppearance = TopIconAppearancePrefs.get(context, "notifications")
-                    if (notificationAppearance.customGlyph.isNotBlank()) Text(notificationAppearance.customGlyph,
-                        color = themeElementIconTint(notificationAdvanced, Color(notificationAdvanced.foreground), hues.a),
-                        fontSize = (if (ultraCompact) 16 else 18).sp * TopIconAppearancePrefs.scale(context, "notifications"))
-                    else Icon(Icons.Rounded.Notifications, null,
-                        tint = if (focused) Color.White else themeElementIconTint(notificationAdvanced, Color(notificationAdvanced.foreground), hues.a),
-                        modifier = Modifier.size((if (ultraCompact) 16.dp else 18.dp) * TopIconAppearancePrefs.scale(context, "notifications"))
-                            .rotate(notificationAppearance.rotation.toFloat()))
+                    if (notificationAppearance.customGlyph.isNotBlank()) {
+                        Text(notificationAppearance.customGlyph,
+                            color = if (focused) Color.White else themeElementIconTint(notificationAdvanced, Color(notificationAdvanced.foreground), hues.a),
+                            fontSize = 15.sp * TopIconAppearancePrefs.scale(context, "notifications"))
+                    } else {
+                        Icon(Icons.Rounded.Notifications, null,
+                            tint = if (focused) Color.White else themeElementIconTint(notificationAdvanced, Color(notificationAdvanced.foreground), hues.a),
+                            modifier = Modifier.size(15.dp * TopIconAppearancePrefs.scale(context, "notifications"))
+                                .rotate(notificationAppearance.rotation.toFloat()))
+                    }
                     if (HayalNotificationListener.items.isNotEmpty()) {
-                        Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50)).background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[0] else themeColor(Color(0xFFFF5268), LocalTheme.current)))
+                        Box(Modifier.align(Alignment.TopEnd).size(4.dp).clip(RoundedCornerShape(50))
+                            .background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[0] else themeColor(Color(0xFFFF5268), LocalTheme.current)))
                     }
                     if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
                         .clip(RoundedCornerShape(2.dp)).background(if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2] else hues.a))
