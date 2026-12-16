@@ -245,9 +245,8 @@ object ThemeElementAppearancePrefs {
     fun reset(context: Context, themeId: String, elementId: String) {
         val key = key(themeId, elementId)
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
-            listOf("background", "foreground", "border", "radius", "width", "height",
-                "shadow", "glow", "animation", "font", "iconPack", "backgroundPack", "borderWidth", "textSize", "overlay",
-                "radius_explicit", "borderWidth_explicit", "overlay_explicit")
+            (appearanceProperties + appearanceProperties.map { it + "_explicit" } +
+                listOf("radius_explicit", "borderWidth_explicit", "overlay_explicit"))
                 .forEach { remove(key + "." + it) }
         }.apply()
         cache.remove(key)
