@@ -860,48 +860,103 @@ private fun ProfileControlPanel(name: String, imageUri: String?, onPickImage: ()
     var editedName by remember(name) { mutableStateOf(name) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
-            Column(Modifier.fillMaxWidth(.90f).widthIn(max = 520.dp).heightIn(max = maxHeight * .9f)
-                .clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xF51C293D), Color(0xF5101828))))
-                .border(1.dp, Brush.linearGradient(listOf(theme.hues.a, theme.hues.b.copy(alpha = .5f))), RoundedCornerShape(22.dp))
-                .padding(14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF26364D)), contentAlignment = Alignment.Center) {
-                        if (!imageUri.isNullOrBlank()) AsyncImage(model = imageUri, contentDescription = "Profil", modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                        else Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(28.dp))
+            val compactPanel = maxWidth < 600.dp
+            if (compactPanel) {
+                Column(Modifier.fillMaxWidth(.98f).widthIn(max = 520.dp).heightIn(max = maxHeight * .98f)
+                    .clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Color(0xF51C293D), Color(0xF5101828))))
+                    .border(1.dp, Brush.linearGradient(listOf(theme.hues.a, theme.hues.b.copy(alpha = .5f))), RoundedCornerShape(14.dp))
+                    .padding(6.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF26364D)), contentAlignment = Alignment.Center) {
+                            if (!imageUri.isNullOrBlank()) AsyncImage(model = imageUri, contentDescription = "Profil", modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            else Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = editedName, onValueChange = { editedName = it },
+                            modifier = Modifier.weight(1f).height(28.dp).clip(RoundedCornerShape(7.dp))
+                                .background(Color.White.copy(alpha = .06f)).border(1.dp, theme.hues.a.copy(alpha = .35f), RoundedCornerShape(7.dp))
+                                .padding(horizontal = 7.dp, vertical = 6.dp),
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 9.sp),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(theme.hues.a),
+                            decorationBox = { inner ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (editedName.isBlank()) Text("Profil adı", color = Color(0xFF9EACC0), fontSize = 9.sp)
+                                    inner()
+                                }
+                            }
+                        )
+                        FocusBox(Modifier.size(24.dp), RoundedCornerShape(7.dp), onClick = onSettings) { focused ->
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Settings, "Ayarlar", tint = if (focused) Color.White else theme.hues.a, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                        FocusBox(Modifier.size(24.dp), RoundedCornerShape(7.dp), onClick = onDismiss) { focused ->
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else theme.hues.a, modifier = Modifier.size(14.dp))
+                            }
+                        }
                     }
-                    Column(Modifier.weight(1f).padding(start = 9.dp)) {
-                        Text(name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
-                        Text("HAYALOS KONTROL MERKEZİ", color = theme.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ProfilePanelButton("Profil fotoğrafı", Icons.Rounded.Person, Modifier.weight(1f), onPickImage, compact = true)
+                        ProfilePanelButton("Wi-Fi • Bluetooth", Icons.Rounded.Bluetooth, Modifier.weight(1f), onQuickSettings, compact = true)
+                        ProfilePanelButton("Tema / renk", Icons.Rounded.Palette, Modifier.weight(1f), onSettings, compact = true)
                     }
-                    FocusBox(Modifier.size(30.dp), RoundedCornerShape(8.dp), onClick = onDismiss) { focused -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else theme.hues.a) } }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ProfilePanelButton("Hava durumu", Icons.Rounded.WaterDrop, Modifier.weight(1f), onWeather, compact = true)
+                        ProfilePanelButton("Ses / ekran", Icons.Rounded.VolumeUp, Modifier.weight(1f), onQuickSettings, compact = true)
+                        ProfilePanelButton("Bildirimler", Icons.Rounded.Notifications, Modifier.weight(1f), onNotifications, compact = true)
+                    }
+                    FocusBox(Modifier.fillMaxWidth().height(22.dp), RoundedCornerShape(7.dp), onClick = { onNameChange(editedName.ifBlank { "Profilim" }); onDismiss() }) { focused ->
+                        Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .35f else .18f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                            Text("PROFİLİ KAYDET", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    ProfilePanelButton("Profil fotoğrafı", Icons.Rounded.Person, Modifier.weight(1f), onPickImage)
-                    ProfilePanelButton("Wi-Fi • Bluetooth", Icons.Rounded.Bluetooth, Modifier.weight(1f), onQuickSettings)
+            } else {
+                Column(Modifier.fillMaxWidth(.90f).widthIn(max = 520.dp).heightIn(max = maxHeight * .9f)
+                    .clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xF51C293D), Color(0xF5101828))))
+                    .border(1.dp, Brush.linearGradient(listOf(theme.hues.a, theme.hues.b.copy(alpha = .5f))), RoundedCornerShape(22.dp))
+                    .padding(14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF26364D)), contentAlignment = Alignment.Center) {
+                            if (!imageUri.isNullOrBlank()) AsyncImage(model = imageUri, contentDescription = "Profil", modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            else Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                        }
+                        Column(Modifier.weight(1f).padding(start = 9.dp)) {
+                            Text(name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                            Text("HAYALOS KONTROL MERKEZİ", color = theme.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        }
+                        FocusBox(Modifier.size(30.dp), RoundedCornerShape(8.dp), onClick = onDismiss) { focused -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else theme.hues.a) } }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        ProfilePanelButton("Profil fotoğrafı", Icons.Rounded.Person, Modifier.weight(1f), onPickImage)
+                        ProfilePanelButton("Wi-Fi • Bluetooth", Icons.Rounded.Bluetooth, Modifier.weight(1f), onQuickSettings)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        ProfilePanelButton("Tema ve renkler", Icons.Rounded.Palette, Modifier.weight(1f), onSettings)
+                        ProfilePanelButton("Hava durumu", Icons.Rounded.WaterDrop, Modifier.weight(1f), onWeather)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        ProfilePanelButton("Ses / ekran", Icons.Rounded.VolumeUp, Modifier.weight(1f), onQuickSettings)
+                        ProfilePanelButton("Bildirimler", Icons.Rounded.Notifications, Modifier.weight(1f), onNotifications)
+                    }
+                    ProfilePanelButton("Tüm ayarlar", Icons.Rounded.Tune, Modifier.fillMaxWidth(), onSettings)
+                    androidx.compose.material3.OutlinedTextField(value = editedName, onValueChange = { editedName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Profil adı") }, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 11.sp))
+                    FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(9.dp), onClick = { onNameChange(editedName.ifBlank { "Profilim" }); onDismiss() }) { focused -> Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .35f else .18f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text("PROFİLİ KAYDET", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) } }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    ProfilePanelButton("Tema ve renkler", Icons.Rounded.Palette, Modifier.weight(1f), onSettings)
-                    ProfilePanelButton("Hava durumu", Icons.Rounded.WaterDrop, Modifier.weight(1f), onWeather)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    ProfilePanelButton("Ses / ekran", Icons.Rounded.VolumeUp, Modifier.weight(1f), onQuickSettings)
-                    ProfilePanelButton("Bildirimler", Icons.Rounded.Notifications, Modifier.weight(1f), onNotifications)
-                }
-                ProfilePanelButton("Tüm ayarlar", Icons.Rounded.Tune, Modifier.fillMaxWidth(), onSettings)
-                androidx.compose.material3.OutlinedTextField(value = editedName, onValueChange = { editedName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Profil adı") }, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 11.sp))
-                FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(9.dp), onClick = { onNameChange(editedName.ifBlank { "Profilim" }); onDismiss() }) { focused -> Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .35f else .18f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text("PROFİLİ KAYDET", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) } }
             }
         }
     }
 }
 
 @Composable
-private fun ProfilePanelButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    FocusBox(modifier.height(44.dp), RoundedCornerShape(10.dp), onClick = onClick) { focused ->
-        Row(Modifier.fillMaxSize().background(if (focused) LocalTheme.current.hues.a.copy(alpha = .24f) else Color.White.copy(alpha = .055f), RoundedCornerShape(10.dp)).padding(horizontal = 7.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Icon(icon, null, tint = if (focused) Color.White else LocalTheme.current.hues.a, modifier = Modifier.size(15.dp))
-            Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+private fun ProfilePanelButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit, compact: Boolean = false) {
+    FocusBox(modifier.height(if (compact) 26.dp else 44.dp), RoundedCornerShape(if (compact) 7.dp else 10.dp), onClick = onClick) { focused ->
+        Row(Modifier.fillMaxSize().background(if (focused) LocalTheme.current.hues.a.copy(alpha = .24f) else Color.White.copy(alpha = .055f), RoundedCornerShape(if (compact) 7.dp else 10.dp)).padding(horizontal = if (compact) 4.dp else 7.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)) {
+            Icon(icon, null, tint = if (focused) Color.White else LocalTheme.current.hues.a, modifier = Modifier.size(if (compact) 11.dp else 15.dp))
+            Text(label, color = Color.White, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
         }
     }
 }
