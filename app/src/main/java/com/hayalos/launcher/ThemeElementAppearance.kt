@@ -228,7 +228,7 @@ object ThemeElementAppearancePrefs {
         "subtitleTextSize" -> 2
         "shadowColor" -> 0xFF000000.toInt()
         "glowColor" -> 0xFF75D8FF.toInt()
-        "titlePositionY", "subtitlePositionY" -> 2
+        "titlePositionY", "subtitlePositionY", "artworkZoom" -> 2
         else -> 0
     }
 
@@ -294,7 +294,7 @@ object ThemeElementAppearancePrefs {
                 else if (!prefs.contains(borderMarker)) putBoolean(borderMarker, prefs.contains(prefix + "borderWidth") && prefs.getInt(prefix + "borderWidth", 1) != 1)
                 if (explicitOverlay != null) putBoolean(overlayMarker, explicitOverlay)
                 else if (!prefs.contains(overlayMarker)) putBoolean(overlayMarker, prefs.contains(prefix + "overlay") && prefs.getInt(prefix + "overlay", 0) > 0)
-                listOf("titleAlignment", "subtitleAlignment", "titleTextSize", "subtitleTextSize", "shadowColor", "glowColor", "borderStyle", "titlePositionY", "subtitlePositionY").forEach { property ->
+                listOf("titleAlignment", "subtitleAlignment", "titleTextSize", "subtitleTextSize", "shadowColor", "glowColor", "borderStyle", "titlePositionY", "subtitlePositionY", "artworkZoom").forEach { property ->
                     val marker = prefix + property + "_explicit"
                     if (!prefs.contains(marker)) putBoolean(marker, false)
                 }
