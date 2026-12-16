@@ -1199,7 +1199,10 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                 val height = baseHeight * (0.70f + appearance.height * 0.15f)
                 FocusBox(
                     Modifier.width(width).height(height).then(themeElementMotion(appearance))
-                        .then(if (appearance.shadow > 0 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, shape) else Modifier),
+                        .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, shape) else Modifier)
+                        .then(if (appearance.glow > 0) Modifier.shadow((appearance.glow * 4).dp, shape, clip = false,
+                            ambientColor = Color(appearance.border).copy(alpha = .58f),
+                            spotColor = Color(appearance.border).copy(alpha = .72f)) else Modifier),
                     shape,
                     onLongClick = { appearanceTarget = elementId },
                     onClick = {
@@ -1307,7 +1310,10 @@ private fun IptvCatalogRail(
                     Modifier.width(baseWidth * (0.70f + appearance.width * 0.15f))
                         .height(baseHeight * (0.70f + appearance.height * 0.15f))
                         .then(themeElementMotion(appearance))
-                        .then(if (appearance.shadow > 0 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, shape) else Modifier),
+                        .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, shape) else Modifier)
+                        .then(if (appearance.glow > 0) Modifier.shadow((appearance.glow * 4).dp, shape, clip = false,
+                            ambientColor = Color(appearance.border).copy(alpha = .58f),
+                            spotColor = Color(appearance.border).copy(alpha = .72f)) else Modifier),
                     shape,
                     onLongClick = { appearanceTarget = elementId },
                     onClick = {
@@ -3623,7 +3629,11 @@ private fun MosaicContentShelf(
                         }
                         Box(Modifier.fillMaxSize()
                             .then(themeElementMotion(itemAppearance))
-                            .shadow((if (itemCustomized) itemAppearance.shadow * 2 + itemAppearance.glow * 3 else 3).dp, elementShape)
+                            .then(if (!itemCustomized) Modifier.shadow(3.dp, elementShape)
+                                else if (itemAppearance.shadow > 0) Modifier.shadow((itemAppearance.shadow * 2).dp, elementShape) else Modifier)
+                            .then(if (itemCustomized && itemAppearance.glow > 0) Modifier.shadow((itemAppearance.glow * 4).dp, elementShape, clip = false,
+                                ambientColor = (if (borderColorCustomized) Color(itemAppearance.border) else cardAccent).copy(alpha = .58f),
+                                spotColor = (if (borderColorCustomized) Color(itemAppearance.border) else cardAccent).copy(alpha = .72f)) else Modifier)
                             .graphicsLayer {
                                 val focusedScale = if (focused && itemAppearance.animation == 2) 1.035f else 1f
                                 scaleX = focusedScale
