@@ -348,18 +348,18 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
 
     pendingPairings.firstOrNull()?.let { pairing ->
         val deviceName = pairing.deviceName
-        var allowRemote by remember(deviceName) { mutableStateOf(true) }
-        var allowScreen by remember(deviceName) { mutableStateOf(false) }
-        var allowApps by remember(deviceName) { mutableStateOf(false) }
-        var allowPlayer by remember(deviceName) { mutableStateOf(false) }
-        var allowContent by remember(deviceName) { mutableStateOf(false) }
-        var allowMedia by remember(deviceName) { mutableStateOf(false) }
+        var allowRemote by remember(pairing.id) { mutableStateOf(true) }
+        var allowScreen by remember(pairing.id) { mutableStateOf(false) }
+        var allowApps by remember(pairing.id) { mutableStateOf(false) }
+        var allowPlayer by remember(pairing.id) { mutableStateOf(false) }
+        var allowContent by remember(pairing.id) { mutableStateOf(false) }
+        var allowMedia by remember(pairing.id) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = {
                 HayTvPhoneRemote.rejectPairing(pairing.id)
                 pendingPairings = pendingPairings.filterNot { it.id == pairing.id }
             },
-            title = { Text("HayCast telefon bağlantı izinleri") },
+            title = { Text("HayCast cihaz bağlantı izinleri") },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
