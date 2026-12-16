@@ -1191,13 +1191,14 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                 val elementId = "media.${item.packageName}.${item.id}"
                 val appearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, elementId)
                 val appearanceCustomized = ThemeElementAppearancePrefs.isCustomized(context, LocalTheme.current.id, elementId)
+                val borderWidthCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(context, LocalTheme.current.id, elementId, "borderWidth")
                 val shape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[appearance.radius.coerceIn(0, 5)].dp)
                 val baseWidth = if (compact) 104.dp else 124.dp
                 val baseHeight = if (compact) 132.dp else 150.dp
                 val width = baseWidth * (0.70f + appearance.width * 0.15f)
                 val height = baseHeight * (0.70f + appearance.height * 0.15f)
                 FocusBox(
-                    Modifier.width(width).height(height)
+                    Modifier.width(width).height(height).then(themeElementMotion(appearance))
                         .then(if (appearance.shadow > 0 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, shape) else Modifier),
                     shape,
                     onLongClick = { appearanceTarget = elementId },
@@ -1227,7 +1228,11 @@ private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, com
                     val borderColor = if (appearance.border != 0x667E9AB8) Color(appearance.border) else if (focused) themeColor(Color(0xFFB7C8FF), LocalTheme.current) else themeColor(Color(0x557B9CC4), LocalTheme.current)
                     Box(Modifier.fillMaxSize().clip(shape)
                         .background(if (appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, cardBackground, LocalTheme.current.hues.a) else Brush.linearGradient(listOf(cardBackground, themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))
-                        .border(if (focused) (1.5f + appearance.glow * .25f).dp else appearance.borderWidth.coerceIn(0, 4).dp, borderColor, shape)) {
+                        .border(
+                            if (borderWidthCustomized && appearance.borderWidth == 0) 0.dp
+                            else if (focused) (1.5f + appearance.glow * .25f).dp
+                            else if (borderWidthCustomized) appearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
+                            borderColor, shape)) {
                         if (app != null) Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
                         val artwork: Any? = item.artBitmap ?: item.artUri.takeIf { it.isNotBlank() }
                         if (artwork != null) AsyncImage(model = artwork, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -1300,6 +1305,7 @@ private fun IptvCatalogRail(
                 FocusBox(
                     Modifier.width(baseWidth * (0.70f + appearance.width * 0.15f))
                         .height(baseHeight * (0.70f + appearance.height * 0.15f))
+                        .then(themeElementMotion(appearance))
                         .then(if (appearance.shadow > 0 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, shape) else Modifier),
                     shape,
                     onLongClick = { appearanceTarget = elementId },
@@ -1333,7 +1339,11 @@ private fun IptvCatalogRail(
                     val borderBrush = if (appearance.border != 0x667E9AB8) Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f))) else if (oceanTheme) Brush.horizontalGradient(listOf(hues.a.copy(alpha = if (focused) 1f else .65f), hues.b.copy(alpha = .75f), hues.c.copy(alpha = .65f))) else Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border).copy(alpha = .75f)))
                     Box(Modifier.fillMaxSize().clip(shape)
                         .background(backgroundBrush)
-                        .border(if (focused) 2.dp else appearance.borderWidth.coerceIn(0, 4).dp, borderBrush, shape)) {
+                        .border(
+                            if (borderWidthCustomized && appearance.borderWidth == 0) 0.dp
+                            else if (focused) 2.dp
+                            else if (borderWidthCustomized) appearance.borderWidth.coerceIn(0, 4).dp else 1.dp,
+                            borderBrush, shape)) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(if (kind == "live") "CANLI TV" else "HAYALOS", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
@@ -3555,10 +3565,14 @@ private fun MosaicContentShelf(
                         HayalMainDockPalette[index % HayalMainDockPalette.size]
                     }
                     val itemAppearanceKey = "shelf.$categoryType.${item.id}"
-                    val itemAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, itemAppearanceKey)
+                    val itemAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, itemAppearanceKey, defaultRadius = shelfAppearance.cardRadius)
                     val itemCustomized = ThemeElementAppearancePrefs.isCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey)
-                    val cardShape = RoundedCornerShape(listOf(0.dp, 4.dp, 7.dp, 12.dp, 18.dp)[shelfAppearance.cardRadius])
-                    val elementShape = RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[itemAppearance.radius.coerceIn(0, 5)])
+                    val radiusCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "radius")
+                    val borderWidthCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "borderWidth")
+                    val overlayCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "overlay")
+                    val borderColorCustomized = itemAppearance.border != 0x667E9AB8
+                    val cardShape = RoundedCornerShape(listOf(0.dp, 4.dp, 7.dp, 12.dp, 18.dp)[shelfAppearance.cardRadius.coerceIn(0, 4)])
+                    val elementShape = if (radiusCustomized) RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[itemAppearance.radius.coerceIn(0, 5)]) else cardShape
                     val itemWidthScale = 0.70f + itemAppearance.width * 0.15f
                     val itemHeightScale = 0.70f + itemAppearance.height * 0.15f
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -3607,6 +3621,7 @@ private fun MosaicContentShelf(
                             }
                         }
                         Box(Modifier.fillMaxSize()
+                            .then(themeElementMotion(itemAppearance))
                             .shadow((if (itemCustomized) itemAppearance.shadow * 2 + itemAppearance.glow * 3 else 3).dp, elementShape)
                             .graphicsLayer {
                                 val focusedScale = if (focused && itemAppearance.animation == 2) 1.035f else 1f
@@ -3626,9 +3641,20 @@ private fun MosaicContentShelf(
                                 )) else Brush.linearGradient(listOf(Color(itemAppearance.background), Color(itemAppearance.background)))
                             )
                             .border(
-                                if (!shelfAppearance.cardOutline && !itemCustomized) 0.dp else if (focused) 1.5.dp else if (itemCustomized) itemAppearance.borderWidth.coerceIn(0, 4).dp else (0.5f + itemAppearance.width * 0.25f).dp,
-                                if (!shelfAppearance.cardOutline && !itemCustomized) Color.Transparent else if (focused) Color.White.copy(alpha = .94f)
-                                else if (itemCustomized) Color(itemAppearance.border) else cardAccent.copy(alpha = if (glassTheme) .98f else .82f),
+                                when {
+                                    borderWidthCustomized && itemAppearance.borderWidth == 0 -> 0.dp
+                                    !shelfAppearance.cardOutline && !borderWidthCustomized && !borderColorCustomized -> 0.dp
+                                    borderWidthCustomized -> itemAppearance.borderWidth.coerceIn(0, 4).dp
+                                    focused -> 1.5.dp
+                                    else -> (0.5f + itemAppearance.width * 0.25f).dp
+                                },
+                                when {
+                                    borderWidthCustomized && itemAppearance.borderWidth == 0 -> Color.Transparent
+                                    !shelfAppearance.cardOutline && !borderWidthCustomized && !borderColorCustomized -> Color.Transparent
+                                    focused -> Color.White.copy(alpha = .94f)
+                                    borderColorCustomized -> Color(itemAppearance.border)
+                                    else -> cardAccent.copy(alpha = if (glassTheme) .98f else .82f)
+                                },
                                 elementShape
                             )) {
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
@@ -3641,7 +3667,7 @@ private fun MosaicContentShelf(
                             if (focused && trailerVideoId != null) {
                                 SilentYouTubeTrailerPreview(trailerVideoId!!, Modifier.fillMaxSize())
                             }
-                            if (itemCustomized) {
+                            if (overlayCustomized) {
                                 if (itemAppearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[itemAppearance.overlay.coerceIn(0, 4)])))
                             } else if (shelfAppearance.cardOverlay) {
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
