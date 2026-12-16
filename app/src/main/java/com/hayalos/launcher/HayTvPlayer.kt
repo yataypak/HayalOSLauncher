@@ -1356,6 +1356,30 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     HayTvRemoteActionBus.capturingKey = false
                     return@onPreviewKeyEvent true
                 }
+                if (event.type == KeyEventType.KeyDown && pressedKeyCode == capturedRemoteKeyCode) {
+                    return@onPreviewKeyEvent true
+                }
+                val captureAction = keyCaptureAction
+                if (event.type == KeyEventType.KeyDown && captureAction != null) {
+                    val reservedCodes = setOf(
+                        android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+                        android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+                        android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_HOME,
+                        android.view.KeyEvent.KEYCODE_POWER, android.view.KeyEvent.KEYCODE_VOLUME_UP,
+                        android.view.KeyEvent.KEYCODE_VOLUME_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_MUTE,
+                        android.view.KeyEvent.KEYCODE_MENU, android.view.KeyEvent.KEYCODE_APP_SWITCH,
+                        android.view.KeyEvent.KEYCODE_TV_POWER, android.view.KeyEvent.KEYCODE_SLEEP
+                    )
+                    if (pressedKeyCode <= 0 || pressedKeyCode in reservedCodes) {
+                        playbackError = "Yön, geri, ana ekran, ses ve güç tuşları sistem gezinmesi için korunur. Başka bir tuş deneyin."
+                        return@onPreviewKeyEvent true
+                    }
+                    capturedRemoteKeyCode = pressedKeyCode
+                    remoteKeyMappings = remoteKeyMappings.filterValues { it != pressedKeyCode } + (captureAction to pressedKeyCode)
+                    prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
+                    keyCaptureAction = null
+                    return@onPreviewKeyEvent true
+                }
                 if (event.type == KeyEventType.KeyUp && pressedKeyCode in remoteLongOnlyKeys) {
                     when (pressedKeyCode) {
                         android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (player.isPlaying) player.pause() else player.play()
@@ -1384,28 +1408,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     )
                 ) return@onPreviewKeyEvent true
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                if (pressedKeyCode == capturedRemoteKeyCode) return@onPreviewKeyEvent true
-                val captureAction = keyCaptureAction
-                if (captureAction != null) {
-                    val reservedCodes = setOf(
-                        android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
-                        android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
-                        android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_HOME,
-                        android.view.KeyEvent.KEYCODE_POWER, android.view.KeyEvent.KEYCODE_VOLUME_UP,
-                        android.view.KeyEvent.KEYCODE_VOLUME_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_MUTE,
-                        android.view.KeyEvent.KEYCODE_MENU, android.view.KeyEvent.KEYCODE_APP_SWITCH,
-                        android.view.KeyEvent.KEYCODE_TV_POWER, android.view.KeyEvent.KEYCODE_SLEEP
-                    )
-                    if (pressedKeyCode <= 0 || pressedKeyCode in reservedCodes) {
-                        playbackError = "Yön, geri, ana ekran, ses ve güç tuşları sistem gezinmesi için korunur. Başka bir tuş deneyin."
-                        return@onPreviewKeyEvent true
-                    }
-                    capturedRemoteKeyCode = pressedKeyCode
-                    remoteKeyMappings = remoteKeyMappings.filterValues { it != pressedKeyCode } + (captureAction to pressedKeyCode)
-                    prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
-                    keyCaptureAction = null
-                    return@onPreviewKeyEvent true
-                }
                 val mappedAction = remoteKeyMappings.entries.firstOrNull { it.value == pressedKeyCode }?.key
                 if (mappedAction != null) {
                     when (mappedAction) {
