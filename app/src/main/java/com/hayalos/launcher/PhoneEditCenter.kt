@@ -67,17 +67,22 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
     var bleStatus by remember { mutableStateOf(HayCastBleBridge.status()) }
     var bleRunning by remember { mutableStateOf(HayCastBleBridge.isRunning()) }
     var microphoneEnabled by remember { mutableStateOf(false) }
+    var systemAudioEnabled by remember { mutableStateOf(false) }
     var captureRunning by remember { mutableStateOf(HayCastCaptureService.isRecording(context)) }
     var captureStatus by remember { mutableStateOf(if (captureRunning) "Ekran kaydı sürüyor." else "Henüz kayıt başlatılmadı.") }
     val microphonePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         microphoneEnabled = granted
         if (!granted) captureStatus = "Mikrofon izni verilmedi; sessiz ekran kaydı yine kullanılabilir."
     }
+    val systemAudioPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        systemAudioEnabled = granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        if (!granted) captureStatus = "Sistem sesi için ses yakalama izni verilmedi."
+    }
     val projectionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode == android.app.Activity.RESULT_OK && data != null) {
             runCatching {
-                HayCastCaptureService.start(context, result.resultCode, data, microphoneEnabled)
+                HayCastCaptureService.start(context, result.resultCode, data, microphoneEnabled, systemAudioEnabled)
             }.onSuccess {
                 captureRunning = true
                 captureStatus = if (microphoneEnabled) "Ekran ve mikrofon kaydı başlatıldı." else "Ekran kaydı başlatıldı."
@@ -226,6 +231,22 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                     }
                 })
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Desteklenen uygulamaların sistem sesini yakala", color = Color.White, fontSize = 13.sp)
+                    Text("Android 10+; kaynak uygulama ses yakalamaya izin vermelidir. Ayrı WAV dosyası oluşturulur.", color = Color(0xFF9EACC1), fontSize = 10.sp)
+                }
+                Switch(
+                    checked = systemAudioEnabled,
+                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+                    onCheckedChange = { enabled ->
+                        if (!enabled) systemAudioEnabled = false
+                        else if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            systemAudioEnabled = true
+                        } else systemAudioPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                    }
+                )
+            }
             Text(captureStatus, color = if (captureRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
@@ -238,7 +259,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
                     captureStatus = "Ekran kaydı durduruldu. Son kayıt: " + HayCastCaptureService.lastRecording(context).substringAfterLast('/')
                 }, enabled = captureRunning) { Text("Kaydı Durdur") }
             }
-            Text("Kayıtlar TV'nin HayCast uygulama klasörüne MP4 olarak kaydedilir. Sistem sesi yakalama, uygulamanın ses yakalama iznine ve Android sürümüne bağlı ayrı bir aşamadır.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
+            Text("Video MP4, mikrofon sesi seçilirse videoya eklenir. Desteklenen uygulamaların sistem sesi ayrı WAV dosyasına kaydedilir; DRM, telefon görüşmeleri ve ses yakalamayı engelleyen uygulamalar kaydedilemez.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
         }
         Column(
             Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
