@@ -44,7 +44,7 @@ internal object HayCastMediaResolver {
             val html = bytes.toString(Charsets.UTF_8)
             extractCandidates(html).asSequence()
                 .mapNotNull { candidate -> resolveRelative(finalUrl, candidate) }
-                .firstOrNull { candidate -> isDirectMedia(candidate) }
+                .firstOrNull { candidate -> isDirectVideo(candidate) }
         } catch (_: Exception) {
             null
         } finally {
@@ -129,15 +129,10 @@ internal object HayCastMediaResolver {
         }.getOrNull()
     }
 
-    private fun isMediaContentType(type: String): Boolean =
-        type.startsWith("video/") || type.startsWith("audio/") || type.startsWith("image/") ||
-            type.contains("mpegurl") || type.contains("dash+xml") ||
-            type.contains("application/vnd.apple.mpegurl")
-
-    private fun isDirectMedia(raw: String): Boolean {
+    private fun isDirectVideo(raw: String): Boolean {
         val url = safeHttpUrl(raw) ?: return false
         val path = runCatching { URI(url).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
-        return listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".mov", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".ts", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
+        return listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".mov", ".ts")
             .any { path.endsWith(it) }
     }
 
@@ -148,9 +143,6 @@ internal object HayCastMediaResolver {
             Regex("""(?is)<(?:video|source)[^>]+(?:src|data-src)=[\"']([^\"']+)[\"']"""),
             Regex("""(?is)["']contentUrl["']\s*:\s*["']([^"']+)["']"""),
             Regex("""(?is)["'](?:file|src|source|hls|dashUrl|streamUrl)["']\s*:\s*["']([^"']+)["']"""),
-            Regex("""(?is)<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']"""),
-            Regex("""(?is)<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']"""),
-            Regex("""(?is)<img[^>]+(?:src|data-src)=["']([^"']+)["']""")
         )
         return patterns.flatMap { pattern -> pattern.findAll(html).map { decodeHtml(it.groupValues[1]) }.toList() }
             .distinct()
