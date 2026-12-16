@@ -659,6 +659,7 @@ class Store(private val p: SharedPreferences, context: Context) {
     fun resetAll() {
         favorites = emptySet(); hidden = emptySet(); dock = emptyList(); appWidgets = emptySet()
         counts.clear(); last.clear(); names.clear()
+        appGroups.clear(); appFolders.clear(); appFolderNames = emptySet()
         p.edit().clear().apply()
         persistRoom()
     }
