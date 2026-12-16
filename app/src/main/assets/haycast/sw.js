@@ -1,4 +1,4 @@
-const CACHE = "haycast-shell-v1";
+const CACHE = "haycast-shell-v2";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
@@ -9,7 +9,19 @@ self.addEventListener("activate", event => {
   self.clients.claim();
 });
 self.addEventListener("fetch", event => {
-  const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.pathname.includes("/screen") || url.pathname.includes("/status")) return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(event.request).then(hit => hit || caches.match("./index.html"))));
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  const isShellAsset = /\/(index\.html|manifest\.webmanifest|icon\.svg|sw\.js)$/.test(url.pathname);
+  if (isShellAsset) {
+    event.respondWith(caches.match(request).then(hit => hit || fetch(request).then(response => {
+      if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
+      return response;
+    })));
+    return;
+  }
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(() => caches.match("./index.html")));
+  }
+  // API GETs (status, screen, content, transfers and pairing) always go to the network.
 });
