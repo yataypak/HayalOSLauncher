@@ -1977,177 +1977,114 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxWidth < 620.dp
-        val shortLandscape = compact && maxHeight < 360.dp
+        val compact = maxWidth < 720.dp
+        val shortLandscape = maxHeight < 390.dp
+        val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else 26.dp
+        val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
+            .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
         val filteredRows = remember(rows, settingQuery) {
             val query = settingQuery.trim()
             if (query.isEmpty()) rows else rows.filter {
-                it.title.contains(query, ignoreCase = true) || it.desc.contains(query, ignoreCase = true) || it.value.contains(query, ignoreCase = true)
+                it.title.contains(query, ignoreCase = true) ||
+                    it.desc.contains(query, ignoreCase = true) ||
+                    it.value.contains(query, ignoreCase = true)
             }
         }
-        val pageContent: @Composable () -> Unit = {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tabs.getOrNull(tab - 1) ?: "Ayarlar", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("${filteredRows.size} seçenek • Değişiklikler otomatik kaydedilir", color = Ink.muted, fontSize = 9.sp)
-                    }
-                    Box(Modifier.width(46.dp).height(3.dp).clip(RoundedCornerShape(3.dp))
-                        .background(Brush.horizontalGradient(listOf(LocalTheme.current.hues.a, LocalTheme.current.hues.b))))
-                }
-                val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
-                OutlinedTextField(
-                    value = settingQuery,
-                    onValueChange = { settingQuery = it },
-                    readOnly = !settingsSearchEditing,
-                    modifier = Modifier.fillMaxWidth().then(settingsKeyboardGate),
-                    singleLine = true,
-                    placeholder = { Text("Bu kategoride ayar ara…", color = Ink.muted) },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Ayar ara", tint = LocalTheme.current.hues.a) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Ink.text,
-                        unfocusedTextColor = Ink.text,
-                        focusedBorderColor = LocalTheme.current.hues.a,
-                        unfocusedBorderColor = Ink.line,
-                        cursorColor = LocalTheme.current.hues.a
-                    )
-                )
-                if (filteredRows.isEmpty()) {
-                    Text("Bu aramayla eşleşen ayar bulunamadı.", color = Ink.muted, fontSize = 11.sp, modifier = Modifier.padding(12.dp))
-                } else {
-                    SettingsList(
-                        filteredRows,
-                        Modifier.weight(1f).fillMaxWidth(),
-                        compactCards = compactSettingCards,
-                        showDescriptions = showSettingDescriptions
-                    )
-                }
-            }
-        }
+
         Column(
-            Modifier.fillMaxSize().padding(
-                horizontal = if (shortLandscape) 8.dp else if (compact) 12.dp else 30.dp,
-                vertical = if (shortLandscape) 2.dp else if (compact) 12.dp else 18.dp
-            )
+            Modifier.fillMaxSize().padding(horizontal = horizontalPadding, vertical = if (shortLandscape) 3.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (shortLandscape) 4.dp else 9.dp)
         ) {
-            // 143dp gibi çok kısa yatay ekranlarda standart PageHeader yaklaşık 48dp
-            // tüketerek ayar listesini görünmez yapıyordu. Bu ekranda başlık aşağıda
-            // tek satırlık kompakt başlıkla çizilir; standart başlık tamamen atlanır.
-            if (!shortLandscape) {
-                PageHeader("HAYALOS • Ayarlar Merkezi", "Ana kategoriler ve düzenli alt menüler • tüm değişiklikler otomatik kaydedilir", onBack)
+            Row(
+                Modifier.fillMaxWidth().height(if (shortLandscape) 27.dp else 54.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    Text("HAYALOS  /  AYARLAR MERKEZİ", color = Ink.text,
+                        fontSize = if (shortLandscape) 13.sp else 19.sp,
+                        fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!shortLandscape) Text("Cihazını ve ana ekranını kolayca kişiselleştir",
+                        color = Ink.muted, fontSize = 10.sp, maxLines = 1)
+                }
+                GlassButton(if (shortLandscape) "Ana" else "Ana ekrana dön", Icons.Rounded.Home, onClick = onBack)
             }
-            val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
-                .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
-            if (shortLandscape) {
-                // Kısa ekranlı yatay telefonlarda (landscape) normal başlık + iki menü
-                // + arama alanı içerik paneline yükseklik bırakmıyordu. Bu düzende
-                // başlık tek satıra iner, menüler sıkışır ve ayarlar listesi kalan alanı alır.
-                Row(
-                    Modifier.fillMaxWidth().height(23.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "HAYALOS • AYARLAR MERKEZİ",
-                        color = Ink.text,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    GlassButton("Ana", Icons.Rounded.Home, onClick = onBack)
-                }
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.fillMaxWidth().height(26.dp).focusRestorer().focusGroup()
-                ) {
-                    items(settingsGroups.size) { index ->
-                        SettingsCategoryItem(
-                            settingsGroups[index].first,
-                            mainGroup == index,
-                            Modifier.width(160.dp).height(25.dp)
-                        ) { openSettingsGroup(index) }
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp),
+                contentPadding = PaddingValues(end = 4.dp),
+                modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 31.dp else if (compact) 48.dp else 56.dp)
+                    .focusRestorer().focusGroup()
+            ) {
+                items(settingsGroups.size) { index ->
+                    SettingsCategoryItem(settingsGroups[index].first, mainGroup == index,
+                        Modifier.width(if (compact) 176.dp else 218.dp)
+                            .height(if (shortLandscape) 29.dp else if (compact) 44.dp else 52.dp)) {
+                        openSettingsGroup(index)
                     }
                 }
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.fillMaxWidth().height(25.dp).focusRestorer().focusGroup()
-                ) {
-                    items(activeSubcategories.size) { index ->
-                        val (targetTab, title) = activeSubcategories[index]
-                        SettingsCategoryItem(
-                            title,
-                            tab == targetTab,
-                            Modifier.width(125.dp).height(24.dp)
-                        ) { tab = targetTab }
+            }
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(end = 4.dp),
+                modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 29.dp else if (compact) 43.dp else 48.dp)
+                    .focusRestorer().focusGroup()
+            ) {
+                items(activeSubcategories.size) { index ->
+                    val (targetTab, title) = activeSubcategories[index]
+                    SettingsCategoryItem(title, tab == targetTab,
+                        Modifier.width(if (compact) 142.dp else 174.dp)
+                            .height(if (shortLandscape) 27.dp else if (compact) 39.dp else 44.dp)) {
+                        tab = targetTab
                     }
                 }
-                if (rows.isEmpty()) {
-                    Text(
-                        "Bu kategoride gösterilecek ayar bulunamadı.",
-                        color = Ink.muted,
-                        fontSize = 10.sp,
-                        modifier = Modifier.weight(1f).padding(8.dp)
+            }
+
+            Column(
+                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(if (compact) 14.dp else 20.dp))
+                    .background(Color.White.copy(alpha = .035f))
+                    .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(if (compact) 14.dp else 20.dp))
+                    .padding(if (shortLandscape) 6.dp else if (compact) 9.dp else 14.dp),
+                verticalArrangement = Arrangement.spacedBy(if (shortLandscape) 3.dp else 7.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().height(if (shortLandscape) 22.dp else 34.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                        Text(tabs.getOrNull(tab - 1) ?: "Ayarlar", color = Ink.text,
+                            fontSize = if (shortLandscape) 12.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        if (!shortLandscape) Text("${filteredRows.size} ayar seçeneği", color = Ink.muted, fontSize = 9.sp)
+                    }
+                    if (!shortLandscape) {
+                        val hues = LocalTheme.current.hues
+                        Box(Modifier.width(54.dp).height(3.dp).clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(hues.a, hues.b))))
+                    }
+                }
+
+                if (!shortLandscape) {
+                    val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
+                    OutlinedTextField(
+                        value = settingQuery, onValueChange = { settingQuery = it },
+                        readOnly = !settingsSearchEditing,
+                        modifier = Modifier.fillMaxWidth().then(settingsKeyboardGate),
+                        singleLine = true, placeholder = { Text("Bu kategoride ayar ara…", color = Ink.muted) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Ayar ara", tint = LocalTheme.current.hues.a) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Ink.text, unfocusedTextColor = Ink.text,
+                            focusedBorderColor = LocalTheme.current.hues.a,
+                            unfocusedBorderColor = Ink.line, cursorColor = LocalTheme.current.hues.a)
                     )
+                }
+
+                if (filteredRows.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(if (rows.isEmpty()) "Bu alt kategoride henüz ayar bulunmuyor."
+                            else "Aramanla eşleşen ayar bulunamadı.", color = Ink.muted, fontSize = 11.sp)
+                    }
                 } else {
-                    SettingsList(
-                        rows,
-                        Modifier.weight(1f).fillMaxWidth(),
-                        compactCards = true,
-                        showDescriptions = false
-                    )
-                }
-            } else if (compact) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
-                    items(settingsGroups.size) { index ->
-                        val title = settingsGroups[index].first
-                        SettingsCategoryItem(title, mainGroup == index,
-                            Modifier.width(190.dp).height(46.dp)) {
-                            openSettingsGroup(index)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(7.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup()) {
-                    items(activeSubcategories.size) { index ->
-                        val (targetTab, title) = activeSubcategories[index]
-                        SettingsCategoryItem(title, tab == targetTab,
-                            Modifier.width(150.dp).height(38.dp)) { tab = targetTab }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.weight(1f).fillMaxWidth()) { pageContent() }
-            } else {
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.width(190.dp).fillMaxHeight().clip(RoundedCornerShape(18.dp))
-                        .background(Color.White.copy(alpha = .025f)).border(1.dp, Color.White.copy(alpha = .055f), RoundedCornerShape(18.dp))
-                        .padding(8.dp).verticalScroll(rememberScrollState()).focusRestorer().focusGroup(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("ANA KATEGORİLER", color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Black,
-                            modifier = Modifier.padding(start = 8.dp, top = 5.dp, bottom = 3.dp))
-                        settingsGroups.forEachIndexed { index, group ->
-                            SettingsCategoryItem(group.first, mainGroup == index, Modifier.fillMaxWidth().height(52.dp)) {
-                                openSettingsGroup(index)
-                            }
-                        }
-                    }
-                    Column(Modifier.width(178.dp).fillMaxHeight().clip(RoundedCornerShape(18.dp))
-                        .background(Color.White.copy(alpha = .018f)).border(1.dp, Color.White.copy(alpha = .045f), RoundedCornerShape(18.dp))
-                        .padding(8.dp).verticalScroll(rememberScrollState()).focusRestorer().focusGroup(),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("ALT MENÜLER", color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.Black,
-                            modifier = Modifier.padding(start = 8.dp, top = 5.dp, bottom = 3.dp))
-                        activeSubcategories.forEach { (targetTab, title) ->
-                            SettingsCategoryItem(title, tab == targetTab, Modifier.fillMaxWidth().height(43.dp)) {
-                                tab = targetTab
-                            }
-                        }
-                    }
-                    Box(Modifier.weight(1f).fillMaxHeight()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White.copy(alpha = .012f))
-                        .border(1.dp, Color.White.copy(alpha = .045f), RoundedCornerShape(18.dp))
-                        .padding(12.dp)) { pageContent() }
+                    SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),
+                        compactCards = compactSettingCards || shortLandscape,
+                        showDescriptions = showSettingDescriptions && !shortLandscape)
                 }
             }
         }
