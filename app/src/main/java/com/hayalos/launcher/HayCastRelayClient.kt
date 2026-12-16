@@ -32,13 +32,13 @@ internal object HayCastRelayClient {
     @Volatile private var statusText: String = "İnternet rölesi başlatılmadı."
     @Volatile private var pairingUrl: String = ""
     @Volatile private var pairRequestHandler: ((String, String) -> Unit)? = null
-    @Volatile private var rpcHandler: ((String, String, String, JSONObject, String) -> Unit)? = null
+    @Volatile private var rpcHandler: ((String, String, String, String, JSONObject, String) -> Unit)? = null
 
     @Synchronized
     fun start(
         context: Context,
         onPairRequest: (String, String) -> Unit,
-        onRpc: (String, String, String, JSONObject, String) -> Unit
+        onRpc: (String, String, String, String, JSONObject, String) -> Unit
     ): String {
         stop()
         pairRequestHandler = onPairRequest
@@ -157,7 +157,7 @@ internal object HayCastRelayClient {
                 val headers = message.optJSONObject("headers") ?: JSONObject()
                 val body = message.optString("body")
                 if (id.isNotBlank() && path.startsWith("/") && !path.startsWith("//")) {
-                    rpcHandler?.invoke(id, method, path, headers, body)
+                    rpcHandler?.invoke(id, message.optString("deviceId"), method, path, headers, body)
                 }
             }
         }
