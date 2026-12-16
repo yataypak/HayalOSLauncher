@@ -312,6 +312,8 @@
 - [x] API uç noktalarını izin kapsamlarıyla doğrula; ekran, içerik, Player durumu, medya aktarımı ve uygulama komutlarını ayrı koru.
 - [x] Telefon web arayüzünde yalnızca TV tarafından verilen izinlerin sekme ve kontrollerini göster; izin yokken ilgili veri sorgularını çalıştırma.
 - [x] Bağlantı sekmesinde TV tarafından verilmiş izinlerin açık özetini göster.
+- [x] Medya aktarımı izni verildiğinde telefon kontrol merkezinde URL gönderme alanını aç; diğer durumlarda gizle.
+- [x] Telefon URL gönderiminde telefon tarafında da onay iste; TV'ye ulaşan bağlantıyı Player'da açmadan önce TV'de ikinci bir onay göster.
 - [x] QR oturumu kapatıldığında veya süresi dolduğunda verilen izinleri de sıfırla.
 - [x] Kumanda eylemlerinin en az yetki kapsamına eşlenmesi ve bilinmeyen izin adlarının temizlenmesi için otomatik testler ekle; testlerin Actions sonucu ayrıca doğrulanacak.
 - [ ] Her cihaz için oturum sonlandırma, izin geri alma ve tüm bağlantıları kapatma seçeneği sun.
