@@ -270,7 +270,7 @@
 - [ ] İlk sürümde düşük bant genişlikli ekran görüntüsü/yenileme tabanlı yöntem kullan; destekleniyorsa verimli ve güvenli akış yöntemine yükselt.
 - [ ] Ekran görüntüsü aktarımında kare hızı, çözünürlük, kalite ve veri kullanımını ayarlanabilir yap.
 - [ ] Telefon ekranında TV görüntüsüne dokununca dokunulan koordinatı TV arayüzüne eylem olarak gönder; koordinatları TV çözünürlüğüne doğru ölçekle.
-- [ ] Ekran önizlemesini duraklat/devam ettir ve gizlilik nedeniyle TV'den paylaşımı kapat seçeneği sun.
+- [x] Telefon kontrol sayfasında ekran önizlemesini duraklat/devam ettir; duraklatıldığında yeni ekran görüntüsü isteği gönderme.
 - [ ] DRM korumalı/video güvenli pencereleri, sistem izin ekranlarını ve Android'in yakalamaya izin vermediği alanları atlatmaya çalışma; siyah/boş görüntü yerine açıklama göster.
 - [ ] TV'de gizli parola, kişisel veri veya hassas ekranlar paylaşılmadan önce kullanıcı onayı iste; parola alanlarını mümkünse maskele.
 - [ ] Görüntü aktarımı kapalıyken arka planda ekran görüntüsü alma veya gönderme yapma.
@@ -304,7 +304,8 @@
 
 ### Güvenlik, yetkilendirme ve mahremiyet
 - [ ] Kontrol API'sini yalnızca loopback/TV'nin yerel ağ arayüzünde dinlet; internete açık sunucu gibi yayınlama.
-- [ ] Origin/Host doğrulaması, CSRF koruması, kısa ömürlü oturum token'ı ve komut yetkilendirmesi uygula.
+- [x] Origin/Host doğrulaması, CSRF koruması, kısa ömürlü oturum token'ı ve eşleştirme onayına bağlı komut yetkilendirmesi uygula.
+- [x] POST isteklerinde Content-Length üzerinden 8 KB gövde boyutu sınırı uygula; diğer aktarım biçimleri için ayrıca doğrulama/test gerekli.
 - [ ] WebSocket mesajlarında boyut, tür, hız ve komut allowlist kontrolü yap; keyfi kod/komut çalıştırma olmasın.
 - [ ] Ekran görüntüsü, uygulama başlatma, Player kontrolü ve içerik değiştirme izinlerini ayrı yetki kapsamlarına ayır.
 - [ ] Her cihaz için oturum sonlandırma, izin geri alma ve tüm bağlantıları kapatma seçeneği sun.
