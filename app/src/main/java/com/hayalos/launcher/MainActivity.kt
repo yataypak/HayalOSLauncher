@@ -569,7 +569,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 }
             },
             { operation ->
-                when (operation) {
+                if (page == "haytv" && operation in setOf(
+                    "volume_up", "volume_down", "mute", "media_toggle", "media_play",
+                    "media_pause", "media_stop", "media_rewind", "media_fast_forward",
+                    "media_next", "media_previous"
+                )) {
+                    HayTvRemoteActionBus.dispatch(operation)
+                } else when (operation) {
                     "volume_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
                     "volume_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
                     "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
@@ -675,7 +681,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     true
                 // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
                 // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
-                } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security", "haytv") &&
+                } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security") &&
                     native.keyCode in advanced.mappedRemoteKeyCodes()) {
                     val code = native.keyCode
                     val shortAction = advanced.remoteAction(code, false)
