@@ -326,7 +326,7 @@ internal object HayTvPhoneRemote {
                             val name = body.optString("name")
                             val type = body.optString("type", "application/octet-stream")
                             val size = body.optLong("size", -1L)
-                            val transfer = store.findResumable(name, size) ?: store.begin(name, type, size)
+                            val transfer = store.findResumable(name, size, type) ?: store.begin(name, type, size)
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("id", transfer.id).put("offset", transfer.receivedBytes).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım başlatılamadı.").toString()) }
                     }
