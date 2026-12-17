@@ -67,17 +67,17 @@ button,input,textarea{font:inherit;color:inherit}button{border:1px solid var(--l
 <section class="controlstage">
 <div class="rocker"><button data-action="vol_up" aria-label="Ses artır">＋<small>SES</small></button><button data-action="vol_down" aria-label="Ses azalt">−</button></div>
 <div class="dpad" aria-label="Yön kontrolü"><button class="blank"></button><button data-action="up">⌃</button><button class="blank"></button><button data-action="left">‹</button><button class="ok" data-action="ok">OK</button><button data-action="right">›</button><button class="blank"></button><button data-action="down">⌄</button><button class="blank"></button></div>
-<div class="rocker"><button data-action="next" aria-label="Kanal artır">＋<small>KANAL</small></button><button data-action="prev" aria-label="Kanal azalt">−</button></div>
+<div class="rocker"><button data-action="channel_next" aria-label="Sonraki kanal">＋<small>KANAL</small></button><button data-action="channel_prev" aria-label="Önceki kanal">−</button></div>
 </section>
 <section class="navrow"><button data-action="back">↶ &nbsp; GERİ</button><button data-action="home">⌂ &nbsp; ANA SAYFA</button><button data-action="menu">☷ &nbsp; MENÜ</button><button data-action="epg">▤ &nbsp; EPG</button></section>
-<section class="mediaRow"><button data-action="seek_back">↶ 10 sn</button><button data-action="prev">|◀ BÖLÜM</button><button class="play" data-action="play_pause">▶ / Ⅱ</button><button data-action="next">BÖLÜM ▶|</button><button data-action="seek_forward">10 sn ↷</button></section>
+<section class="mediaRow"><button data-action="seek_back">↶ 10 sn</button><button data-action="item_prev" aria-label="Önceki film veya bölüm">|◀ ÖNCEKİ</button><button class="play" data-action="play_pause">▶ / Ⅱ</button><button data-action="item_next" aria-label="Sonraki film veya bölüm">SONRAKİ ▶|</button><button data-action="seek_forward">10 sn ↷</button></section>
 <section class="numbers" id="numbers"></section>
 <section class="functionstrip">
 <button data-open="files"><i>⇄</i>Dosya</button><button data-action="sources"><i>▣</i>CANLITV</button><button data-open="record"><i>◉</i>Kayıt</button><button data-open="cast"><i>⌁</i>Cast</button><button data-open="playercast"><i>▹</i>Player</button><button data-action="epg"><i>▤</i>EPG</button><button data-open="background"><i>◐</i>Arka Plan</button>
 </section>
 <section class="shortcuts" id="shortcuts" aria-label="TV’de yüklü yayın uygulamaları"></section>
 <section class="inputdesk">
-<div class="touchpad" id="touchpad">TOUCHPAD • SÜRÜKLE / TEK DOKUN SOL / ÇİFT DOKUN SAĞ</div>
+<div class="touchpad" id="touchpad" role="group" aria-label="TV ekranına dokunma ve kaydırma alanı" title="Fare imleci oluşturmaz; TV ekranına dokunma ve kaydırma hareketi gönderir.">DOKUN / SÜRÜKLE • TV EKRAN HAREKETİ</div>
 <div class="typing"><input id="text" autocomplete="off" placeholder="TV'ye yaz..." aria-label="TV'ye metin yaz"><button id="sendtext">GÖNDER</button></div>
 </section>
 <section class="keyboard" id="keyboard">
