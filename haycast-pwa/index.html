@@ -200,8 +200,14 @@ async function handleWebRtcSignal(event){const data=event.detail||{},signal=data
 window.addEventListener('haycast-webrtc-signal',handleWebRtcSignal);window.addEventListener('pagehide',()=>{if(window.HayCastSignal?.connected)try{window.HayCastSignal.send('ice',{type:'viewer_disconnected'})}catch{}});
 function startMirrorStats(pc){
  if(viewerStatsTimer)clearInterval(viewerStatsTimer);
- let previousBytes=0,previousAt=0;
+ let previousBytes=0,previousAt=0,previousLost=0,previousReceived=0;
+ let badSamples=0,goodSamples=0,lastAutoProfile='medium';
  const box=$('mirrorStats');
+ const applyAutoProfile=profile=>{
+  if(selectedMirrorQuality!=='auto'||profile===lastAutoProfile||!window.HayCastSignal?.connected)return;
+  lastAutoProfile=profile;
+  try{window.HayCastSignal.send('ice',{type:'quality',profile})}catch(error){status('Otomatik kalite ayarı gönderilemedi: '+error.message)}
+ };
  viewerStatsTimer=setInterval(async()=>{
   if(!pc||pc!==viewerPeer||pc.connectionState!=='connected')return;
   try{
@@ -210,11 +216,21 @@ function startMirrorStats(pc){
    if(!inbound){if(box)box.textContent='Canlı bağlantı • istatistik bekleniyor';return}
    const now=Number(inbound.timestamp)||Date.now(),bytes=Number(inbound.bytesReceived)||0;
    const bitrate=previousAt&&now>previousAt?Math.max(0,(bytes-previousBytes)*8/(now-previousAt)*1000):0;
-   previousBytes=bytes;previousAt=now;
+   const received=Number(inbound.packetsReceived)||0,lost=Number(inbound.packetsLost)||0;
+   const packetDelta=Math.max(0,received-previousReceived)+Math.max(0,lost-previousLost);
+   const lossRate=packetDelta?Math.max(0,lost-previousLost)/packetDelta:0;
+   previousBytes=bytes;previousAt=now;previousReceived=received;previousLost=lost;
    const resolution=inbound.frameWidth&&inbound.frameHeight?inbound.frameWidth+'×'+inbound.frameHeight:'Çözünürlük bekleniyor';
    const fps=Number(inbound.framesPerSecond)||0;
-   const rtt=pair&&Number(pair.currentRoundTripTime)>0?(pair.currentRoundTripTime*1000).toFixed(0)+' ms':'—';
-   if(box)box.textContent=resolution+' • '+(fps?fps.toFixed(0)+' FPS':'FPS —')+' • '+(bitrate?(bitrate/1000000).toFixed(2)+' Mbit/sn':'Hız ölçülüyor')+' • RTT '+rtt;
+   const rtt=pair&&Number(pair.currentRoundTripTime)>0?pair.currentRoundTripTime*1000:0;
+   if(selectedMirrorQuality==='auto'){
+    const poor=lossRate>.05||fps>0&&fps<12||rtt>550;
+    const constrained=lossRate>.025||fps>0&&fps<19||rtt>320;
+    if(poor){badSamples++;goodSamples=0;if(badSamples>=2)applyAutoProfile('low')}
+    else if(constrained){badSamples++;goodSamples=0;if(badSamples>=2)applyAutoProfile('medium')}
+    else{goodSamples++;badSamples=0;if(goodSamples>=4)applyAutoProfile('high')}
+   }
+   if(box)box.textContent=resolution+' • '+(fps?fps.toFixed(0)+' FPS':'FPS —')+' • '+(bitrate?(bitrate/1000000).toFixed(2)+' Mbit/sn':'Hız ölçülüyor')+' • Paket kaybı '+(lossRate*100).toFixed(1)+'% • RTT '+(rtt?rtt.toFixed(0)+' ms':'—')+(selectedMirrorQuality==='auto'?' • Otomatik kalite: '+({low:'Düşük',medium:'Orta',high:'Yüksek'}[lastAutoProfile]):'');
   }catch(error){if(box)box.textContent='Canlı bağlantı istatistikleri alınamadı'}
  },2000);
 }
