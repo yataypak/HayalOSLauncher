@@ -1030,5 +1030,5 @@ internal object HayTvPhoneRemote {
     private val ALL_SCOPES = setOf(SCOPE_REMOTE, SCOPE_SCREEN, SCOPE_APPS, SCOPE_PLAYER, SCOPE_CONTENT, SCOPE_MEDIA)
     private val APP_ACTIONS = setOf("apps", "recent")
     private val PLAYER_ACTIONS = setOf("epg", "pip", "sources", "tools", "library", "settings", "search", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
-    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "apps", "recent", "quick_settings", "power", "epg", "pip", "sources", "tools", "library", "settings", "search", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
+    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "device_home", "device_menu", "apps", "recent", "quick_settings", "power", "epg", "pip", "sources", "tools", "library", "settings", "search", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
 }
