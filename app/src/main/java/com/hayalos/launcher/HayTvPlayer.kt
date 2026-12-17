@@ -904,6 +904,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         // Playback navigation must not force the overlay/menu open.
     }
 
+    fun stepChannelPage(delta: Int) {
+        val navigationItems = if (mediaMode == "series" && selectedSeries != null) channels else shownChannels
+        if (navigationItems.isEmpty()) return
+        val currentPosition = navigationItems.indexOf(currentChannel).let { if (it < 0) 0 else it }
+        val item = navigationItems[(currentPosition + delta * 10).coerceIn(0, navigationItems.lastIndex)]
+        openEntry(item)
+    }
+
     fun seekBy(delta: Long) {
         if (duration > 0L && (mediaMode != "live" || player.isCurrentMediaItemSeekable)) {
             player.seekTo((player.currentPosition + delta).coerceIn(0L, duration))
@@ -1236,15 +1244,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "channel_next" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(1)
                 "item_prev" -> if (mediaMode != "live" && mediaMode != "radio") stepChannel(-1)
                 "item_next" -> if (mediaMode != "live" && mediaMode != "radio") stepChannel(1)
-                "seek_back" -> seekBy(-30_000L)
-                "seek_forward" -> seekBy(30_000L)
+                "seek_back" -> seekBy(-10_000L)
+                "seek_forward" -> seekBy(10_000L)
                 "mute" -> toggleMute()
                 "exit" -> handlePlayerBack()
                 "info" -> { controlsVisible = true; infoDialog = true }
                 "favorite_toggle" -> currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) }
                 "stop" -> { player.pause(); player.seekToDefaultPosition() }
-                "page_next" -> stepChannel(1)
-                "page_prev" -> stepChannel(-1)
+                "page_next" -> stepChannelPage(1)
+                "page_prev" -> stepChannelPage(-1)
                 "subtitle_toggle" -> {
                     val subtitleGroups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
                     val subtitleEnabled = subtitleGroups.any { group -> (0 until group.length).any { group.isTrackSelected(it) } }
