@@ -140,7 +140,20 @@ internal class HayCastFileTransferStore(
             output.fd.sync()
         }
         val updated = entry.copy(transfer = entry.transfer.copy(receivedBytes = entry.partFile.length()))
-        persist(updated)
+        try {
+            persist(updated)
+        } catch (error: Exception) {
+            // Keep the data file and its durable metadata at the same offset.
+            // Otherwise a failed metadata write would make this transfer impossible
+            // to resume or append to safely.
+            runCatching {
+                RandomAccessFile(entry.partFile, "rw").use { rollback ->
+                    rollback.setLength(currentLength)
+                    rollback.fd.sync()
+                }
+            }.exceptionOrNull()?.let(error::addSuppressed)
+            throw error
+        }
         entries[id] = updated
         return updated.transfer
     }
