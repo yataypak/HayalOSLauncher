@@ -23,7 +23,7 @@ internal object HayCastMediaResolver {
         val (connection, finalUrl) = openPublicConnection(initial) ?: return null
         return try {
             val type = connection.contentType.orEmpty().lowercase(Locale.ROOT)
-            if (type.startsWith("video/") || type.contains("mpegurl") || type.contains("dash+xml") || isDirectVideo(finalUrl)) return finalUrl
+            if (type.startsWith("video/") || type.startsWith("audio/") || type.contains("mpegurl") || type.contains("dash+xml") || isDirectVideo(finalUrl)) return finalUrl
             if (!type.contains("html") && !type.contains("xhtml")) return null
 
             val length = connection.contentLengthLong
@@ -132,7 +132,7 @@ internal object HayCastMediaResolver {
     private fun isDirectVideo(raw: String): Boolean {
         val url = safeHttpUrl(raw) ?: return false
         val path = runCatching { URI(url).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
-        return listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".mov", ".ts")
+        return listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".mov", ".ts", ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav", ".flac")
             .any { path.endsWith(it) }
     }
 
@@ -140,7 +140,7 @@ internal object HayCastMediaResolver {
         val patterns = listOf(
             Regex("""(?is)<meta[^>]+(?:property|name)=[\"'](?:og:video(?::url)?|twitter:player:stream)[\"'][^>]+content=[\"']([^\"']+)[\"']"""),
             Regex("""(?is)<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+(?:property|name)=[\"'](?:og:video(?::url)?|twitter:player:stream)[\"']"""),
-            Regex("""(?is)<(?:video|source)[^>]+(?:src|data-src)=[\"']([^\"']+)[\"']"""),
+            Regex("""(?is)<(?:video|audio|source)[^>]+(?:src|data-src)=[\"']([^\"']+)[\"']"""),
             Regex("""(?is)["']contentUrl["']\s*:\s*["']([^"']+)["']"""),
             Regex("""(?is)["'](?:file|src|source|hls|dashUrl|streamUrl)["']\s*:\s*["']([^"']+)["']"""),
         )
