@@ -232,7 +232,7 @@ object HayTvRemoteActionBus {
 }
 
 @Composable
-fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApps: (() -> Unit)? = null) {
+fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApps: (() -> Unit)? = null, onOpenHayCast: (() -> Unit)? = null) {
     val context = LocalContext.current
     DisposableEffect(Unit) {
         onDispose { HayTvRemoteActionBus.capturingKey = false }
@@ -286,7 +286,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
     var channelIndex by remember { mutableIntStateOf(0) }
     var remotePendingEntry by remember { mutableStateOf<IptvEntry?>(null) }
-    var phonePairingDevices by remember { mutableStateOf<List<HayCastPairingRequest>>(emptyList()) }
     var mediaMode by remember { mutableStateOf("live") }
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var category by remember { mutableStateOf("Tümü") }
@@ -321,9 +320,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var quickMenuDialog by remember { mutableStateOf(false) }
     var backupDialog by remember { mutableStateOf(false) }
     var multiViewDialog by remember { mutableStateOf(false) }
-    var phoneRemoteDialog by remember { mutableStateOf(false) }
-    var phoneRemoteUrl by remember { mutableStateOf("") }
-    var phoneRemoteError by remember { mutableStateOf("") }
     val remoteLongOnlyKeys = LocalRemoteLongPressKeys.current
     var keyCaptureAction by remember { mutableStateOf<String?>(null) }
     var capturedRemoteKeyCode by remember { mutableIntStateOf(-1) }
@@ -1225,19 +1221,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "search" -> searchDialog = true
                 "quick_settings" -> { controlsVisible = true; quickMenuDialog = true }
             }
-        }
-    }
-    LaunchedEffect(Unit) {
-        launch {
-            HayTvPhoneRemote.pairingRequests.collect { request ->
-                phonePairingDevices = (phonePairingDevices + request).distinctBy { it.id }
-            }
-        }
-        while (true) {
-            val currentPending = HayTvPhoneRemote.pendingPairings()
-            val currentIds = currentPending.map { it.id }.toSet()
-            phonePairingDevices = (phonePairingDevices.filter { it.id in currentIds } + currentPending).distinctBy { it.id }
-            delay(1200)
         }
     }
     LaunchedEffect(allEntries) {
@@ -2892,7 +2875,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 TextButton(onClick = { quickMenuDialog = false; sourceCenterError = ""; sourceCenterVisible = true }) { Text("Kaynaklar ve ekle") }
                 TextButton(onClick = { quickMenuDialog = false; historyDialog = true }) { Text("İzleme geçmişi") }
                 TextButton(onClick = { quickMenuDialog = false; backupDialog = true; backupStatus = "" }) { Text("Kaynak ve favori yedekleme") }
-                TextButton(onClick = { quickMenuDialog = false; phoneRemoteDialog = true; phoneRemoteError = "" }) { Text("Telefonu kumanda olarak kullan • QR") }
+                TextButton(onClick = { quickMenuDialog = false; onOpenHayCast?.invoke() ?: onBack() }) { Text("HayCast bağlantı ve izinleri") }
                 TextButton(onClick = { quickMenuDialog = false; captionDialog = true }) { Text("Canlı altyazı ve çeviri") }
                 TextButton(onClick = {
                     quickMenuDialog = false
@@ -2943,102 +2926,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 }
             }
         )
-        if (phoneRemoteDialog) AlertDialog(
-            onDismissRequest = { phoneRemoteDialog = false; phoneRemoteUrl = "" },
-            containerColor = Color(0xFF171522),
-            title = { Text("HayCast telefon kontrol merkezi", color = Color.White) },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("QR kodunu okut. TV'de bağlantı isteğini onaylarken kumanda, ekran görüntüsü, uygulamalar, Player, içerik ve medya aktarımı izinlerini ayrı ayrı seçebilirsin. Yalnızca verdiğin izinler telefonda açılır. Telefon ve TV aynı Wi-Fi ağında olmalı.", color = HayTextMuted, fontSize = 12.sp)
-                    if (phoneRemoteUrl.isNotBlank()) {
-                        val qr = remember(phoneRemoteUrl) { HayTvPhoneRemote.qrCode(phoneRemoteUrl) }
-                        Image(bitmap = qr.asImageBitmap(), contentDescription = "HayCast telefon kontrol merkezi QR kodu", modifier = Modifier.size(220.dp))
-                        Text(phoneRemoteUrl.substringBefore("?"), color = Color(0xFFBDA4FF), fontSize = 11.sp)
-                    }
-                    if (phoneRemoteError.isNotBlank()) Text(phoneRemoteError, color = Color(0xFFFFA0A0), fontSize = 11.sp)
-                }
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = {
-                        phoneRemoteError = ""
-                        runCatching { HayTvPhoneRemote.configureTransferStore(context.cacheDir); HayTvPhoneRemote.start(context).first }
-                            .onSuccess { phoneRemoteUrl = it }
-                            .onFailure { phoneRemoteError = it.message ?: "Telefon kumandası başlatılamadı." }
-                    }) { Text(if (phoneRemoteUrl.isBlank()) "Eşleştir / QR oluştur" else "QR yenile") }
-                    TextButton(onClick = { phoneRemoteDialog = false; phoneRemoteUrl = "" }) { Text("Kapat") }
-                    TextButton(onClick = { HayTvPhoneRemote.stop(); phoneRemoteDialog = false; phoneRemoteUrl = "" }) { Text("Bağlantıyı kes") }
-                }
-            }
-        )
-        phonePairingDevices.firstOrNull()?.let { pairing ->
-            val deviceName = pairing.deviceName
-            var allowRemote by remember(pairing.id) { mutableStateOf(true) }
-            var allowScreen by remember(pairing.id) { mutableStateOf(false) }
-            var allowApps by remember(pairing.id) { mutableStateOf(false) }
-            var allowPlayer by remember(pairing.id) { mutableStateOf(false) }
-            var allowContent by remember(pairing.id) { mutableStateOf(false) }
-            var allowMedia by remember(pairing.id) { mutableStateOf(false) }
-            AlertDialog(
-                onDismissRequest = {
-                    HayTvPhoneRemote.rejectPairing(pairing.id)
-                    phonePairingDevices = phonePairingDevices.filterNot { it.id == pairing.id }
-                },
-                title = { Text("Telefon bağlantı izinleri") },
-                text = {
-                    Column(
-                        modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text("$deviceName cihazı bağlanmak istiyor. Yalnızca gerekli izinleri aç.", fontSize = 13.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Checkbox(checked = allowRemote, onCheckedChange = { allowRemote = it })
-                            Text("Temel kumanda ve metin girişi", fontSize = 12.sp)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Checkbox(checked = allowScreen, onCheckedChange = { allowScreen = it })
-                            Text("TV ekran görüntüsünü paylaşma", fontSize = 12.sp)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Checkbox(checked = allowApps, onCheckedChange = { allowApps = it })
-                            Text("Uygulamalar ve son uygulamalar", fontSize = 12.sp)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Checkbox(checked = allowPlayer, onCheckedChange = { allowPlayer = it })
-                            Text("Player kontrolleri ve durum bilgisi", fontSize = 12.sp)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Checkbox(checked = allowContent, onCheckedChange = { allowContent = it })
-                            Text("TV içerik listesini görme ve seçme", fontSize = 12.sp)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Checkbox(checked = allowMedia, onCheckedChange = { allowMedia = it })
-                            Text("Telefon bağlantısını Player'a aktarma", fontSize = 12.sp)
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        val scopes = buildSet {
-                            if (allowRemote) add("remote")
-                            if (allowScreen) add("screen")
-                            if (allowApps) add("apps")
-                            if (allowPlayer) add("player")
-                            if (allowContent) add("content")
-                            if (allowMedia) add("media")
-                        }
-                        HayTvPhoneRemote.approvePairing(pairing.id, scopes)
-                        phonePairingDevices = phonePairingDevices.filterNot { it.id == pairing.id }
-                    }) { Text("Seçilen izinlerle bağlan") }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        HayTvPhoneRemote.rejectPairing(pairing.id)
-                        phonePairingDevices = phonePairingDevices.filterNot { it.id == pairing.id }
-                    }) { Text("Reddet") }
-                }
-            )
-        }
         remotePendingEntry?.let { requestedEntry ->
             AlertDialog(
                 onDismissRequest = { remotePendingEntry = null },
