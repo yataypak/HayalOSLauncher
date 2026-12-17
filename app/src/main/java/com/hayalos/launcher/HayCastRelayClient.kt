@@ -174,6 +174,7 @@ internal object HayCastRelayClient {
                     pairRequestHandler?.invoke(requestId, message.optString("deviceName", "Telefon / tablet"))
                 }
             }
+            "webrtc_signal" -> HayTvPhoneRemote.publishRelaySignal(message)
             "rpc" -> {
                 val id = message.optString("id")
                 val method = message.optString("method", "GET")
