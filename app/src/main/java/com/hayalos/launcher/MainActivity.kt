@@ -835,7 +835,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "haytv" -> HayTvPlayerPage(
                     onBack = { pendingSharedMedia = ""; page = "home" },
                     initialStreamUrl = pendingSharedMedia,
-                    onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" }
+                    onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" },
+                    onOpenHayCast = { page = "phone_edit" }
                 )
                 "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage }, firstRun = firstRunPermissionCenter)
                 "theme_install" -> ThemeInstallPage(ui) { page = "settings" }
