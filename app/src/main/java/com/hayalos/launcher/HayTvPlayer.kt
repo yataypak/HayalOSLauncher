@@ -1211,6 +1211,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "seek_back" -> seekBy(-30_000L)
                 "seek_forward" -> seekBy(30_000L)
                 "mute" -> toggleMute()
+                "subtitle_toggle" -> runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() }.onFailure { playbackError = it.message ?: "Altyazı seçimi açılamadı." }
+                "audio_track" -> openTrackPicker(C.TRACK_TYPE_AUDIO, "Ses dili")
+                "sleep_timer" -> { sleepTimerMinutes = when (sleepTimerMinutes) { 0 -> 15; 15 -> 30; 30 -> 60; 60 -> 90; 90 -> 120; else -> 0 }; android.widget.Toast.makeText(context, if (sleepTimerMinutes == 0) "Uyku zamanlayıcısı kapatıldı" else "Uyku zamanlayıcısı: $sleepTimerMinutes dakika", android.widget.Toast.LENGTH_SHORT).show() }
+                "color_red" -> { controlsVisible = true; sourceListDialog = true }
+                "color_green" -> { controlsVisible = true; epgDialog = true }
+                "color_yellow" -> { controlsVisible = true; searchDialog = true }
+                "color_blue" -> { controlsVisible = true; settingsDialog = true }
                 "aspect" -> cycleAspectMode()
                 "epg" -> epgDialog = true
                 "pip" -> multiViewDialog = true
