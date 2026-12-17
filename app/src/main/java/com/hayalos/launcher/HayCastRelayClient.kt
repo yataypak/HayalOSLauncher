@@ -155,7 +155,9 @@ internal object HayCastRelayClient {
             .header("Authorization", "Bearer $deviceSecret")
             .get()
             .build()
-        client.newCall(request).execute().use { response ->
+        val call = client.newCall(request)
+        call.timeout().timeout(5, TimeUnit.SECONDS)
+        call.execute().use { response ->
             if (!response.isSuccessful) throw IOException("ICE yapılandırması alınamadı: HTTP " + response.code)
             JSONObject(response.body?.string().orEmpty()).optJSONArray("iceServers") ?: JSONArray()
         }
