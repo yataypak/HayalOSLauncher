@@ -446,6 +446,14 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         Intent(HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName)
                     )
                 } else { recentReturnPage = "home"; page = "recent" }
+            } else if (action == "device_home") {
+                if (HayalRemoteAccessibilityService.connected) {
+                    ctx.sendBroadcast(
+                        Intent(HayalRemoteAccessibilityService.ACTION_DEVICE_HOME).setPackage(ctx.packageName)
+                    )
+                } else {
+                    dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_HOME)
+                }
             } else if (page != "haytv") {
                 when (action) {
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
@@ -454,6 +462,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "search" -> { page = "search"; quick = false }
                     "back", "b" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_BACK)
                     "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else quick = true
+                    "device_menu" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_MENU)
                     "quick_settings" -> quick = true
                     "up" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_UP)
                     "down" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
