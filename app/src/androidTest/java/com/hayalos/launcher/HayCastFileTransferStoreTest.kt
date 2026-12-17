@@ -252,4 +252,20 @@ class HayCastFileTransferStoreTest {
             root.deleteRecursively()
         }
     }
+    @Test
+    fun doesNotResumeTransferWhenMimeTypeChanges() {
+        val root = temporaryRoot()
+        try {
+            val store = HayCastFileTransferStore(root)
+            val original = store.begin("shared-name.mp4", "video/mp4", 6)
+            store.append(original.id, 0, byteArrayOf(1, 2, 3))
+
+            assertEquals(null, store.findResumable("shared-name.mp4", 6, "audio/mp4"))
+            assertEquals(original.id, store.findResumable("shared-name.mp4", 6, "video/mp4")?.id)
+            assertEquals(original.id, store.findResumable("shared-name.mp4", 6)?.id)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }
