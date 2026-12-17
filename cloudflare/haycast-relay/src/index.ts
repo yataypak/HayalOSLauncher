@@ -5,6 +5,7 @@ const UI_ICON = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512
 const SCOPES = ["remote", "screen", "apps", "player", "content", "media"];
 const ROUTES = [
   [/^\/(command|text|tap|swipe)(\?|$)/, "remote"],
+  [/^\/(installed-apps|launch-app)(\?|$)/, "apps"],
   [/^\/status(\?|$)/, "player"],
   [/^\/(content|play)(\?|$)/, "content"],
   [/^\/screen(\?|$)/, "screen"],
