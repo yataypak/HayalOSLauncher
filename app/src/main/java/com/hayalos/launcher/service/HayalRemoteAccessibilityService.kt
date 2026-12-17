@@ -69,7 +69,10 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
             scope.launch { HayTvPhoneRemote.screenCaptureRequests.collect { captureTvScreen() } }
             scope.launch { HayTvPhoneRemote.tapRequests.collect { performRemoteTap(it) } }
             scope.launch { HayTvPhoneRemote.swipeRequests.collect { performRemoteSwipe(it) } }
-            scope.launch { HayTvPhoneRemote.powerRequests.collect {\n                val shown = runCatching { performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) }.getOrDefault(false)\n                if (!shown) Toast.makeText(this@HayalRemoteAccessibilityService, "Bu TV güç menüsünü uzaktan açmayı desteklemiyor.", Toast.LENGTH_LONG).show()\n            } }\n        }
+            scope.launch { HayTvPhoneRemote.powerRequests.collect {
+                val shown = runCatching { performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) }.getOrDefault(false)
+                if (!shown) Toast.makeText(this@HayalRemoteAccessibilityService, "Bu TV güç menüsünü uzaktan açmayı desteklemiyor.", Toast.LENGTH_LONG).show()
+            } }
         if (!receiverRegistered) {
             val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_INSERT_TEXT) }
             if (Build.VERSION.SDK_INT >= 33) {
