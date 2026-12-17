@@ -1294,7 +1294,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "quality" -> openTrackPicker(C.TRACK_TYPE_VIDEO, "Görüntü kalitesi")
                 "lock_controls" -> { playerControlsLocked = !playerControlsLocked; android.widget.Toast.makeText(context, if (playerControlsLocked) "Oynatıcı kontrolleri kilitlendi" else "Oynatıcı kontrolleri açıldı", android.widget.Toast.LENGTH_SHORT).show() }
                 "epg" -> epgDialog = true
-                "pip" -> multiViewDialog = true
+                "pip" -> {
+                    if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+                        controlsVisible = false
+                        runCatching {
+                            (context as? Activity)?.enterPictureInPictureMode(
+                                PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+                            )
+                        }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
+                    } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor."
+                }
                 "sources" -> sourceListDialog = true
                 "tools" -> { controlsVisible = true; toolsDrawer = !toolsDrawer; libraryDialog = false }
                 "library" -> { controlsVisible = true; libraryDialog = !libraryDialog; toolsDrawer = false }
