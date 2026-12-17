@@ -1,4 +1,4 @@
-const CACHE = "haycast-shell-v25";
+const CACHE = "haycast-shell-v26";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
