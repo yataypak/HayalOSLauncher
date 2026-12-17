@@ -1,15 +1,35 @@
 {
-  "id": "/haycast/",
-  "name": "HayCast Kontrol Merkezi",
+  "id": "./",
+  "name": "HayCast",
   "short_name": "HayCast",
-  "description": "HayalOS TV için çok cihazlı uzaktan kumanda ve medya kontrol merkezi.",
+  "description": "HayCast tam ekran füme-altın cam kumanda",
   "lang": "tr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#080b13",
-  "theme_color": "#101827",
-  "categories": ["utilities", "entertainment"],
-  "icons": []
+  "background_color": "#090b0e",
+  "theme_color": "#090b0e",
+  "categories": [
+    "utilities",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }
