@@ -268,7 +268,21 @@ export class HayCastRoom {
       }
     }
   }
-  async webSocketClose(socket) { try { socket.close(); } catch {} }
+  async webSocketClose(socket) {
+    const attachment = socket.deserializeAttachment() || {};
+    if (attachment.role === "phone" && /^[a-f0-9]{64}$/i.test(String(attachment.phoneHash || ""))) {
+      const tv = this.state.getWebSockets("tv")[0];
+      if (tv) try {
+        tv.send(JSON.stringify({
+          type: "webrtc_signal",
+          phoneHash: attachment.phoneHash,
+          kind: "ice",
+          signal: { type: "viewer_disconnected" }
+        }));
+      } catch {}
+    }
+    try { socket.close(); } catch {}
+  }
   async webSocketError(socket) { try { socket.close(1011, "Socket error"); } catch {} }
 }
 export default {
