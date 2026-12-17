@@ -76,6 +76,8 @@ internal object HayTvPhoneRemote {
     @Volatile private var server: NanoHTTPD? = null
     @Volatile private var serverHostAddress: String = ""
     @Volatile private var activeConnectionUrl: String = ""
+    @Volatile private var relayStartGeneration: Long = 0L
+    @Volatile private var relayStatusText: String = "İnternet rölesi başlatılmadı."
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
     private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null, @field:Volatile var processing: Boolean = false)
@@ -109,7 +111,9 @@ internal object HayTvPhoneRemote {
     fun deleteReceivedMediaFile(fileName: String): Boolean =
         transferStore?.deleteCompletedFile(fileName) ?: false
 
-    fun currentConnectionUrl(): String = activeConnectionUrl
+    fun currentConnectionUrl(): String = HayCastRelayClient.currentPairingUrl().ifBlank { activeConnectionUrl }
+
+    fun relayStatus(): String = relayStatusText
 
     fun currentBleConnectionUrl(): String = HayCastRelayClient.currentPairingUrl()
 
@@ -655,11 +659,33 @@ internal object HayTvPhoneRemote {
         }
         serverHostAddress = ip
         activeConnectionUrl = "http://$ip:${instance.listeningPort}/?token=$token"
+        val relayContext = context?.applicationContext
+        if (relayContext != null) {
+            val generation = ++relayStartGeneration
+            Thread({
+                if (generation != relayStartGeneration) return@Thread
+                runCatching {
+                    HayCastRelayClient.start(relayContext, ::registerRelayPairing, ::handleRelayRpc)
+                    if (generation != relayStartGeneration) {
+                        HayCastRelayClient.stop()
+                    } else {
+                        restoreRelayDevices()
+                        relayStatusText = "Güvenli internet rölesi hazır."
+                    }
+                }.onFailure { error ->
+                    relayStatusText = "İnternet rölesi kullanılamıyor: ${error.message ?: "bağlantı hatası"}"
+                }
+            }, "HayCast-Relay-Start").apply { isDaemon = true; start() }
+        }
         return activeConnectionUrl to token
     }
 
     @Synchronized
     fun stop() {
+        relayStartGeneration += 1L
+        HayCastRelayClient.stop()
+        HayCastBleBridge.stop()
+        relayStatusText = "İnternet rölesi kapalı."
         runCatching { server?.stop() }
         server = null
         serverHostAddress = ""
