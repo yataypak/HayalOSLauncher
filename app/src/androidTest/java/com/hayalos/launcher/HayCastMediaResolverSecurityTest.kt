@@ -34,4 +34,17 @@ class HayCastMediaResolverSecurityTest {
         assertTrue(HayCastMediaResolver.isPublicDestination("https://1.1.1.1"))
         assertTrue(HayCastMediaResolver.isPublicDestination("https://8.8.8.8"))
     }
+    @Test
+    fun recognizesPublicAudioAndVideoFilesButNotPageOrImageUrls() {
+        listOf("https://8.8.8.8/music.mp3", "https://8.8.8.8/track.m4a",
+            "https://8.8.8.8/live.aac", "https://8.8.8.8/radio.ogg",
+            "https://8.8.8.8/voice.wav", "https://8.8.8.8/lossless.flac",
+            "https://8.8.8.8/movie.mp4", "https://8.8.8.8/live.m3u8").forEach { url ->
+            assertTrue("Supported public media must be recognized: $url", HayCastMediaResolver.isDirectVideo(url))
+        }
+        listOf("https://8.8.8.8/watch", "https://8.8.8.8/poster.jpg").forEach { url ->
+            assertFalse("A page or image must not be treated as playable media: $url", HayCastMediaResolver.isDirectVideo(url))
+        }
+    }
+
 }
