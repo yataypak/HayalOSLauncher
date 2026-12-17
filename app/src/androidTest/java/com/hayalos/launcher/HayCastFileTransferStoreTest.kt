@@ -253,6 +253,38 @@ class HayCastFileTransferStoreTest {
         }
     }
     @Test
+    fun rollsBackChunkWhenMetadataPersistenceFailsAndAllowsRetry() {
+        val root = temporaryRoot()
+        try {
+            val store = HayCastFileTransferStore(root)
+            val transfer = store.begin("rollback.mp4", "video/mp4", 4)
+            val metadata = File(root, "${transfer.id}.meta")
+
+            // Make metadata persistence fail after the chunk has been written.
+            assertTrue(metadata.delete())
+            assertTrue(metadata.mkdir())
+            try {
+                store.append(transfer.id, 0, byteArrayOf(1, 2))
+                fail("A metadata write failure must fail the append")
+            } catch (_: Exception) {
+                // Expected.
+            }
+
+            val part = File(root, "${transfer.id}.part")
+            assertEquals(0L, part.length())
+            assertEquals(0L, store.resumeOffset(transfer.id))
+            assertEquals(0L, store.activeTransfers().single().receivedBytes)
+
+            assertTrue(metadata.delete())
+            val retried = store.append(transfer.id, 0, byteArrayOf(1, 2, 3, 4))
+            assertTrue(retried.isComplete)
+            assertEquals(4L, store.complete(transfer.id).length())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun normalizesMimeParametersForResumableTransferMatching() {
         val root = temporaryRoot()
         try {
