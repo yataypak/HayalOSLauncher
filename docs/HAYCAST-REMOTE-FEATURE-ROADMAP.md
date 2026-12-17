@@ -94,5 +94,6 @@ MIT/Apache-2.0 projelerinden kod alınması halinde ilgili telif ve lisans metin
 - TV tarafında her komutun Android sürümü/üreticiye göre gerçek cihaz davranışı.
 - Çoklu TV oturumları, oturum iptali ve cihaz adlandırma için backend desteği.
 - BLE taraması ve eşleştirme için cihaz/tarayıcı uyumluluğu.
+- Yerel ağda ekran görüntüsü yenileme aralığı ve HTTPS rölesinde WebRTC canlı aktarım performansı gerçek cihazlarda ölçülmelidir.
 - Ekran kaydı, ses yakalama, DRM pencereleri ve WebRTC'nin gerçek cihaz performansı.
 - TV ve telefon üzerinde fiziksel test; GitHub Actions derlemesi cihaz testi yerine geçmez.
