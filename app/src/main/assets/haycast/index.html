@@ -116,7 +116,7 @@ button:focus-visible{outline:2px solid #f0d39a;outline-offset:2px}
 .numbers{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,38px);width:min(100%,260px)}
 .numbers button:last-child{grid-column:2}
 .touchpad{touch-action:none;-webkit-user-select:none;user-select:none}
-@media(max-width:390px){.controlstage{grid-template-columns:minmax(62px,70px) minmax(0,1fr) minmax(62px,70px);gap:6px}.channelRocker{min-height:158px}.dpad{width:min(100%,218px)}.navrow{grid-template-columns:repeat(5,minmax(0,1fr))}.navrow button{height:42px;font-size:13px}.mediaRow{grid-template-columns:repeat(3,minmax(0,1fr))}.mediaRow button{height:42px}.functionstrip{grid-template-columns:repeat(4,minmax(0,1fr))}.functionstrip button{height:42px}.numbers{grid-template-rows:repeat(4,36px);width:min(100%,230px)}.numbers button{height:36px}.remote-shell{padding:10px 8px}}
+@media(max-width:430px){.controlstage{grid-template-columns:minmax(62px,70px) minmax(0,1fr) minmax(62px,70px);gap:6px}.channelRocker{min-height:158px}.dpad{width:min(100%,218px)}.navrow{grid-template-columns:repeat(5,minmax(0,1fr))}.navrow button{height:42px;font-size:13px}.mediaRow{grid-template-columns:repeat(3,minmax(0,1fr))}.mediaRow button{height:42px}.functionstrip{grid-template-columns:repeat(4,minmax(0,1fr))}.functionstrip button{height:42px}.numbers{grid-template-rows:repeat(4,36px);width:min(100%,230px)}.numbers button{height:36px}.remote-shell{padding:10px 8px}}
 @media(orientation:landscape){.remote-shell{max-width:760px}.controlstage{grid-template-columns:minmax(76px,92px) minmax(0,1fr) minmax(76px,92px)}.channelRocker{min-height:150px;max-height:190px}.dpad{width:min(100%,210px)}.navrow{grid-template-columns:repeat(5,minmax(0,1fr))}.mediaRow{grid-template-columns:repeat(3,minmax(0,1fr))}.functionstrip{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
@@ -253,7 +253,7 @@ document.querySelectorAll('[data-action]').forEach(b=>{
 });
 window.addEventListener('pointerup',stopRemoteHold);
 $('dialogBody').addEventListener('click',e=>{const profile=e.target.closest('[data-device-profile]');if(profile){showDeviceProfile(profile.dataset.deviceProfile);return}const action=e.target.closest('[data-dialog-action]');if(action)command(action.dataset.dialogAction);const theme=e.target.closest('[data-theme]');if(theme){applyTheme(theme.dataset.theme);status('Tema kaydedildi')}const bg=e.target.closest('[data-bg]');if(bg){applyBackground(bg.dataset.bg);status('Arka plan kaydedildi')}});
-for(let i=0;i<10;i++){const b=document.createElement('button');b.textContent=i;b.onclick=()=>sendText(String(i));$('numbers').appendChild(b)}
+[1,2,3,4,5,6,7,8,9,0].forEach(i=>{const b=document.createElement('button');b.type='button';b.textContent=i;b.setAttribute('aria-label','Rakam '+i);b.onclick=()=>sendText(String(i));$('numbers').appendChild(b)});
 let keyboardShift=true,keyboardSymbols=false;
 const alphaRows=[['Q','W','E','R','T','Y','U','I','O','P','Ğ','Ü'],['A','S','D','F','G','H','J','K','L','Ş','İ'],['Z','X','C','V','B','N','M','Ö','Ç']];
 const symbolRows=[['!','@','#','$','%','&','*','(',')','-','_','+'],['[',']','{','}','<','>','€','£','¥',';','"'],['.',',',':','?','/','\\','|','=','~']];
