@@ -96,7 +96,7 @@ internal class HayCastFileTransferStore(
         val transfer = Transfer(
             id = id,
             fileName = safeName,
-            mimeType = mimeType.trim().lowercase().take(120),
+            mimeType = mimeType.substringBefore(';').trim().lowercase().take(120),
             totalBytes = totalBytes,
             receivedBytes = 0L,
             createdAt = System.currentTimeMillis()
