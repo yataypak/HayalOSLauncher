@@ -468,6 +468,20 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         }
     }
     LaunchedEffect(Unit) {
+        HayTvPhoneRemote.appLaunchRequests.collect { packageName ->
+            val launchIntent = runCatching { ctx.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
+            if (launchIntent == null) {
+                Toast.makeText(ctx, "Bu uygulama artık başlatılamıyor.", Toast.LENGTH_SHORT).show()
+            } else {
+                runCatching {
+                    ctx.startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure {
+                    Toast.makeText(ctx, "Uygulama açılamadı: ${it.message ?: packageName}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
         HayTvPhoneRemote.textRequests.collect { remoteText ->
             if (HayalRemoteAccessibilityService.connected) {
                 ctx.sendBroadcast(
