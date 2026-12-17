@@ -299,6 +299,7 @@ export class HayCastRoom {
   async webSocketClose(socket) {
     const attachment = socket.deserializeAttachment() || {};
     if (attachment.role === "phone" && /^[a-f0-9]{64}$/i.test(String(attachment.phoneHash || ""))) {
+      this.signalWindows.delete(String(attachment.phoneHash));
       const tv = this.state.getWebSockets("tv")[0];
       if (tv) try {
         tv.send(JSON.stringify({
