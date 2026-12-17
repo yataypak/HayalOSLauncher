@@ -31,6 +31,15 @@ export class HayCastRoom {
         server.serializeAttachment({ role: "tv" }); this.state.acceptWebSocket(server, ["tv"]);
         return new Response(null, { status: 101, webSocket: client });
       }
+      if (role === "phone") {
+        const token = url.searchParams.get("token") || "", record = await this.phoneRecord(token);
+        if (!record || !(record.scopes || []).includes("screen")) return new Response("Forbidden", { status: 403 });
+        const phoneHash = await this.hash(token), tag = "phone:" + phoneHash;
+        for (const old of this.state.getWebSockets(tag)) try { old.close(4001, "Phone reconnected"); } catch {}
+        server.serializeAttachment({ role: "phone", phoneHash });
+        this.state.acceptWebSocket(server, [tag]);
+        return new Response(null, { status: 101, webSocket: client });
+      }
       return new Response("Unsupported WebSocket role", { status: 400 });
     }
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
@@ -190,6 +199,32 @@ export class HayCastRoom {
     let data;
     try { data = JSON.parse(typeof message === "string" ? message : new TextDecoder().decode(message)); }
     catch { socket.close(4000, "Invalid message"); return; }
+    if (attachment.role === "phone" || (attachment.role === "tv" && data.type === "webrtc_signal")) {
+      const phoneHash = attachment.role === "phone" ? attachment.phoneHash : String(data.phoneHash || "");
+      const record = phoneHash ? await this.state.storage.get("phone:" + phoneHash) : null;
+      if (!/^[a-f0-9]{64}$/i.test(phoneHash) || !record || record.revoked || record.expires < Date.now() || !(record.scopes || []).includes("screen")) {
+        try { socket.close(4003, "Screen permission revoked"); } catch {}
+        return;
+      }
+      const kind = String(data.kind || ""), signal = data.signal;
+      if (data.type !== "webrtc_signal" || !["offer", "answer", "ice"].includes(kind) || !signal || typeof signal !== "object" || Array.isArray(signal)) {
+        socket.close(4000, "Invalid WebRTC signal"); return;
+      }
+      let encoded = "";
+      try { encoded = JSON.stringify(signal); } catch {}
+      if (!encoded || encoded.length > 240000) { socket.close(4009, "Signal too large"); return; }
+      const targetTag = attachment.role === "phone" ? "tv" : "phone:" + phoneHash;
+      const target = this.state.getWebSockets(targetTag)[0];
+      if (!target) {
+        if (attachment.role === "phone") socket.send(JSON.stringify({ type: "webrtc_signal_status", status: "tv_offline" }));
+        return;
+      }
+      try {
+        target.send(JSON.stringify({ type: "webrtc_signal", phoneHash, kind, signal }));
+        if (attachment.role === "phone") socket.send(JSON.stringify({ type: "webrtc_signal_status", status: "sent" }));
+      } catch { try { socket.close(1011, "Signal forwarding failed"); } catch {} }
+      return;
+    }
     if (attachment.role === "tv" && typeof data.id === "string") {
       const pending = this.pendingRequests.get(data.id);
       if (!pending) return;
