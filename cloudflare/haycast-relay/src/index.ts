@@ -16,7 +16,7 @@ const ROUTES = [
 ];
 const MAX_BODY = 780000;
 export class HayCastRoom {
-  constructor(state) { this.state = state; this.pendingRequests = new Map(); }
+  constructor(state) { this.state = state; this.pendingRequests = new Map(); this.signalWindows = new Map(); }
   async alarm() {
     const now = Date.now();
     const tickets = await this.state.storage.list({ prefix: "signalTicket:" });
@@ -224,6 +224,10 @@ export class HayCastRoom {
   randomToken() { return Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join(""); }
   async webSocketMessage(socket, message) {
     const attachment = socket.deserializeAttachment() || {};
+    if ((typeof message === "string" ? message.length : message.byteLength) > 250000) {
+      try { socket.close(4009, "Message too large"); } catch {}
+      return;
+    }
     let data;
     try { data = JSON.parse(typeof message === "string" ? message : new TextDecoder().decode(message)); }
     catch { socket.close(4000, "Invalid message"); return; }
@@ -234,6 +238,14 @@ export class HayCastRoom {
         try { socket.close(4003, "Screen permission revoked"); } catch {}
         return;
       }
+      const now = Date.now();
+      const recentSignals = (this.signalWindows.get(phoneHash) || []).filter(timestamp => now - timestamp < 10000);
+      if (recentSignals.length >= 120) {
+        try { socket.close(4008, "WebRTC signaling rate limit"); } catch {}
+        return;
+      }
+      recentSignals.push(now);
+      this.signalWindows.set(phoneHash, recentSignals);
       const kind = String(data.kind || ""), signal = data.signal;
       const roleAllowsSignal = attachment.role === "phone" ? ["answer", "ice"].includes(kind) : ["offer", "ice"].includes(kind);
       if (data.type !== "webrtc_signal" || !roleAllowsSignal || !signal || typeof signal !== "object" || Array.isArray(signal)) {
