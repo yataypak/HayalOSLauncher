@@ -1181,6 +1181,34 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     val onEpisodeEnded = rememberUpdatedState {
         if (currentChannel?.kind == "episode") stepChannel(1)
     }
+    fun movePlayerFocus(direction: FocusDirection): Boolean {
+        val moved = runCatching { focusManager.moveFocus(direction) }.getOrDefault(false)
+        if (moved) return true
+        // Sınırda kalındığında odak çekmeceden/oynatıcıdan dışarı kaçmasın.
+        when {
+            toolsDrawer -> runCatching { toolsFirstFocusRequester.requestFocus() }
+            libraryDialog -> runCatching { libraryFirstFocusRequester.requestFocus() }
+            sourceListDialog -> runCatching { sourceListFocusRequester.requestFocus() }
+            sourceDialog -> runCatching { sourceFormFocusRequester.requestFocus() }
+            direction == FocusDirection.Up || direction == FocusDirection.Down -> {
+                if (shownChannels.isNotEmpty()) {
+                    moveBrowseChannel(if (direction == FocusDirection.Up) -1 else 1)
+                    runCatching { channelEntryFocusRequester.requestFocus() }
+                }
+            }
+            direction == FocusDirection.Left || direction == FocusDirection.Right -> {
+                if (shownChannels.isNotEmpty()) {
+                    moveBrowseChannel(if (direction == FocusDirection.Left) -1 else 1)
+                    runCatching { channelEntryFocusRequester.requestFocus() }
+                } else if (mediaMode != "live" && mediaMode != "radio") {
+                    seekBy(if (direction == FocusDirection.Left) -10_000L else 10_000L)
+                }
+            }
+        }
+        return true
+    }
+
+
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
             when (action) {
@@ -1387,32 +1415,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         }
     }
 
-    fun movePlayerFocus(direction: FocusDirection): Boolean {
-        val moved = runCatching { focusManager.moveFocus(direction) }.getOrDefault(false)
-        if (moved) return true
-        // Sınırda kalındığında odak çekmeceden/oynatıcıdan dışarı kaçmasın.
-        when {
-            toolsDrawer -> runCatching { toolsFirstFocusRequester.requestFocus() }
-            libraryDialog -> runCatching { libraryFirstFocusRequester.requestFocus() }
-            sourceListDialog -> runCatching { sourceListFocusRequester.requestFocus() }
-            sourceDialog -> runCatching { sourceFormFocusRequester.requestFocus() }
-            direction == FocusDirection.Up || direction == FocusDirection.Down -> {
-                if (shownChannels.isNotEmpty()) {
-                    moveBrowseChannel(if (direction == FocusDirection.Up) -1 else 1)
-                    runCatching { channelEntryFocusRequester.requestFocus() }
-                }
-            }
-            direction == FocusDirection.Left || direction == FocusDirection.Right -> {
-                if (shownChannels.isNotEmpty()) {
-                    moveBrowseChannel(if (direction == FocusDirection.Left) -1 else 1)
-                    runCatching { channelEntryFocusRequester.requestFocus() }
-                } else if (mediaMode != "live" && mediaMode != "radio") {
-                    seekBy(if (direction == FocusDirection.Left) -10_000L else 10_000L)
-                }
-            }
-        }
-        return true
-    }
 
     BackHandler(onBack = ::handlePlayerBack)
 
