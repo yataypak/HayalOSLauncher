@@ -55,6 +55,8 @@ internal class HayCastWebRtcCaptureService : Service() {
     private var capturer: ScreenCapturerAndroid? = null
     private var textureHelper: SurfaceTextureHelper? = null
     private var peer: PeerConnection? = null
+    private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
+    @Volatile private var remoteDescriptionSet = false
     @Volatile private var stopped = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -173,20 +175,29 @@ internal class HayCastWebRtcCaptureService : Service() {
                         val description = SessionDescription(SessionDescription.Type.ANSWER, signal.optString("sdp"))
                         peer?.setRemoteDescription(object : SdpObserver {
                             override fun onCreateSuccess(description: SessionDescription?) = Unit
-                            override fun onSetSuccess() = Unit
+                            override fun onSetSuccess() {
+                                remoteDescriptionSet = true
+                                synchronized(pendingRemoteCandidates) {
+                                    pendingRemoteCandidates.forEach { peer?.addIceCandidate(it) }
+                                    pendingRemoteCandidates.clear()
+                                }
+                            }
                             override fun onCreateFailure(error: String?) { android.util.Log.w(TAG, "Answer create failure: $error") }
                             override fun onSetFailure(error: String?) { android.util.Log.w(TAG, "Answer rejected: $error") }
                         }, description)
                     }
                 } else if (kind == "ice" && signal.has("candidate")) {
                     mainHandler.post {
-                        peer?.addIceCandidate(
-                            IceCandidate(
-                                signal.optString("sdpMid"),
-                                signal.optInt("sdpMLineIndex"),
-                                signal.optString("candidate")
-                            )
+                        val candidate = IceCandidate(
+                            signal.optString("sdpMid"),
+                            signal.optInt("sdpMLineIndex"),
+                            signal.optString("candidate")
                         )
+                        if (remoteDescriptionSet) {
+                            peer?.addIceCandidate(candidate)
+                        } else {
+                            synchronized(pendingRemoteCandidates) { pendingRemoteCandidates.add(candidate) }
+                        }
                     }
                 }
             }
@@ -240,6 +251,8 @@ internal class HayCastWebRtcCaptureService : Service() {
         runCatching { peer?.close() }
         runCatching { peer?.dispose() }
         peer = null
+        remoteDescriptionSet = false
+        synchronized(pendingRemoteCandidates) { pendingRemoteCandidates.clear() }
         runCatching { track?.dispose() }
         track = null
         runCatching { source?.dispose() }
