@@ -464,27 +464,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 } else {
                     Toast.makeText(ctx, "Cihaz ana ekranı için HayalOS Erişilebilirlik hizmetini TV ayarlarından etkinleştir.", Toast.LENGTH_LONG).show()
                 }
-            } else if (page == "haytv") {
-                // HayCast commands must be forwarded to the active player. Previously
-                // this collector handled only non-player pages, silently dropping almost
-                // every remote command while HayTv Player was open.
-                when (action) {
-                    "up" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_UP)
-                    "down" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
-                    "left" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_LEFT)
-                    "right" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
-                    "ok", "select", "a" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_CENTER)
-                    "back", "b" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_BACK)
-                    "menu", "start" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_MENU)
-                    "vol_up" -> HayTvRemoteActionBus.dispatch("volume_up")
-                    "vol_down" -> HayTvRemoteActionBus.dispatch("volume_down")
-                    "mute" -> HayTvRemoteActionBus.dispatch("mute")
-                    "play_pause" -> HayTvRemoteActionBus.dispatch("media_toggle")
-                    "prev", "channel_prev", "item_prev" -> HayTvRemoteActionBus.dispatch("media_previous")
-                    "next", "channel_next", "item_next" -> HayTvRemoteActionBus.dispatch("media_next")
-                    "seek_back" -> HayTvRemoteActionBus.dispatch("media_rewind")
-                    "seek_forward" -> HayTvRemoteActionBus.dispatch("media_fast_forward")
-                }
             } else if (page != "haytv") {
                 when (action) {
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
