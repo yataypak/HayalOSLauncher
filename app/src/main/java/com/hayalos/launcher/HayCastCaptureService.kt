@@ -45,7 +45,7 @@ internal class HayCastCaptureService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        HayTvPhoneRemote.configureTransferStore(cacheDir)
+        HayTvPhoneRemote.configureTransferStore(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: cacheDir)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
