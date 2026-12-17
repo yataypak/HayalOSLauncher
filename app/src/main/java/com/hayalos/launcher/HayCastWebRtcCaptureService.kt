@@ -170,7 +170,9 @@ internal class HayCastWebRtcCaptureService : Service() {
                 if (stopped || event.optString("phoneHash") != phoneHash) return@collect
                 val kind = event.optString("kind")
                 val signal = event.optJSONObject("signal") ?: return@collect
-                if (kind == "answer" && signal.optString("type") == "answer") {
+                if (kind == "ice" && signal.optString("type") == "viewer_disconnected") {
+                    mainHandler.post { stopStreaming() }
+                } else if (kind == "answer" && signal.optString("type") == "answer") {
                     mainHandler.post {
                         val description = SessionDescription(SessionDescription.Type.ANSWER, signal.optString("sdp"))
                         peer?.setRemoteDescription(object : SdpObserver {
