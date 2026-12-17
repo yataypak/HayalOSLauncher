@@ -187,7 +187,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
             val root = runCatching { rootInActiveWindow }.getOrNull()
             val target = findNodeAt(root, x.toInt(), y.toInt())
             val contextClicked = target?.let { node ->
-                val clicked = runCatching { node.performAction(AccessibilityNodeInfo.ACTION_CONTEXT_CLICK) }.getOrDefault(false)
+                val clicked = runCatching { node.performAction(16908348) }.getOrDefault(false)
                 runCatching { node.recycle() }
                 clicked
             } ?: false
