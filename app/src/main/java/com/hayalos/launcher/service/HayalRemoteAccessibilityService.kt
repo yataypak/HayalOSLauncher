@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.hardware.HardwareBuffer
 import android.view.Display
 import android.graphics.Path
+import android.graphics.Rect
 import android.accessibilityservice.GestureDescription
 import java.io.ByteArrayOutputStream
 import android.os.Bundle
@@ -173,14 +174,51 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         val nx = parts.getOrNull(0)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: return
         val ny = parts.getOrNull(1)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: return
         val duration = parts.getOrNull(2)?.toLongOrNull()?.coerceIn(90L, 1_200L) ?: 90L
+        val gestureType = parts.getOrNull(3) ?: "single"
         val metrics = resources.displayMetrics
         val x = (nx * metrics.widthPixels).coerceIn(1f, (metrics.widthPixels - 1).coerceAtLeast(1).toFloat())
         val y = (ny * metrics.heightPixels).coerceIn(1f, (metrics.heightPixels - 1).coerceAtLeast(1).toFloat())
-        val path = Path().apply { moveTo(x, y) }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, duration))
-            .build()
-        runCatching { dispatchGesture(gesture, null, null) }
+
+        if (gestureType == "context" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val root = runCatching { rootInActiveWindow }.getOrNull()
+            val target = findNodeAt(root, x.toInt(), y.toInt())
+            val contextClicked = target?.let {
+                runCatching { it.performAction(AccessibilityNodeInfo.ACTION_CONTEXT_CLICK) }.getOrDefault(false)
+                    .also { _ -> runCatching { it.recycle() } }
+            } ?: false
+            if (contextClicked) return
+        }
+
+        val holdDuration = if (gestureType == "context") 650L else duration
+        fun tapPath() = Path().apply { moveTo(x, y) }
+        val builder = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(tapPath(), 0L, holdDuration))
+        if (gestureType == "double") {
+            builder.addStroke(GestureDescription.StrokeDescription(tapPath(), holdDuration + 110L, holdDuration))
+        }
+        runCatching { dispatchGesture(builder.build(), null, null) }
+    }
+
+    private fun findNodeAt(
+        node: AccessibilityNodeInfo?,
+        x: Int,
+        y: Int,
+        depth: Int = 0
+    ): AccessibilityNodeInfo? {
+        if (node == null || depth > 18) return null
+        val bounds = Rect()
+        runCatching { node.getBoundsInScreen(bounds) }
+        if (!bounds.contains(x, y)) return null
+        for (index in node.childCount - 1 downTo 0) {
+            val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
+            val match = findNodeAt(child, x, y, depth + 1)
+            if (match != null) {
+                if (match !== child) runCatching { child.recycle() }
+                return match
+            }
+            runCatching { child.recycle() }
+        }
+        return runCatching { AccessibilityNodeInfo.obtain(node) }.getOrNull()
     }
 
     private fun refreshPasswordFocus() {
