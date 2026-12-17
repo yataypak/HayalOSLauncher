@@ -17,6 +17,19 @@ const ROUTES = [
 const MAX_BODY = 780000;
 export class HayCastRoom {
   constructor(state) { this.state = state; this.pendingRequests = new Map(); }
+  async alarm() {
+    const now = Date.now();
+    const tickets = await this.state.storage.list({ prefix: "signalTicket:" });
+    let nextExpiry = Number.POSITIVE_INFINITY;
+    for (const [key, grant] of tickets) {
+      const expires = Number(grant?.expires || 0);
+      if (expires <= now) await this.state.storage.delete(key);
+      else nextExpiry = Math.min(nextExpiry, expires);
+    }
+    if (Number.isFinite(nextExpiry)) {
+      await this.state.storage.setAlarm(Math.max(now + 1000, nextExpiry));
+    }
+  }
   async fetch(request) {
     const url = new URL(request.url), role = url.searchParams.get("role");
     if (request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
@@ -134,7 +147,10 @@ export class HayCastRoom {
       const token = url.searchParams.get("token") || "", record = await this.phoneRecord(token);
       if (!record || !(record.scopes || []).includes("screen")) return Response.json({ ok: false, error: "Canlı ekran izni bulunamadı." }, { status: 403, headers: { "Cache-Control": "no-store" } });
       const ticket = this.randomToken(), ticketHash = await this.hash(ticket), phoneHash = await this.hash(token);
-      await this.state.storage.put("signalTicket:" + ticketHash, { phoneHash, expires: Date.now() + 30000 });
+      const expires = Date.now() + 30000;
+      await this.state.storage.put("signalTicket:" + ticketHash, { phoneHash, expires });
+      const alarmAt = await this.state.storage.getAlarm();
+      if (alarmAt === null || alarmAt > expires) await this.state.storage.setAlarm(expires);
       return Response.json({ ok: true, ticket, expiresIn: 30 }, { headers: { "Cache-Control": "no-store" } });
     }
     let permission = ROUTES.find(([pattern]) => pattern.test(url.pathname + url.search))?.[1];
