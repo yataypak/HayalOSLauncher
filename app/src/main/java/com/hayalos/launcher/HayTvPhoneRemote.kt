@@ -352,6 +352,62 @@ internal object HayTvPhoneRemote {
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("cancelled", removed).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım iptal edilemedi.").toString()) }
                     }
+                    path == "/capture/status" && session.method == Method.GET -> {
+                        if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_SCREEN)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else {
+                            newFixedLengthResponse(
+                                Response.Status.OK,
+                                "application/json",
+                                JSONObject()
+                                    .put("ok", true)
+                                    .put("recording", HayCastCaptureService.isRecording(context ?: return@serve newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV bağlamı kullanılamıyor.").toString())))
+                                    .put("lastRecording", HayCastCaptureService.lastRecording(context ?: return@serve newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV bağlamı kullanılamıyor.").toString())).isNotBlank())
+                                    .toString()
+                            ).apply { addHeader("Cache-Control", "no-store") }
+                        }
+                    }
+                    path == "/capture/start" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_SCREEN)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).put("error", "Ekran kaydı izni verilmedi.").toString())
+                        } else if (!allowCommand()) {
+                            newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Çok hızlı komut gönderildi.").toString())
+                        } else {
+                            val appContext = context?.applicationContext
+                            if (appContext == null) {
+                                newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV uygulama bağlamı kullanılamıyor.").toString())
+                            } else if (HayCastCaptureService.isRecording(appContext)) {
+                                newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("recording", true).put("message", "Ekran kaydı zaten çalışıyor.").toString())
+                            } else {
+                                runCatching {
+                                    appContext.startActivity(
+                                        android.content.Intent(appContext, HayCastCapturePermissionActivity::class.java)
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }.fold(
+                                    onSuccess = {
+                                        newFixedLengthResponse(Response.Status.ACCEPTED, "application/json", JSONObject().put("ok", true).put("recording", false).put("consentRequired", true).put("message", "TV ekranında Android kayıt iznini onaylayın.").toString())
+                                    },
+                                    onFailure = { error ->
+                                        newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "TV kayıt izni ekranı açılamadı.").toString())
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    path == "/capture/stop" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_SCREEN)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else {
+                            val appContext = context?.applicationContext
+                            if (appContext == null) {
+                                newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV uygulama bağlamı kullanılamıyor.").toString())
+                            } else {
+                                HayCastCaptureService.stop(appContext)
+                                newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("message", "TV ekran kaydı durduruluyor. Kayıt dosyası aktarım listesine eklenecek.").toString())
+                            }
+                        }
+                    }
                     path == "/screen" && session.method == Method.GET -> {
                         if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_SCREEN)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
