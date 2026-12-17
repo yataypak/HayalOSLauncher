@@ -148,6 +148,19 @@ internal object HayCastRelayClient {
         response.optBoolean("ok")
     }.getOrDefault(false)
 
+    fun getIceServers(): JSONArray = runCatching {
+        val client = http ?: throw IOException("Cloudflare istemcisi hazır değil.")
+        val request = Request.Builder()
+            .url("$WORKER_ORIGIN/v1/$deviceId/ice-config")
+            .header("Authorization", "Bearer $deviceSecret")
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("ICE yapılandırması alınamadı: HTTP " + response.code)
+            JSONObject(response.body?.string().orEmpty()).optJSONArray("iceServers") ?: JSONArray()
+        }
+    }.getOrElse { JSONArray() }
+
     fun listDevices(): JSONArray = runCatching {
         val client = http ?: throw IOException("Cloudflare istemcisi hazır değil.")
         val request = Request.Builder()
