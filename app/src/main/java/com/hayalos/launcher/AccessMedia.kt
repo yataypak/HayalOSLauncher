@@ -1,3 +1,5 @@
+package com.hayalos.launcher
+
 import android.Manifest
 import android.content.Intent
 import android.app.AppOpsManager
@@ -82,11 +84,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-package com.hayalos.launcher
-
-
-private fun granted(context: Context, permission: String): Boolean =
+import androidx.lifecycle.compose.LocalLifecycleOwnerprivate fun granted(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 private fun accessibilityServiceEnabled(context: Context, service: Class<*>): Boolean {
