@@ -52,6 +52,18 @@ npx wrangler secret put HAYCAST_TURN_SECRET
 
 Example URL value: `turn:turn.example.net:3478?transport=udp,turns:turn.example.net:5349?transport=tcp`. Replace the example host with the TURN service you operate. Do not commit the shared secret or TURN credentials to this repository. After configuring the secrets, deploy the Worker; TV and phone clients request fresh ICE configuration at connection time. If TURN is not configured or returns no valid URLs, STUN fallback remains enabled.
 
+
+## Live stream quality and diagnostics
+
+The paired-phone viewer offers four bitrate profiles for the TV-to-phone WebRTC video track:
+
+- Auto: 1.5 Mbit/s, up to 24 FPS
+- Low: 450 kbit/s, up to 15 FPS
+- Medium: 1 Mbit/s, up to 20 FPS
+- High: 2.5 Mbit/s, up to 24 FPS
+
+The selected profile is sent as a bounded signaling control message over the already-authenticated phone socket and the existing `screen` scope. The TV applies the bitrate and frame-rate limits to the active video sender; it does not change capture resolution. The viewer also reports received resolution, measured frame rate, estimated incoming bitrate and selected ICE-pair round-trip time when the browser exposes those WebRTC statistics. These values are diagnostics, not guaranteed network throughput. Profile changes require an active live stream. Physical-device and constrained-network testing is still required.
+
 ## Deploy
 
 From this folder, run `npx wrangler deploy` after authenticating Wrangler to the Cloudflare account. The Durable Object SQLite migration is declared in `wrangler.jsonc` for a fresh environment. Existing deployments must retain the already-applied migration rather than replaying it.
