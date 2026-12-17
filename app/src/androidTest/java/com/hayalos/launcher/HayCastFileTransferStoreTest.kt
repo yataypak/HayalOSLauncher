@@ -88,6 +88,26 @@ class HayCastFileTransferStoreTest {
 
 
     @Test
+    fun completedMediaCanBeDeletedByOpaqueTransferIdOnly() {
+        val root = temporaryRoot()
+        try {
+            val store = HayCastFileTransferStore(root)
+            val transfer = store.begin("private-name.mp4", "video/mp4", 2)
+            store.append(transfer.id, 0, byteArrayOf(4, 5))
+            val completed = store.complete(transfer.id)
+
+            assertTrue(completed.isFile)
+            assertTrue(store.deleteCompletedFileById(transfer.id))
+            assertFalse(completed.exists())
+            assertFalse(store.deleteCompletedFileById(transfer.id))
+            assertFalse(store.deleteCompletedFileById("../" + transfer.id))
+            assertFalse(store.deleteCompletedFileById("not-an-id"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun reservesStorageForIncompleteTransfersAndEnforcesActiveLimit() {
         val storageRoot = temporaryRoot()
         try {
