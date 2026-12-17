@@ -25,6 +25,36 @@ button,input,textarea{font:inherit;color:inherit}button{border:1px solid var(--l
 @media(min-width:700px){.app{padding:8px 12px;gap:8px}.controlstage{padding:0 16%}.dpad{width:min(100%,260px)}.rocker{max-width:125px;justify-self:center;width:100%}.touchpad{height:55px}.key{height:30px}.app{grid-template-rows:6% minmax(0,1fr) 4.5% 4.5% 4% 5% 3.5% 11% 15% 6%}}
 @media(max-height:690px){.app{gap:3px;grid-template-rows:6% minmax(0,1fr) 4.2% 4.2% 3.8% 5.5% 3.2% 11% 15% 6%}.controlstage{gap:7px}.dpad{width:min(100%,min(29vh,230px))}.rocker{min-height:105px;height:80%}.navrow button,.mediaRow button{height:29px}.numbers button{max-height:26px}.shortcuts button{height:22px}.touchpad{height:32px}.key{height:19px}.bottom button{font-size:7px}}
 @media(max-width:360px){.controlstage{grid-template-columns:55px minmax(0,1fr) 55px;padding:0 2px}.dpad{width:min(100%,min(29vh,210px))}.top{grid-template-columns:39px minmax(0,1fr) 35px 35px;gap:4px}.logo,.round{width:34px;height:34px}.now{padding:4px 7px}.now span{font-size:10px}.functionstrip button{font-size:6px}.shortcuts{gap:3px}}
+
+ @media(max-height:500px){
+  .app{grid-template-rows:22px minmax(72px,1fr) 24px 24px 21px 28px 20px 50px 62px 27px;gap:2px}
+  .top{grid-template-columns:32px minmax(0,1fr) 30px 30px 30px;gap:3px;padding:0 4px}
+  .logo,.round{width:29px;height:29px}.logo svg{width:21px;height:21px}
+  .now{min-height:0;padding:2px 5px;gap:5px}.now .art{width:20px;height:20px}.now b{font-size:7px}.now span{font-size:9px}
+  .controlstage{grid-template-columns:minmax(42px,.8fr) minmax(70px,1.4fr) minmax(42px,.8fr);gap:4px;padding:0 2px}
+  .dpad{width:min(100%,72px);padding:5%;gap:1px}.dpad button{font-size:16px}.dpad .ok{font-size:10px}
+  .rocker{min-height:0;height:84%;border-radius:18px}.rocker button{font-size:19px}.rocker small{font-size:6px}
+  .navrow,.mediaRow{gap:3px;padding:0 4px}.navrow button,.mediaRow button{height:23px;font-size:8px}
+  .numbers{gap:2px;padding:0 4px}.numbers button{max-height:19px;font-size:9px}
+  .functionstrip{gap:2px;padding:0 3px}.functionstrip button{min-height:0;padding:1px 0;font-size:6px;gap:1px}.functionstrip i{font-size:11px}
+  .shortcuts{gap:3px;padding:0 4px}.shortcuts button{height:18px;font-size:7px}
+  .inputdesk{grid-template-rows:26px 20px;gap:2px;padding:0 4px}.touchpad{height:26px;font-size:7px}
+  .typing{grid-template-columns:minmax(0,1fr) 42px;gap:3px}.typing input{height:20px;font-size:9px;padding:2px 5px}.typing button{font-size:8px}
+  .keyboard{gap:2px;padding:0 4px}.keyrow{gap:2px}.key{height:16px;font-size:8px;border-radius:4px}
+  .bottom{gap:2px;padding:0 3px}.bottom button{font-size:6px;padding:1px 0}.bottom b{font-size:10px;margin-bottom:0}
+ }
+ @media(max-height:380px){
+  .app{grid-template-rows:20px minmax(52px,1fr) 20px 20px 18px 24px 16px 44px 54px 24px;gap:2px}
+  .dpad{width:min(100%,60px)}.rocker{height:80%}
+  .navrow button,.mediaRow button{height:19px;font-size:7px}
+  .numbers button{max-height:16px;font-size:8px}
+  .functionstrip button{font-size:5px}.functionstrip i{font-size:9px}
+  .shortcuts button{height:15px;font-size:6px}
+  .inputdesk{grid-template-rows:22px 18px}.touchpad{height:22px;font-size:6px}
+  .typing{grid-template-columns:minmax(0,1fr) 38px}.typing input{height:18px;font-size:8px}.typing button{font-size:7px}
+  .keyboard{gap:1px}.keyrow{gap:1px}.key{height:14px;font-size:7px}
+  .bottom button{font-size:5px}.bottom b{font-size:9px}
+ }
 </style>
 </head>
 <body>
