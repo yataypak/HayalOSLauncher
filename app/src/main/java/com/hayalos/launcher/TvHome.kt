@@ -839,11 +839,25 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
 private fun HayCastHomeQrButton(ui: UiCtx, size: androidx.compose.ui.unit.Dp) {
     val context = LocalContext.current
     var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
+    var showControlPanel by remember { mutableStateOf(false) }
+    var pairedDevices by remember { mutableStateOf(HayTvPhoneRemote.pairedDevices()) }
+    var pendingPairings by remember { mutableStateOf(HayTvPhoneRemote.pendingPairings()) }
     val qrBitmap = remember(connectionUrl) {
         if (connectionUrl.isBlank()) null else runCatching {
-            HayTvPhoneRemote.qrCode(connectionUrl, 128).asImageBitmap()
+            HayTvPhoneRemote.qrCode(connectionUrl, 320).asImageBitmap()
         }.getOrNull()
     }
+
+    LaunchedEffect(showControlPanel) {
+        if (showControlPanel) {
+            while (true) {
+                pairedDevices = HayTvPhoneRemote.pairedDevices()
+                pendingPairings = HayTvPhoneRemote.pendingPairings()
+                delay(1200L)
+            }
+        }
+    }
+
     FocusBox(
         Modifier.size(size + 4.dp),
         RoundedCornerShape(9.dp),
@@ -853,7 +867,7 @@ private fun HayCastHomeQrButton(ui: UiCtx, size: androidx.compose.ui.unit.Dp) {
                 connectionUrl = HayTvPhoneRemote.currentConnectionUrl().ifBlank {
                     HayTvPhoneRemote.start(context).first
                 }
-                ui.go("phone_edit")
+                showControlPanel = true
             }.onFailure {
                 android.widget.Toast.makeText(
                     context,
@@ -874,6 +888,111 @@ private fun HayCastHomeQrButton(ui: UiCtx, size: androidx.compose.ui.unit.Dp) {
                 Image(qrBitmap, contentDescription = "HayCast QR bağlantısı", modifier = Modifier.size(size - 2.dp))
             } else {
                 Text("QR", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+
+    if (showControlPanel) {
+        Dialog(
+            onDismissRequest = { showControlPanel = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            BoxWithConstraints(
+                Modifier.fillMaxSize().background(Color(0x66000000)),
+                contentAlignment = Alignment.Center
+            ) {
+                val compact = maxWidth < 600.dp
+                val shape = RoundedCornerShape(if (compact) 16.dp else 22.dp)
+                Column(
+                    Modifier.fillMaxWidth(if (compact) .95f else .76f)
+                        .widthIn(max = 700.dp)
+                        .heightIn(max = maxHeight * .88f)
+                        .clip(shape)
+                        .background(Brush.linearGradient(listOf(Color(0xF51C293D), Color(0xF5101828))))
+                        .border(1.dp, Brush.linearGradient(listOf(LocalTheme.current.hues.a, LocalTheme.current.hues.b.copy(alpha = .55f))), shape)
+                        .padding(if (compact) 12.dp else 18.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("HAYCAST KONTROL PANELİ", color = LocalTheme.current.hues.a, fontSize = if (compact) 11.sp else 15.sp, fontWeight = FontWeight.Black)
+                            Text("Telefonunu bağla, TV ve Player kontrolünü yönet.", color = Color(0xFFB8C7D9), fontSize = if (compact) 8.sp else 10.sp)
+                        }
+                        FocusBox(Modifier.size(if (compact) 30.dp else 36.dp), RoundedCornerShape(9.dp), onClick = { showControlPanel = false }) { focused ->
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else LocalTheme.current.hues.a)
+                            }
+                        }
+                    }
+
+                    if (compact) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(132.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (qrBitmap != null) Image(qrBitmap, contentDescription = "HayCast eşleştirme QR kodu", modifier = Modifier.fillMaxSize())
+                                else Text("QR", color = Color(0xFF25334A), fontSize = 32.sp, fontWeight = FontWeight.Black)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("QR İLE EŞLEŞTİR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Telefon kamerasıyla kodu okut. Telefon ve TV aynı yerel ağa bağlı olmalı.", color = Color(0xFFB8C7D9), fontSize = 8.sp)
+                                Text("Bağlı cihaz: ${pairedDevices.size}", color = Color(0xFF8FE0B0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                if (pendingPairings.isNotEmpty()) Text("${pendingPairings.size} eşleştirme isteği bekliyor", color = Color(0xFFFFD36F), fontSize = 8.sp)
+                            }
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Box(
+                                    Modifier.size(196.dp).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (qrBitmap != null) Image(qrBitmap, contentDescription = "HayCast eşleştirme QR kodu", modifier = Modifier.fillMaxSize())
+                                    else Text("QR", color = Color(0xFF25334A), fontSize = 42.sp, fontWeight = FontWeight.Black)
+                                }
+                                Text("TELEFONUNLA OKUT", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("TEK MERKEZDEN TAM KONTROL", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                Text("HayCast ile TV arayüzünü, uygulamaları, içerikleri ve HayTv Player'ı telefonundan yönet.", color = Color(0xFFB8C7D9), fontSize = 10.sp, lineHeight = 15.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .055f)).padding(9.dp)) {
+                                        Text("BAĞLI CİHAZ", color = Color(0xFF9EACC1), fontSize = 8.sp)
+                                        Text(pairedDevices.size.toString(), color = Color(0xFF8FE0B0), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                                    }
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .055f)).padding(9.dp)) {
+                                        Text("BEKLEYEN İSTEK", color = Color(0xFF9EACC1), fontSize = 8.sp)
+                                        Text(pendingPairings.size.toString(), color = Color(0xFFFFD36F), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                                    }
+                                }
+                                pairedDevices.take(2).forEach { device ->
+                                    Text("• ${device.deviceName}  ·  ${device.scopes.size} izin", color = Color(0xFFD7E2EF), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+
+                    if (compact) {
+                        Text("HayCast kontrol merkezi; kumanda, TV ekranı, içerik seçimi ve Player bölümlerini telefonda açar.", color = Color(0xFFB8C7D9), fontSize = 8.sp, lineHeight = 13.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FocusBox(Modifier.weight(1f).height(if (compact) 38.dp else 42.dp), RoundedCornerShape(10.dp), onClick = {
+                            showControlPanel = false
+                            ui.go("phone_edit")
+                        }) { focused ->
+                            Box(Modifier.fillMaxSize().background(if (focused) LocalTheme.current.hues.a.copy(alpha = .25f) else Color.White.copy(alpha = .07f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                Text("AYRINTILI HAYCAST AYARLARI", color = if (focused) Color.White else LocalTheme.current.hues.a, fontSize = if (compact) 8.sp else 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        FocusBox(Modifier.weight(1f).height(if (compact) 38.dp else 42.dp), RoundedCornerShape(10.dp), onClick = { showControlPanel = false }) { focused ->
+                            Box(Modifier.fillMaxSize().background(if (focused) Color.White.copy(alpha = .12f) else Color.White.copy(alpha = .04f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                Text("KAPAT", color = if (focused) Color.White else Color(0xFFB8C7D9), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
