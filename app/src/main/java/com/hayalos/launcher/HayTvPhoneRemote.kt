@@ -356,7 +356,6 @@ internal object HayTvPhoneRemote {
                     }
                     path == "/transfer/complete" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
-                        else if (!allowCommand()) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı istek gönderildi.\"}")
                         else try {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val id = JSONObject(fields["postData"].orEmpty()).optString("id")
@@ -366,7 +365,6 @@ internal object HayTvPhoneRemote {
                     }
                     path == "/transfer/cancel" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
-                        else if (!allowCommand()) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı istek gönderildi.\"}")
                         else try {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val id = JSONObject(fields["postData"].orEmpty()).optString("id")
