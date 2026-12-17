@@ -468,6 +468,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 when (action) {
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "open_haytv", "color_red", "sources", "epg" -> { page = "haytv"; sheet = null; renaming = null; quick = false }
+                    "exit" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "color_green" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
                     "color_yellow" -> { page = "search"; quick = false }
                     "color_blue" -> { page = "settings"; quick = false }
