@@ -143,8 +143,11 @@ object TopIconAppearancePrefs {
     fun ring(context: Context, key: String): Boolean = get(context, key).ring
     fun shape(context: Context, key: String): Shape {
         val a = get(context, key)
-        return if (a.shape == 4 || a.shape == 5) RoundedCornerShape(listOf(4, 8, 12, 18, 24, 30)[a.cornerRadius].dp)
-        else shapes[a.shape]
+        return when (a.shape) {
+            5 -> CircleShape
+            4 -> RoundedCornerShape(listOf(4, 8, 12, 18, 24, 30)[a.cornerRadius].dp)
+            else -> shapes[a.shape]
+        }
     }
     fun reset(context: Context, key: String) = set(context, key, TopIconAppearance())
     fun clearCache() { cache.clear(); loaded.clear() }
