@@ -103,6 +103,10 @@ button:focus-visible{outline:2px solid #f0d39a;outline-offset:2px}
 @media(max-width:380px){body{padding:6px 5px}.remote-shell{padding:10px 8px;border-radius:28px}.controlstage{grid-template-columns:57px minmax(0,1fr) 57px;gap:5px;padding:7px 4px}.dpad{padding:7px}.rocker button{height:39px}.channelRocker button{height:36px}.navrow{gap:4px}.navrow button{height:40px}.mediaRow{gap:4px}.mediaRow button{height:42px}.numbers{gap:3px}.numbers button{height:31px}.bottom{gap:4px}}
 @media(min-width:700px){.app.hay-imparator{width:min(100%,620px)}.remote-shell{padding:17px 18px}.dpad{width:245px}.touchpad{min-height:88px}}
 
+
+/* HayCast PWA update notice */
+.pwa-update{position:fixed;z-index:50;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);max-width:440px;margin:auto;padding:13px 14px;border:1px solid #e0bd7d;border-radius:16px;background:linear-gradient(145deg,#344657f5,#101a24f7);box-shadow:0 12px 35px #000c,inset 1px 1px 3px #fff3;color:#fff;display:none;gap:10px;align-items:center;backdrop-filter:blur(16px)}
+.pwa-update.show{display:flex}.pwa-update-copy{min-width:0;flex:1}.pwa-update-copy b{display:block;color:#fff0c9;font-size:12px;margin-bottom:4px}.pwa-update-copy span{display:block;color:#d5dfe7;font-size:10px;line-height:1.4}.pwa-update button{border:1px solid #ffe8b7;border-radius:10px;padding:9px 11px;background:linear-gradient(145deg,#fff0cb,#d6b477 55%,#80552f);color:#38230c;font-size:10px;font-weight:900;white-space:nowrap}.pwa-update button.later{background:linear-gradient(145deg,#718394,#344657);border-color:#9aabb8;color:#fff}
 </style>
 </head>
 <body>
@@ -135,6 +139,10 @@ button:focus-visible{outline:2px solid #f0d39a;outline-offset:2px}
   <nav class="bottom"><button data-open="gamepad"><b>✣</b><small>OYUN</small></button><button data-open="apps"><b>▦</b><small>UYG. YÖNET</small></button><button data-open="other"><b>⌘</b><small>DİĞER</small></button><button data-open="settings"><b>⚙</b><small>AYAR</small></button><button data-open="theme" aria-label="Tema ayarlarını aç" title="Tema Ayarları"><b>◈</b><small>TEMA AYARLARI</small></button><button data-open="haycast"><b>⌁</b><small>HAYCAST</small></button></nav>
  </div>
 </div>
+<aside class="pwa-update" id="haycastUpdateNotice" role="status" aria-live="polite">
+ <div class="pwa-update-copy"><b>HayCast güncellemesi hazır</b><span>Yeni sürüm indirildi. Güncellemek için dokunun; mevcut bağlantınız tamamlanana kadar bekleyebilirsiniz.</span></div>
+ <button type="button" id="haycastUpdateApply">GÜNCELLE</button><button type="button" class="later" id="haycastUpdateLater">SONRA</button>
+</aside>
 <div class="overlay" id="overlay" role="dialog" aria-modal="true"><div class="dialog"><div class="dialogHead"><h2 id="dialogTitle">HAYCAST</h2><button class="close" id="close">✕</button></div><div id="dialogBody"></div><div class="status" id="dialogStatus" aria-live="polite"></div></div></div>
 <script>
 (()=>{'use strict';
@@ -295,7 +303,30 @@ async function snapshot(){try{const r=await api('/screen');if(!r.ok)throw Error(
 function recordPreview(){const img=$('preview');if(!img||!img.src){status('Önce ekran önizlemesi alın');return}if(!window.MediaRecorder){status('Tarayıcı kayıt desteklemiyor');return}const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');canvas.width=960;canvas.height=540;rec=new MediaRecorder(canvas.captureStream(1));recParts=[];rec.ondataavailable=e=>{if(e.data.size)recParts.push(e.data)};rec.onstop=()=>{const a=document.createElement('a'),blob=new Blob(recParts,{type:rec.mimeType||'video/webm'});a.href=URL.createObjectURL(blob);a.download='haycast-onizleme.webm';a.click()};rec.start();recTimer=setInterval(()=>{if(img.complete)ctx.drawImage(img,0,0,960,540)},1000);$('recordPreview').disabled=true;$('stopRecord').disabled=false;status('Önizleme kaydı başladı')}
 $('remoteSnapshot').onclick=()=>{if(!approved){openBound('BAĞLANTI',connectionPanel());return}if(!grantedScopes.has('screen')){openBound('EKRAN İZNİ','<p class="muted">Ekran görüntüsü için TV tarafında Ekran izni verilmelidir.</p>');return}showControl();snapshot()};
 function stopPreviewRecord(){if(rec&&rec.state!=='inactive')rec.stop();clearInterval(recTimer);if($('recordPreview'))$('recordPreview').disabled=false;if($('stopRecord'))$('stopRecord').disabled=true;status('Önizleme kaydı durduruldu')}
-async function begin(){if(pairCode){connect();if(!pairTimer)pairTimer=setInterval(()=>{if(!approved)connect()},3000)}else if(token){connect()}if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});if(navigator.getGamepads)requestAnimationFrame(pollGamepads);if(sharedUrl)Promise.resolve().then(showCast)}
+let haycastSwRegistration=null,haycastReloadOnControllerChange=false;
+function isInstalledPwa(){return window.matchMedia?.('(display-mode: standalone)').matches===true||window.navigator.standalone===true||document.referrer.startsWith('android-app://')}
+function showPwaUpdate(){if(!isInstalledPwa()||!haycastSwRegistration?.waiting)return;const notice=$('haycastUpdateNotice');if(notice)notice.classList.add('show')}
+function setupPwaUpdates(registration){
+ haycastSwRegistration=registration;
+ if(registration.waiting&&navigator.serviceWorker.controller)showPwaUpdate();
+ registration.addEventListener('updatefound',()=>{
+  const installing=registration.installing;if(!installing)return;
+  installing.addEventListener('statechange',()=>{
+   if(installing.state==='installed'&&navigator.serviceWorker.controller)showPwaUpdate();
+  });
+ });
+ $('haycastUpdateLater')?.addEventListener('click',()=> $('haycastUpdateNotice')?.classList.remove('show'));
+ $('haycastUpdateApply')?.addEventListener('click',()=>{
+  if(!registration.waiting)return;
+  haycastReloadOnControllerChange=true;
+  registration.waiting.postMessage({type:'HAYCAST_SKIP_WAITING'});
+ });
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(haycastReloadOnControllerChange)location.reload();
+ });
+ registration.update().catch(()=>{});
+}
+async function begin(){if(pairCode){connect();if(!pairTimer)pairTimer=setInterval(()=>{if(!approved)connect()},3000)}else if(token){connect()}if('serviceWorker'in navigator&&location.protocol==='https:'){try{const registration=await navigator.serviceWorker.register('./sw.js');setupPwaUpdates(registration)}catch(error){console.warn('HayCast PWA güncelleme kontrolü başarısız',error)}}if(navigator.getGamepads)requestAnimationFrame(pollGamepads);if(sharedUrl)Promise.resolve().then(showCast)}
 let gpAt=0;const gpMap={0:'ok',1:'back',2:'apps',3:'menu',12:'up',13:'down',14:'left',15:'right',4:'item_prev',5:'item_next',6:'vol_down',7:'vol_up'};function pollGamepads(){const p=Array.from(navigator.getGamepads()).filter(Boolean)[0];if(p){p.buttons.forEach((b,i)=>{if(b.pressed&&gpMap[i]&&Date.now()-gpAt>180){command(gpMap[i]);gpAt=Date.now()}});$('gamepadStatus')?.replaceChildren(document.createTextNode('Bağlı: '+p.id))}requestAnimationFrame(pollGamepads)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDialog()});
 $('voice').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){openDialog('SESLİ KOMUT','<p class="muted">Bu tarayıcı ses tanımayı desteklemiyor. Chrome tabanlı güncel bir tarayıcı deneyin.</p>');return}const rec=new SR();rec.lang='tr-TR';rec.interimResults=false;rec.maxAlternatives=1;openDialog('SESLİ KOMUT','<p class="muted" id="voiceResult">Dinliyorum… Türkçe komutunu söyle.</p>');rec.onresult=e=>{const said=e.results[0][0].transcript||'';$('voiceResult').textContent=said;const t=said.toLocaleLowerCase('tr-TR');const map=[[/ses aç|sesi artır|ses yükselt/,'vol_up'],[/ses kıs|sesi azalt/,'vol_down'],[/sessiz|sesi kapat/,'mute'],[/kanal ileri|sonraki kanal|kanal artır/,'channel_next'],[/kanal geri|önceki kanal|kanal azalt/,'channel_prev'],[/ana sayfa|eve dön/,'home'],[/geri/,'back'],[/oynat|devam et/,'play_pause'],[/duraklat|beklet/,'play_pause'],[/menü|menu/,'menu'],[/epg|program rehberi/,'epg'],[/hay tv|haytv|canlı tv/,'open_haytv'],[/altyazı aç|altyazıyı aç/,'subtitle_toggle'],[/ses dili|ses değiştir/,'audio_track'],[/ekran oranı|görüntü oranı/,'aspect'],[/uyku zamanlayıcısı|zamanlayıcı/,'sleep_timer']];const hit=map.find(x=>x[0].test(t));if(hit)command(hit[1]);else sendText(said)};rec.onerror=e=>status('Ses tanıma: '+e.error);rec.start()};begin();
