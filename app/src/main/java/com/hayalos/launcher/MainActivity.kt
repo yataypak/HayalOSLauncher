@@ -452,7 +452,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         Intent(HayalRemoteAccessibilityService.ACTION_DEVICE_HOME).setPackage(ctx.packageName)
                     )
                 } else {
-                    dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_HOME)
+                    Toast.makeText(ctx, "Cihaz ana ekranı için HayalOS Erişilebilirlik hizmetini TV ayarlarından etkinleştir.", Toast.LENGTH_LONG).show()
                 }
             } else if (page != "haytv") {
                 when (action) {
@@ -462,7 +462,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "search" -> { page = "search"; quick = false }
                     "back", "b" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_BACK)
                     "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else quick = true
-                    "device_menu" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_MENU)
                     "quick_settings" -> quick = true
                     "up" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_UP)
                     "down" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
