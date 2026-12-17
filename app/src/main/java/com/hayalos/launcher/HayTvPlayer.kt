@@ -1217,7 +1217,31 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "stop" -> { player.pause(); player.seekToDefaultPosition() }
                 "page_next" -> stepChannel(1)
                 "page_prev" -> stepChannel(-1)
-                "subtitle_toggle" -> runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() }.onFailure { playbackError = it.message ?: "Altyazı seçimi açılamadı." }
+                "subtitle_toggle" -> {
+                    val subtitleGroups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+                    val subtitleEnabled = subtitleGroups.any { group -> (0 until group.length).any { group.isTrackSelected(it) } }
+                    if (subtitleEnabled) {
+                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                            .build()
+                        android.widget.Toast.makeText(context, "Altyazı kapatıldı", android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        val choice = subtitleGroups.firstNotNullOfOrNull { group ->
+                            (0 until group.length).firstOrNull { group.isTrackSupported(it) }?.let { group to it }
+                        }
+                        if (choice != null) {
+                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                                .addOverride(TrackSelectionOverride(choice.first.mediaTrackGroup, listOf(choice.second)))
+                                .build()
+                            android.widget.Toast.makeText(context, "Altyazı açıldı", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() }
+                                .onFailure { playbackError = it.message ?: "Bu yayında altyazı bulunamadı." }
+                        }
+                    }
+                }
                 "audio_track" -> openTrackPicker(C.TRACK_TYPE_AUDIO, "Ses dili")
                 "sleep_timer" -> { sleepTimerMinutes = when (sleepTimerMinutes) { 0 -> 15; 15 -> 30; 30 -> 60; 60 -> 90; 90 -> 120; else -> 0 }; android.widget.Toast.makeText(context, if (sleepTimerMinutes == 0) "Uyku zamanlayıcısı kapatıldı" else "Uyku zamanlayıcısı: $sleepTimerMinutes dakika", android.widget.Toast.LENGTH_SHORT).show() }
                 "color_red" -> { controlsVisible = true; sourceListDialog = true }
