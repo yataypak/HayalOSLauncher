@@ -927,7 +927,7 @@ internal object HayTvPhoneRemote {
         <meta name="theme-color" content="#10131b"><meta name="color-scheme" content="dark"><title>HayalOS · Telefon Kumandası</title>
         <style>
         *{box-sizing:border-box}body{margin:0;background:#090c12;color:#f5f6fa;font:15px system-ui,sans-serif;min-height:100vh}
-        main{width:min(100%,560px);margin:auto;padding:16px 14px 28px}.head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px 16px}
+        main{visibility:hidden;width:min(100%,560px);margin:auto;padding:16px 14px 28px}.head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px 16px}
         h1{font-size:19px;margin:0;color:#d4b8ff}.sub{font-size:12px;color:#aab1bf;margin:4px 0 0}.pill{font-size:11px;border:1px solid #3b554a;border-radius:20px;padding:6px 10px;color:#8de0b1}
         nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 14px}nav button{min-height:42px;font-size:12px;border-radius:12px;background:#1a202b;color:#aeb8c8;border:1px solid #2a3341}nav button.active{background:#35284b;color:#e8d8ff;border-color:#7554a0}
         section.panel{display:none;background:#141a24;border:1px solid #283342;border-radius:20px;padding:16px;margin-bottom:12px}section.panel.active{display:block}
