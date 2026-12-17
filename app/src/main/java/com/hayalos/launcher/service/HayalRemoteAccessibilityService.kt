@@ -43,6 +43,10 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                     val opened = runCatching { performGlobalAction(GLOBAL_ACTION_RECENTS) }.getOrDefault(false)
                     if (!opened) Toast.makeText(this@HayalRemoteAccessibilityService, "Bu Android TV cihazı sistem uygulama pencerelerini göstermiyor.", Toast.LENGTH_LONG).show()
                 }
+                ACTION_DEVICE_HOME -> {
+                    val opened = runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }.getOrDefault(false)
+                    if (!opened) Toast.makeText(this@HayalRemoteAccessibilityService, "Cihazın ana ekranı bu TV tarafından uzaktan açılamadı.", Toast.LENGTH_LONG).show()
+                }
                 ACTION_INSERT_TEXT -> {
                     val text = intent.getStringExtra(EXTRA_TEXT).orEmpty().take(512)
                     val input = runCatching { rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull()
@@ -75,7 +79,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
             } }
         }
         if (!receiverRegistered) {
-            val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_INSERT_TEXT) }
+            val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_DEVICE_HOME); addAction(ACTION_INSERT_TEXT) }
             if (Build.VERSION.SDK_INT >= 33) {
                 registerReceiver(commandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
@@ -273,6 +277,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
 
     companion object {
         const val ACTION_OPEN_RECENTS = "com.hayalos.launcher.action.OPEN_SYSTEM_RECENTS"
+        const val ACTION_DEVICE_HOME = "com.hayalos.launcher.action.OPEN_DEVICE_HOME"
         const val ACTION_INSERT_TEXT = "com.hayalos.launcher.action.INSERT_REMOTE_TEXT"
         const val EXTRA_TEXT = "remote_text"
         @Volatile var connected: Boolean = false
