@@ -1186,10 +1186,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             when (action) {
                 "home" -> onBack()
                 "apps" -> onOpenApps?.invoke() ?: onBack()
-                "up" -> if (controlsVisible) moveBrowseChannel(-1) else if (mediaMode == "live" || mediaMode == "radio") stepChannel(-1) else adjustVolume(.05f)
-                "down" -> if (controlsVisible) moveBrowseChannel(1) else if (mediaMode == "live" || mediaMode == "radio") stepChannel(1) else adjustVolume(-.05f)
-                "left" -> if (controlsVisible) moveBrowseChannel(-1) else seekBy(-10_000L)
-                "right" -> if (controlsVisible) moveBrowseChannel(1) else seekBy(10_000L)
+                "up" -> if (controlsVisible) movePlayerFocus(FocusDirection.Up) else if (mediaMode == "live" || mediaMode == "radio") stepChannel(-1) else adjustVolume(.05f)
+                "down" -> if (controlsVisible) movePlayerFocus(FocusDirection.Down) else if (mediaMode == "live" || mediaMode == "radio") stepChannel(1) else adjustVolume(-.05f)
+                "left" -> if (controlsVisible) movePlayerFocus(FocusDirection.Left) else seekBy(-10_000L)
+                "right" -> if (controlsVisible) movePlayerFocus(FocusDirection.Right) else seekBy(10_000L)
                 "ok", "select", "a" -> {
                     if (controlsVisible) {
                         val target = shownChannels.getOrNull(browseChannelIndex)
@@ -1366,11 +1366,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 }
             }
             direction == FocusDirection.Left || direction == FocusDirection.Right -> {
-                if (mediaMode != "live" && mediaMode != "radio") {
-                    seekBy(if (direction == FocusDirection.Left) -10_000L else 10_000L)
-                } else if (shownChannels.isNotEmpty()) {
+                if (shownChannels.isNotEmpty()) {
                     moveBrowseChannel(if (direction == FocusDirection.Left) -1 else 1)
                     runCatching { channelEntryFocusRequester.requestFocus() }
+                } else if (mediaMode != "live" && mediaMode != "radio") {
+                    seekBy(if (direction == FocusDirection.Left) -10_000L else 10_000L)
                 }
             }
         }
