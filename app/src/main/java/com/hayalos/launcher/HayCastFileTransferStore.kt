@@ -210,6 +210,15 @@ internal class HayCastFileTransferStore(
     }
 
     @Synchronized
+    fun deleteCompletedFileById(id: String): Boolean {
+        if (!id.matches(Regex("[a-f0-9]{32}"))) return false
+        val rootPath = completedDirectory.canonicalFile
+        val target = completedFiles().firstOrNull { it.name.startsWith("$id-") } ?: return false
+        require(target.canonicalFile.parentFile == rootPath) { "Dosya yolu geçersiz." }
+        return target.delete()
+    }
+
+    @Synchronized
     fun activeTransfers(): List<Transfer> = entries.values
         .map { it.transfer.copy(receivedBytes = it.partFile.length()) }
         .sortedBy { it.createdAt }
