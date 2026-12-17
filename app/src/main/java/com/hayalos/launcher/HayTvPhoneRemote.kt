@@ -170,7 +170,7 @@ internal object HayTvPhoneRemote {
                             }
                         }
                     }
-                    path == "/" -> {
+                    path == "/" || path == "/legacy" -> {
                         if (!isExpectedHost(session) || !isTokenValid(session)) {
                             newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
                         } else {
@@ -185,13 +185,22 @@ internal object HayTvPhoneRemote {
                                     mutablePairingRequests.tryEmit(HayCastPairingRequest(cookie, name))
                                 }
                             }
-                            newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
-                                if (existing == null) addHeader("Set-Cookie", "haycast_session=${device.cookie}; HttpOnly; SameSite=Strict; Path=/")
-                                addHeader("Cache-Control", "no-store")
-                                addHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
-                                addHeader("X-Content-Type-Options", "nosniff")
-                                addHeader("X-Frame-Options", "DENY")
-                                addHeader("Referrer-Policy", "no-referrer")
+                            if (path == "/") {
+                                newFixedLengthResponse(Response.Status.REDIRECT, "text/plain; charset=utf-8", "HayCast tam ekran kumanda açılıyor.").apply {
+                                    addHeader("Location", "/haycast/?token=$token")
+                                    if (existing == null) addHeader("Set-Cookie", "haycast_session=\${device.cookie}; HttpOnly; SameSite=Strict; Path=/")
+                                    addHeader("Cache-Control", "no-store")
+                                    addHeader("Referrer-Policy", "no-referrer")
+                                }
+                            } else {
+                                newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
+                                    if (existing == null) addHeader("Set-Cookie", "haycast_session=\${device.cookie}; HttpOnly; SameSite=Strict; Path=/")
+                                    addHeader("Cache-Control", "no-store")
+                                    addHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+                                    addHeader("X-Content-Type-Options", "nosniff")
+                                    addHeader("X-Frame-Options", "DENY")
+                                    addHeader("Referrer-Policy", "no-referrer")
+                                }
                             }
                         }
                     }
