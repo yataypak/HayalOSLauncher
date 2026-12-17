@@ -35,7 +35,7 @@ class HayTvPhoneRemotePermissionTest {
         assertEquals("remote", HayTvPhoneRemote.requiredScopeForAction("color_red"))
         assertEquals("remote", HayTvPhoneRemote.requiredScopeForAction("vol_up"))
         assertEquals("remote", HayTvPhoneRemote.requiredScopeForAction("vol_down"))
-        assertEquals("remote", HayTvPhoneRemote.requiredScopeForAction("mute"))
+        assertEquals("player", HayTvPhoneRemote.requiredScopeForAction("mute"))
     }
 
     @Test
