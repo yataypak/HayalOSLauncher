@@ -16,6 +16,11 @@ class HayTvPhoneRemotePermissionTest {
         assertEquals("apps", HayTvPhoneRemote.requiredScopeForAction("recent"))
         assertEquals("player", HayTvPhoneRemote.requiredScopeForAction("play_pause"))
         assertEquals("player", HayTvPhoneRemote.requiredScopeForAction("seek_forward"))
+        assertEquals("player", HayTvPhoneRemote.requiredScopeForAction("channel_next"))
+        assertEquals("player", HayTvPhoneRemote.requiredScopeForAction("item_prev"))
+        assertEquals("remote", HayTvPhoneRemote.requiredScopeForAction("vol_up"))
+        assertEquals("remote", HayTvPhoneRemote.requiredScopeForAction("vol_down"))
+        assertEquals("remote", HayTvPhoneRemote.requiredScopeForAction("mute"))
     }
 
     @Test
