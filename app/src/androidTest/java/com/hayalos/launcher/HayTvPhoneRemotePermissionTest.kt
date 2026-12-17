@@ -39,6 +39,14 @@ class HayTvPhoneRemotePermissionTest {
     }
 
     @Test
+    fun expiresUnapprovedPairingSessionsAfterTwoMinutes() {
+        val createdAt = 10_000L
+        assertTrue(HayTvPhoneRemote.isPendingSessionExpired(createdAt, createdAt + 120_000L))
+        assertTrue(!HayTvPhoneRemote.isPendingSessionExpired(createdAt, createdAt + 119_999L))
+        assertTrue(!HayTvPhoneRemote.isPendingSessionExpired(createdAt + 1L, createdAt))
+    }
+
+    @Test
     fun ignoresUnknownPermissionScopes() {
         val safe = HayTvPhoneRemote.sanitizeApprovedScopes(
             setOf("remote", "screen", "unknown-admin", "execute")
