@@ -847,6 +847,13 @@ private fun HayCastHomeQrButton(
 ) {
     val context = LocalContext.current
     var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val latestUrl = HayTvPhoneRemote.currentConnectionUrl()
+            if (latestUrl.isNotBlank() && latestUrl != connectionUrl) connectionUrl = latestUrl
+            delay(1000L)
+        }
+    }
     val qrBitmap = remember(connectionUrl) {
         if (connectionUrl.isBlank()) null else runCatching {
             HayTvPhoneRemote.qrCode(connectionUrl, 320).asImageBitmap()
