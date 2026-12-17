@@ -75,7 +75,7 @@ button,input,textarea{font:inherit;color:inherit}button{border:1px solid var(--l
 <section class="functionstrip">
 <button data-open="files"><i>⇄</i>Dosya</button><button data-action="sources"><i>▣</i>CANLITV</button><button data-open="record"><i>◉</i>Kayıt</button><button data-open="cast"><i>⌁</i>Cast</button><button data-open="playercast"><i>▹</i>Player</button><button data-action="epg"><i>▤</i>EPG</button><button data-open="background"><i>◐</i>Arka Plan</button>
 </section>
-<section class="shortcuts" id="shortcuts"><button data-app="YouTube">YouTube</button><button data-app="Netflix">Netflix</button><button data-app="Disney+">Disney+</button><button data-app="Prime Video">Prime</button><button data-app="BluTV">BluTV</button><button data-app="Exxen">Exxen</button></section>
+<section class="shortcuts" id="shortcuts" aria-label="TV’de yüklü yayın uygulamaları"></section>
 <section class="inputdesk">
 <div class="touchpad" id="touchpad">TOUCHPAD • SÜRÜKLE / TEK DOKUN SOL / ÇİFT DOKUN SAĞ</div>
 <div class="typing"><input id="text" autocomplete="off" placeholder="TV'ye yaz..." aria-label="TV'ye metin yaz"><button id="sendtext">GÖNDER</button></div>
@@ -98,9 +98,31 @@ function status(s){$('dialogStatus').textContent=s}
 function setNow(s){$('nowplaying').textContent=s}
 function api(path,opts={}){if(!base)throw Error('TV adresi yok');const root=base.replace(/\/?$/,'/');const u=new URL(path.replace(/^\//,''),root);if(token)u.searchParams.set('token',token);else if(pairCode){u.searchParams.set('pairCode',pairCode);u.searchParams.set('clientId',clientId)}return fetch(u,{credentials:'include',cache:'no-store',...opts})}
 async function command(action){if(!approved){openBound('CİHAZ BAĞLANTISI',connectionPanel());return}try{const r=await api('/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});if(!r.ok)throw Error((await r.text()).slice(0,180)||'Komut reddedildi')}catch(e){setNow(e.message||'Bağlantı gerekli')}}
-async function connect(){try{const input=($('dialogBody').querySelector('#baseInput')?.value||base).trim().replace(/\/$/,'');if(input){if(!/^https?:\/\//i.test(input))throw Error('Adres http:// veya https:// ile başlamalı');base=input}const entered=$('dialogBody').querySelector('#tokenInput')?.value.trim();if(entered)token=entered;const r=await api('/pairing-status');if(!r.ok)throw Error('Eşleştirme kodu geçersiz veya süresi dolmuş');const p=await r.json();if(p.approved&&p.token){token=p.token;localStorage.setItem(tokenKey(),token)}if(!p.approved){status('TV ekranındaki eşleştirme isteğini onaylayın.');if(!pairTimer)pairTimer=setInterval(connect,3000);return}approved=true;if(pairTimer){clearInterval(pairTimer);pairTimer=null}setNow('HayCast bağlantısı hazır');status('Güvenli bağlantı kuruldu');refreshStatus()}catch(e){status(e.message||'Bağlantı kurulamadı')}}
+async function connect(){try{const input=($('dialogBody').querySelector('#baseInput')?.value||base).trim().replace(/\/$/,'');if(input){if(!/^https?:\/\//i.test(input))throw Error('Adres http:// veya https:// ile başlamalı');base=input}const entered=$('dialogBody').querySelector('#tokenInput')?.value.trim();if(entered)token=entered;const r=await api('/pairing-status');if(!r.ok)throw Error('Eşleştirme kodu geçersiz veya süresi dolmuş');const p=await r.json();if(p.approved&&p.token){token=p.token;localStorage.setItem(tokenKey(),token)}if(!p.approved){status('TV ekranındaki eşleştirme isteğini onaylayın.');if(!pairTimer)pairTimer=setInterval(connect,3000);return}approved=true;if(pairTimer){clearInterval(pairTimer);pairTimer=null}setNow('HayCast bağlantısı hazır');status('Güvenli bağlantı kuruldu');refreshStatus();refreshInstalledApps()}catch(e){status(e.message||'Bağlantı kurulamadı')}}
 async function refreshStatus(){try{const r=await api('/status');if(r.ok){const s=await r.json();setNow([s.title,s.program,s.playing?'Oynatılıyor':''].filter(Boolean).join(' • ')||'Bağlı • Beklemede')}}catch{}}
-function openDialog(title,html){$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('dialogStatus').textContent='';$('overlay').classList.add('open')}
+async function refreshInstalledApps(){
+  const strip=$('shortcuts');if(!strip||!approved)return;
+  try{
+   const r=await api('/installed-apps');if(!r.ok)throw Error('Uygulama listesi için TV’de Uygulamalar izni gerekli');
+   const data=await r.json(),apps=Array.isArray(data.items)?data.items:[];
+   const wanted=[
+    ['YouTube',/youtube/i],['Netflix',/netflix/i],['Disney+',/disney\s*\+?/i],
+    ['Prime Video',/prime video|amazon.*video|amazon video/i],['BluTV',/blu\s*tv|blutv|d-?smart/i],['Exxen',/exxen/i]
+   ];
+   const chosen=wanted.map(([label,pattern])=>{const app=apps.find(x=>pattern.test(String(x.label||'')));return app?{...app,displayLabel:label}:null}).filter(Boolean);
+   strip.replaceChildren();
+   chosen.forEach(app=>{
+    const b=document.createElement('button');b.type='button';b.textContent=app.displayLabel;b.title=app.label+' • '+app.packageName;
+    b.addEventListener('click',()=>launchInstalledApp(app));strip.appendChild(b);
+   });
+   if(!chosen.length){const note=document.createElement('span');note.textContent='TV’de desteklenen yayın uygulaması bulunamadı';note.style.cssText='grid-column:1/-1;color:var(--muted);font-size:9px;text-align:center';strip.appendChild(note)}
+  }catch(e){strip.replaceChildren();const note=document.createElement('span');note.textContent=e.message||'Uygulamalar yüklenemedi';note.style.cssText='grid-column:1/-1;color:var(--muted);font-size:9px;text-align:center';strip.appendChild(note)}
+ }
+ async function launchInstalledApp(app){
+  try{const r=await api('/launch-app',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({packageName:app.packageName})});const data=await r.json();if(!r.ok)throw Error(data.error||'Uygulama açılamadı');setNow(app.displayLabel+' açılıyor…')}
+  catch(e){setNow(e.message||'Uygulama başlatılamadı')}
+ }
+ function openDialog(title,html){$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('dialogStatus').textContent='';$('overlay').classList.add('open')}
 function closeDialog(){stopMirror();$('overlay').classList.remove('open')}
 $('close').onclick=()=>{stopMirror();closeDialog()};$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeDialog()});
 function connectionPanel(){return '<div class="dialogGrid"><input class="wide" id="baseInput" inputmode="url" placeholder="TV / HTTPS röle adresi" value="'+base.replace(/"/g,'&quot;')+'"><input class="wide" id="tokenInput" autocomplete="off" placeholder="Eşleştirme kodu / token" value="'+token.replace(/"/g,'&quot;')+'"><button class="wide" id="connectBtn">GÜVENLİ BAĞLAN / EŞLEŞTİR</button><button class="wide" id="bleBtn">Bluetooth BLE ile TV bul</button></div><p class="muted">TV ekranındaki QR kodunu okutun. Telefon/tablet bağlantısı TV üzerinden ayrı ayrı onaylanır. HTTPS rölesi uzaktan bağlantı sağlar; yerel HTTP yalnızca aynı ağda kullanılabilir.</p>'}
@@ -120,7 +142,6 @@ function showHayCast(){openBound('HAYCAST AYARLARI',connectionPanel()+'<div clas
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>({files:showFiles,record:showRecord,cast:showCast,playercast:showPlayerCast,devices:showDevices,gamepad:showGamepad,other:showOther,settings:showSettings,theme:showTheme,haycast:showHayCast,background:()=>openDialog('ARKA PLAN','<div class="dialogGrid"><button data-bg="0">Koyu füme</button><button data-bg="1">Altın sis</button><button data-bg="2">Gece siyahı</button></div>')})[b.dataset.open]());
 document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>command(b.dataset.action)));
 $('dialogBody').addEventListener('click',e=>{const action=e.target.closest('[data-dialog-action]');if(action)command(action.dataset.dialogAction);const theme=e.target.closest('[data-theme]');if(theme){document.documentElement.style.setProperty('--gold',['#d9b879','#c8d2dc','#8bb6e8','#d79a71'][Number(theme.dataset.theme)]||'#d9b879');status('Tema uygulandı')}const bg=e.target.closest('[data-bg]');if(bg){document.body.style.background=['#090b0e','radial-gradient(ellipse at 50% 0%,#5c4b2c66,transparent 60%),#090b0e','linear-gradient(145deg,#030406,#0d1118)'][Number(bg.dataset.bg)]||'#090b0e';status('Arka plan değiştirildi')}});
-document.querySelectorAll('[data-app]').forEach(b=>b.onclick=()=>{openDialog(b.dataset.app.toUpperCase(),'Bu uygulama TV\'de yüklüyse uygulama açma komutu gönderilir.');command('apps')});
 for(let i=0;i<10;i++){const b=document.createElement('button');b.textContent=i;b.onclick=()=>sendText(String(i));$('numbers').appendChild(b)}
 [['Q','W','E','R','T','Y','U','I','O','P','Ğ','Ü'],['A','S','D','F','G','H','J','K','L','Ş','İ'],['Z','X','C','V','B','N','M','Ö','Ç']].forEach((row,i)=>row.forEach(key=>{const b=document.createElement('button');b.className='key';b.textContent=key;b.onclick=()=>{$('text').value+=key};$('row'+(i+1)).appendChild(b)}));
 async function sendText(value){if(!value)return;if(!approved){openBound('BAĞLANTI',connectionPanel());return}try{const r=await api('/text',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value})});if(!r.ok)throw Error('Metin gönderilemedi');if(value===$('text').value)$('text').value=''}catch(e){setNow(e.message)}}
