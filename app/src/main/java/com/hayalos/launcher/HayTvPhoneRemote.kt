@@ -71,6 +71,8 @@ internal object HayTvPhoneRemote {
     @Volatile private var screenCaptureLatch: CountDownLatch? = null
     @Volatile private var screenError: String = ""
     @Volatile private var contentCatalog: List<HayCastRemoteItem> = emptyList()
+    private const val CONTENT_PREFS = "haycast_remote_content_catalog"
+    private const val CONTENT_KEY = "items_v1"
     @Volatile private var transferStore: HayCastFileTransferStore? = null
 
     @Volatile private var server: NanoHTTPD? = null
@@ -120,7 +122,10 @@ internal object HayTvPhoneRemote {
     @Synchronized
     fun start(context: Context? = null): Pair<String, String> {
         stop()
-        context?.applicationContext?.let { app -> configureTransferStore(app.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: app.cacheDir) }
+        context?.applicationContext?.let { app ->
+            configureTransferStore(app.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: app.cacheDir)
+            restoreContentCatalog(app)
+        }
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
         accessToken = bytes.joinToString("") { "%02x".format(it) }
         deviceSessions.clear()
@@ -758,12 +763,53 @@ internal object HayTvPhoneRemote {
         screenCaptureLatch?.countDown()
     }
 
-    fun updateContentCatalog(items: List<HayCastRemoteItem>) {
-        contentCatalog = items.asSequence()
+    fun updateContentCatalog(context: Context, items: List<HayCastRemoteItem>) {
+        val normalized = items.asSequence()
             .filter { it.sourceId.isNotBlank() && it.id.isNotBlank() && it.title.isNotBlank() }
             .distinctBy { it.sourceId + "|" + it.id }
             .take(200)
             .toList()
+        contentCatalog = normalized
+        val json = JSONArray().apply {
+            normalized.forEach { item ->
+                put(JSONObject()
+                    .put("sourceId", item.sourceId)
+                    .put("id", item.id)
+                    .put("title", item.title)
+                    .put("kind", item.kind)
+                    .put("group", item.group))
+            }
+        }
+        context.applicationContext.getSharedPreferences(CONTENT_PREFS, Context.MODE_PRIVATE)
+            .edit().putString(CONTENT_KEY, json.toString()).apply()
+    }
+
+    private fun restoreContentCatalog(context: Context) {
+        val stored = runCatching {
+            val raw = context.getSharedPreferences(CONTENT_PREFS, Context.MODE_PRIVATE)
+                .getString(CONTENT_KEY, "[]") ?: "[]"
+            val json = JSONArray(raw)
+            buildList {
+                for (index in 0 until json.length()) {
+                    val item = json.optJSONObject(index) ?: continue
+                    add(HayCastRemoteItem(
+                        sourceId = item.optString("sourceId"),
+                        id = item.optString("id"),
+                        title = item.optString("title"),
+                        kind = item.optString("kind"),
+                        group = item.optString("group")
+                    ))
+                }
+            }
+        }.getOrDefault(emptyList())
+        if (stored.isNotEmpty()) {
+            contentCatalog = stored
+            return
+        }
+        val cachedHomeItems = IptvHomeContentRepository.read(context).map {
+            HayCastRemoteItem(it.sourceId, it.id, it.title, it.kind, it.group)
+        }
+        if (cachedHomeItems.isNotEmpty()) updateContentCatalog(context, cachedHomeItems)
     }
 
     fun updatePlayerStatus(title: String, kind: String, program: String, playing: Boolean) {
