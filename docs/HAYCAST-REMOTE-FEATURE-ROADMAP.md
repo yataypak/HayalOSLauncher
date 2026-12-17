@@ -85,6 +85,10 @@ Bu belge HayCast'in telefon/tablet PWA kumandası ve Android içindeki aynı kum
 
 MIT/Apache-2.0 projelerinden kod alınması halinde ilgili telif ve lisans metinleri, NOTICE koşulları ve bağımlılık lisansları korunmalıdır. GPL/AGPL kodu, HayCast'in dağıtım/lisans modeline etkisi değerlendirilmeden birleştirilmemelidir. Lisansı bulunmayan veya belirsiz depolardan kod alınmamalıdır. Bu turdaki uygulamalar üçüncü taraf kaynak kodu kopyalanarak yapılmadı; HayCast'in mevcut API'sine göre bağımsız uygulandı.
 
+## Mevcut cihaz yönetimi
+
+- Android TV tarafındaki `PhoneEditCenterPage`, bekleyen eşleştirme isteklerini onaylama/reddetme, eşleştirilmiş telefon/tabletleri listeleme, cihaz başına izin kapsamlarını değiştirme ve tek cihazın erişimini iptal etme akışlarını zaten içerir. Bu nedenle cihaz yönetimi arayüzü eksik değildir; sonraki doğrulama adımı bu akışın yerel ağ ve HTTPS rölesinde gerçek cihazlarla sınanmasıdır.
+
 ## Henüz doğrulanması gerekenler
 
 - TV tarafında her komutun Android sürümü/üreticiye göre gerçek cihaz davranışı.
