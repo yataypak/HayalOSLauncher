@@ -50,7 +50,9 @@ internal object HayTvPhoneRemote {
     private val mutablePairingRequests = MutableSharedFlow<HayCastPairingRequest>(extraBufferCapacity = 8)
     val pairingRequests = mutablePairingRequests.asSharedFlow()
     private val mutableTapRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val mutablePowerRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
     val tapRequests = mutableTapRequests.asSharedFlow()
+    val powerRequests = mutablePowerRequests.asSharedFlow()
     private val mutableSwipeRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val swipeRequests = mutableSwipeRequests.asSharedFlow()
     @Volatile private var screenSnapshot: ByteArray? = null
@@ -478,7 +480,7 @@ internal object HayTvPhoneRemote {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
                                 } else if (!isAuthorized(session, requiredScope)) {
                                     newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Bu kumanda izni TV'de verilmedi.\"}")
-                                } else if (!mutableCommands.tryEmit(action)) {
+                                } else if (action == "power" && !mutablePowerRequests.tryEmit(Unit)) {\n                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\\\"ok\\\":false}")\n                                } else if (action != "power" && !mutableCommands.tryEmit(action)) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV komut kuyruğu şu anda meşgul.\"}")
                                 } else {
                                     newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true}")
@@ -972,5 +974,5 @@ internal object HayTvPhoneRemote {
     private val ALL_SCOPES = setOf(SCOPE_REMOTE, SCOPE_SCREEN, SCOPE_APPS, SCOPE_PLAYER, SCOPE_CONTENT, SCOPE_MEDIA)
     private val APP_ACTIONS = setOf("apps", "recent")
     private val PLAYER_ACTIONS = setOf("epg", "pip", "sources", "tools", "library", "settings", "search", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
-    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "apps", "recent", "quick_settings", "epg", "pip", "sources", "tools", "library", "settings", "search", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
+    private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "apps", "recent", "quick_settings", "power", "epg", "pip", "sources", "tools", "library", "settings", "search", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "seek_back", "seek_forward", "mute", "aspect")
 }
