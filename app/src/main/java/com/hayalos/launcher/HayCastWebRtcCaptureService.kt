@@ -32,6 +32,7 @@ import org.webrtc.MediaConstraints
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.RtpReceiver
+import org.webrtc.RtpSender
 import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
@@ -52,6 +53,7 @@ internal class HayCastWebRtcCaptureService : Service() {
     private var factory: PeerConnectionFactory? = null
     private var source: VideoSource? = null
     private var track: VideoTrack? = null
+    private var videoSender: RtpSender? = null
     private var capturer: ScreenCapturerAndroid? = null
     private var textureHelper: SurfaceTextureHelper? = null
     private var peer: PeerConnection? = null
@@ -205,13 +207,15 @@ internal class HayCastWebRtcCaptureService : Service() {
             override fun onAddTrack(receiver: RtpReceiver?, mediaStreams: Array<out org.webrtc.MediaStream>?) = Unit
         }) ?: throw IllegalStateException("WebRTC PeerConnection oluşturulamadı.")
 
-        peer!!.addTrack(track, listOf("haycast-screen-stream"))
+        videoSender = peer!!.addTrack(track, listOf("haycast-screen-stream"))
         serviceScope.launch {
             HayTvPhoneRemote.relaySignals.collect { event ->
                 if (stopped || event.optString("phoneHash") != phoneHash) return@collect
                 val kind = event.optString("kind")
                 val signal = event.optJSONObject("signal") ?: return@collect
-                if (kind == "ice" && signal.optString("type") == "viewer_disconnected") {
+                if (kind == "ice" && signal.optString("type") == "quality") {
+                    mainHandler.post { applyVideoQuality(signal.optString("profile", "auto")) }
+                } else if (kind == "ice" && signal.optString("type") == "viewer_disconnected") {
                     mainHandler.post { stopStreaming() }
                 } else if (kind == "answer" && signal.optString("type") == "answer") {
                     mainHandler.post {
@@ -250,6 +254,25 @@ internal class HayCastWebRtcCaptureService : Service() {
             .putBoolean(KEY_ACTIVE, true)
             .putString(KEY_PHONE_HASH, phoneHash)
             .apply()
+    }
+
+    private fun applyVideoQuality(profile: String) {
+        val sender = videoSender ?: return
+        val parameters = sender.parameters
+        val encoding = parameters.encodings.firstOrNull() ?: return
+        val (bitrate, fps) = when (profile.lowercase()) {
+            "low" -> 450_000 to 15
+            "medium" -> 1_000_000 to 20
+            "high" -> 2_500_000 to 24
+            else -> 1_500_000 to 24
+        }
+        encoding.maxBitrateBps = bitrate
+        encoding.maxFramerate = fps
+        if (!sender.setParameters(parameters)) {
+            android.util.Log.w(TAG, "Video quality profile could not be applied: $profile")
+        } else {
+            android.util.Log.i(TAG, "Video quality profile applied: $profile ($bitrate bps, $fps fps)")
+        }
     }
 
     private fun createOffer() {
@@ -299,6 +322,7 @@ internal class HayCastWebRtcCaptureService : Service() {
         synchronized(pendingRemoteCandidates) { pendingRemoteCandidates.clear() }
         runCatching { track?.dispose() }
         track = null
+        videoSender = null
         runCatching { source?.dispose() }
         source = null
         runCatching { textureHelper?.dispose() }
