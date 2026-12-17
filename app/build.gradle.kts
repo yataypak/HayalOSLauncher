@@ -92,6 +92,8 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.jsoup:jsoup:1.17.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Apache-2.0 prebuilt WebRTC core used for consent-based HayCast screen streaming.
+    implementation("io.getstream:stream-webrtc-android:1.3.9")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")
     // Turkish offline speech recognition (Apache-2.0 Vosk engine).
