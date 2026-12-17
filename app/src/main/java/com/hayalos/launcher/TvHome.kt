@@ -850,7 +850,7 @@ private fun HayCastHomeQrButton(
     LaunchedEffect(Unit) {
         while (true) {
             val latestUrl = HayTvPhoneRemote.currentConnectionUrl()
-            if (latestUrl.isNotBlank() && latestUrl != connectionUrl) connectionUrl = latestUrl
+            if (latestUrl != connectionUrl) connectionUrl = latestUrl
             delay(1000L)
         }
     }
