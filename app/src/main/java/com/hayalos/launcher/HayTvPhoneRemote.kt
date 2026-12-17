@@ -208,7 +208,7 @@ internal object HayTvPhoneRemote {
                                     android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LEANBACK_LAUNCHER)
                                 ).flatMap { intent -> pm.queryIntentActivities(intent, 0) }
                                     .mapNotNull { it.activityInfo?.applicationInfo }
-                                    .filter { it.packageName != context.packageName }
+                                    .filter { it.packageName != context?.packageName }
                                     .distinctBy { it.packageName }
                                     .map { app ->
                                         JSONObject()
