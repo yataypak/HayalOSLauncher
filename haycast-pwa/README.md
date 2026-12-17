@@ -30,3 +30,10 @@ PWA service worker ve kurulum deneyimi güvenli bağlam (HTTPS veya localhost) g
 ## Yerel geliştirme
 
 Bu klasörü HTTPS statik barındırmada yayınlayabilirsiniz. Ancak mevcut TV HTTP API'siyle tam eşleştirme için istemcinin TV sunucusundan aynı origin'de sunulması gerekir. Sadece statik dosyaları farklı bir HTTPS alan adına koymak tek başına bağlantıyı tamamlamaz.
+
+
+## GitHub üzerinden ayrı PWA indirme
+
+[**HayCast PWA ZIP dosyasını indir**](https://github.com/yataypak/HayalOSLauncher/releases/download/latest-pwa/HayCast-PWA-latest.zip)
+
+ZIP paketi PWA'nın HTML, manifest, service worker, simge ve kurulum notlarını içerir. Bu paket Android APK değildir. PWA olarak kurulabilmesi için HTTPS üzerinden yayınlanması gerekir; ayrıca TV API'siyle eşleştirme için HayCast'in güvenli aynı-origin/relay yapılandırması gerekir. Kaynak kodunu doğrudan GitHub'dan incelemek için [haycast-pwa klasörünü aç](https://github.com/yataypak/HayalOSLauncher/tree/main/haycast-pwa).
