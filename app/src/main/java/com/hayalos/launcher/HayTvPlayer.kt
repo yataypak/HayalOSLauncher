@@ -1296,8 +1296,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "epg" -> epgDialog = true
                 "pip" -> multiViewDialog = true
                 "sources" -> sourceListDialog = true
-                "tools" -> toolsDrawer = true
-                "library" -> libraryDialog = true
+                "tools" -> { controlsVisible = true; toolsDrawer = !toolsDrawer; libraryDialog = false }
+                "library" -> { controlsVisible = true; libraryDialog = !libraryDialog; toolsDrawer = false }
                 "settings" -> settingsDialog = true
                 "search" -> searchDialog = true
                 "quick_settings" -> { controlsVisible = true; quickMenuDialog = true }
