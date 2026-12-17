@@ -115,6 +115,7 @@ internal object HayTvPhoneRemote {
         val instance = object : NanoHTTPD("0.0.0.0", 0) {
             override fun serve(session: IHTTPSession): Response {
                 val path = session.uri ?: "/"
+                pruneBrowserSessions()
                 if (session.method == Method.POST) {
                     // NanoHTTPD parseBody buffers request data; require a declared bounded length
                     // so chunked/unknown-length bodies cannot bypass the limit.
@@ -177,7 +178,6 @@ internal object HayTvPhoneRemote {
                         if (!isExpectedHost(session) || !isTokenValid(session)) {
                             newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
                         } else {
-                            pruneBrowserSessions()
                             val existingCookie = browserSessionCookie(session)
                             val existing = existingCookie?.let { deviceSessions[it] }
                             if (existing == null && deviceSessions.size >= MAX_BROWSER_SESSIONS) {
@@ -741,8 +741,11 @@ internal object HayTvPhoneRemote {
     private fun pruneBrowserSessions(now: Long = System.currentTimeMillis()) {
         deviceSessions.values
             .filter { device ->
-                if (device.approved) now > sessionExpiresAt
-                else isPendingSessionExpired(device.createdAt, now)
+                when {
+                    device.approved && device.isRelay -> false
+                    device.approved -> now > sessionExpiresAt
+                    else -> isPendingSessionExpired(device.createdAt, now)
+                }
             }
             .forEach { deviceSessions.remove(it.id, it) }
     }
