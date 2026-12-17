@@ -73,6 +73,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                 val shown = runCatching { performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) }.getOrDefault(false)
                 if (!shown) Toast.makeText(this@HayalRemoteAccessibilityService, "Bu TV güç menüsünü uzaktan açmayı desteklemiyor.", Toast.LENGTH_LONG).show()
             } }
+        }
         if (!receiverRegistered) {
             val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_INSERT_TEXT) }
             if (Build.VERSION.SDK_INT >= 33) {
