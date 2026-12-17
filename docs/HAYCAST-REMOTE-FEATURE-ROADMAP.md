@@ -66,7 +66,8 @@ Bu belge HayCast'in telefon/tablet PWA kumandası ve Android içindeki aynı kum
 - Gamepad D-pad düğmeleri yanında analog çubuk desteği, deadzone ve basılı tutma tekrarını denetleme.
 - Gamepad'de tanınmayan düğmelerin boş komut göndermesini engelleme.
 - İçerik oynatma API yanıtını JSON olarak okuma ve başarısız HTTP durumlarını doğru hata olarak gösterme.
-- Player kapatıldığında son içerik kataloğunu silmeyerek telefon tarafındaki katalog görünümünü koruma.
+- Player kapatıldığında son içerik kataloğunu silmeme; URL/kimlik bilgisi içermeyen katalog özetini özel uygulama depolamasında saklayıp yeniden başlatmada geri yükleme.
+- Telefon Player kapalıyken içerik gönderirse TV tarafında bekleyen içerik isteğini saklama, HayTv Player'ı açma ve katalog yüklenince doğru öğeyi seçme.
 - `mute` komutunu Player izin kapsamına alma; yalnızca Player izni verilmiş eşleşmiş cihazların da sessiz komutunu kullanabilmesi.
 - Cloudflare röle arayüzü ve service worker'ını PWA ana kaynağıyla aynı sürüme getirme; klavye, gamepad analog ve basılı tutma davranışlarını bağlantı türleri arasında eşitleme.
 - PWA ve Android asset HTML dosyalarını eşzamanlı güncelleme.
