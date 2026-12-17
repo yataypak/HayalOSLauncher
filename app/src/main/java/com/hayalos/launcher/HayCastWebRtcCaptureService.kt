@@ -129,8 +129,25 @@ internal class HayCastWebRtcCaptureService : Service() {
         capturer!!.startCapture(width, height, 24)
         track = factory!!.createVideoTrack("haycast-screen", source)
 
-        val iceServer = PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
-        val config = PeerConnection.RTCConfiguration(listOf(iceServer)).apply {
+        val iceServers = mutableListOf<PeerConnection.IceServer>()
+        val iceConfig = HayCastRelayClient.getIceServers()
+        for (index in 0 until iceConfig.length()) {
+            val entry = iceConfig.optJSONObject(index) ?: continue
+            val urls = entry.optJSONArray("urls") ?: continue
+            val username = entry.optString("username")
+            val credential = entry.optString("credential")
+            for (urlIndex in 0 until urls.length()) {
+                val url = urls.optString(urlIndex).takeIf { it.startsWith("stun:") || it.startsWith("turn:") || it.startsWith("turns:") } ?: continue
+                val builder = PeerConnection.IceServer.builder(url)
+                if (username.isNotBlank()) builder.setUsername(username)
+                if (credential.isNotBlank()) builder.setPassword(credential)
+                iceServers.add(builder.createIceServer())
+            }
+        }
+        if (iceServers.isEmpty()) {
+            iceServers.add(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer())
+        }
+        val config = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
         peer = factory!!.createPeerConnection(config, object : PeerConnection.Observer {
