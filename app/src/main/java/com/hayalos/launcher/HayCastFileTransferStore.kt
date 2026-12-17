@@ -114,10 +114,12 @@ internal class HayCastFileTransferStore(
     }
 
     @Synchronized
-    fun findResumable(fileName: String, totalBytes: Long): Transfer? {
+    fun findResumable(fileName: String, totalBytes: Long, mimeType: String? = null): Transfer? {
         val safeName = runCatching { sanitizeFileName(fileName) }.getOrNull() ?: return null
+        val normalizedMime = mimeType?.substringBefore(';')?.trim()?.lowercase()
         return entries.values.firstOrNull {
             it.transfer.fileName == safeName && it.transfer.totalBytes == totalBytes &&
+                (normalizedMime == null || it.transfer.mimeType == normalizedMime) &&
                 it.partFile.isFile && it.partFile.length() == it.transfer.receivedBytes
         }?.transfer
     }
