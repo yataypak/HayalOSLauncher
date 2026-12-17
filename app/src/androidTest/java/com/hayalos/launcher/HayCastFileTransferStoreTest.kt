@@ -253,6 +253,20 @@ class HayCastFileTransferStoreTest {
         }
     }
     @Test
+    fun normalizesMimeParametersForResumableTransferMatching() {
+        val root = temporaryRoot()
+        try {
+            val store = HayCastFileTransferStore(root)
+            val original = store.begin("clip.mp4", " Video/MP4 ; codecs=avc1 ", 4)
+            assertEquals("video/mp4", original.mimeType)
+            assertEquals(original.id, store.findResumable("clip.mp4", 4, "video/mp4")?.id)
+            assertEquals(original.id, store.findResumable("clip.mp4", 4, "VIDEO/MP4; codecs=avc1")?.id)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun doesNotResumeTransferWhenMimeTypeChanges() {
         val root = temporaryRoot()
         try {
