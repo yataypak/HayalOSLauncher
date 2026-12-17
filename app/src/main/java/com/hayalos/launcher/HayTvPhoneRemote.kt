@@ -397,6 +397,8 @@ internal object HayTvPhoneRemote {
                                 val duration = body.optLong("duration", 280L).coerceIn(100L, 1_200L)
                                 if (values.any { it !in 0.0..1.0 }) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", "Kaydırma koordinatı geçersiz.").toString())
+                                } else if (mutableSwipeRequests.subscriptionCount.value == 0) {
+                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV erişilebilirlik servisi bağlı değil.").toString())
                                 } else if (!mutableSwipeRequests.tryEmit(values.joinToString(",") + ",$duration")) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).toString())
                                 } else {
@@ -427,6 +429,8 @@ internal object HayTvPhoneRemote {
                                 }
                                 if (x !in 0.0..1.0 || y !in 0.0..1.0) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", "Dokunma koordinatı geçersiz.").toString())
+                                } else if (mutableTapRequests.subscriptionCount.value == 0) {
+                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV erişilebilirlik servisi bağlı değil.").toString())
                                 } else if (!mutableTapRequests.tryEmit("$x,$y,$duration,$gestureType")) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Dokunma komutu gönderilemedi.").toString())
                                 } else {
@@ -534,6 +538,8 @@ internal object HayTvPhoneRemote {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
                                 } else if (!isAuthorized(session, requiredScope)) {
                                     newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Bu kumanda izni TV'de verilmedi.\"}")
+                                } else if (action == "power" && mutablePowerRequests.subscriptionCount.value == 0) {
+                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV erişilebilirlik servisi bağlı değil.\"}")
                                 } else if (action == "power" && !mutablePowerRequests.tryEmit(Unit)) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false}")
                                 } else if (action != "power" && !mutableCommands.tryEmit(action)) {
