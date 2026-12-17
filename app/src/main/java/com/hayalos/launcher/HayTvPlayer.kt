@@ -1248,7 +1248,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "seek_back" -> seekBy(-10_000L)
                 "seek_forward" -> seekBy(10_000L)
                 "mute" -> toggleMute()
-                "exit" -> handlePlayerBack()
+                "exit" -> exitPlayerPlayback()
                 "info" -> { controlsVisible = true; infoDialog = true }
                 "favorite_toggle" -> currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) }
                 "stop" -> { player.pause(); player.seekToDefaultPosition() }
