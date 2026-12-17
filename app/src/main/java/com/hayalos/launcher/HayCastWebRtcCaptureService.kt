@@ -58,6 +58,7 @@ internal class HayCastWebRtcCaptureService : Service() {
     private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
     @Volatile private var remoteDescriptionSet = false
     @Volatile private var stopped = false
+    @Volatile private var startGeneration = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -85,7 +86,20 @@ internal class HayCastWebRtcCaptureService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-            startBroadcaster(resultCode, resultData)
+            stopped = false
+            val generation = ++startGeneration
+            Thread({
+                val iceServers = loadIceServers()
+                mainHandler.post {
+                    if (generation != startGeneration || stopped) return@post
+                    try {
+                        startBroadcaster(resultCode, resultData, iceServers)
+                    } catch (error: Exception) {
+                        android.util.Log.e(TAG, "Unable to start HayCast WebRTC broadcaster", error)
+                        stopStreaming()
+                    }
+                }
+            }, "HayCast-ICE-Config").apply { isDaemon = true; start() }
         } catch (error: Exception) {
             android.util.Log.e(TAG, "Unable to start HayCast WebRTC broadcaster", error)
             stopStreaming()
@@ -93,7 +107,35 @@ internal class HayCastWebRtcCaptureService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startBroadcaster(resultCode: Int, resultData: Intent) {
+    private fun loadIceServers(): List<PeerConnection.IceServer> {
+        val result = mutableListOf<PeerConnection.IceServer>()
+        val iceConfig = HayCastRelayClient.getIceServers()
+        for (index in 0 until iceConfig.length()) {
+            val entry = iceConfig.optJSONObject(index) ?: continue
+            val urls = entry.optJSONArray("urls") ?: continue
+            val username = entry.optString("username")
+            val credential = entry.optString("credential")
+            for (urlIndex in 0 until urls.length()) {
+                val url = urls.optString(urlIndex).takeIf {
+                    it.startsWith("stun:") || it.startsWith("turn:") || it.startsWith("turns:")
+                } ?: continue
+                val builder = PeerConnection.IceServer.builder(url)
+                if (username.isNotBlank()) builder.setUsername(username)
+                if (credential.isNotBlank()) builder.setPassword(credential)
+                result.add(builder.createIceServer())
+            }
+        }
+        if (result.isEmpty()) {
+            result.add(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer())
+        }
+        return result
+    }
+
+    private fun startBroadcaster(
+        resultCode: Int,
+        resultData: Intent,
+        iceServers: List<PeerConnection.IceServer>
+    ) {
         stopped = false
         synchronized(FACTORY_LOCK) {
             if (!factoryInitialized) {
@@ -129,24 +171,6 @@ internal class HayCastWebRtcCaptureService : Service() {
         capturer!!.startCapture(width, height, 24)
         track = factory!!.createVideoTrack("haycast-screen", source)
 
-        val iceServers = mutableListOf<PeerConnection.IceServer>()
-        val iceConfig = HayCastRelayClient.getIceServers()
-        for (index in 0 until iceConfig.length()) {
-            val entry = iceConfig.optJSONObject(index) ?: continue
-            val urls = entry.optJSONArray("urls") ?: continue
-            val username = entry.optString("username")
-            val credential = entry.optString("credential")
-            for (urlIndex in 0 until urls.length()) {
-                val url = urls.optString(urlIndex).takeIf { it.startsWith("stun:") || it.startsWith("turn:") || it.startsWith("turns:") } ?: continue
-                val builder = PeerConnection.IceServer.builder(url)
-                if (username.isNotBlank()) builder.setUsername(username)
-                if (credential.isNotBlank()) builder.setPassword(credential)
-                iceServers.add(builder.createIceServer())
-            }
-        }
-        if (iceServers.isEmpty()) {
-            iceServers.add(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer())
-        }
         val config = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
@@ -263,6 +287,7 @@ internal class HayCastWebRtcCaptureService : Service() {
     private fun stopStreaming() {
         if (stopped) return
         stopped = true
+        startGeneration++
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).remove(KEY_PHONE_HASH).apply()
         runCatching { capturer?.stopCapture() }
         runCatching { capturer?.dispose() }
