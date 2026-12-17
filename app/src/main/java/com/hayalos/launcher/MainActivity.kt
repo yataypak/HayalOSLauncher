@@ -566,6 +566,20 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             }
         }
     }
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.contentRequests.collect { key ->
+            val sourceId = key.substringBefore("|")
+            val itemId = key.substringAfter("|", "")
+            if (sourceId.isBlank() || itemId.isBlank()) return@collect
+            // Player zaten açıksa kendi isteği dinler; kapalıysa güvenli metadata
+            // deposuna bırakıp Player sayfasını aç. Yayın URL'si burada saklanmaz.
+            if (page != "haytv") {
+                IptvHomeContentRepository.requestOpen(ctx, sourceId, itemId)
+                pendingSharedMedia = ""
+                page = "haytv"
+            }
+        }
+    }
     LaunchedEffect(incomingMediaSignal) {
         if (incomingMediaSignal > 0 && incomingMediaUrl.startsWith("http", ignoreCase = true)) {
             pendingSharedMedia = incomingMediaUrl
