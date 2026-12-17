@@ -7,7 +7,8 @@
 
 [**Tam Uygulama Rehberi**](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md) ·
 [**APK ve Test Sürümleri**](https://github.com/yataypak/HayalOSLauncher/releases) ·
-[**GitHub Actions**](https://github.com/yataypak/HayalOSLauncher/actions)
+[**GitHub Actions**](https://github.com/yataypak/HayalOSLauncher/actions) ·
+[![HayCast PWA ZIP indir](https://img.shields.io/badge/HayCast_PWA-ZIP_İndir-d9b879?style=for-the-badge&logo=googlechrome&logoColor=111111)](https://github.com/yataypak/HayalOSLauncher/releases/download/latest-pwa/HayCast-PWA-latest.zip)
 
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)
