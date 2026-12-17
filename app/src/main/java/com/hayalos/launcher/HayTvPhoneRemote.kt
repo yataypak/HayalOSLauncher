@@ -364,9 +364,14 @@ internal object HayTvPhoneRemote {
                                 val x = body.optDouble("x", -1.0)
                                 val y = body.optDouble("y", -1.0)
                                 val duration = body.optLong("duration", 90L).coerceIn(90L, 1_200L)
+                                val gestureType = when {
+                                    body.optBoolean("context", false) -> "context"
+                                    body.optBoolean("double", false) -> "double"
+                                    else -> "single"
+                                }
                                 if (x !in 0.0..1.0 || y !in 0.0..1.0) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", "Dokunma koordinatı geçersiz.").toString())
-                                } else if (!mutableTapRequests.tryEmit("$x,$y,$duration")) {
+                                } else if (!mutableTapRequests.tryEmit("$x,$y,$duration,$gestureType")) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Dokunma komutu gönderilemedi.").toString())
                                 } else {
                                     newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).toString())
