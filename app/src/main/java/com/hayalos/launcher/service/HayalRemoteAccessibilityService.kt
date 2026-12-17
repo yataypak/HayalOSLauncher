@@ -9,6 +9,7 @@ import android.os.Build
 import android.graphics.Bitmap
 import android.hardware.HardwareBuffer
 import android.view.Display
+import android.view.View
 import android.graphics.Path
 import android.graphics.Rect
 import android.accessibilityservice.GestureDescription
@@ -47,6 +48,9 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                     val opened = runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }.getOrDefault(false)
                     if (!opened) Toast.makeText(this@HayalRemoteAccessibilityService, "Cihazın ana ekranı bu TV tarafından uzaktan açılamadı.", Toast.LENGTH_LONG).show()
                 }
+                ACTION_REMOTE_KEY -> {
+                    handleRemoteKey(intent.getStringExtra(EXTRA_REMOTE_KEY).orEmpty())
+                }
                 ACTION_INSERT_TEXT -> {
                     val text = intent.getStringExtra(EXTRA_TEXT).orEmpty().take(512)
                     val input = runCatching { rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull()
@@ -79,7 +83,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
             } }
         }
         if (!receiverRegistered) {
-            val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_DEVICE_HOME); addAction(ACTION_INSERT_TEXT) }
+            val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_DEVICE_HOME); addAction(ACTION_INSERT_TEXT); addAction(ACTION_REMOTE_KEY) }
             if (Build.VERSION.SDK_INT >= 33) {
                 registerReceiver(commandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
@@ -87,6 +91,47 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                 registerReceiver(commandReceiver, filter)
             }
             receiverRegistered = true
+        }
+    }
+
+    /** Best-effort navigation for the currently foreground external app. */
+    private fun handleRemoteKey(action: String) {
+        when (action) {
+            "back", "b" -> runCatching { performGlobalAction(GLOBAL_ACTION_BACK) }
+            "up", "down", "left", "right" -> {
+                val direction = when (action) {
+                    "up" -> View.FOCUS_UP
+                    "down" -> View.FOCUS_DOWN
+                    "left" -> View.FOCUS_LEFT
+                    else -> View.FOCUS_RIGHT
+                }
+                val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
+                val current = runCatching {
+                    root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+                        ?: root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                }.getOrNull()
+                val next = runCatching {
+                    (current ?: root).focusSearch(direction)
+                }.getOrNull()
+                if (next != null) {
+                    val focused = runCatching { next.performAction(AccessibilityNodeInfo.ACTION_FOCUS) }.getOrDefault(false)
+                    if (!focused) runCatching { next.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS) }
+                    runCatching { next.recycle() }
+                }
+                runCatching { current?.recycle() }
+                runCatching { root.recycle() }
+            }
+            "ok", "select", "a" -> {
+                val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
+                val focused = runCatching {
+                    root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+                        ?: root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                }.getOrNull()
+                val clicked = focused?.let { runCatching { it.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false) } ?: false
+                if (!clicked) runCatching { root.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+                runCatching { focused?.recycle() }
+                runCatching { root.recycle() }
+            }
         }
     }
 
@@ -248,6 +293,11 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         if (event == null || (event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED &&
                     event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) return
         val node = runCatching { event.source }.getOrNull()
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            foregroundPackageName = event.packageName?.toString().orEmpty()
+        } else if (node?.packageName != null) {
+            foregroundPackageName = node.packageName.toString()
+        }
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED && node != null) {
             passwordFieldFocused = node.isPassword
         } else if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
@@ -280,6 +330,10 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         const val ACTION_DEVICE_HOME = "com.hayalos.launcher.action.OPEN_DEVICE_HOME"
         const val ACTION_INSERT_TEXT = "com.hayalos.launcher.action.INSERT_REMOTE_TEXT"
         const val EXTRA_TEXT = "remote_text"
+        const val ACTION_REMOTE_KEY = "com.hayalos.launcher.action.REMOTE_EXTERNAL_KEY"
+        const val EXTRA_REMOTE_KEY = "remote_external_key"
+        @Volatile var foregroundPackageName: String = ""
+            private set
         @Volatile var connected: Boolean = false
             private set
     }
