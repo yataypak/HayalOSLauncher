@@ -480,7 +480,9 @@ internal object HayTvPhoneRemote {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
                                 } else if (!isAuthorized(session, requiredScope)) {
                                     newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Bu kumanda izni TV'de verilmedi.\"}")
-                                } else if (action == "power" && !mutablePowerRequests.tryEmit(Unit)) {\n                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\\\"ok\\\":false}")\n                                } else if (action != "power" && !mutableCommands.tryEmit(action)) {
+                                } else if (action == "power" && !mutablePowerRequests.tryEmit(Unit)) {
+                                    newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false}")
+                                } else if (action != "power" && !mutableCommands.tryEmit(action)) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV komut kuyruğu şu anda meşgul.\"}")
                                 } else {
                                     newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true}")
