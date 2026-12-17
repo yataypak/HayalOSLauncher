@@ -356,15 +356,20 @@ internal object HayTvPhoneRemote {
                         if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_SCREEN)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else {
-                            newFixedLengthResponse(
-                                Response.Status.OK,
-                                "application/json",
-                                JSONObject()
-                                    .put("ok", true)
-                                    .put("recording", HayCastCaptureService.isRecording(context ?: return@serve newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV bağlamı kullanılamıyor.").toString())))
-                                    .put("lastRecording", HayCastCaptureService.lastRecording(context ?: return@serve newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV bağlamı kullanılamıyor.").toString())).isNotBlank())
-                                    .toString()
-                            ).apply { addHeader("Cache-Control", "no-store") }
+                            val appContext = context?.applicationContext
+                            if (appContext == null) {
+                                newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV bağlamı kullanılamıyor.").toString())
+                            } else {
+                                newFixedLengthResponse(
+                                    Response.Status.OK,
+                                    "application/json",
+                                    JSONObject()
+                                        .put("ok", true)
+                                        .put("recording", HayCastCaptureService.isRecording(appContext))
+                                        .put("lastRecording", HayCastCaptureService.lastRecording(appContext).isNotBlank())
+                                        .toString()
+                                ).apply { addHeader("Cache-Control", "no-store") }
+                            }
                         }
                     }
                     path == "/capture/start" && session.method == Method.POST -> {
