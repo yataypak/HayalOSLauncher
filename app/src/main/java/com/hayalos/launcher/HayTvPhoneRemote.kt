@@ -77,6 +77,8 @@ internal object HayTvPhoneRemote {
     @Volatile private var nowPlaying: Boolean = false
     @Volatile private var focusedElement: String = ""
     private const val SESSION_TTL_MS = 10 * 60 * 1000L
+    private const val PENDING_SESSION_TTL_MS = 2 * 60 * 1000L
+    private const val MAX_BROWSER_SESSIONS = 8
     private const val MAX_REQUEST_BODY_BYTES = 800 * 1024L
     private const val MAX_TRANSFER_CHUNK_BYTES = 512 * 1024
 
@@ -175,8 +177,16 @@ internal object HayTvPhoneRemote {
                         if (!isExpectedHost(session) || !isTokenValid(session)) {
                             newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
                         } else {
+                            pruneBrowserSessions()
                             val existingCookie = browserSessionCookie(session)
                             val existing = existingCookie?.let { deviceSessions[it] }
+                            if (existing == null && deviceSessions.size >= MAX_BROWSER_SESSIONS) {
+                                return newFixedLengthResponse(
+                                    Response.Status.SERVICE_UNAVAILABLE,
+                                    "text/plain; charset=utf-8",
+                                    "HayCast için izin verilen eşzamanlı telefon sayısına ulaşıldı. TV'deki eşleşmeleri kapatıp yeniden deneyin."
+                                )
+                            }
                             val device = existing ?: run {
                                 val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
                                 val cookie = bytes.joinToString("") { "%02x".format(it) }
@@ -726,6 +736,19 @@ internal object HayTvPhoneRemote {
     private fun revokeAllSessions() {
         deviceSessions.clear()
     }
+
+    @Synchronized
+    private fun pruneBrowserSessions(now: Long = System.currentTimeMillis()) {
+        deviceSessions.values
+            .filter { device ->
+                if (device.approved) now > sessionExpiresAt
+                else isPendingSessionExpired(device.createdAt, now)
+            }
+            .forEach { deviceSessions.remove(it.id, it) }
+    }
+
+    internal fun isPendingSessionExpired(createdAt: Long, now: Long): Boolean =
+        now >= createdAt && now - createdAt >= PENDING_SESSION_TTL_MS
 
     private fun isExpectedHost(session: NanoHTTPD.IHTTPSession): Boolean {
         val port = server?.listeningPort ?: return false
