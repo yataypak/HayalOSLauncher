@@ -45,12 +45,13 @@ Bu belge HayCast'in telefon/tablet PWA kumandası ve Android içindeki aynı kum
 - Favori uygulama kısayolları; bulunmayan uygulama için boş/yanıltıcı kart gösterilmez.
 - Kanal, radyo, film, dizi ve bölüm içerik kataloğu; arama ve tür filtresi.
 - İçerik gönderiminde gerçek HTTP yanıtını kontrol etme ve TV'nin yanıtını kullanıcıya gösterme.
+- Uygulama yöneticisinde yüklü uygulamaları açma ve Android'in Son Uygulamalar ekranına geçme; üçüncü taraf uygulamaları zorla durdurma Android tarafından normal uygulamalara kapalıdır, kapatma işlemi TV'nin kendi görev kartından kullanıcı tarafından yapılır.
 - Paylaşılabilir medya URL'sini HayTv Player'a gönderme; DRM veya özel uygulama içi akışların çözüleceği iddia edilmez.
 
 ### 6. Ekran, dosya ve medya araçları
 - WebRTC canlı ekran aktarımı, otomatik kalite ve ölçülebilir bağlantı istatistikleri.
 - Tek kare ekran görüntüsü, TV tarafında izinli ekran kaydı ve dosya indirme.
-- Telefon-TV dosya gönderimi, ilerleme, iptal ve tamamlanan dosyalar.
+- Telefon-TV çift yönlü dosya aktarımı, ilerleme, iptal, devam ettirme, tamamlanan dosyaları indirme ve TV aktarım deposundan güvenli kimlikle silme.
 - TV'ye medya URL'si gönderme; telefon ekranını yansıtma ile medya cast'i birbirinden açıkça ayırma.
 
 ### 7. Tanılama ve kişiselleştirme
