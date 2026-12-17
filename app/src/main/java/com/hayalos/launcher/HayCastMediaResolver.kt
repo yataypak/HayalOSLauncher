@@ -129,7 +129,7 @@ internal object HayCastMediaResolver {
         }.getOrNull()
     }
 
-    private fun isDirectVideo(raw: String): Boolean {
+    internal fun isDirectVideo(raw: String): Boolean {
         val url = safeHttpUrl(raw) ?: return false
         val path = runCatching { URI(url).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
         return listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".mov", ".ts", ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav", ".flac")
