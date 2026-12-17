@@ -663,19 +663,38 @@ internal object HayTvPhoneRemote {
         if (relayContext != null) {
             val generation = ++relayStartGeneration
             Thread({
-                if (generation != relayStartGeneration) return@Thread
-                runCatching {
-                    HayCastRelayClient.start(relayContext, ::registerRelayPairing, ::handleRelayRpc)
-                    if (generation != relayStartGeneration) {
-                        HayCastRelayClient.stop()
-                    } else {
+                var retryDelayMs = 1_500L
+                while (generation == relayStartGeneration) {
+                    if (HayCastRelayClient.isConnected()) {
+                        try {
+                            Thread.sleep(2_000L)
+                        } catch (_: InterruptedException) {
+                            return@Thread
+                        }
+                        continue
+                    }
+                    try {
+                        relayStatusText = "Güvenli internet rölesine bağlanılıyor…"
+                        HayCastRelayClient.start(relayContext, ::registerRelayPairing, ::handleRelayRpc)
+                        if (generation != relayStartGeneration) {
+                            HayCastRelayClient.stop()
+                            return@Thread
+                        }
                         restoreRelayDevices()
                         relayStatusText = "Güvenli internet rölesi hazır."
+                        retryDelayMs = 1_500L
+                    } catch (error: Exception) {
+                        if (generation != relayStartGeneration) return@Thread
+                        relayStatusText = "İnternet rölesi yeniden bağlanacak: ${error.message ?: "bağlantı hatası"}"
+                        try {
+                            Thread.sleep(retryDelayMs)
+                        } catch (_: InterruptedException) {
+                            return@Thread
+                        }
+                        retryDelayMs = (retryDelayMs * 2L).coerceAtMost(30_000L)
                     }
-                }.onFailure { error ->
-                    relayStatusText = "İnternet rölesi kullanılamıyor: ${error.message ?: "bağlantı hatası"}"
                 }
-            }, "HayCast-Relay-Start").apply { isDaemon = true; start() }
+            }, "HayCast-Relay-Supervisor").apply { isDaemon = true; start() }
         }
         return activeConnectionUrl to token
     }
