@@ -104,7 +104,7 @@ internal object HayTvPhoneRemote {
     @Synchronized
     fun start(context: Context? = null): Pair<String, String> {
         stop()
-        context?.applicationContext?.cacheDir?.let(::configureTransferStore)
+        context?.applicationContext?.let { app -> configureTransferStore(app.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: app.cacheDir) }
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
         accessToken = bytes.joinToString("") { "%02x".format(it) }
         deviceSessions.clear()
