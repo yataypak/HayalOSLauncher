@@ -286,6 +286,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
     var channelIndex by remember { mutableIntStateOf(0) }
     var remotePendingEntry by remember { mutableStateOf<IptvEntry?>(null) }
+    var remotePendingEntryKey by remember { mutableStateOf("") }
     var mediaMode by remember { mutableStateOf("live") }
     var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
     var category by remember { mutableStateOf("Tümü") }
@@ -1313,11 +1314,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             }
         }
     }
-    LaunchedEffect(allEntries) {
+    LaunchedEffect(Unit) {
         HayTvPhoneRemote.contentRequests.collect { key ->
-            val sourceId = key.substringBefore("|")
-            val entryId = key.substringAfter("|", "")
-            remotePendingEntry = allEntries.firstOrNull { it.sourceId == sourceId && it.id == entryId }
+            remotePendingEntryKey = key
+        }
+    }
+    LaunchedEffect(allEntries, remotePendingEntryKey) {
+        if (remotePendingEntryKey.isNotBlank()) {
+            val sourceId = remotePendingEntryKey.substringBefore("|")
+            val entryId = remotePendingEntryKey.substringAfter("|", "")
+            val entry = allEntries.firstOrNull { it.sourceId == sourceId && it.id == entryId }
+            if (entry != null) {
+                remotePendingEntry = entry
+                remotePendingEntryKey = ""
+            }
         }
     }
     DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.updatePlayerStatus("", "", "", false) } }
