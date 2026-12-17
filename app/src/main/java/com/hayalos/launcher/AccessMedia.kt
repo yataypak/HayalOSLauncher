@@ -84,7 +84,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwnerprivate fun granted(context: Context, permission: String): Boolean =
+import androidx.lifecycle.compose.LocalLifecycleOwner
+
+private fun granted(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 private fun accessibilityServiceEnabled(context: Context, service: Class<*>): Boolean {
