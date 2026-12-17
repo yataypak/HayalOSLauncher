@@ -39,6 +39,19 @@ The relay rejects unknown routes, unsupported methods, oversized request bodies,
 - BLE discovery still depends on compatible TV hardware and a browser supporting Web Bluetooth in a secure context.
 - The Cloudflare Worker deployment and source are updated through the connected account. Physical TV/phone interoperability, mobile-network failover, long-duration reconnects and large-file transfer still require real-device testing.
 
+## Optional TURN relay for WebRTC
+
+The screen-streaming path always includes the public STUN fallback. If a TURN server is provisioned, the Worker can issue short-lived coturn REST credentials (HMAC-SHA1, five-minute expiry) independently to the TV and paired phone. The shared secret is never returned to either client. Without both settings, the clients continue with STUN only.
+
+Configure the TURN service's shared-secret authentication, then set these Worker secrets (comma-separated URLs are supported):
+
+```sh
+npx wrangler secret put HAYCAST_TURN_URL
+npx wrangler secret put HAYCAST_TURN_SECRET
+```
+
+Example URL value: `turn:turn.example.net:3478?transport=udp,turns:turn.example.net:5349?transport=tcp`. Replace the example host with the TURN service you operate. Do not commit the shared secret or TURN credentials to this repository. After configuring the secrets, deploy the Worker; TV and phone clients request fresh ICE configuration at connection time. If TURN is not configured or returns no valid URLs, STUN fallback remains enabled.
+
 ## Deploy
 
 From this folder, run `npx wrangler deploy` after authenticating Wrangler to the Cloudflare account. The Durable Object SQLite migration is declared in `wrangler.jsonc` for a fresh environment. Existing deployments must retain the already-applied migration rather than replaying it.
