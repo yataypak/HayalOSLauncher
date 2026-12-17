@@ -438,6 +438,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var aspect by remember { mutableIntStateOf(prefs.getInt("player_aspect_mode", 0).coerceIn(0, 2)) }
     var muted by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
+    var playerControlsLocked by remember { mutableStateOf(false) }
     var subtitleTextSize by remember { mutableFloatStateOf(prefs.getFloat("subtitle_text_size", 18f).coerceIn(12f, 32f)) }
     var subtitleTextColor by remember { mutableIntStateOf(prefs.getInt("subtitle_text_color", android.graphics.Color.WHITE)) }
     var infoPanelPosition by remember { mutableStateOf(prefs.getString("info_panel_position", "left") ?: "left") }
@@ -1434,7 +1435,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     BackHandler(onBack = ::handlePlayerBack)
 
     var playerClockText by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
-    var playerControlsLocked by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             playerClockText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
