@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
@@ -77,7 +76,7 @@ object TopIconAppearancePrefs {
     )
     private val scales = listOf(.62f, .76f, .88f, 1f, 1.14f, 1.28f, 1.42f)
     private val shapes = listOf<Shape>(
-        CircleShape, RoundedCornerShape(10.dp), RectangleShape,
+        CircleShape, RoundedCornerShape(10.dp), RoundedCornerShape(0.dp),
         CutCornerShape(7.dp), RoundedCornerShape(3.dp), RoundedCornerShape(18.dp)
     )
     fun get(context: Context, key: String): TopIconAppearance {
