@@ -11,7 +11,7 @@ const ROUTES = [
   [/^\/screen(\?|$)/, "screen"],
   [/^\/cast(\?|$)/, "media"],
   [/^\/transfer\/(status|start|chunk|complete|cancel|download)(\?|$)/, "media"],
-  [/^\/disconnect(\?|$)/, "remote"]
+  [/^\/disconnect(\?|$)/, null]
 ];
 const MAX_BODY = 780000;
 export class HayCastRoom {
@@ -116,7 +116,7 @@ export class HayCastRoom {
       return Response.json({ ok: true, scopes });
     }
     let permission = ROUTES.find(([pattern]) => pattern.test(url.pathname + url.search))?.[1];
-    if (!permission || !["GET", "POST"].includes(request.method)) return new Response("Not found", { status: 404 });
+    if (permission === undefined || !["GET", "POST"].includes(request.method)) return new Response("Not found", { status: 404 });
     if (url.pathname === "/command" && request.method === "POST") {
       const action = String((await request.clone().json().catch(() => ({}))).action || "");
       const playerActions = new Set(["epg", "pip", "sources", "tools", "library", "settings", "search", "play_pause", "prev", "next", "channel_prev", "channel_next", "item_prev", "item_next", "seek_back", "seek_forward", "aspect"]);
@@ -124,7 +124,7 @@ export class HayCastRoom {
     }
     const token = url.searchParams.get("token") || "", record = await this.phoneRecord(token), phoneHash = token ? await this.hash(token) : "";
     if (!record) return Response.json({ ok: false, error: "Cihaz oturumu geçersiz veya iptal edildi." }, { status: 403 });
-    if (!(record.scopes || []).includes(permission)) return Response.json({ ok: false, error: "Bu cihaz için TV izni verilmedi." }, { status: 403 });
+    if (permission && !(record.scopes || []).includes(permission)) return Response.json({ ok: false, error: "Bu cihaz için TV izni verilmedi." }, { status: 403 });
     let body = "";
     if (request.method === "POST") {
       const bytes = await request.arrayBuffer();
