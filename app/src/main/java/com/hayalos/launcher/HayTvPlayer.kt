@@ -1285,6 +1285,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "color_yellow" -> { controlsVisible = true; searchDialog = true }
                 "color_blue" -> { controlsVisible = true; settingsDialog = true }
                 "aspect" -> cycleAspectMode()
+                "speed" -> {
+                    playbackSpeed = when (playbackSpeed) { .5f -> .75f; .75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; 2f -> .5f; else -> 1f }
+                    player.setPlaybackSpeed(playbackSpeed)
+                    android.widget.Toast.makeText(context, "Oynatma hızı: ${playbackSpeed}x", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                "quality" -> openTrackPicker(C.TRACK_TYPE_VIDEO, "Görüntü kalitesi")
+                "lock_controls" -> { playerControlsLocked = !playerControlsLocked; android.widget.Toast.makeText(context, if (playerControlsLocked) "Oynatıcı kontrolleri kilitlendi" else "Oynatıcı kontrolleri açıldı", android.widget.Toast.LENGTH_SHORT).show() }
                 "epg" -> epgDialog = true
                 "pip" -> multiViewDialog = true
                 "sources" -> sourceListDialog = true
