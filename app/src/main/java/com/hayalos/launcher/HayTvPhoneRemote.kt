@@ -50,6 +50,16 @@ internal object HayTvPhoneRemote {
     private val mutableScreenCaptureRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val screenCaptureRequests = mutableScreenCaptureRequests.asSharedFlow()
     private val mutablePairingRequests = MutableSharedFlow<HayCastPairingRequest>(extraBufferCapacity = 8)
+    private val mutableRelaySignals = MutableSharedFlow<JSONObject>(extraBufferCapacity = 16)
+    val relaySignals = mutableRelaySignals.asSharedFlow()
+
+    fun publishRelaySignal(message: JSONObject) {
+        val phoneHash = message.optString("phoneHash")
+        val kind = message.optString("kind")
+        val signal = message.optJSONObject("signal") ?: return
+        if (!phoneHash.matches(Regex("[a-f0-9]{64}")) || kind !in setOf("offer", "answer", "ice")) return
+        mutableRelaySignals.tryEmit(JSONObject().put("phoneHash", phoneHash).put("kind", kind).put("signal", signal))
+    }
     val pairingRequests = mutablePairingRequests.asSharedFlow()
     private val mutableTapRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val mutablePowerRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
