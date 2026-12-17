@@ -440,7 +440,17 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
-            if (action == "recent") {
+            val externalNavigation = action in setOf("up", "down", "left", "right", "ok", "select", "a", "back", "b") &&
+                HayalRemoteAccessibilityService.connected &&
+                HayalRemoteAccessibilityService.foregroundPackageName.isNotBlank() &&
+                HayalRemoteAccessibilityService.foregroundPackageName != ctx.packageName
+            if (externalNavigation) {
+                ctx.sendBroadcast(
+                    Intent(HayalRemoteAccessibilityService.ACTION_REMOTE_KEY)
+                        .setPackage(ctx.packageName)
+                        .putExtra(HayalRemoteAccessibilityService.EXTRA_REMOTE_KEY, action)
+                )
+            } else if (action == "recent") {
                 if (HayalRemoteAccessibilityService.connected) {
                     ctx.sendBroadcast(
                         Intent(HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName)
