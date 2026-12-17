@@ -1211,6 +1211,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 "seek_back" -> seekBy(-30_000L)
                 "seek_forward" -> seekBy(30_000L)
                 "mute" -> toggleMute()
+                "exit" -> handlePlayerBack()
+                "info" -> { controlsVisible = true; infoDialog = true }
+                "favorite_toggle" -> currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) }
+                "stop" -> { player.pause(); player.seekToDefaultPosition() }
+                "page_next" -> stepChannel(1)
+                "page_prev" -> stepChannel(-1)
                 "subtitle_toggle" -> runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() }.onFailure { playbackError = it.message ?: "Altyazı seçimi açılamadı." }
                 "audio_track" -> openTrackPicker(C.TRACK_TYPE_AUDIO, "Ses dili")
                 "sleep_timer" -> { sleepTimerMinutes = when (sleepTimerMinutes) { 0 -> 15; 15 -> 30; 30 -> 60; 60 -> 90; 90 -> 120; else -> 0 }; android.widget.Toast.makeText(context, if (sleepTimerMinutes == 0) "Uyku zamanlayıcısı kapatıldı" else "Uyku zamanlayıcısı: $sleepTimerMinutes dakika", android.widget.Toast.LENGTH_SHORT).show() }
