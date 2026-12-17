@@ -465,7 +465,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
 
     val currentChannel = channels.getOrNull(channelIndex)
     LaunchedEffect(allEntries) {
-        HayTvPhoneRemote.updateContentCatalog(
+        HayTvPhoneRemote.updateContentCatalog(context,
             allEntries.asSequence()
                 .filter { it.kind in setOf("live", "radio", "movie", "series", "episode") }
                 .map { HayCastRemoteItem(it.sourceId, it.id, it.name, it.kind, it.group) }
