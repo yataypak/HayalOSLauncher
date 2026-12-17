@@ -132,14 +132,21 @@ internal class HayCastWebRtcCaptureService : Service() {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
         peer = factory!!.createPeerConnection(config, object : PeerConnection.Observer {
-            override fun onSignalingChange(state: PeerConnection.SignalingState?) = Unit
-            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+            override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
+            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 if (state == PeerConnection.IceConnectionState.FAILED || state == PeerConnection.IceConnectionState.CLOSED) {
                     mainHandler.post { stopStreaming() }
                 }
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
-            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) = Unit
+            override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
+                if (newState == PeerConnection.PeerConnectionState.FAILED ||
+                    newState == PeerConnection.PeerConnectionState.DISCONNECTED ||
+                    newState == PeerConnection.PeerConnectionState.CLOSED) {
+                    mainHandler.post { stopStreaming() }
+                }
+            }
+            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
             override fun onIceCandidate(candidate: IceCandidate?) {
                 candidate ?: return
                 sendSignal("ice", JSONObject()
@@ -175,7 +182,7 @@ internal class HayCastWebRtcCaptureService : Service() {
                     mainHandler.post {
                         peer?.addIceCandidate(
                             IceCandidate(
-                                signal.optString("sdpMid").ifBlank { null },
+                                signal.optString("sdpMid"),
                                 signal.optInt("sdpMLineIndex"),
                                 signal.optString("candidate")
                             )
