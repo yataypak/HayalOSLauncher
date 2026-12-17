@@ -163,6 +163,17 @@ internal object HayCastRelayClient {
 
     fun sendRpcResponse(payload: JSONObject): Boolean = socket?.send(payload.toString()) == true
 
+    fun sendWebRtcSignal(phoneHash: String, kind: String, signal: JSONObject): Boolean {
+        if (!phoneHash.matches(Regex("[a-f0-9]{64}")) || kind !in setOf("offer", "answer", "ice")) return false
+        if (signal.toString().length > 240000) return false
+        val payload = JSONObject()
+            .put("type", "webrtc_signal")
+            .put("phoneHash", phoneHash)
+            .put("kind", kind)
+            .put("signal", signal)
+        return socket?.send(payload.toString()) == true
+    }
+
     fun queuedBytes(): Long = socket?.queueSize() ?: 0L
 
     private fun handleMessage(raw: String) {
