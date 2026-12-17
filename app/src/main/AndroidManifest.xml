@@ -134,6 +134,7 @@
                 <data android:scheme="content" android:mimeType="application/dash+xml" />
             </intent-filter>
         </activity>
+        <activity android:name=".HayCastCapturePermissionActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
         <activity android:name=".RetroGameActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
         <activity android:name=".RetroLibraryActivity" android:exported="false" android:screenOrientation="unspecified" />
         <activity android:name=".TvInputActivity" android:exported="false" android:screenOrientation="landscape" />
