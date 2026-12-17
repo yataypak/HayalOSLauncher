@@ -85,6 +85,9 @@ jobs:
           fi
 
       # Emulator cores are downloaded on demand after installation, only when a game is launched.
+      - name: Compile JVM and Android instrumentation tests
+        run: gradle --no-daemon testDebugUnitTest assembleDebugAndroidTest
+
       - name: Build debug APK
         run: |
           set -o pipefail
