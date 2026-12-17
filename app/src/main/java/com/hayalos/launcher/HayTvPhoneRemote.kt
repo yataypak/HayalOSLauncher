@@ -326,6 +326,22 @@ internal object HayTvPhoneRemote {
                             }
                         }
                     }
+                    path == "/transfer/delete" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).put("error", "Dosya silme izni verilmedi.").toString())
+                        } else if (!allowCommand()) {
+                            newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Çok hızlı istek gönderildi.").toString())
+                        } else try {
+                            val fields = HashMap<String, String>()
+                            session.parseBody(fields)
+                            val id = JSONObject(fields["postData"].orEmpty()).optString("id")
+                            val removed = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).deleteCompletedFileById(id)
+                            if (removed) newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("deleted", true).toString())
+                            else newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", JSONObject().put("ok", false).put("error", "Silinecek dosya bulunamadı.").toString())
+                        } catch (error: Exception) {
+                            newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Dosya silinemedi.").toString())
+                        }
+                    }
                     path == "/transfer/download" && session.method == Method.GET -> {
                         if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_MEDIA)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).put("error", "Dosya indirme izni verilmedi.").toString())
