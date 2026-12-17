@@ -39,6 +39,8 @@ internal data class HayCastPairedDevice(val id: String, val deviceName: String, 
 internal object HayTvPhoneRemote {
     private val mutableCommands = MutableSharedFlow<String>(extraBufferCapacity = 32)
     val commands = mutableCommands.asSharedFlow()
+    private val mutableAppLaunchRequests = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val appLaunchRequests = mutableAppLaunchRequests.asSharedFlow()
     private val mutableCastRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val castRequests = mutableCastRequests.asSharedFlow()
     private val mutableTextRequests = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -190,6 +192,58 @@ internal object HayTvPhoneRemote {
                                 addHeader("X-Content-Type-Options", "nosniff")
                                 addHeader("X-Frame-Options", "DENY")
                                 addHeader("Referrer-Policy", "no-referrer")
+                            }
+                        }
+                    }
+                    path == "/installed-apps" && session.method == Method.GET -> {
+                        if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_APPS)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Uygulama listesi izni verilmedi.\"}")
+                        } else {
+                            val pm = context?.packageManager
+                            if (pm == null) {
+                                newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Uygulama listesi alınamıyor.\"}")
+                            } else {
+                                val launchers = listOf(
+                                    android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER),
+                                    android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LEANBACK_LAUNCHER)
+                                ).flatMap { intent -> pm.queryIntentActivities(intent, 0) }
+                                    .mapNotNull { it.activityInfo?.applicationInfo }
+                                    .filter { it.packageName != context.packageName }
+                                    .distinctBy { it.packageName }
+                                    .map { app ->
+                                        JSONObject()
+                                            .put("packageName", app.packageName)
+                                            .put("label", pm.getApplicationLabel(app).toString().take(80))
+                                    }
+                                    .sortedBy { it.optString("label").lowercase(java.util.Locale.ROOT) }
+                                val items = JSONArray()
+                                launchers.forEach { items.put(it) }
+                                newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("items", items).toString()).apply {
+                                    addHeader("Cache-Control", "no-store")
+                                }
+                            }
+                        }
+                    }
+                    path == "/launch-app" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_APPS)) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Uygulama açma izni verilmedi.\"}")
+                        } else if (!allowCommand()) {
+                            newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı komut gönderildi.\"}")
+                        } else {
+                            try {
+                                val fields = HashMap<String, String>()
+                                session.parseBody(fields)
+                                val packageName = JSONObject(fields["postData"].orEmpty()).optString("packageName").trim()
+                                val validPackage = packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
+                                val launchIntent = if (validPackage) context?.packageManager?.getLaunchIntentForPackage(packageName) else null
+                                when {
+                                    !validPackage -> newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Geçersiz uygulama paketi.\"}")
+                                    launchIntent == null -> newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", "{\"ok\":false,\"error\":\"Bu uygulama TV’de yüklü veya başlatılabilir değil.\"}")
+                                    !mutableAppLaunchRequests.tryEmit(packageName) -> newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV şu anda meşgul.\"}")
+                                    else -> newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true,\"message\":\"Uygulama TV’ye iletildi.\"}")
+                                }
+                            } catch (_: Exception) {
+                                newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Uygulama isteği okunamadı.\"}")
                             }
                         }
                     }
