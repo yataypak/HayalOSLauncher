@@ -219,7 +219,8 @@ export class HayCastRoom {
         return;
       }
       const kind = String(data.kind || ""), signal = data.signal;
-      if (data.type !== "webrtc_signal" || !["offer", "answer", "ice"].includes(kind) || !signal || typeof signal !== "object" || Array.isArray(signal)) {
+      const roleAllowsSignal = attachment.role === "phone" ? ["answer", "ice"].includes(kind) : ["offer", "ice"].includes(kind);
+      if (data.type !== "webrtc_signal" || !roleAllowsSignal || !signal || typeof signal !== "object" || Array.isArray(signal)) {
         socket.close(4000, "Invalid WebRTC signal"); return;
       }
       let encoded = "";
