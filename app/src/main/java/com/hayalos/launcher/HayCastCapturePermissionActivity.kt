@@ -15,31 +15,33 @@ import androidx.activity.result.contract.ActivityResultContracts
  */
 internal class HayCastCapturePermissionActivity : ComponentActivity() {
     private val captureConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val streamPhoneHash = intent.getStringExtra(EXTRA_STREAM_PHONE_HASH).orEmpty()
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            val canCapturePlayback = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
-                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
             runCatching {
-                HayCastCaptureService.start(
-                    this,
-                    result.resultCode,
-                    result.data!!,
-                    microphone = false,
-                    systemAudio = canCapturePlayback
-                )
+                if (streamPhoneHash.matches(Regex("[a-f0-9]{64}"))) {
+                    HayCastWebRtcCaptureService.start(this, result.resultCode, result.data!!, streamPhoneHash)
+                } else {
+                    val canCapturePlayback = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
+                        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    HayCastCaptureService.start(this, result.resultCode, result.data!!, microphone = false, systemAudio = canCapturePlayback)
+                }
             }.onSuccess {
-                Toast.makeText(this, "HayCast ekran kaydı başlatıldı.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, if (streamPhoneHash.isNotBlank()) "HayCast canlı ekran aktarımı başlatıldı." else "HayCast ekran kaydı başlatıldı.", Toast.LENGTH_SHORT).show()
             }.onFailure {
-                Toast.makeText(this, it.message ?: "Ekran kaydı başlatılamadı.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, it.message ?: "Ekran yakalama başlatılamadı.", Toast.LENGTH_LONG).show()
             }
         } else {
-            Toast.makeText(this, "Ekran kaydı izni verilmedi.", Toast.LENGTH_SHORT).show()
+            if (streamPhoneHash.matches(Regex("[a-f0-9]{64}"))) {
+                HayCastRelayClient.sendWebRtcSignal(streamPhoneHash, "ice", org.json.JSONObject().put("type", "permission_denied"))
+            }
+            Toast.makeText(this, "Ekran yakalama izni verilmedi.", Toast.LENGTH_SHORT).show()
         }
         finish()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (HayCastCaptureService.isRecording(this)) {
+        if (intent.getStringExtra(EXTRA_STREAM_PHONE_HASH).isNullOrBlank() && HayCastCaptureService.isRecording(this)) {
             Toast.makeText(this, "HayCast ekran kaydı zaten çalışıyor.", Toast.LENGTH_SHORT).show()
             finish()
             return
@@ -53,5 +55,17 @@ internal class HayCastCapturePermissionActivity : ComponentActivity() {
         })
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         captureConsent.launch(manager.createScreenCaptureIntent())
+    }
+
+    companion object {
+        private const val EXTRA_STREAM_PHONE_HASH = "haycast_stream_phone_hash"
+
+        fun requestLiveStreamConsent(context: android.content.Context, phoneHash: String) {
+            if (!phoneHash.matches(Regex("[a-f0-9]{64}"))) return
+            val intent = Intent(context, HayCastCapturePermissionActivity::class.java)
+                .putExtra(EXTRA_STREAM_PHONE_HASH, phoneHash)
+            if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
     }
 }
