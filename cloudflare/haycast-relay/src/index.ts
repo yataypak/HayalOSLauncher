@@ -32,9 +32,14 @@ export class HayCastRoom {
         return new Response(null, { status: 101, webSocket: client });
       }
       if (role === "phone") {
-        const token = url.searchParams.get("token") || "", record = await this.phoneRecord(token);
-        if (!record || !(record.scopes || []).includes("screen")) return new Response("Forbidden", { status: 403 });
-        const phoneHash = await this.hash(token), tag = "phone:" + phoneHash;
+        const ticket = url.searchParams.get("ticket") || "";
+        if (ticket.length < 40) return new Response("Unauthorized", { status: 401 });
+        const ticketHash = await this.hash(ticket), grant = await this.state.storage.get("signalTicket:" + ticketHash);
+        await this.state.storage.delete("signalTicket:" + ticketHash);
+        if (!grant || grant.expires < Date.now()) return new Response("Unauthorized", { status: 401 });
+        const phoneHash = String(grant.phoneHash || ""), record = await this.state.storage.get("phone:" + phoneHash);
+        if (!/^[a-f0-9]{64}$/i.test(phoneHash) || !record || record.revoked || record.expires < Date.now() || !(record.scopes || []).includes("screen")) return new Response("Forbidden", { status: 403 });
+        const tag = "phone:" + phoneHash;
         for (const old of this.state.getWebSockets(tag)) try { old.close(4001, "Phone reconnected"); } catch {}
         server.serializeAttachment({ role: "phone", phoneHash });
         this.state.acceptWebSocket(server, [tag]);
@@ -124,6 +129,13 @@ export class HayCastRoom {
       if (!scopes.length) return new Response("At least one permission is required", { status: 400 });
       await this.state.storage.put("phone:" + hash, { ...record, scopes });
       return Response.json({ ok: true, scopes });
+    }
+    if (request.method === "POST" && url.pathname === "/signal-ticket") {
+      const token = url.searchParams.get("token") || "", record = await this.phoneRecord(token);
+      if (!record || !(record.scopes || []).includes("screen")) return Response.json({ ok: false, error: "Canlı ekran izni bulunamadı." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+      const ticket = this.randomToken(), ticketHash = await this.hash(ticket), phoneHash = await this.hash(token);
+      await this.state.storage.put("signalTicket:" + ticketHash, { phoneHash, expires: Date.now() + 30000 });
+      return Response.json({ ok: true, ticket, expiresIn: 30 }, { headers: { "Cache-Control": "no-store" } });
     }
     let permission = ROUTES.find(([pattern]) => pattern.test(url.pathname + url.search))?.[1];
     if (permission === undefined || !["GET", "POST"].includes(request.method)) return new Response("Not found", { status: 404 });
