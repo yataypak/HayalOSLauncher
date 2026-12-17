@@ -176,7 +176,7 @@ export class HayCastRoom {
     if (permission === undefined || !["GET", "POST"].includes(request.method)) return new Response("Not found", { status: 404 });
     if (url.pathname === "/command" && request.method === "POST") {
       const action = String((await request.clone().json().catch(() => ({}))).action || "");
-      const playerActions = new Set(["epg", "pip", "sources", "tools", "library", "settings", "search", "play_pause", "prev", "next", "channel_prev", "channel_next", "item_prev", "item_next", "seek_back", "seek_forward", "aspect", "subtitle_toggle", "audio_track", "sleep_timer", "info", "favorite_toggle", "stop", "page_next", "page_prev"]);
+      const playerActions = new Set(["epg", "pip", "sources", "tools", "library", "settings", "search", "mute", "play_pause", "prev", "next", "channel_prev", "channel_next", "item_prev", "item_next", "seek_back", "seek_forward", "aspect", "subtitle_toggle", "audio_track", "sleep_timer", "info", "favorite_toggle", "stop", "page_next", "page_prev"]);
       permission = action === "apps" || action === "recent" ? "apps" : playerActions.has(action) ? "player" : "remote";
     }
     const token = url.searchParams.get("token") || "", record = await this.phoneRecord(token), phoneHash = token ? await this.hash(token) : "";
