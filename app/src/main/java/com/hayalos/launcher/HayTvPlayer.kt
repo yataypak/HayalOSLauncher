@@ -1320,7 +1320,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             remotePendingEntry = allEntries.firstOrNull { it.sourceId == sourceId && it.id == entryId }
         }
     }
-    DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.updatePlayerStatus("", "", "", false); HayTvPhoneRemote.updateContentCatalog(emptyList()) } }
+    DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.updatePlayerStatus("", "", "", false) } }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
