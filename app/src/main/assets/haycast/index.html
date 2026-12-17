@@ -346,8 +346,56 @@ function setupPwaUpdates(registration){
  registration.update().catch(()=>{});
 }
 async function begin(){if(pairCode){connect();if(!pairTimer)pairTimer=setInterval(()=>{if(!approved)connect()},3000)}else if(token){connect()}if('serviceWorker'in navigator&&location.protocol==='https:'){try{const registration=await navigator.serviceWorker.register('./sw.js');setupPwaUpdates(registration)}catch(error){console.warn('HayCast PWA güncelleme kontrolü başarısız',error)}}if(navigator.getGamepads)requestAnimationFrame(pollGamepads);if(sharedUrl)Promise.resolve().then(showCast)}
-let gpAt=0;const gpMap={0:'ok',1:'back',2:'apps',3:'menu',12:'up',13:'down',14:'left',15:'right',4:'item_prev',5:'item_next',6:'vol_down',7:'vol_up'};function pollGamepads(){const p=Array.from(navigator.getGamepads()).filter(Boolean)[0];if(p){p.buttons.forEach((b,i)=>{if(b.pressed&&gpMap[i]&&Date.now()-gpAt>180){command(gpMap[i]);gpAt=Date.now()}});$('gamepadStatus')?.replaceChildren(document.createTextNode('Bağlı: '+p.id))}requestAnimationFrame(pollGamepads)}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDialog()});
+const gpMap={0:'ok',1:'back',2:'apps',3:'menu',12:'up',13:'down',14:'left',15:'right',4:'item_prev',5:'item_next',6:'vol_down',7:'vol_up',8:'mute',9:'home'};
+const gpLastAction=new Map(),gpPressed=new Set();
+const gpRepeatable=new Set(['up','down','left','right','vol_up','vol_down']);
+function dispatchGamepadControl(key,action,pressed,now){
+ if(!pressed){gpPressed.delete(key);return}
+ const last=gpLastAction.get(key)||0,repeat=gpRepeatable.has(action);
+ if(!gpPressed.has(key)||repeat&&now-last>=420){command(action);gpLastAction.set(key,now)}
+ gpPressed.add(key);
+}
+function pollGamepads(){
+ const p=Array.from(navigator.getGamepads()).filter(Boolean)[0],now=Date.now();
+ if(p){
+  p.buttons.forEach((b,i)=>dispatchGamepadControl('button-'+i,gpMap[i],!!b.pressed,now));
+  const deadzone=.55,ax=p.axes||[];
+  dispatchGamepadControl('axis-left',ax[0]<-deadzone?'left':null,ax[0]<-deadzone,now);
+  dispatchGamepadControl('axis-right',ax[0]>deadzone?'right':null,ax[0]>deadzone,now);
+  dispatchGamepadControl('axis-up',ax[1]<-deadzone?'up':null,ax[1]<-deadzone,now);
+  dispatchGamepadControl('axis-down',ax[1]>deadzone?'down':null,ax[1]>deadzone,now);
+  $('gamepadStatus')?.replaceChildren(document.createTextNode('Bağlı: '+p.id));
+ }else{
+  for(const key of [...gpPressed])dispatchGamepadControl(key,null,false,now);
+ }
+ requestAnimationFrame(pollGamepads);
+}
+const physicalKeyActions={
+ ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
+ Enter:'ok',NumpadEnter:'ok',Backspace:'back',Home:'home',ContextMenu:'menu',
+ PageUp:'page_next',PageDown:'page_prev',MediaPlayPause:'play_pause',
+ MediaTrackNext:'item_next',MediaTrackPrevious:'item_prev',
+ AudioVolumeUp:'vol_up',AudioVolumeDown:'vol_down',AudioVolumeMute:'mute',
+ VolumeUp:'vol_up',VolumeDown:'vol_down',VolumeMute:'mute',
+ NumpadAdd:'vol_up',NumpadSubtract:'vol_down'
+};
+const physicalRepeatable=new Set(['up','down','left','right','vol_up','vol_down','channel_next','channel_prev','page_next','page_prev']);
+document.addEventListener('keydown',e=>{
+ const target=e.target,tag=target?.tagName?.toLowerCase();
+ const editing=tag==='input'||tag==='textarea'||tag==='select'||target?.isContentEditable;
+ if(e.key==='Escape'){
+  if($('overlay')?.classList.contains('open')){e.preventDefault();closeDialog()}
+  else if(!editing){e.preventDefault();command('back')}
+  return;
+ }
+ if(editing)return;
+ const action=physicalKeyActions[e.key];
+ if(!action)return;
+ if(target?.closest?.('button,[role="button"]')&&['Enter','NumpadEnter',' '].includes(e.key))return;
+ if(e.repeat&&!physicalRepeatable.has(action))return;
+ e.preventDefault();
+ command(action);
+});
 $('voice').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){openDialog('SESLİ KOMUT','<p class="muted">Bu tarayıcı ses tanımayı desteklemiyor. Chrome tabanlı güncel bir tarayıcı deneyin.</p>');return}const rec=new SR();rec.lang='tr-TR';rec.interimResults=false;rec.maxAlternatives=1;openDialog('SESLİ KOMUT','<p class="muted" id="voiceResult">Dinliyorum… Türkçe komutunu söyle.</p>');rec.onresult=e=>{const said=e.results[0][0].transcript||'';$('voiceResult').textContent=said;const t=said.toLocaleLowerCase('tr-TR');const map=[[/ses aç|sesi artır|ses yükselt/,'vol_up'],[/ses kıs|sesi azalt/,'vol_down'],[/sessiz|sesi kapat/,'mute'],[/kanal ileri|sonraki kanal|kanal artır/,'channel_next'],[/kanal geri|önceki kanal|kanal azalt/,'channel_prev'],[/ana sayfa|eve dön/,'home'],[/geri/,'back'],[/oynat|devam et/,'play_pause'],[/duraklat|beklet/,'play_pause'],[/menü|menu/,'menu'],[/epg|program rehberi/,'epg'],[/hay tv|haytv|canlı tv/,'open_haytv'],[/altyazı aç|altyazıyı aç/,'subtitle_toggle'],[/ses dili|ses değiştir/,'audio_track'],[/ekran oranı|görüntü oranı/,'aspect'],[/uyku zamanlayıcısı|zamanlayıcı/,'sleep_timer']];const hit=map.find(x=>x[0].test(t));if(hit)command(hit[1]);else sendText(said)};rec.onerror=e=>status('Ses tanıma: '+e.error);rec.start()};begin();
 })();
 </script>
