@@ -439,6 +439,32 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
     LaunchedEffect(Unit) {
+        var lastConsentPhone = ""
+        var lastConsentAt = 0L
+        HayTvPhoneRemote.relaySignals.collect { event ->
+            val signal = event.optJSONObject("signal") ?: return@collect
+            if (event.optString("kind") != "ice" || signal.optString("type") != "viewer_ready") return@collect
+            val phoneHash = event.optString("phoneHash")
+            if (!phoneHash.matches(Regex("[a-f0-9]{64}"))) return@collect
+            if (HayCastWebRtcCaptureService.isStreaming(ctx)) {
+                val active = HayCastWebRtcCaptureService.activePhoneHash(ctx)
+                if (active == phoneHash) return@collect
+                HayCastRelayClient.sendWebRtcSignal(phoneHash, "ice", org.json.JSONObject().put("type", "stream_busy"))
+                return@collect
+            }
+            val now = System.currentTimeMillis()
+            if (lastConsentPhone == phoneHash && now - lastConsentAt < 8000L) return@collect
+            lastConsentPhone = phoneHash
+            lastConsentAt = now
+            runCatching {
+                HayCastCapturePermissionActivity.requestLiveStreamConsent(ctx, phoneHash)
+            }.onFailure {
+                HayCastRelayClient.sendWebRtcSignal(phoneHash, "ice", org.json.JSONObject().put("type", "permission_prompt_unavailable"))
+                Toast.makeText(ctx, "Canlı ekran aktarımı için TV'de ekran izni penceresi açılamadı.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
             val externalNavigation = action in setOf("up", "down", "left", "right", "ok", "select", "a", "back", "b") &&
                 HayalRemoteAccessibilityService.connected &&
