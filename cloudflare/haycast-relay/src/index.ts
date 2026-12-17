@@ -16,7 +16,21 @@ const ROUTES = [
 ];
 const MAX_BODY = 780000;
 export class HayCastRoom {
-  constructor(state) { this.state = state; this.pendingRequests = new Map(); this.signalWindows = new Map(); }
+  constructor(state, env) { this.state = state; this.env = env; this.pendingRequests = new Map(); this.signalWindows = new Map(); }
+  async buildIceServers(identity) {
+    const servers = [{ urls: ["stun:stun.l.google.com:19302"] }];
+    const urls = String(this.env?.HAYCAST_TURN_URL || "").split(",").map(value => value.trim()).filter(value => /^(turn|turns):/i.test(value));
+    const secret = String(this.env?.HAYCAST_TURN_SECRET || "");
+    if (!urls.length || secret.length < 16) return servers;
+    const expiry = Math.floor(Date.now() / 1000) + 300;
+    const username = expiry + ":" + identity;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+    const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(username)));
+    let binary = "";
+    for (const byte of signature) binary += String.fromCharCode(byte);
+    servers.push({ urls, username, credential: btoa(binary) });
+    return servers;
+  }
   async alarm() {
     const now = Date.now();
     const tickets = await this.state.storage.list({ prefix: "signalTicket:" });
@@ -151,7 +165,13 @@ export class HayCastRoom {
       await this.state.storage.put("signalTicket:" + ticketHash, { phoneHash, expires });
       const alarmAt = await this.state.storage.getAlarm();
       if (alarmAt === null || alarmAt > expires) await this.state.storage.setAlarm(expires);
-      return Response.json({ ok: true, ticket, expiresIn: 30 }, { headers: { "Cache-Control": "no-store" } });
+      const iceServers = await this.buildIceServers(phoneHash);
+      return Response.json({ ok: true, ticket, expiresIn: 30, iceServers }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (request.method === "GET" && url.pathname === "/ice-config") {
+      if (!await this.authorizeTv(request)) return new Response("Unauthorized", { status: 401 });
+      const iceServers = await this.buildIceServers("haycast-tv");
+      return Response.json({ ok: true, iceServers }, { headers: { "Cache-Control": "no-store" } });
     }
     let permission = ROUTES.find(([pattern]) => pattern.test(url.pathname + url.search))?.[1];
     if (permission === undefined || !["GET", "POST"].includes(request.method)) return new Response("Not found", { status: 404 });
