@@ -126,8 +126,10 @@ private fun hayTranslateCategoryTitle(raw: String): String {
     }
 }
 
-private fun hayEpgChannelMatches(programChannelId: String, entry: IptvEntry): Boolean {
-    val programId = programChannelId.trim()
+private fun hayEpgChannelMatches(program: IptvProgram, entry: IptvEntry): Boolean {
+    if (program.sourceId.isNotBlank() && entry.sourceId.isNotBlank() &&
+        !program.sourceId.equals(entry.sourceId, true)) return false
+    val programId = program.channelId.trim()
     if (programId.isBlank()) return false
     if (entry.epgId.isNotBlank() && programId.equals(entry.epgId.trim(), true)) return true
     if (programId.equals(entry.id.trim(), true)) return true
@@ -526,16 +528,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     val isLiveContent = currentChannel?.kind == "live"
     val currentProgram = programs.firstOrNull { program ->
         isLiveContent && currentChannel?.let { channel ->
-            hayEpgChannelMatches(program.channelId, channel)
+            hayEpgChannelMatches(program, channel)
         } == true && program.startMillis <= System.currentTimeMillis() &&
             program.endMillis > System.currentTimeMillis()
     }
     LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, programs) {
         val item = currentChannel ?: return@LaunchedEffect
         val source = sources.firstOrNull { it.id == item.sourceId } ?: return@LaunchedEffect
-        if (source.type == "nexus" && programs.none { hayEpgChannelMatches(it.channelId, item) }) {
+        if (source.type == "nexus" && programs.none { hayEpgChannelMatches(it, item) }) {
             val channelGuide = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
-                .filter { program -> hayEpgChannelMatches(program.channelId, item) }
+                .filter { program -> hayEpgChannelMatches(program, item) }
             if (channelGuide.isNotEmpty()) {
                 programs = (programs + channelGuide)
                     .distinctBy { it.channelId + "|" + it.startMillis + "|" + it.endMillis }
@@ -554,14 +556,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
 
     val nextProgram = programs
         .filter { program ->
-            isLiveContent && currentChannel?.let { hayEpgChannelMatches(program.channelId, it) } == true &&
+            isLiveContent && currentChannel?.let { hayEpgChannelMatches(program, it) } == true &&
                 program.startMillis > System.currentTimeMillis()
         }
         .minByOrNull { it.startMillis }
     val guideProgramItems = remember(programs, currentChannel?.id, currentChannel?.epgId, clock, currentProgram) {
         val now = System.currentTimeMillis()
         programs.filter { program ->
-            isLiveContent && currentChannel?.let { hayEpgChannelMatches(program.channelId, it) } == true &&
+            isLiveContent && currentChannel?.let { hayEpgChannelMatches(program, it) } == true &&
                 program.endMillis > now
         }.sortedBy { it.startMillis }.take(4)
     }
@@ -2540,7 +2542,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     Text("PROGRAM AKIŞI", color = HayTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                     Spacer(Modifier.height(7.dp))
                     val channelPrograms = programs
-                        .filter { currentChannel?.let { channel -> hayEpgChannelMatches(it.channelId, channel) } == true }
+                        .filter { currentChannel?.let { channel -> hayEpgChannelMatches(it, channel) } == true }
                         .sortedBy { it.startMillis }
                         .take(60)
                     if (channelPrograms.isEmpty()) {
@@ -3431,6 +3433,10 @@ private fun PlayerBottomControls(
         PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio)
         PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed)
         PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
+        if (live) {
+            PlayerBottomIcon(Icons.Rounded.EventNote, "EPG rehberi", wide, onEpg)
+            PlayerBottomIcon(Icons.Rounded.GridView, "Çoklu ekran", wide, onMultiView)
+        }
         PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip)
         PlayerBottomIcon(Icons.Rounded.List, "Kütüphane / kanal listesi", wide, onLibrary)
         PlayerBottomIcon(if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
