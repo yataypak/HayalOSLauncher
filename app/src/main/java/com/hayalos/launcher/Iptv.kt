@@ -2003,24 +2003,27 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
      */
     private fun classifyHomeMediaKind(typeHint: String, group: String, name: String, rawUrl: String): String {
         val hint = typeHint.trim().lowercase(Locale.ROOT).replace('_', ' ').replace('-', ' ')
-        val groupText = group.trim().lowercase(Locale.ROOT).replace('_', ' ').replace('-', ' ')
+        val groupText = java.text.Normalizer.normalize(group.trim().lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "").replace('_', ' ').replace('-', ' ')
         val cleanUrl = rawUrl.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
         val path = runCatching { Uri.parse(cleanUrl).path.orEmpty() }.getOrDefault(cleanUrl)
         val extension = path.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        if (hint in setOf("live", "channel", "tv", "tv channel", "linear", "canli", "canlı")) return "live"
-        if (hint in setOf("movie", "film", "vod", "video on demand")) return "movie"
-        if (hint in setOf("series", "tv show", "show", "episode", "season", "dizi")) return "series"
+        if (hint in setOf("live", "channel", "tv", "tv channel", "linear", "canli", "canlı", "itv")) return "live"
+        if (hint in setOf("movie", "film", "vod", "video on demand", "movies")) return "movie"
+        if (hint in setOf("series", "tv show", "show", "episode", "season", "dizi", "serial")) return "series"
         if (Regex("(^|/)live(/|$)").containsMatchIn(path)) return "live"
-        if (Regex("(^|/)movie(/|$)").containsMatchIn(path)) return "movie"
-        if (Regex("(^|/)series(/|$)").containsMatchIn(path)) return "series"
-        if (extension in setOf("ts", "m3u8", "aac", "mp3", "mpd")) return "live"
+        if (Regex("(^|/)(movie|movies|vod)(/|$)").containsMatchIn(path)) return "movie"
+        if (Regex("(^|/)(series|shows|episodes)(/|$)").containsMatchIn(path)) return "series"
         if (Regex("(?i)(^|[ ._-])(S[0-9]{1,2}E[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})([ ._-]|$)").containsMatchIn(name)) return "series"
-        val isSeriesGroup = listOf("series", "dizi", "season", "sezon", "tv show").any { groupText.contains(it) }
+        val isSeriesGroup = listOf("series", "dizi", "season", "sezon", "tv show", "episode", "bolum", "bölüm").any { groupText.contains(it) }
         val isMovieGroup = listOf("movie", "film", "filmler", "vod", "sinema", "video on demand").any { groupText.contains(it) }
-        val videoExtension = extension in setOf("mp4", "mkv", "avi", "mov", "m4v", "wmv", "webm")
-        if (isSeriesGroup && (videoExtension || extension.isBlank() || extension == "php")) return "series"
-        if (isMovieGroup && (videoExtension || extension.isBlank() || extension == "php")) return "movie"
-        if (videoExtension) return "movie"
+        val isLiveGroup = listOf("live", "canli", "tv", "kanal", "broadcast", "linear").any { groupText == it || groupText.startsWith("$it ") || groupText.endsWith(" $it") }
+        // Kategori bilgisi, VOD için kullanılan HLS (.m3u8/.ts) akış uzantısından daha güvenilirdir.
+        if (isSeriesGroup) return "series"
+        if (isMovieGroup) return "movie"
+        if (isLiveGroup) return "live"
+        if (extension in setOf("ts", "m3u8", "aac", "mp3", "mpd")) return "live"
+        if (extension in setOf("mp4", "mkv", "avi", "mov", "m4v", "wmv", "webm")) return "movie"
         return "live"
     }
 /** M3U/JSON logoları göreli verilmişse kaynak adresine göre mutlaklaştır. */
