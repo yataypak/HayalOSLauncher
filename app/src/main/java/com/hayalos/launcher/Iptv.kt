@@ -477,6 +477,14 @@ internal object IptvNexusCatalog {
         return result
     }
 
+    /** Shared XMLTV matching seam for source-scoped EPG instrumentation tests. */
+    internal fun parseGuideForTest(
+        xml: String,
+        entries: List<IptvEntry>,
+        sourceId: String,
+        matchByName: Boolean = false
+    ): List<IptvProgram> = parseGuide(xml, entries, sourceId, matchByName)
+
     private fun parseXmlTvDateLocal(value: String): Long? = runCatching {
         val normalized = value.trim()
         val hasZone = normalized.length >= 19 && normalized.substring(14).trim().matches(Regex("[+-]\\d{4}"))
