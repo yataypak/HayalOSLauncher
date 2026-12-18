@@ -64,7 +64,6 @@ android {
 dependencies {
     // Resumable GitHub release downloads and system-installer handoff are maintained in :updater.
     implementation(project(":updater"))
-    implementation(project(":vpnLib"))
     implementation(platform("androidx.compose:compose-bom:2025.01.00"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("com.github.Swordfish90:LibretroDroid:0.14.0")

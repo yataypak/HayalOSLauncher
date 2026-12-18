@@ -154,19 +154,10 @@
         <activity android:name=".RetroGameActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
         <activity android:name=".RetroLibraryActivity" android:exported="false" android:screenOrientation="unspecified" />
         <activity android:name=".TvInputActivity" android:exported="false" android:screenOrientation="landscape" />
-        <activity android:name=".HayalVpnActivity" android:exported="false" android:screenOrientation="unspecified" />
+
         <receiver android:name=".PrayerAlarmReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <receiver android:name=".HayalUpdateInstallReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <receiver android:name=".HayalInstallStatusReceiver" android:enabled="true" android:exported="false" />
-        <service
-            android:name="de.blinkt.openvpn.core.OpenVPNService"
-            android:permission="android.permission.BIND_VPN_SERVICE"
-            android:foregroundServiceType="connectedDevice"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.net.VpnService" />
-            </intent-filter>
-        </service>
         <service android:name=".AdhanPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".HayCastCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <service android:name=".HayCastWebRtcCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />

@@ -27,8 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -133,7 +131,7 @@ fun NetworkPrivacyPage(onBack: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PageHeader("AĞ VE GİZLİLİK", "Ücretsiz DNS, HayalOS VPN ve Android ağ yönetimi", onBack)
+        PageHeader("AĞ VE GİZLİLİK", "Ücretsiz DNS ve Android ağ yönetimi", onBack)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.Icon(Icons.Rounded.Dns, null, tint = theme.hues.a, modifier = Modifier.size(20.dp))
             Text("ÖZEL DNS", color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -217,33 +215,6 @@ fun NetworkPrivacyPage(onBack: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = .08f), contentColor = Ink.text)
         ) {
             Text("DNS TERCİHİNİ SIFIRLA / OTOMATİK", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.Icon(Icons.Rounded.Security, null, tint = theme.hues.b, modifier = Modifier.size(20.dp))
-            Text("VPN YÖNETİMİ", color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        }
-        Text("HayalOS içindeki ücretsiz VPN Gate kataloğundan sunucu seçebilirsin. Sunucu kullanılabilirliği ve hızı değişebilir; hassas işlemler için güvenilir bir sağlayıcı tercih et.", color = Ink.muted, fontSize = 10.sp)
-        Button(
-            onClick = {
-                runCatching { context.startActivity(Intent(context, HayalVpnActivity::class.java)) }
-                    .onFailure { Toast.makeText(context, "HayalOS VPN ekranı açılamadı.", Toast.LENGTH_LONG).show() }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = theme.hues.a.copy(alpha = .9f), contentColor = Color.White)
-        ) {
-            androidx.compose.material3.Icon(Icons.Rounded.VpnKey, null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("HAYALOS ÜCRETSİZ VPN KATALOĞU", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        }
-        Text("Android'in yerleşik VPN ekranını açar. VPN bağlantısı için bir VPN sağlayıcısının sunucusu veya kendi güvenilir yapılandırman gerekir; herkese açık GitHub profilleri güvenli VPN garantisi değildir.", color = Ink.muted, fontSize = 10.sp)
-        Button(
-            onClick = { openNetworkSettings(context, Settings.ACTION_VPN_SETTINGS) },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = theme.hues.b.copy(alpha = .88f), contentColor = Color.White)
-        ) {
-            androidx.compose.material3.Icon(Icons.Rounded.VpnKey, null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("VPN PROFİLLERİNİ YÖNET", fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Text("Not: DNS profilleri ücretsiz DNS-over-TLS sağlayıcılarının adresleridir. WRITE_SECURE_SETTINGS izni daha önce ADB ile verilmişse HayalOS DNS'i doğrudan uygular; izin yoksa Android'in Özel DNS ekranını açar.", color = Ink.muted, fontSize = 9.sp)
     }

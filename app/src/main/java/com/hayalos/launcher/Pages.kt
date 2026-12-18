@@ -2156,7 +2156,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Görünüm ve launcher ayarlarını sıfırla", "Tema, widget görünümü, Dock görünümü, raf, üst menü, odak ve ayar ekranı tercihlerini varsayılana döndürür. Favoriler, uygulama sırası, kişisel kaynaklar ve PIN korunur.", "Sıfırla") { showSettingsResetConfirm = true }
         )
         17 -> listOf(
-            SRow("Ağ ve gizlilik merkezi", "Ücretsiz DNS profillerini, HayalOS VPN kataloğunu ve Android ağ bağlantılarını tek ekrandan yönet.", "Aç") {
+            SRow("Ağ ve gizlilik merkezi", "Ücretsiz DNS profillerini ve Android ağ bağlantılarını tek ekrandan yönet.", "Aç") {
                 ui.go("network_privacy")
             }
         )
