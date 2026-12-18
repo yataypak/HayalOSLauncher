@@ -3115,7 +3115,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                     playerEntry = null
                     refreshInterval = IptvPreferences.refreshMinutes(context)
                 },
-                onRefreshSource = { refresh() }
+                onRefreshSource = { refresh() },
+                sourceNames = sources.associate { it.id to it.name }
             )
         }
         return
