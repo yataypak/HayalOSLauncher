@@ -1527,7 +1527,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 }
                 val unlockKeyCode = remoteKeyMappings["lock_controls"]
                 if (playerControlsLocked &&
-                    pressedKeyCode !in setOf(android.view.KeyEvent.KEYCODE_MENU, android.view.KeyEvent.KEYCODE_BACK) &&
+                    pressedKeyCode !in setOf(
+                        android.view.KeyEvent.KEYCODE_MENU,
+                        android.view.KeyEvent.KEYCODE_BACK,
+                        android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+                        android.view.KeyEvent.KEYCODE_ENTER,
+                        android.view.KeyEvent.KEYCODE_BUTTON_A
+                    ) &&
                     !(event.type == KeyEventType.KeyDown && unlockKeyCode == pressedKeyCode)
                 ) return@onPreviewKeyEvent true
                 if (event.type == KeyEventType.KeyUp && pressedKeyCode in remoteLongOnlyKeys) {
