@@ -2003,10 +2003,12 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         }
         val parsed: List<IptvEntry> = when {
             normalized.startsWith("#EXTM3U", true) ||
-                normalized.lineSequence().any { it.trim().startsWith("#EXTINF", true) } ->
-                runCatching { parseM3u(normalized, baseAddress) }.getOrNull()
-                    ?: parsePlainTextPlaylist(normalized)
+                normalized.lineSequence().any { it.trim().startsWith("#EXTINF", true) } -> {
+                val m3uEntries = parseM3u(normalized, baseAddress)
+                if (m3uEntries.isNotEmpty()) m3uEntries
+                else parsePlainTextPlaylist(normalized)
                     ?: error("M3U içinde oynatılabilir yayın URL'si bulunamadı.")
+            }
             normalized.startsWith("{") || normalized.startsWith("[") -> parseJsonPlaylist(normalized, baseAddress)
             else -> parsePlainTextPlaylist(normalized)
                 ?: error("TXT listesinde geçerli http:// veya https:// yayın adresi bulunamadı.")
