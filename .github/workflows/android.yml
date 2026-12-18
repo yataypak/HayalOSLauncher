@@ -258,6 +258,22 @@ jobs:
           test -s "$APK"
           mv "$APK" "app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
 
+      - name: Verify lean APK and report component sizes
+        run: |
+          python3 - <<'PY'
+          import glob, os, zipfile
+          forbidden = {"libvosk.so", "libjnidispatch.so", "liblibretrodroid.so", "libopenvpn.so", "libovpnexec.so", "libovpnutil.so"}
+          required = {"libtranslate_jni.so", "libjingle_peerconnection_so.so"}
+          for apk in glob.glob("app/build/outputs/apk/*/HayalOS-*.apk"):
+              with zipfile.ZipFile(apk) as z:
+                  libs = {n.rsplit("/", 1)[-1] for n in z.namelist() if n.startswith("lib/")}
+              assert not (libs & forbidden), f"Optional or removed native library in {apk}: {libs & forbidden}"
+              assert required <= libs, f"Required built-in native library missing: {required-libs}"
+              print(f"{apk}: {os.path.getsize(apk)/1e6:.2f} MB")
+          for apk in glob.glob(os.environ["RUNNER_TEMP"] + "/hayalos-components/*.apk"):
+              print(f"{apk}: {os.path.getsize(apk)/1e6:.2f} MB")
+          PY
+
       - name: Verify and report release signing certificate
         run: |
           APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
