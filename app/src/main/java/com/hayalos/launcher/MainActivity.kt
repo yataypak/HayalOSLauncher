@@ -379,7 +379,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         ctx.getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
     }
     val needsInitialSetup = remember {
-        !permissionOnboardingPrefs.getBoolean("permission_setup_completed", false)
+        !isHayalSetupComplete(permissionOnboardingPrefs)
     }
     var setupReturnPage by remember { mutableStateOf(if (needsInitialSetup) "home" else "settings") }
     var permissionReturnPage by remember { mutableStateOf("settings") }
