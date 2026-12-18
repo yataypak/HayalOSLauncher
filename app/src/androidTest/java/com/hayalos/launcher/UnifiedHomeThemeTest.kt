@@ -24,6 +24,21 @@ class UnifiedHomeThemeTest {
         assertEquals(8, unifiedThemeIndex(10))
         assertEquals(0, unifiedThemeIndex(11))
     }
+    @Test fun shelfOrderPersistsAndResetsWithoutDuplicates() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sections = UnifiedHomeSections(context, "test_shelf_order")
+        try {
+            sections.reset()
+            val original = sections.shelfOrder()
+            sections.moveShelf("channels", -1)
+            val reordered = UnifiedHomeSections(context, "test_shelf_order").shelfOrder()
+            assertEquals(original.indexOf("channels") - 1, reordered.indexOf("channels"))
+            assertEquals(original.toSet(), reordered.toSet())
+            assertEquals(original.size, reordered.size)
+            sections.reset()
+            assertEquals(original, sections.shelfOrder())
+        } finally { sections.reset() }
+    }
     @Test fun visibilityPersistsIndependentlyAndCanBeRestored() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dark = UnifiedHomeSections(context, "test_unified_dark")

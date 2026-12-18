@@ -997,17 +997,19 @@ internal object IptvVault {
     }
 
     /** Compatibility entry points use the unlimited, encrypted atomic chunk store. */
+    private fun compatibilityCacheSource(context: Context, sourceId: String): IptvSource =
+        load(context).firstOrNull { it.id == sourceId }
+            ?: IptvSource(sourceId, "", "cache", "")
+
     fun saveCatalogCache(context: Context, sourceId: String, entries: List<IptvEntry>) {
-        load(context).firstOrNull { it.id == sourceId }?.let { saveCatalog(context, it, entries) }
+        if (sourceId.isBlank()) return
+        saveCatalog(context, compatibilityCacheSource(context, sourceId), entries)
     }
 
     fun loadCatalogCache(context: Context, sourceId: String): List<IptvEntry> {
-        val source = load(context).firstOrNull { it.id == sourceId }
-        if (source != null) {
-            val cached = readCatalog(context, source, 30L * 24L * 60L * 60L * 1000L)
-            if (cached.isNotEmpty()) return cached
-        }
-        return loadLegacyCatalogCache(context, sourceId)
+        if (sourceId.isBlank()) return emptyList()
+        val cached = readCatalog(context, compatibilityCacheSource(context, sourceId), 30L * 24L * 60L * 60L * 1000L)
+        return cached.ifEmpty { loadLegacyCatalogCache(context, sourceId) }
     }
 
     /** Returns the last known catalog immediately; stale entries remain usable while refresh runs. */

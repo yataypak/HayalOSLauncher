@@ -37,9 +37,11 @@ internal object HayalUpdaterEngine {
         private var lastTime = android.os.SystemClock.elapsedRealtime()
         private var lastBytes = 0L
         private var speed = 0.0
+        private var firstSample = true
         init { _transfer.value = Transfer(release.tag, 0, release.apkSize, 0.0, "İndiriliyor") }
         @Synchronized fun bytes(value: Long) {
             val now = android.os.SystemClock.elapsedRealtime()
+            if (firstSample) { firstSample = false; lastBytes = value; lastTime = now; publish(value); return }
             if (value < lastBytes) { lastBytes = value; lastTime = now; speed = 0.0; publish(value); return }
             val elapsed = now - lastTime
             if (elapsed >= 500 || value == release.apkSize) {
@@ -111,7 +113,7 @@ internal object HayalUpdaterEngine {
                     HayalUpdateManager.recordHistory(context, release, "completed", "APK doğrulandı ve dosya olarak kaydedildi.", 100)
                     "APK doğrulandı ve kaydedildi."
                 } catch (error: Exception) {
-                    if (ownsMediaStoreRow) outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                    outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
                     meter.phase("Başarısız")
                     throw error
                 }

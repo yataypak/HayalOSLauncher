@@ -3255,8 +3255,7 @@ internal fun HayTvPlayerPage(
                 )
                 Column(
                     Modifier.align(Alignment.CenterEnd)
-                        .padding(end = if (wide) 22.dp else 10.dp, top = topBarHeight + 12.dp, bottom = bottomBarHeight + 12.dp)
-                        .fillMaxHeight(.82f)
+                        .fillMaxHeight()
                         .width(if (wide) playerMaxWidth * .40f else minOf(playerMaxWidth * .92f, 270.dp))
                         .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp))
                         .background(Color(0xD9161722))

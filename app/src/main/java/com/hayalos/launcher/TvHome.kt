@@ -3359,6 +3359,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     "widgets" -> { 
         if (sections.visible("widgets")) ThemeExtraWidgets(ui, homeTheme, compact)
                     }
+                    else -> Unit
                 }
             }
         }

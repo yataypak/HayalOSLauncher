@@ -172,13 +172,15 @@ class IptvParsingInstrumentationTest {
             sourceId = sourceId
         )
 
-        IptvVault.saveCatalogCache(context, sourceId, listOf(entry))
+        val entries = List(5001) { i -> entry.copy(id = "cache-channel-$i") }
+        IptvVault.saveCatalogCache(context, sourceId, entries)
         val restored = IptvVault.loadCatalogCache(context, sourceId)
 
-        assertEquals(1, restored.size)
-        assertEquals(entry.name, restored.single().name)
-        assertEquals(entry.streamUrl, restored.single().streamUrl)
-        assertEquals(sourceId, restored.single().sourceId)
+        assertEquals(5001, restored.size)
+        assertEquals(entries.last().id, restored.last().id)
+        assertEquals(entry.name, restored.last().name)
+        assertEquals(entry.streamUrl, restored.last().streamUrl)
+        assertEquals(sourceId, restored.last().sourceId)
 
         context.getSharedPreferences("hayalos_iptv_secure", android.content.Context.MODE_PRIVATE)
             .edit().remove("catalog_cache_" + sourceId.hashCode()).apply()
