@@ -154,7 +154,7 @@
         <activity android:name=".HayCastPhoneShareActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
         <activity android:name=".HayCastCapturePermissionActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
         <activity android:name=".ComponentInstallActivity" android:exported="false" android:screenOrientation="unspecified" />
-        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.components" android:exported="false" android:grantUriPermissions="true">
+        <provider android:name=".HayalComponentFileProvider" android:authorities="${applicationId}.components" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/component_file_paths" />
         </provider>
         <activity android:name=".RetroGameActivity" android:exported="false" android:screenOrientation="sensorLandscape" />

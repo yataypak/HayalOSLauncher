@@ -126,6 +126,9 @@ internal object HayalComponents {
         }
 }
 
+/** Distinct provider class to avoid manifest merging with the updater's provider. */
+class HayalComponentFileProvider : FileProvider()
+
 class ComponentInstallActivity : ComponentActivity() {
     private lateinit var component: HayalComponent
     private lateinit var status: TextView
