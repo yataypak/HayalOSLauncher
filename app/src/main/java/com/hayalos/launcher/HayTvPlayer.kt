@@ -292,6 +292,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var epgLoading by remember { mutableStateOf(false) }
     var epgError by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var startupRemaining by remember { mutableIntStateOf(0) }
+    var manualSelectionGeneration by remember { mutableIntStateOf(0) }
+    var browseFocusSignal by remember { mutableIntStateOf(0) }
+    var categoryDialog by remember { mutableStateOf(false) }
     var sourceError by remember { mutableStateOf("") }
     var playbackError by remember { mutableStateOf("") }
     var trackDialogType by remember { mutableIntStateOf(C.TRACK_TYPE_UNKNOWN) }
@@ -299,6 +303,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var trackChoices by remember { mutableStateOf<List<HayTvTrackChoice>>(emptyList()) }
     var reconnectAttempts by remember { mutableIntStateOf(0) }
     var reconnectJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var playbackRequested by remember { mutableStateOf(true) }
+    val latestPlaybackRequested = rememberUpdatedState(playbackRequested)
+    fun togglePlayback() {
+        playbackRequested = !playbackRequested
+        if (playbackRequested) player.play() else { reconnectJob?.cancel(); reconnectJob = null; player.pause() }
+    }
     var sourceDialog by remember { mutableStateOf(false) }
     var sourceCenterVisible by remember { mutableStateOf(false) }
     var sourceCenterLoading by remember { mutableStateOf(false) }
@@ -607,9 +617,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             delay(if (epgError.isNotBlank()) 2 * 60_000L else 15 * 60_000L)
         }
     }
-    val channelPrograms = remember(programs, currentChannel?.sourceId, currentChannel?.id, currentChannel?.epgId, currentChannel?.name) {
-        programs.filter { program -> currentChannel?.let { hayEpgChannelMatches(program.channelId, it) } == true }
-            .sortedBy { it.startMillis }
+    val epgIndex = remember(programs) { programs.groupBy { it.channelId.trim().lowercase(Locale.ROOT) } }
+    val epgNameIndex = remember(epgIndex) { epgIndex.keys.groupBy { key -> key.filter(Char::isLetterOrDigit) } }
+    val channelPrograms = remember(epgIndex, currentChannel?.sourceId, currentChannel?.id, currentChannel?.epgId, currentChannel?.name) {
+        val entry = currentChannel
+        if (entry == null) emptyList() else {
+            val exact = listOf(entry.epgId, entry.id).filter { it.isNotBlank() }.distinct().flatMap { epgIndex[it.trim().lowercase(Locale.ROOT)].orEmpty() }
+            val matched = if (exact.isNotEmpty()) exact else epgNameIndex[entry.name.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)].orEmpty().flatMap { epgIndex[it].orEmpty() }
+            matched.distinctBy { Triple(it.channelId, it.startMillis, it.endMillis) }.sortedBy { it.startMillis }
+        }
     }
     val guideNow = System.currentTimeMillis()
     val currentProgram = channelPrograms.firstOrNull { it.startMillis <= guideNow && it.endMillis > guideNow }
@@ -623,13 +639,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             val liveTitles = listOf("Tümü", "Favori TV", "Favori Radyo") +
                 liveOrder.filter { title -> channels.any { hayLiveCategoryMatches(it, title) } } +
                 listOfNotNull("Diğer".takeIf { recognized.size < channels.size })
-            liveTitles.map { title ->
+            (liveTitles + channels.map { it.group.trim() }.filter { it.isNotBlank() }).distinct().map { title ->
                 val count = when (title) {
                     "Tümü" -> channels.size
                     "Favori TV" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) && !hayIsRadioEntry(it) }
                     "Favori Radyo" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) && hayIsRadioEntry(it) }
                     "Diğer" -> channels.count { entry -> liveOrder.none { hayLiveCategoryMatches(entry, it) } }
-                    else -> channels.count { entry -> hayLiveCategoryMatches(entry, title) }
+                    else -> channels.count { entry -> hayLiveCategoryMatches(entry, title) || entry.group.equals(title, true) }
                 }
                 HayCategory(title, hayCategoryIcon(title, mediaMode), count, hayCategoryAccent(title))
             }
@@ -639,7 +655,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .sortedBy { Regex("\\d+").find(it)?.value?.toIntOrNull() ?: Int.MAX_VALUE }
             } else {
                 channels.flatMap { entry -> (entry.genre.ifBlank { entry.group }).split(",", "|", ";") }
-                    .map { it.trim() }.filter { it.isNotBlank() }.distinct().take(10)
+                    .map { it.trim() }.filter { it.isNotBlank() }.distinct()
             }
             (listOf("Tümü", "Favoriler") + dynamic).distinct().map { rawTitle ->
                 val title = hayTranslateCategoryTitle(rawTitle)
@@ -664,9 +680,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             return if (selected == "Diğer") {
                 listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
                     .none { hayLiveCategoryMatches(entry, it) }
-            } else hayLiveCategoryMatches(entry, selected)
+            } else hayLiveCategoryMatches(entry, selected) || entry.group.equals(selected, true)
         }
-        return entry.group.contains(selected, true) || entry.genre.contains(selected, true)
+        return entry.group.equals(selected, true) || entry.genre.split(",", "|", ";", "•").any { it.trim().equals(selected, true) }
     }
 
     val visibleCategoryItems = remember(categoryItems, hiddenCategories) { categoryItems.filter { it.title == "Tümü" || it.filterKey !in hiddenCategories } }
@@ -697,6 +713,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var selectedRadioSource by remember { mutableStateOf<String?>(null) }
     var radioReloadSignal by remember { mutableIntStateOf(0) }
     fun setMediaMode(mode: String, sourceId: String? = null) {
+        manualSelectionGeneration += 1
+        playbackRequested = true
+        browseFocusSignal += 1
         if (mode == "radio") { selectedRadioSource = sourceId; radioReloadSignal += 1 }
         mediaMode = mode
         selectedSeries = null
@@ -822,6 +841,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
 
     fun openEntry(entry: IptvEntry) {
+        manualSelectionGeneration += 1
         val entryKey = entry.sourceId + "|" + entry.id
         if (entryKey in lockedChannelKeys && authorizedUnlockKey != entryKey && unlockedPlaybackKey != entryKey) {
             pendingLockedEntry = entry
@@ -831,6 +851,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             return
         }
         if (authorizedUnlockKey == entryKey) { unlockedPlaybackKey = entryKey; authorizedUnlockKey = "" } else if (unlockedPlaybackKey != entryKey) unlockedPlaybackKey = ""
+        playbackRequested = true
         recentEntryKeys = (listOf(entryKey) + recentEntryKeys.filterNot { it == entryKey }).take(12)
         prefs.edit().putString("recent_entries_ordered", recentEntryKeys.joinToString("\n")).apply()
         val source = sources.firstOrNull { it.id == entry.sourceId }
@@ -936,6 +957,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     fun moveBrowseChannel(delta: Int) {
         if (shownChannels.isEmpty()) return
         browseChannelIndex = (browseChannelIndex + delta).coerceIn(0, shownChannels.lastIndex)
+        browseFocusSignal += 1
         controlsVisible = true
     }
 
@@ -983,6 +1005,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     fun handlePlayerBack() {
         when {
+            categoryDialog -> categoryDialog = false
             epgDialog -> epgDialog = false
             toolsDrawer -> toolsDrawer = false
             libraryDialog -> libraryDialog = false
@@ -1018,66 +1041,84 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val loadableSources = allSources.filterNot { it.type == "radio-browser" }
         sources = allSources
         val requestedSourceId = pendingHomeOpen?.first
+        val lastKey = recentEntryKeys.firstOrNull()
         val preferredSource = loadableSources.firstOrNull { it.id == requestedSourceId }
+            ?: loadableSources.firstOrNull { it.id == lastKey?.substringBefore("|") }
+            ?: loadableSources.firstOrNull { !it.id.startsWith("hayalos-builtin-") }
             ?: loadableSources.firstOrNull()
         // Harici uygulamadan paylaşılan video varsa IPTV kataloglarını bekletme;
         // doğrudan paylaşılan bağlantıyı aç ve kullanıcı isterse kaynaklara sonra döner.
         if (initialStreamUrl.isBlank() && loadableSources.isNotEmpty()) {
             loading = true
-            val sourceResults = coroutineScope {
-                loadableSources.map { source ->
-                    async(Dispatchers.IO) {
-                        source to runCatching {
-                            val entries = loadHayTvEntries(context, source, preferCache = true)
-                                .map { it.copy(sourceId = source.id) }
-                            require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
-                            entries
+            val initialGeneration = manualSelectionGeneration
+            val ordered = listOfNotNull(preferredSource) + loadableSources.filterNot { it.id == preferredSource?.id }
+            val results = kotlinx.coroutines.channels.Channel<Pair<IptvSource, Result<List<IptvEntry>>>>(2)
+            val failures = mutableListOf<String>()
+            val radioSourceId = allSources.firstOrNull { it.type == "radio-browser" }?.id
+            var initialOpened = false
+            if (pendingHomeOpen?.first == radioSourceId && radioSourceId != null) {
+                setMediaMode("radio", radioSourceId)
+                category = "Favori Radyo"
+                initialOpened = true
+                loading = false
+            }
+            startupRemaining = ordered.size
+            coroutineScope {
+                val queue = kotlinx.coroutines.channels.Channel<IptvSource>(ordered.size)
+                ordered.forEach { queue.trySend(it) }
+                queue.close()
+                repeat(minOf(3, ordered.size)) {
+                    launch(Dispatchers.IO) {
+                        for (source in queue) {
+                            val result = try {
+                                val entries = loadHayTvEntries(context, source, preferCache = true).map { it.copy(sourceId = source.id) }
+                                require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
+                                IptvHomeContentRepository.save(context, source, entries)
+                                Result.success(entries)
+                            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                            catch (e: Exception) { Result.failure<List<IptvEntry>>(e) }
+                            results.send(source to result)
                         }
                     }
-                }.awaitAll()
-            }
-            val successfulSources = sourceResults.filter { it.second.isSuccess }.map { it.first }
-            sourceResults.forEach { (source, result) ->
-                result.getOrNull()?.let { IptvHomeContentRepository.save(context, source, it) }
-            }
-            val failures = sourceResults.filter { it.second.isFailure }.map { (source, result) ->
-                source.name + ": " + (result.exceptionOrNull()?.message ?: "Yüklenemedi.")
-            }
-            allEntries = sourceResults.flatMap { it.second.getOrDefault(emptyList()) }
-                .distinctBy { it.sourceId + "|" + it.id }
-            val activeSource = successfulSources.firstOrNull { it.id == preferredSource?.id }
-                ?: successfulSources.firstOrNull()
-            if (activeSource != null) {
-                activeSourceId = activeSource.id
-                val requestedItemId = pendingHomeOpen?.takeIf { it.first == activeSource.id }?.second
-                val requestedEntry = allEntries.firstOrNull {
-                    it.sourceId == activeSource.id && it.id == requestedItemId
                 }
-                val lastEntry = recentEntryKeys.firstOrNull()?.let { key ->
-                    val sourceKey = key.substringBefore("|")
-                    val entryKey = key.substringAfter("|", "")
-                    allEntries.firstOrNull { it.sourceId == sourceKey && it.id == entryKey }
+                repeat(ordered.size) {
+                    val (source, result) = results.receive()
+                    startupRemaining -= 1
+                    if (source !in sources) return@repeat
+                    val entries = result.getOrNull()
+                    if (entries == null) {
+                        failures.add(source.name + ": Kaynak yüklenemedi.")
+                    } else {
+                        if (allEntries.none { it.sourceId == source.id }) allEntries = allEntries + entries
+                        if (!initialOpened && manualSelectionGeneration == initialGeneration &&
+                            (source.id == preferredSource?.id || preferredSource == null || startupRemaining == 0)) {
+                            val requested = pendingHomeOpen?.takeIf { it.first == source.id }?.second
+                            val lastId = lastKey?.takeIf { it.substringBefore("|") == source.id }?.substringAfter("|")
+                            val selected = entries.firstOrNull { it.id == requested }
+                                ?: entries.firstOrNull { it.id == lastId }
+                            activeSourceId = source.id
+                            if (selected != null) openEntry(selected)
+                            else {
+                                val mode = when {
+                                    entries.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
+                                    entries.any { hayIsRadioEntry(it) } -> "radio"
+                                    entries.any { it.kind == "movie" } -> "movie"
+                                    else -> "series"
+                                }
+                                setMediaMode(mode, source.id)
+                            }
+                            initialOpened = true
+                            loading = false
+                        }
+                    }
                 }
-                val initialMode = when {
-                    allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
-                    allEntries.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
-                    allEntries.any { it.kind == "movie" } -> "movie"
-                    else -> "series"
-                }
-                val radioSourceId = allSources.firstOrNull { it.type == "radio-browser" }?.id
-                if (pendingHomeOpen?.first == radioSourceId) {
-                    setMediaMode("radio", radioSourceId)
-                    category = "Favori Radyo"
-                } else if (requestedEntry != null) openEntry(requestedEntry)
-                else if (startWithFavorites && initialMode == "live" && allEntries.any { it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId) }) {
-                    setMediaMode("live")
-                } else if (lastEntry != null) {
-                    setMediaMode(when (lastEntry.kind) { "movie" -> "movie"; "series", "episode" -> "series"; else -> initialMode })
-                } else setMediaMode(initialMode)
-                if (failures.isNotEmpty()) sourceError = failures.joinToString("\n")
-            } else if (failures.isNotEmpty()) {
-                sourceError = failures.joinToString("\n")
             }
+            results.close()
+            if (!initialOpened && manualSelectionGeneration == initialGeneration && allEntries.isNotEmpty()) {
+                val fallback = allEntries.firstOrNull { it.kind == "live" && !hayIsRadioEntry(it) } ?: allEntries.first()
+                openEntry(fallback)
+            }
+            if (failures.isNotEmpty()) sourceError = failures.joinToString("\n")
             loading = false
         } else {
             if (pendingHomeOpen != null) {
@@ -1183,7 +1224,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             if (resumeAt > 15_000L) player.seekTo(resumeAt)
         }
         player.setPlaybackSpeed(playbackSpeed)
-        player.playWhenReady = playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        player.playWhenReady = playbackRequested && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
     }
     LaunchedEffect(currentChannel?.id) {
         lastResumeSavedBucket = -1L
@@ -1392,7 +1433,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             "vol_down", "volume_down" -> adjustVolume(-.05f)
             "seek_back" -> seekBy(-10_000L)
             "seek_forward" -> seekBy(10_000L)
-            "play_pause" -> if (player.isPlaying) player.pause() else player.play()
+            "play_pause" -> togglePlayback()
             "mini_player" -> {
                 if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
                     controlsVisible = false
@@ -1466,7 +1507,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val latestRecoveryEnabled = rememberUpdatedState(autoRecover)
     fun recoverPlayback() {
         val itemKey = currentChannelIdForRetry.value ?: return
-        if (!latestRecoveryEnabled.value || !playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        if (!latestRecoveryEnabled.value || !latestPlaybackRequested.value || !playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
         if (reconnectJob?.isActive == true) return
         if (reconnectAttempts >= 3) {
             if (latestAlternate.value()) return
@@ -1482,7 +1523,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         playbackError = "Yeniden bağlanılıyor ($attempt/3)…"
         reconnectJob = scope.launch {
             delay(attempt * 1500L)
-            if (currentChannelIdForRetry.value == itemKey && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            if (currentChannelIdForRetry.value == itemKey && latestPlaybackRequested.value && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 if (player.isCurrentMediaItemLive) player.seekToDefaultPosition()
                 else if (player.isCurrentMediaItemSeekable) player.seekTo(resumePosition)
                 player.prepare()
@@ -1545,6 +1586,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val minutes = sleepTimerMinutes
         if (minutes > 0) {
             delay(minutes * 60_000L)
+            playbackRequested = false
+            reconnectJob?.cancel(); reconnectJob = null
             player.pause()
             sleepTimerMinutes = 0
         }
@@ -1555,8 +1598,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             runCatching { playerRootFocusRequester.requestFocus() }
         }
     }
-    LaunchedEffect(controlsVisible, browseChannelIndex, shownChannels.size, channelRailVertical, toolsDrawer, libraryDialog) {
-        if (controlsVisible && !toolsDrawer && !libraryDialog && shownChannels.isNotEmpty()) {
+    LaunchedEffect(controlsVisible, browseFocusSignal, channelRailVertical, toolsDrawer, libraryDialog) {
+        if (controlsVisible && !toolsDrawer && !libraryDialog && !sourceCenterVisible && !sourceListDialog && !sourceDialog && !searchDialog && !epgDialog && !settingsDialog && !categoryDialog && shownChannels.isNotEmpty()) {
             val railIndex = browseChannelIndex.coerceIn(0, shownChannels.lastIndex) + if (channelRailVertical) 1 else 0
             if (channelRailState.layoutInfo.visibleItemsInfo.none { it.index == railIndex }) {
                 channelRailState.scrollToItem(railIndex)
@@ -1745,9 +1788,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     }
                     Key.MediaNext -> { stepChannel(1); true }
                     Key.MediaPrevious -> { stepChannel(-1); true }
-                    Key.MediaPlayPause -> { if (player.isPlaying) player.pause() else player.play(); true }
-                    Key.MediaPlay -> { player.play(); true }
-                    Key.MediaPause -> { player.pause(); true }
+                    Key.MediaPlayPause -> { togglePlayback(); true }
+                    Key.MediaPlay -> { playbackRequested = true; player.play(); true }
+                    Key.MediaPause -> { playbackRequested = false; reconnectJob?.cancel(); reconnectJob = null; player.pause(); true }
                     Key.MediaFastForward -> { if (mediaMode != "live" && mediaMode != "radio") seekBy(30_000L); true }
                     Key.MediaRewind -> { if (mediaMode != "live" && mediaMode != "radio") seekBy(-30_000L); true }
                     Key.Back, Key.Escape -> {
@@ -1890,6 +1933,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             0f to Color(0x30000000), .35f to Color.Transparent, .85f to Color.Transparent, 1f to Color(0x44000000)
         )))
 
+        if (startupRemaining > 0 && controlsVisible) Text("Kaynaklar yükleniyor: $startupRemaining", color = HayTextMuted, fontSize = 10.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = topBarHeight * 1.8f))
         if (controlsVisible) {
         // Üst sol HayalOS markası; ortadaki EPG şeridiyle çakışmayan sabit başlık.
         Row(
@@ -2152,7 +2196,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (wide) 2.dp else 1.dp)
         ) {
-            PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 40.dp, 30.dp) { if (player.isPlaying) player.pause() else player.play() }
+            PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 40.dp, 30.dp) { togglePlayback() }
             if (mediaMode != "live" && mediaMode != "radio") {
                 PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", wide, 34.dp, 26.dp) { stepChannel(-1) }
                 PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri sar", wide, 34.dp, 26.dp) { seekBy(-10_000L) }
@@ -2554,6 +2598,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 dismissButton = { TextButton(onClick = { deleteSourceId = "" }) { Text("Vazgeç") } }
             )
         }
+        if (categoryDialog) AlertDialog(
+            onDismissRequest = { categoryDialog = false }, title = { Text("Kategoriler") },
+            text = { LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(visibleCategoryItems) { item -> TextButton(onClick = { category = item.filterKey; categoryDialog = false; browseChannelIndex = 0; browseFocusSignal += 1 }, modifier = Modifier.fillMaxWidth()) { Text(item.title + " • " + item.count) } }
+            } }, confirmButton = { TextButton(onClick = { categoryDialog = false }) { Text("Kapat") } }
+        )
         if (searchDialog) AlertDialog(
             onDismissRequest = { searchDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("İçerik ara", color = Color.White) },
@@ -2741,6 +2791,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         }
                         ToolAction(Icons.Rounded.PlaylistAdd, "Kaynaklar ve ekle", "Kayıtlı kaynaklar, hazır kataloglar ve yeni bağlantı") { sourceCenterError = ""; sourceCenterVisible = true }
                         ToolAction(Icons.Rounded.Search, "Ara", "Kanal, film ve dizi") { searchDialog = true }
+                        ToolAction(Icons.Rounded.List, "Kategoriler", "Tüm kaynak kategorileri") { categoryDialog = true }
                         ToolAction(Icons.Rounded.History, "İzleme geçmişi", "Son izlenen içerikler") { historyDialog = true }
                         ToolAction(Icons.Rounded.Settings, "Player ayarları", "Oynatma ve görünüm seçenekleri") { settingsDialog = true }
                     }
