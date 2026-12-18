@@ -298,6 +298,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var phoneRemoteError by remember { mutableStateOf("") }
     var keyCaptureAction by remember { mutableStateOf<String?>(null) }
     var remotePressMode by remember { mutableStateOf("short") }
+    var remoteProfile by remember { mutableStateOf(prefs.getString("remote_active_profile", "tv").orEmpty().takeIf { it in listOf("tv", "box", "universal", "gamepad") } ?: "tv") }
+    var remoteLongMs by remember { mutableStateOf(prefs.getInt("remote_long_ms", 550).coerceIn(350, 1200)) }
+    var remoteDoubleMs by remember { mutableStateOf(prefs.getInt("remote_double_ms", 300).coerceIn(200, 600)) }
+    var remoteTestMode by remember { mutableStateOf(false) }
+    var remoteTestResult by remember { mutableStateOf("Henüz tuşa basılmadı.") }
     val remotePendingTaps = remember { mutableMapOf<Int, kotlinx.coroutines.Job>() }
     val remoteHandledLong = remember { mutableSetOf<Int>() }
     val remoteActiveKeys = remember { mutableSetOf<Int>() }
@@ -1104,6 +1109,35 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
     }
 
+    fun clearRemotePending() {
+        remotePendingTaps.values.forEach { it.cancel() }
+        remotePendingTaps.clear()
+        remoteActiveKeys.clear()
+        remoteHandledLong.clear()
+    }
+
+    fun changeRemoteProfile(profile: String) {
+        if (profile == remoteProfile) return
+        clearRemotePending()
+        prefs.edit().putString("remote_profile_$remoteProfile", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
+        remoteProfile = profile
+        remoteKeyMappings = prefs.getString("remote_profile_$profile", "").orEmpty().split(";")
+            .mapNotNull { part ->
+                val pair = part.split(":", limit = 2)
+                if (pair.size == 2) pair[1].toIntOrNull()?.let { pair[0] to it } else null
+            }.toMap()
+        prefs.edit().putString("remote_active_profile", profile)
+            .putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
+        keyCaptureAction = null
+    }
+
+    LaunchedEffect(settingsDialog) {
+        if (!settingsDialog) {
+            remoteTestMode = false
+            keyCaptureAction = null
+        } else clearRemotePending()
+    }
+
     fun bindRemoteKey(action: String, code: Int) {
         val mode = action.substringBefore("/", "short")
         remoteKeyMappings = remoteKeyMappings.filterNot { (key, value) ->
@@ -1292,14 +1326,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             remoteActiveKeys.add(pressedKeyCode)
                             remoteHandledLong.remove(pressedKeyCode)
                         } else if (longAction != null && pressedKeyCode in remoteActiveKeys &&
-                            event.nativeKeyEvent.eventTime - event.nativeKeyEvent.downTime >= 550L &&
+                            event.nativeKeyEvent.eventTime - event.nativeKeyEvent.downTime >= remoteLongMs.toLong() &&
                             remoteHandledLong.add(pressedKeyCode)) {
                             remotePendingTaps.remove(pressedKeyCode)?.cancel()
                             dispatchRemoteAction(longAction)
                         }
                     } else if (event.type == KeyEventType.KeyUp && remoteActiveKeys.remove(pressedKeyCode)) {
                         if (!remoteHandledLong.remove(pressedKeyCode)) {
-                            if (longAction != null && event.nativeKeyEvent.eventTime - event.nativeKeyEvent.downTime >= 550L) {
+                            if (longAction != null && event.nativeKeyEvent.eventTime - event.nativeKeyEvent.downTime >= remoteLongMs.toLong()) {
                                 remotePendingTaps.remove(pressedKeyCode)?.cancel()
                                 dispatchRemoteAction(longAction)
                             } else if (doubleAction != null) {
@@ -1309,7 +1343,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     dispatchRemoteAction(doubleAction)
                                 } else {
                                     remotePendingTaps[pressedKeyCode] = scope.launch {
-                                        delay(300L)
+                                        delay(remoteDoubleMs.toLong())
                                         remotePendingTaps.remove(pressedKeyCode)
                                         shortAction?.let { latestRemoteAction.value(it) }
                                     }
@@ -2709,7 +2743,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).onPreviewKeyEvent { event ->
                     val captureAction = keyCaptureAction
-                    if (event.type == KeyEventType.KeyDown && captureAction != null) {
+                    if (remoteTestMode) {
+                        val native = event.nativeKeyEvent
+                        if (event.type == KeyEventType.KeyDown && (event.key == Key.Back || event.key == Key.Escape)) {
+                            remoteTestMode = false
+                        } else {
+                            val name = android.view.KeyEvent.keyCodeToString(native.keyCode).removePrefix("KEYCODE_")
+                            val elapsed = (native.eventTime - native.downTime).coerceAtLeast(0L)
+                            remoteTestResult = "$name • Kod: ${native.keyCode} • ${if (event.type == KeyEventType.KeyUp) "Bırakıldı" else "Basıldı"} • ${elapsed} ms • Tekrar: ${native.repeatCount}"
+                        }
+                        true
+                    } else if (event.type == KeyEventType.KeyDown && captureAction != null) {
                         bindRemoteKey(captureAction, event.nativeKeyEvent.keyCode)
                         true
                     } else false
@@ -2721,6 +2765,32 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
                 Text("Akıllı yön tuşları", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Text("Oynatmada ↑ / ↓ önceki veya sonraki içerik, ← / → desteklenen yayında 10 saniye sarma. OK menüyü açar. Menüde yön tuşları odaklar arasında gezinir. TV/Radyo modunda sayı tuşları liste sırasına göre kanal seçer. Kırmızı: son kanal, yeşil: EPG, sarı: arama, mavi: geçmiş.", color = HayTextMuted, fontSize = 11.sp)
+                Text("Kumanda profili", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                listOf("tv" to "Android TV", "box" to "TV Box", "universal" to "Evrensel", "gamepad" to "Gamepad").forEach { (profile, label) ->
+                    TextButton(onClick = { changeRemoteProfile(profile) }) {
+                        Text((if (remoteProfile == profile) "✓ " else "") + label, color = if (remoteProfile == profile) HayPurpleBright else HayTextMuted)
+                    }
+                }
+                Text("Uzun basma: $remoteLongMs ms", color = Color.White)
+                Slider(value = remoteLongMs.toFloat(), onValueChange = {
+                    remoteLongMs = it.toInt()
+                    prefs.edit().putInt("remote_long_ms", remoteLongMs).apply()
+                }, valueRange = 350f..1200f, steps = 16)
+                Text("Çift basma aralığı: $remoteDoubleMs ms", color = Color.White)
+                Slider(value = remoteDoubleMs.toFloat(), onValueChange = {
+                    remoteDoubleMs = it.toInt()
+                    prefs.edit().putInt("remote_double_ms", remoteDoubleMs).apply()
+                }, valueRange = 200f..600f, steps = 7)
+                TextButton(onClick = {
+                    keyCaptureAction = null
+                    remoteTestResult = "Kumandada bir tuşa basın."
+                    remoteTestMode = true
+                }) { Text("Kumanda tuş testi") }
+                if (remoteTestMode) {
+                    Text("Test açık • Çıkmak için Geri tuşuna basın.", color = HayPurpleBright, fontSize = 11.sp)
+                    Text(remoteTestResult, color = Color.White, fontSize = 12.sp)
+                    TextButton(onClick = { remoteTestMode = false }) { Text("Testi kapat") }
+                }
                 Text("Kumanda eşlemesi", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("short" to "Kısa", "long" to "Uzun", "double" to "Çift").forEach { (mode, label) ->
@@ -2729,7 +2799,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         }
                     }
                 }
-                Text("Uzun: 550 ms • Çift: 300 ms. Uzun/çift atanan tuşun kısa işlevini de ayrıca atayın.", color = HayTextMuted, fontSize = 11.sp)
+                Text("Uzun: $remoteLongMs ms • Çift: $remoteDoubleMs ms. Uzun/çift atanan tuşun kısa işlevini de ayrıca atayın.", color = HayTextMuted, fontSize = 11.sp)
                 Text(
                     if (keyCaptureAction == null) "Bir işlev için 'Tuş ata' seçip kumandada kullanmak istediğin tuşa bas." else "Şimdi kumandada bir tuşa bas: " + when (keyCaptureAction?.substringAfter("/")) {
                         "play_pause" -> "Oynat / Duraklat"
