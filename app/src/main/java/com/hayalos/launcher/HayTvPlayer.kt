@@ -1147,8 +1147,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4.0 (Android TV)"
         )
         httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
-        val sharedMimeType = if (item.sourceId == "external-share") {
-            if (stream.startsWith("content://", true)) {
+        val lowerStream = stream.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
+        val explicitStreamMime = when {
+            lowerStream.endsWith(".m3u8") -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
+            lowerStream.endsWith(".mpd") -> androidx.media3.common.MimeTypes.APPLICATION_MPD
+            else -> null
+        }
+        val sharedMimeType = when {
+            stream.startsWith("content://", true) -> {
                 val contentMime = context.contentResolver.getType(android.net.Uri.parse(stream))
                     .orEmpty().substringBefore(';').trim().lowercase(Locale.ROOT)
                 when (contentMime) {
@@ -1156,15 +1162,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     "application/dash+xml" -> androidx.media3.common.MimeTypes.APPLICATION_MPD
                     else -> contentMime.takeIf { it.startsWith("audio/") || it.startsWith("video/") }
                 }
-            } else {
-                val lowerStream = stream.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
-                when {
-                    lowerStream.endsWith(".m3u8") -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
-                    lowerStream.endsWith(".mpd") -> androidx.media3.common.MimeTypes.APPLICATION_MPD
-                    else -> null
-                }
             }
-        } else null
+            explicitStreamMime != null -> explicitStreamMime
+            lowerStream.substringAfterLast('.', "").isBlank() &&
+                (stream.startsWith("http://", true) || stream.startsWith("https://", true)) ->
+                withContext(Dispatchers.IO) { detectIptvStreamMimeType(stream, source) }
+            else -> null
+        }
         val mediaItem = MediaItem.Builder().setUri(stream).apply {
             sharedMimeType?.let { setMimeType(it) }
         }.build()
