@@ -569,7 +569,9 @@ internal fun LiveTvCinemaPlayerModern(
             onMode = { mode ->
                 val target = when (mode) {
                     "TV" -> entries.firstOrNull { it.kind == "live" && !modernIsRadioEntry(it) && (it.streamUrl.isNotBlank() || it.sourceCommand.isNotBlank() || it.id.startsWith("stalker:", true)) }
-                    "RADYO" -> entries.firstOrNull { it.kind == "live" && modernIsRadioEntry(it) && it.streamUrl.isNotBlank() }
+                    "RADYO" -> entries.firstOrNull { it.kind == "live" && modernIsRadioEntry(it) && (it.streamUrl.isNotBlank() || it.sourceCommand.isNotBlank()) }
+                    "FAVORİ TV" -> entries.firstOrNull { it.kind == "live" && !modernIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) }
+                    "FAVORİ RADYO" -> entries.firstOrNull { it.kind == "live" && modernIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) }
                     "FİLM" -> entries.firstOrNull { it.kind == "movie" }
                     else -> entries.firstOrNull { it.kind == "episode" } ?: entries.firstOrNull { it.kind == "series" }
                 }
@@ -1002,23 +1004,31 @@ private fun HayalOSReferencePlayerChrome(
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = d(16f), vertical = d(16f)),
                     verticalArrangement = Arrangement.spacedBy(d(8f))) {
                     Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = availableWidth - d(24f)).fillMaxWidth(.78f).height(d(49f).coerceAtLeast(38.dp))
-                        .clip(RoundedCornerShape(d(24f))).background(Color(0xD90B111D))
+                        .horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(d(24f))).background(Color(0xD90B111D))
                         .border(d(1f), Color.White.copy(.22f), RoundedCornerShape(d(24f))).padding(d(2f))) {
-                        listOf("TV", "Dizi", "Film", "Radyo").forEach { mode ->
+                        listOf("TV", "Dizi", "Film", "Radyo", "Favori TV", "Favori Radyo").forEach { mode ->
                             val selected = when (mode) {
                                 "TV" -> isLiveContent && !isRadioContent
                                 "Dizi" -> entry.kind == "episode" || entry.kind == "series"
                                 "Film" -> entry.kind == "movie"
-                                else -> isRadioContent
+                                "Radyo" -> isRadioContent
+                                "Favori TV" -> isLiveContent && !isRadioContent && IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
+                                else -> isRadioContent && IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
                             }
-                            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(d(20f)))
+                            Row(Modifier.width(d(160f).coerceAtLeast(100.dp)).fillMaxHeight().clip(RoundedCornerShape(d(20f)))
                                 .background(if (selected) Brush.horizontalGradient(listOf(Color(0xFF11B7E8), Color(0xFF3476D8))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)))
                                 .clickable { onMode(mode.uppercase(java.util.Locale("tr"))) }.focusable(),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                                val icon = when (mode) { "TV" -> Icons.Rounded.LiveTv; "Dizi" -> Icons.Rounded.Movie; "Film" -> Icons.Rounded.LocalMovies; else -> Icons.Rounded.Radio }
+                                val icon = when (mode) {
+                                    "TV" -> Icons.Rounded.LiveTv
+                                    "Dizi" -> Icons.Rounded.Movie
+                                    "Film" -> Icons.Rounded.LocalMovies
+                                    "Radyo" -> Icons.Rounded.Radio
+                                    else -> Icons.Rounded.Favorite
+                                }
                                 Icon(icon, null, tint = Color.White, modifier = Modifier.size(d(22f).coerceAtLeast(18.dp)))
                                 Spacer(Modifier.width(d(10f).coerceAtLeast(4.dp)))
-                                Text(mode, color = Color.White, fontSize = sp(16f), fontWeight = FontWeight.Bold)
+                                Text(mode, color = Color.White, fontSize = sp(16f), fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                     }
