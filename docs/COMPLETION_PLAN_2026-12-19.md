@@ -43,3 +43,7 @@ Başlangıç: 19.12.2026, main `145c9d61d0c2e50637e4fe05f8f296954dfdd0b4`. Son k
 ## IPTV JSON iyileştirmesi
 - Düz JSON listeleri JsonReader ile tek öğe düzeyinde ayrıştırılır; iç içe katalog ve mevcut alan çözümleme davranışı korunur. Eksik JSON reddedilir. Dizi ebeveyni ile tek bölüm çift kaydı giderilir.
 - 100.001 sentetik yayın, kesik JSON ve numarasız dizi bölümü testleri eklendi. Tam ağ akışı ve SQLite/Paging geçişi değildir; sonuç listesi halen RAM kullanır, nesne köklü JSON bütün ağaç olarak okunur. Test koşusu bekleniyor.
+
+## Doğrulama ve Android kanal numarası düzeltmesi
+- HayCast PWA 37: 44 sabit komut sözleşmesi, sayı tuşları, izin eşleşmesi, iki dağıtım kopyası, JavaScript sözdizimi ve ZIP yayınlama kontrolleri başarılı (50409308604).
+- APK 6421 başarısız: Player kanal numarası durumunun iki kez tanımlanması. Yeni telefon tuşları mevcut fiziksel kumanda kanal numarası mekanizmasını kullanır; ikinci durum ve zamanlayıcı kaldırıldı. Yeni APK derlemesi ve cihaz testi açık.

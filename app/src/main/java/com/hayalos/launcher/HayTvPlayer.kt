@@ -264,7 +264,6 @@ internal fun HayTvPlayerPage(
     val topSourceFocusRequester = remember { FocusRequester() }
     val epgCloseFocusRequester = remember { FocusRequester() }
     var remoteNavigationPulse by remember { mutableIntStateOf(0) }
-    var remoteChannelDigits by remember { mutableStateOf("") }
     val consumedPlaybackKeys = remember { mutableSetOf<Int>() }
     val channelEntryFocusRequester = remember { FocusRequester() }
     val toolsFirstFocusRequester = remember { FocusRequester() }
@@ -1171,16 +1170,6 @@ internal fun HayTvPlayerPage(
         // Playback navigation must not force the overlay/menu open.
     }
 
-    LaunchedEffect(remoteChannelDigits, shownChannels) {
-        if (remoteChannelDigits.isNotEmpty()) {
-            delay(850)
-            val number = remoteChannelDigits.toIntOrNull()
-            remoteChannelDigits = ""
-            if (number != null && number in 1..shownChannels.size) openEntry(shownChannels[number - 1])
-            else android.widget.Toast.makeText(context, "Kanal numarası bu listede yok.", android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }
-
     fun stepChannelPage(delta: Int) {
         val navigationItems = if (mediaMode == "series" && selectedSeries != null) channels else shownChannels
         if (navigationItems.isEmpty()) return
@@ -1892,8 +1881,8 @@ internal fun HayTvPlayerPage(
         val service = com.hayalos.launcher.service.HayalRemoteAccessibilityService.Companion
         when {
             action == "back" || action == "b" -> handlePlayerBack()
-            action.startsWith("digit_") && !modal && !playerControlsLocked -> {
-                remoteChannelDigits = (remoteChannelDigits + action.last()).takeLast(6)
+            action.startsWith("digit_") && !modal && !playerControlsLocked && mediaMode in setOf("live", "radio") -> {
+                remoteChannelDigits = (remoteChannelDigits + action.last()).takeLast(9)
                 android.widget.Toast.makeText(context, "Kanal: $remoteChannelDigits", android.widget.Toast.LENGTH_SHORT).show()
             }
             keyCode != null && modal && service.connected -> context.sendBroadcast(android.content.Intent(service.ACTION_REMOTE_KEY).setPackage(context.packageName).putExtra(service.EXTRA_REMOTE_KEY, action))
