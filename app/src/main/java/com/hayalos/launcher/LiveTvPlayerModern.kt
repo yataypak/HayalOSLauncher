@@ -671,7 +671,37 @@ internal fun LiveTvCinemaPlayerModern(
                     }
                     Spacer(Modifier.height(10.dp))
                     LazyColumn(Modifier.fillMaxWidth().weight(1f).focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(filteredChannels, key = { it.sourceId + "|" + it.id }) { channel ->
+                        if (filteredChannels.isEmpty()) {
+                            item(key = "empty-channel-filter") {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 22.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Icon(
+                                        if (favoriteMode == "radio" || isRadioContent) Icons.Rounded.Radio else Icons.Rounded.FavoriteBorder,
+                                        contentDescription = null,
+                                        tint = accent.copy(alpha = .85f),
+                                        modifier = Modifier.size(25.dp)
+                                    )
+                                    Text(
+                                        when (favoriteMode) {
+                                            "tv" -> "Favori TV listen boş"
+                                            "radio" -> "Favori Radyo listen boş"
+                                            else -> if (search.isNotBlank()) "Eşleşen kanal bulunamadı" else "Bu kategoride kanal yok"
+                                        },
+                                        color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        when (favoriteMode) {
+                                            "tv", "radio" -> "Kanalları favorilere eklediğinde burada görünecek."
+                                            else -> "Arama veya kategori filtresini değiştir."
+                                        },
+                                        color = Color.White.copy(alpha = .58f), fontSize = 8.sp
+                                    )
+                                }
+                            }
+                        } else items(filteredChannels, key = { it.sourceId + "|" + it.id }) { channel ->
                             val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
                             val first = channel == filteredChannels.firstOrNull()
                             Row(
