@@ -949,6 +949,57 @@ private fun HayCastHomeQrButton(
     }
 }
 
+private object TopNavButtonPrefs {
+    private const val PREFS = "hayalos_top_nav_buttons"
+    val keys = listOf("home", "tv", "store", "games", "search")
+    fun visible(context: android.content.Context, key: String): Boolean =
+        context.getSharedPreferences(PREFS, 0).getBoolean(key, true)
+    fun setVisible(context: android.content.Context, key: String, visible: Boolean) {
+        context.getSharedPreferences(PREFS, 0).edit().putBoolean(key, visible).apply()
+    }
+}
+
+@Composable
+private fun TopNavButtonSettingsDialog(
+    context: android.content.Context,
+    onDismiss: () -> Unit,
+    onFrame: () -> Unit,
+    onHomeIcon: () -> Unit
+) {
+    val labels = mapOf("home" to "Ana sayfa", "tv" to "Canlı TV", "store" to "HayStore", "games" to "Oyun", "search" to "Ara")
+    var revision by remember { mutableIntStateOf(0) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(.88f).widthIn(max = 420.dp).clip(RoundedCornerShape(16.dp))
+            .background(Color(0xF0141D2C)).border(1.dp, LocalTheme.current.hues.a.copy(alpha = .65f), RoundedCornerShape(16.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("ÜST MENÜ BUTONLARI", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
+            Text("Göstermek veya kaldırmak istediğin butonları seç. Kalan butonlar eşit genişlikte alanı doldurur.",
+                color = Color(0xFF9FB2C8), fontSize = 9.sp)
+            TopNavButtonPrefs.keys.forEach { key ->
+                val visible = TopNavButtonPrefs.visible(context, key)
+                FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp),
+                    onClick = { TopNavButtonPrefs.setVisible(context, key, !visible); revision++ }) { focused ->
+                    Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (revision >= 0) labels[key].orEmpty() else labels[key].orEmpty(), color = if (focused) Color.White else Color(0xFFE0E8F2),
+                            fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        Text(if (visible) "GÖRÜNÜYOR" else "EKLE", color = if (visible) Color(0xFF65DDA8) else LocalTheme.current.hues.a,
+                            fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+            FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), onClick = onFrame) {
+                Text("MENÜ ÇERÇEVESİNİ DÜZENLE", color = LocalTheme.current.hues.a, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+            }
+            FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), onClick = onHomeIcon) {
+                Text("ANA SAYFA İKONUNU DÜZENLE", color = Color.White, fontSize = 9.sp)
+            }
+            FocusBox(Modifier.fillMaxWidth().height(32.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
+                Text("KAPAT", color = Color(0xFFB8C7D9), fontSize = 9.sp)
+            }
+        }
+    }
+}
+
 private object TopMenuButtonPrefs {
     val keys = listOf("weather", "prayer", "adhan", "clock", "qr")
     private const val PREFS = "hayalos_top_menu_buttons"
@@ -4572,12 +4623,12 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     .pointerInput(Unit) { detectTapGestures(onLongPress = { showTopMenuAppearance = true }) }
                     .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusRestorer().focusGroup(),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
-                HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f),
+                if (TopNavButtonPrefs.visible(homeContext, "home")) HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f),
                     onLongClick = { showTopMenuActions = true }) { ui.go("home") }
-                HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("haytv") }
-                HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1.15f)) { ui.go("store") }
-                HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(.9f)) { ui.go("games") }
-                FocusBox(Modifier.size(if (ultraTiny) 30.dp else 38.dp), TopIconAppearancePrefs.shape(homeContext, "search"), showFocusBorder = !glassTheme, onLongClick = { showSearchAppearance = true }, onClick = { ui.go("search") }) { focused ->
+                if (TopNavButtonPrefs.visible(homeContext, "tv")) HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { showTopMenuActions = true }) { ui.go("haytv") }
+                if (TopNavButtonPrefs.visible(homeContext, "store")) HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { showTopMenuActions = true }) { ui.go("store") }
+                if (TopNavButtonPrefs.visible(homeContext, "games")) HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { showTopMenuActions = true }) { ui.go("games") }
+                if (TopNavButtonPrefs.visible(homeContext, "search")) FocusBox(Modifier.weight(1f).height(if (ultraTiny) 30.dp else 38.dp), TopIconAppearancePrefs.shape(homeContext, "search"), showFocusBorder = !glassTheme, onLongClick = { showTopMenuActions = true }, onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize()
                         .clip(TopIconAppearancePrefs.shape(homeContext, "search"))
                         .background(if (TopIconAppearancePrefs.ring(homeContext, "search") && theme.id == "midnight") HayalMainDockPalette[2].copy(alpha = if (focused) .38f else .16f) else Color.Transparent)
@@ -4595,26 +4646,12 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 }
                 if (showHomeIconAppearance) TopIconAppearanceDialog("nav_ana", "Ana sayfa", onDismiss = { showHomeIconAppearance = false })
                 if (showSearchAppearance) TopIconAppearanceDialog("search", "Arama", onDismiss = { showSearchAppearance = false })
-                if (showTopMenuActions) Dialog(onDismissRequest = { showTopMenuActions = false }) {
-                    Column(Modifier.fillMaxWidth(.88f).widthIn(max = 360.dp).clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xF0141D2C)).border(1.dp, frameBorder.copy(alpha = .75f), RoundedCornerShape(16.dp)).padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("ANA SAYFA MENÜSÜ", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Üst menünün çerçevesini veya Ana sayfa ikonunu düzenle.", color = Color(0xFF9FB2C8), fontSize = 9.sp)
-                        FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(8.dp), onClick = {
-                            showTopMenuActions = false
-                            showTopMenuAppearance = true
-                        }) { Text("MENÜYÜ DÜZENLE", color = Color(0xFF75D8FF), fontWeight = FontWeight.Bold) }
-                        FocusBox(Modifier.fillMaxWidth().height(38.dp), RoundedCornerShape(8.dp), onClick = {
-                            showTopMenuActions = false
-                            TopIconAppearancePrefs.get(homeContext, "nav_ana")
-                            showSearchAppearance = false
-                            showTopMenuAppearance = false
-                            showHomeIconAppearance = true
-                        }) { Text("ANA SAYFA İKONUNU DÜZENLE", color = Color.White) }
-                        FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), onClick = { showTopMenuActions = false }) { Text("KAPAT", color = Color(0xFFB8C7D9)) }
-                    }
-                }
+                if (showTopMenuActions) TopNavButtonSettingsDialog(
+                    context = homeContext,
+                    onDismiss = { showTopMenuActions = false },
+                    onFrame = { showTopMenuActions = false; showTopMenuAppearance = true },
+                    onHomeIcon = { showTopMenuActions = false; showHomeIconAppearance = true }
+                )
                 if (showTopMenuAppearance) TopMenuFrameAppearanceDialog(
                     onDismiss = { showTopMenuAppearance = false },
                     onPickImage = { topMenuImagePicker.launch(arrayOf("image/*")) }
