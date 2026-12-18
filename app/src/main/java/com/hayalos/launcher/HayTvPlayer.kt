@@ -297,6 +297,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var phoneRemoteUrl by remember { mutableStateOf("") }
     var phoneRemoteError by remember { mutableStateOf("") }
     var keyCaptureAction by remember { mutableStateOf<String?>(null) }
+    var remotePressMode by remember { mutableStateOf("short") }
+    val remotePendingTaps = remember { mutableMapOf<Int, kotlinx.coroutines.Job>() }
+    val remoteHandledLong = remember { mutableSetOf<Int>() }
+    val remoteActiveKeys = remember { mutableSetOf<Int>() }
     var remoteKeyMappings by remember { mutableStateOf<Map<String, Int>>(runCatching { prefs.getString("remote_key_mappings", "").orEmpty().split(";").filter { it.contains(":") }.associate { part -> val pair = part.split(":", limit = 2); pair[0] to pair[1].toInt() } }.getOrDefault(emptyMap())) }
     var captionDialog by remember { mutableStateOf(false) }
     var captionEnabled by remember { mutableStateOf(false) }
@@ -1100,6 +1104,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
     }
 
+    fun bindRemoteKey(action: String, code: Int) {
+        val mode = action.substringBefore("/", "short")
+        remoteKeyMappings = remoteKeyMappings.filterNot { (key, value) ->
+            value == code && key.substringBefore("/", "short") == mode
+        } + (action to code)
+        prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
+        keyCaptureAction = null
+    }
+
     fun dispatchRemoteAction(action: String, steps: Int = 1): Boolean {
         if (playerControlsLocked && !controlsVisible) {
             if (action in setOf("ok", "controls", "back")) controlsVisible = true
@@ -1144,6 +1157,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             "seek_back" -> seekBy(-10_000L)
             "seek_forward" -> seekBy(10_000L)
             "play_pause" -> if (player.isPlaying) player.pause() else player.play()
+            "mini_player" -> {
+                if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+                    controlsVisible = false
+                    runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
+                        .onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
+                }
+            }
             else -> return false
         }
         return true
@@ -1247,32 +1267,61 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             .focusRequester(playerRootFocusRequester)
             .focusable()
             .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
+                val captureAction = keyCaptureAction
+                if (captureAction != null && event.type == KeyEventType.KeyDown) {
+                    bindRemoteKey(captureAction, pressedKeyCode)
+                    return@onKeyEvent true
+                }
                 if (playerControlsLocked && !controlsVisible) {
-                    if (event.key == Key.Back || event.key == Key.Escape || event.key == Key.Enter || event.key == Key.DirectionCenter) {
+                    remotePendingTaps.values.forEach { it.cancel() }
+                    remotePendingTaps.clear()
+                    remoteActiveKeys.clear()
+                    remoteHandledLong.clear()
+                    if (event.type == KeyEventType.KeyDown && (event.key == Key.Back || event.key == Key.Escape || event.key == Key.Enter || event.key == Key.DirectionCenter)) {
                         controlsVisible = true
                     }
                     return@onKeyEvent true
                 }
-                val captureAction = keyCaptureAction
-                if (captureAction != null) {
-                    remoteKeyMappings = remoteKeyMappings.filterValues { it != pressedKeyCode } + (captureAction to pressedKeyCode)
-                    prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
-                    keyCaptureAction = null
+                val shortAction = remoteKeyMappings.entries.firstOrNull { it.value == pressedKeyCode && !it.key.contains("/") }?.key
+                val longAction = remoteKeyMappings.entries.firstOrNull { it.value == pressedKeyCode && it.key.startsWith("long/") }?.key?.substringAfter("/")
+                val doubleAction = remoteKeyMappings.entries.firstOrNull { it.value == pressedKeyCode && it.key.startsWith("double/") }?.key?.substringAfter("/")
+                if (longAction != null || doubleAction != null) {
+                    if (event.type == KeyEventType.KeyDown) {
+                        if (event.nativeKeyEvent.repeatCount == 0) {
+                            remoteActiveKeys.add(pressedKeyCode)
+                            remoteHandledLong.remove(pressedKeyCode)
+                        } else if (longAction != null && pressedKeyCode in remoteActiveKeys &&
+                            event.nativeKeyEvent.eventTime - event.nativeKeyEvent.downTime >= 550L &&
+                            remoteHandledLong.add(pressedKeyCode)) {
+                            remotePendingTaps.remove(pressedKeyCode)?.cancel()
+                            dispatchRemoteAction(longAction)
+                        }
+                    } else if (event.type == KeyEventType.KeyUp && remoteActiveKeys.remove(pressedKeyCode)) {
+                        if (!remoteHandledLong.remove(pressedKeyCode)) {
+                            if (longAction != null && event.nativeKeyEvent.eventTime - event.nativeKeyEvent.downTime >= 550L) {
+                                remotePendingTaps.remove(pressedKeyCode)?.cancel()
+                                dispatchRemoteAction(longAction)
+                            } else if (doubleAction != null) {
+                                val previousTap = remotePendingTaps.remove(pressedKeyCode)
+                                if (previousTap != null) {
+                                    previousTap.cancel()
+                                    dispatchRemoteAction(doubleAction)
+                                } else {
+                                    remotePendingTaps[pressedKeyCode] = scope.launch {
+                                        delay(300L)
+                                        remotePendingTaps.remove(pressedKeyCode)
+                                        shortAction?.let { latestRemoteAction.value(it) }
+                                    }
+                                }
+                            } else shortAction?.let { dispatchRemoteAction(it) }
+                        }
+                    }
                     return@onKeyEvent true
                 }
-                val mappedAction = remoteKeyMappings.entries.firstOrNull { it.value == pressedKeyCode }?.key
-                if (mappedAction != null) {
-                    if (mappedAction == "mini_player") {
-                            if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-                                controlsVisible = false
-                                runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
-                                    .onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
-                            }
-                    } else {
-                        dispatchRemoteAction(mappedAction)
-                    }
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (shortAction != null) {
+                    if (event.nativeKeyEvent.repeatCount == 0) dispatchRemoteAction(shortAction)
                     return@onKeyEvent true
                 }
                 val repeatStep = 1 + (event.nativeKeyEvent.repeatCount / 3).coerceIn(0, 6)
@@ -2661,9 +2710,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).onPreviewKeyEvent { event ->
                     val captureAction = keyCaptureAction
                     if (event.type == KeyEventType.KeyDown && captureAction != null) {
-                        remoteKeyMappings = remoteKeyMappings.filterValues { it != event.nativeKeyEvent.keyCode } + (captureAction to event.nativeKeyEvent.keyCode)
-                        prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
-                        keyCaptureAction = null
+                        bindRemoteKey(captureAction, event.nativeKeyEvent.keyCode)
                         true
                     } else false
                 },
@@ -2675,8 +2722,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text("Akıllı yön tuşları", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Text("Oynatmada ↑ / ↓ önceki veya sonraki içerik, ← / → desteklenen yayında 10 saniye sarma. OK menüyü açar. Menüde yön tuşları odaklar arasında gezinir. TV/Radyo modunda sayı tuşları liste sırasına göre kanal seçer. Kırmızı: son kanal, yeşil: EPG, sarı: arama, mavi: geçmiş.", color = HayTextMuted, fontSize = 11.sp)
                 Text("Kumanda eşlemesi", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("short" to "Kısa", "long" to "Uzun", "double" to "Çift").forEach { (mode, label) ->
+                        TextButton(onClick = { remotePressMode = mode; keyCaptureAction = null }) {
+                            Text(label, color = if (remotePressMode == mode) HayPurpleBright else HayTextMuted)
+                        }
+                    }
+                }
+                Text("Uzun: 550 ms • Çift: 300 ms. Uzun/çift atanan tuşun kısa işlevini de ayrıca atayın.", color = HayTextMuted, fontSize = 11.sp)
                 Text(
-                    if (keyCaptureAction == null) "Bir işlev için 'Tuş ata' seçip kumandada kullanmak istediğin tuşa bas." else "Şimdi kumandada bir tuşa bas: " + when (keyCaptureAction) {
+                    if (keyCaptureAction == null) "Bir işlev için 'Tuş ata' seçip kumandada kullanmak istediğin tuşa bas." else "Şimdi kumandada bir tuşa bas: " + when (keyCaptureAction?.substringAfter("/")) {
                         "play_pause" -> "Oynat / Duraklat"
                         "controls" -> "Kontrolleri göster / gizle"
                         "channel_prev" -> "Önceki kanal / içerik"
@@ -2717,16 +2772,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 ).forEach { (action, label) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                        val assignedCode = remoteKeyMappings[action]
+                        val mappingKey = if (remotePressMode == "short") action else "$remotePressMode/$action"
+                        val assignedCode = remoteKeyMappings[mappingKey]
                         Text(
                             assignedCode?.let { android.view.KeyEvent.keyCodeToString(it).removePrefix("KEYCODE_") } ?: "Varsayılan",
                             color = HayTextMuted,
                             fontSize = 10.sp
                         )
-                        TextButton(onClick = { keyCaptureAction = action }) { Text("Tuş ata") }
+                        TextButton(onClick = { keyCaptureAction = mappingKey }) { Text("Tuş ata") }
                         if (assignedCode != null) {
                             TextButton(onClick = {
-                                remoteKeyMappings = remoteKeyMappings - action
+                                remoteKeyMappings = remoteKeyMappings - mappingKey
                                 prefs.edit().putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
                             }) { Text("Sıfırla") }
                         }
