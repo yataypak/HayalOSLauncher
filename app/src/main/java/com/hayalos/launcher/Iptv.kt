@@ -2515,6 +2515,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     var epgStatus by remember { mutableStateOf("EPG bağlantısı yapılandırılmadı") }
     var guideDayOffset by rememberSaveable { mutableStateOf(0) }
     var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
+    var refreshGeneration by remember { mutableIntStateOf(0) }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
     var highlightedLiveId by remember { mutableStateOf("") }
     var liveClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -2555,6 +2556,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     }
 
     fun refresh() {
+        refreshGeneration += 1
+        val requestGeneration = refreshGeneration
         val chosenTargets = when (sourceDisplayMode) {
             "all" -> sources
             "selected" -> sources.filter { it.id in selectedSourceIds }
@@ -2577,11 +2580,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
             val failed = mutableListOf<String>()
             for (target in targets) {
                 val result = runCatching { IptvRepository.load(context, target) }
+                if (requestGeneration != refreshGeneration) return@launch
                 result.onSuccess { items ->
                     loaded += target to items
                     IptvHomeContentRepository.save(context, target, items)
                 }.onFailure { failed += target.name }
             }
+            if (requestGeneration != refreshGeneration) return@launch
             // Başarılı kaynakları yenile; geçici bağlantı hatası yaşayanların
             // daha önce yüklenmiş kataloğunu ekranda tut.
             val successfulIds = loaded.map { it.first.id }.toSet()
@@ -2604,6 +2609,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                 val epgFailures = mutableListOf<String>()
                 epgTargets.forEach { epgSource ->
                     runCatching { IptvRepository.loadEpg(epgSource) }
+                        .also { if (requestGeneration != refreshGeneration) return@launch }
                         .onSuccess { mergedPrograms += it }
                         .onFailure { epgFailures += epgSource.name }
                 }
@@ -2931,12 +2937,12 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                                 .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
                             loading = false
                         }
-                    } else if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
+                    } else if ((item.id.startsWith("stremio:") || item.id.startsWith("stalker:") || item.id.startsWith("stalker-vod:") || item.id.startsWith("stalker-episode:")) && item.streamUrl.isBlank() && itemSource != null) {
                         scope.launch {
                             loading = true
-                            runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
+                            runCatching { IptvRepository.resolvePortalStream(itemSource, item) }
                                 .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                                .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
+                                .onFailure { error = it.message ?: "Portal yayını açılamadı." }
                             loading = false
                         }
                     } else if (item.streamUrl.isNotBlank()) playerEntry = item
