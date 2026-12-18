@@ -46,8 +46,31 @@ fun homePalette(theme: AppTheme): List<Color> = unifiedPalettes[theme.id] ?: uni
 fun homeInk(theme: AppTheme): Color = if (theme.light) Color(0xFF172338) else Color(0xFFF2F6FF)
 fun homeMuted(theme: AppTheme): Color = if (theme.light) Color(0xFF42566D) else Color(0xFFB9C9DD)
 fun homeFocus(theme: AppTheme): Color = if (theme.light) Color(0xFF9C6512) else Color(0xFFFFCF66)
+fun homeCardOutline(theme: AppTheme): Color = when (theme.id) {
+    "midnight" -> Color(0xFF33BFFF)
+    "aurora" -> Color(0xFFB5C5D9)
+    "mosaic-violet" -> Color(0xFFD5AC59)
+    "mosaic-ruby" -> Color(0xFFB985EC)
+    "horizon" -> Color(0xFFDB5771)
+    "atlas" -> Color(0xFF8BAA56)
+    "sunset" -> Color(0xFFF29660)
+    "ember" -> Color(0xFF63DDDB)
+    "orbit" -> Color(0xFF6589F2)
+    else -> theme.hues.a
+}
 fun homePanel(theme: AppTheme): Color = theme.panelFill
-fun homeBackgroundBrush(theme: AppTheme): Brush = Brush.linearGradient(listOf(tvThemeBackground(theme.id).base, theme.panelFill, tvThemeBackground(theme.id).base))
+fun homeBackgroundBrush(theme: AppTheme): Brush = Brush.verticalGradient(when (theme.id) {
+    "midnight" -> listOf(Color(0xFF031221), Color(0xFF071827), Color(0xFF02080F))
+    "aurora" -> listOf(Color(0xFFF8FBFF), Color(0xFFE4ECF6), Color(0xFFEDF4FB))
+    "mosaic-violet" -> listOf(Color(0xFF052D26), Color(0xFF021B17), Color(0xFF062B23))
+    "orbit" -> listOf(Color(0xFF090D31), Color(0xFF11173E), Color(0xFF05091F))
+    "mosaic-ruby" -> listOf(Color(0xFF2B1547), Color(0xFF120B22), Color(0xFF21132F))
+    "sunset" -> listOf(Color(0xFF643142), Color(0xFF9B473A), Color(0xFF2D1726))
+    "ember" -> listOf(Color(0xFF15B5CE), Color(0xFF087C91), Color(0xFFD6B784))
+    "horizon" -> listOf(Color(0xFF501222), Color(0xFF250913), Color(0xFF490E1C))
+    "atlas" -> listOf(Color(0xFF243B1B), Color(0xFF0C2115), Color(0xFF17291A))
+    else -> listOf(tvThemeBackground(theme.id).base, theme.panelFill)
+})
 
 private val themeStars = Random(271).let { random -> List(120) { Triple(random.nextFloat(), random.nextFloat(), random.nextFloat()) } }
 
