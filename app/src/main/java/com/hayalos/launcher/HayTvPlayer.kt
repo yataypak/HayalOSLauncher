@@ -354,7 +354,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var lockedChannelKeys by remember { mutableStateOf(prefs.getStringSet("locked_channels", emptySet()).orEmpty().toSet()) }
     var recentEntryKeys by remember { mutableStateOf(prefs.getString("recent_entries_ordered", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     var sourceType by remember { mutableStateOf("m3u") }
-    var sourceUrl by remember { mutableStateOf(prefs.getString("source_url", "") ?: "") }
+    var sourceUrl by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { prefs.edit().remove("source_url").apply() }
     var sourceUsername by remember { mutableStateOf("") }
     var sourcePassword by remember { mutableStateOf("") }
     var epgAddress by remember { mutableStateOf("") }
@@ -699,8 +700,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         allEntries = allEntries.filterNot { it.sourceId == builtIn.id } + builtInEntries
                     }
                 }
-                if (builtInEntries.isNotEmpty()) setMediaMode("live")
-                else sourceCenterError = "Türkiye TV kataloğu şu anda alınamadı. Daha sonra yeniden deneyin."
+                if (builtInEntries.isNotEmpty()) { setMediaMode("live"); sourceCenterVisible = false }
+                else { sourceCenterVisible = true; sourceCenterError = "Türkiye TV kataloğu şu anda alınamadı. Daha sonra yeniden deneyin." }
                 sourceCenterLoading = false
                 return@launch
             }
@@ -1062,6 +1063,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         duration = 0L
         val source = sources.firstOrNull { it.id == item.sourceId }
         val requestHeaders = linkedMapOf<String, String>()
+        if (source != null) requestHeaders.putAll(IptvRepository.requestHeaders(source))
         val referer = source?.referer.orEmpty()
         if (referer.isNotBlank()) requestHeaders["Referer"] = referer
         source?.customHeaders?.lineSequence()?.forEach { line ->
@@ -1079,7 +1081,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4.0 (Android TV)"
         )
         httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
-        val sharedMimeType = if (item.sourceId == "external-share") {
+        val sharedMimeType = when {
+            source?.type == "hls" || item.versionLabel.equals("HLS", true) -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
+            source?.type == "dash" -> androidx.media3.common.MimeTypes.APPLICATION_MPD
+            item.sourceId == "external-share" -> {
             if (stream.startsWith("content://", true)) {
                 when (context.contentResolver.getType(android.net.Uri.parse(stream)).orEmpty().lowercase()) {
                     "application/vnd.apple.mpegurl", "application/x-mpegurl" -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
@@ -1094,7 +1099,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     else -> null
                 }
             }
-        } else null
+            }
+            else -> null
+        }
         val mediaItem = MediaItem.Builder().setUri(stream).apply {
             sharedMimeType?.let { setMimeType(it) }
         }.build()
@@ -2345,7 +2352,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = HayPurpleBright, unfocusedLabelColor = HayTextMuted, cursorColor = HayPurpleBright)
                     )
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("m3u" to "M3U", "xtream" to "Xtream", "url" to "Tekil URL", "json" to "JSON", "file" to "Dosya", "stremio" to "Stremio")
+                        listOf("m3u" to "M3U", "xtream" to "Xtream", "url" to "Tekil URL", "hls" to "HLS", "dash" to "DASH", "rtsp" to "RTSP", "json" to "JSON", "txt" to "TXT", "archive" to "ZIP", "file" to "Dosya", "stremio" to "Stremio", "stalker" to "Stalker / MAC", "enigma2" to "Enigma2", "tvheadend" to "TVHeadend", "nexus" to "Nexus")
                             .forEach { (value, label) ->
                                 FilterChip(selected = sourceType == value, onClick = { sourceType = value; sourceError = "" }, label = { Text(label) })
                             }
@@ -2373,9 +2380,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = HayPurpleBright, unfocusedLabelColor = HayTextMuted, cursorColor = HayPurpleBright)
                         )
                     }
-                    if (sourceType == "xtream") {
-                        OutlinedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Kullanıcı adı") }, singleLine = true)
-                        OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Şifre") }, singleLine = true)
+                    if (sourceType in setOf("xtream", "stalker", "enigma2", "tvheadend")) {
+                        OutlinedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text(if (sourceType == "stalker") "Yetkili MAC adresi" else "Kullanıcı adı") }, singleLine = true)
+                        OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Şifre") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                     }
                     OutlinedTextField(value = epgAddress, onValueChange = { epgAddress = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
                     if (loading) CircularProgressIndicator(color = HayPurple)
@@ -2388,6 +2395,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     val uri = runCatching { android.net.Uri.parse(address) }.getOrNull()
                     val isValidAddress = when (sourceType) {
                         "file" -> address.startsWith("content://")
+                        "rtsp" -> uri?.scheme.equals("rtsp", true) && !uri?.host.isNullOrBlank()
+                        "m3u", "txt" -> address.startsWith("#EXTM3U", true) || address.startsWith("#EXTINF", true) || (sourceType == "txt" && address.contains('\n')) || !address.isBlank()
                         "json" -> (address.startsWith("http://", true) || address.startsWith("https://", true) ||
                             address.trimStart().startsWith("{") || address.trimStart().startsWith("["))
                         else -> uri != null && uri.scheme in listOf("http", "https") && !uri.host.isNullOrBlank()
@@ -2399,7 +2408,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 id = editingSourceId.ifBlank { "haytv-" + (address + sourceUsername).hashCode() },
                                 name = sourceName.trim().ifBlank { "HayTv Kaynağı" },
                                 type = sourceType, address = address, username = sourceUsername.trim(),
-                                password = sourcePassword, epgUrl = epgAddress.trim()
+                                password = sourcePassword, epgUrl = epgAddress.trim(),
+                                userAgent = sources.firstOrNull { it.id == editingSourceId }?.userAgent.orEmpty(),
+                                referer = sources.firstOrNull { it.id == editingSourceId }?.referer.orEmpty(),
+                                customHeaders = sources.firstOrNull { it.id == editingSourceId }?.customHeaders.orEmpty(),
+                                timeoutSeconds = sources.firstOrNull { it.id == editingSourceId }?.timeoutSeconds ?: 20
                             )
                             runCatching {
                                 require(source.type != "xtream" || (source.username.isNotBlank() && source.password.isNotBlank())) { "Xtream kullanıcı adı ve şifresi gerekli." }
@@ -2411,12 +2424,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 val saved = IptvVault.load(context).filterNot { it.id == source.id } + source
                                 IptvVault.save(context, saved); sources = HAYALOS_BUILTIN_IPTV_SOURCES + saved; activeSourceId = source.id
                                 editingSourceId = ""
-                                prefs.edit().putString("source_url", address).apply()
                                 allEntries = allEntries.filterNot { it.sourceId == source.id } +
                                     entries.map { it.copy(sourceId = source.id) }
                                 val initialMode = when {
-                                    allEntries.any { it.kind == "live" } -> "live"
-                                    allEntries.any { it.kind == "movie" } -> "movie"
+                                    entries.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
+                                    entries.any { hayIsRadioEntry(it) } -> "radio"
+                                    entries.any { it.kind == "movie" } -> "movie"
                                     else -> "series"
                                 }
                                 setMediaMode(initialMode)
@@ -2524,7 +2537,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Spacer(Modifier.height(8.dp))
                     Text("PROGRAM AKIŞI", color = HayTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                     Spacer(Modifier.height(7.dp))
-                    val upcomingPrograms = channelPrograms.filter { it.endMillis > guideNow || currentChannel?.let { entry -> hayTvArchiveUrl(entry, it, guideNow) } != null }.takeLast(60)
+                    val upcomingPrograms = channelPrograms.filter { it.endMillis > guideNow || currentChannel?.let { entry -> hayTvArchiveUrl(entry, it, guideNow, guideSource) } != null }.takeLast(60)
                     if (upcomingPrograms.isEmpty()) {
                         Text(if (epgLoading) "Program rehberi yükleniyor…" else epgError.ifBlank { "Bu kanal için EPG programı bulunamadı." }, color = HayTextMuted, fontSize = 11.sp)
                         if (!epgLoading) TextButton(onClick = { guideSource?.let { epgCache.remove(it) }; epgRefreshSignal += 1 }) { Text("EPG'yi yenile") }
@@ -2538,7 +2551,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             upcomingPrograms.forEach { program ->
-                                val archiveUrl = currentChannel?.let { hayTvArchiveUrl(it, program, guideNow) }
+                                val archiveUrl = currentChannel?.let { hayTvArchiveUrl(it, program, guideNow, guideSource) }
                                 var programFocused by remember(program.channelId, program.startMillis) { mutableStateOf(false) }
                                 Row(
                                     Modifier.fillMaxWidth()
