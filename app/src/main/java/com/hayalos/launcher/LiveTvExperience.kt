@@ -480,6 +480,22 @@ internal fun LiveTvExperience(
                                 Text("KAYNAK DURUMU", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
                                 Text("Etkin kaynak", color = mutedText, fontSize = 8.sp)
                                 Text(active?.name ?: "Seçilmedi", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                val activeEntries = entries.filter { it.sourceId == activeSourceId }
+                                val activePrograms = programs.count { it.sourceId.equals(activeSourceId, true) }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = .045f)).padding(8.dp)) {
+                                        Text(activeEntries.size.toString(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                                        Text("İÇERİK", color = mutedText, fontSize = 7.sp)
+                                    }
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = .045f)).padding(8.dp)) {
+                                        Text(activePrograms.toString(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                                        Text("EPG PROGRAMI", color = mutedText, fontSize = 7.sp)
+                                    }
+                                }
+                                Text("TV ${activeEntries.count { it.kind == "live" }}  •  Film ${activeEntries.count { it.kind == "movie" }}  •  Dizi ${activeEntries.count { it.kind == "series" }}",
+                                    color = mutedText, fontSize = 8.sp, maxLines = 2)
+                                Text(if (active?.epgUrl?.isNotBlank() == true) "EPG: ÖZEL REHBER TANIMLI" else "EPG: OTOMATİK / KAYNAK REHBERİ",
+                                    color = if (activePrograms > 0) Color(0xFF8FE5CE) else mutedText, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .09f)))
                                 Text("DESTEKLENEN BİÇİMLER", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
                                 Text("M3U / M3U8", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -487,7 +503,11 @@ internal fun LiveTvExperience(
                                 Text("Enigma2 • TVHeadend", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Text("Stremio • JSON / yerel dosya", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.weight(1f))
-                                Text("Hazır kaynaklar ve kendi bağlantıların, üstteki tek KAYNAK EKLE penceresinde yönetilir.",
+                                if (active != null) {
+                                    LiveAction("İÇERİKLERİ GÖR", Icons.Rounded.VideoLibrary, accent) { route = LiveRoute.HOME }
+                                    LiveAction("EPG REHBERİNİ AÇ", Icons.Rounded.Event, accent) { route = LiveRoute.GUIDE }
+                                }
+                                Text("Kaynağı seç, test et, düzenle veya kaldır. Kaynak seçimi yalnızca bu kaynağın içeriklerini etkinleştirir.",
                                     color = mutedText, fontSize = 8.sp, lineHeight = 12.sp)
                             }
                         }
