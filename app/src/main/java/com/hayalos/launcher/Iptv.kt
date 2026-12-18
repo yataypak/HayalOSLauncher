@@ -2517,6 +2517,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
     var refreshGeneration by remember { mutableStateOf(0) }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
+    var playerResolveGeneration by remember { mutableIntStateOf(0) }
     var highlightedLiveId by remember { mutableStateOf("") }
     var liveClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var addError by remember { mutableStateOf("") }
@@ -2900,7 +2901,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                     playerEntry = item
                 }
             },
-            onBack = { playerEntry = null }
+            onBack = { playerResolveGeneration++; playerEntry = null }
         )
         } else {
             LiveTvCinemaPlayerModern(
@@ -2911,6 +2912,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                 programs = epgPrograms,
                 onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
                 onSelect = { item ->
+                    val requestId = ++playerResolveGeneration
                     val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
                     if (itemSource != null && item.kind == "series" && item.seriesId.isNotBlank() && itemSource.type in setOf("xtream", "stremio", "stalker")) {
                         scope.launch {
@@ -2919,6 +2921,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                                 if (itemSource.type == "stremio") IptvRepository.loadStremioEpisodes(itemSource, item)
                                 else IptvRepository.loadEpisodes(itemSource, item.seriesId)
                             }
+                            if (requestId != playerResolveGeneration) return@launch
                             episodeResult
                                 .onSuccess { episodes ->
                                     if (episodes.isEmpty()) error = "Bu dizi için sezon veya bölüm bulunamadı."
@@ -2927,25 +2930,32 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                                             episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
                                         val first = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
                                         if ((first.id.startsWith("stremio:") || first.id.startsWith("stalker-episode:")) && first.streamUrl.isBlank()) {
-                                            runCatching { IptvRepository.resolvePortalStream(itemSource, first) }
-                                                .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                                                .onFailure { error = it.message ?: "Bölüm yayını açılamadı." }
+                                            val resolved = runCatching { IptvRepository.resolvePortalStream(itemSource, first) }
+                                            if (requestId == playerResolveGeneration) {
+                                                resolved.onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
+                                                    .onFailure { error = it.message ?: "Bölüm yayını açılamadı." }
+                                            }
                                         } else playerEntry = first
                                         activeGroup = "Tümü"
                                     }
                                 }
                                 .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
-                            loading = false
+                            if (requestId == playerResolveGeneration) loading = false
                         }
                     } else if ((item.id.startsWith("stremio:") || item.id.startsWith("stalker:") || item.id.startsWith("stalker-vod:") || item.id.startsWith("stalker-episode:")) && item.streamUrl.isBlank() && itemSource != null) {
                         scope.launch {
                             loading = true
-                            runCatching { IptvRepository.resolvePortalStream(itemSource, item) }
-                                .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                                .onFailure { error = it.message ?: "Portal yayını açılamadı." }
-                            loading = false
+                            val resolved = runCatching { IptvRepository.resolvePortalStream(itemSource, item) }
+                            if (requestId == playerResolveGeneration) {
+                                resolved.onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
+                                    .onFailure { error = it.message ?: "Portal yayını açılamadı." }
+                                loading = false
+                            }
                         }
-                    } else if (item.streamUrl.isNotBlank()) playerEntry = item
+                    } else if (item.streamUrl.isNotBlank()) {
+                        playerEntry = item
+                        loading = false
+                    }
                 },
                 onBack = { playerEntry = null }
             )
