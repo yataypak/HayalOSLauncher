@@ -245,6 +245,7 @@ internal fun LiveTvCinemaPlayerModern(
     val nextProgram = matchingPrograms.firstOrNull { it.startMillis >= (nowProgram?.endMillis ?: nowMillis) }
 
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
+    var controlsLocked by rememberSaveable { mutableStateOf(false) }
     var channelPanelVisible by rememberSaveable { mutableStateOf(false) }
     var settingsPanelVisible by rememberSaveable { mutableStateOf(false) }
     var epgPanelVisible by rememberSaveable { mutableStateOf(false) }
@@ -481,6 +482,12 @@ internal fun LiveTvCinemaPlayerModern(
             .background(Color.Black)
             .focusRequester(rootFocus)
             .onPreviewKeyEvent { event ->
+                if (controlsLocked) {
+                    when (event.key) {
+                        Key.DirectionCenter, Key.Enter, Key.Menu -> { controlsLocked = false; true }
+                        else -> false
+                    }.let { handled -> if (handled) return@onPreviewKeyEvent true else if (event.key != Key.Back) return@onPreviewKeyEvent true }
+                }
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 // Reset the inactivity timer during D-pad navigation so the controls
                 // never disappear while the user is moving toward audio/subtitle/quality actions.
@@ -568,21 +575,22 @@ internal fun LiveTvCinemaPlayerModern(
                 }
             },
             modifier = Modifier.fillMaxSize()
-                .pointerInput(entry.id) {
+                .pointerInput(entry.id, controlsLocked) {
                     detectTapGestures(
-                        onLongPress = { openSettingsPanel() },
-                        onDoubleTap = { point ->
+                        onLongPress = { if (!controlsLocked) openSettingsPanel() },
+                        onDoubleTap = { point -> if (!controlsLocked) {
                             if (isLiveContent) openChannelPanel()
                             else if (point.x < size.width / 2f) seekBy(-10_000L) else seekBy(10_000L)
-                        }
+                        } }
                     )
                 }
-                .pointerInput(entry.id) {
+                .pointerInput(entry.id, controlsLocked) {
                     var dragDistance = 0f
                     var dragSide = 0f
                     var volumeDragAccumulator = 0f
                     detectVerticalDragGestures(
                         onVerticalDrag = { change, dragAmount ->
+                            if (controlsLocked) { change.consume(); return@detectVerticalDragGestures }
                             if (dragDistance == 0f) dragSide = change.position.x
                             dragDistance += dragAmount
                             if (dragSide < size.width * .5f) {
@@ -608,21 +616,23 @@ internal fun LiveTvCinemaPlayerModern(
                         onDragEnd = { dragDistance = 0f; volumeDragAccumulator = 0f }
                     )
                 }
-                .pointerInput(entry.id, channelIndex) {
+                .pointerInput(entry.id, channelIndex, controlsLocked) {
                     var totalDrag = 0f
                     detectHorizontalDragGestures(
                         onHorizontalDrag = { change, dragAmount ->
+                            if (controlsLocked) { change.consume(); return@detectHorizontalDragGestures }
                             totalDrag += dragAmount
                             change.consume()
                         },
                         onDragEnd = {
+                            if (controlsLocked) return@detectHorizontalDragGestures
                             if (totalDrag > 90f) changeChannel(-1)
                             else if (totalDrag < -90f) changeChannel(1)
                             else revealControls()
                         }
                     )
                 }
-                .clickable { revealControls() }
+                .clickable(enabled = !controlsLocked) { revealControls() }
         )
 
         if (loading && playbackError.isBlank()) {
@@ -710,7 +720,9 @@ internal fun LiveTvCinemaPlayerModern(
             onTools = { openSettingsPanel() },
             onLibrary = { openChannelPanel() },
             onInfo = { if (isLiveContent && !isRadioContent) openEpgPanel() else revealControls() },
-            onPip = { enterPlayerPip() }
+            onPip = { enterPlayerPip() },
+            controlsLocked = controlsLocked,
+            onToggleLock = { controlsLocked = !controlsLocked }
         )
 
         AnimatedVisibility(
@@ -1106,7 +1118,9 @@ private fun HayalOSReferencePlayerChrome(
     onTools: () -> Unit,
     onLibrary: () -> Unit,
     onInfo: () -> Unit,
-    onPip: () -> Unit
+    onPip: () -> Unit,
+    controlsLocked: Boolean,
+    onToggleLock: () -> Unit
 ) {
     var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var volume by rememberSaveable { mutableFloatStateOf(.70f) }
@@ -1251,13 +1265,13 @@ private fun HayalOSReferencePlayerChrome(
                         .background(Color(0xE6090D17)).border(d(1f), Color.White.copy(.20f), RoundedCornerShape(d(22f)))
                         .padding(horizontal = d(16f), vertical = d(7f)).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(d(7f))) {
-                        ModernPlayerIconButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", accent, d(38f), true, onTogglePlayback)
-                        ModernPlayerIconButton(Icons.Rounded.SkipPrevious, "Önceki", accent, d(34f), onClick = onPrevious)
-                        ModernPlayerIconButton(Icons.Rounded.Replay10, "10 saniye geri", accent, d(34f), onClick = onSeekBack)
-                        ModernPlayerIconButton(Icons.Rounded.Forward10, "10 saniye ileri", accent, d(34f), onClick = onSeekForward)
-                        ModernPlayerIconButton(Icons.Rounded.SkipNext, "Sonraki", accent, d(34f), onClick = onNext)
+                        ModernPlayerIconButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", accent, d(38f), true, onTogglePlayback, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.SkipPrevious, "Önceki", accent, d(34f), onClick = onPrevious, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.Replay10, "10 saniye geri", accent, d(34f), onClick = onSeekBack, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.Forward10, "10 saniye ileri", accent, d(34f), onClick = onSeekForward, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.SkipNext, "Sonraki", accent, d(34f), onClick = onNext, enabled = !controlsLocked)
                         Box(Modifier.width(d(1f)).height(d(34f)).background(Color.White.copy(.20f)))
-                        ModernPlayerIconButton(Icons.Rounded.VolumeUp, "Sessiz", accent, d(34f), onClick = onMute)
+                        ModernPlayerIconButton(Icons.Rounded.VolumeUp, "Sessiz", accent, d(34f), onClick = onMute, enabled = !controlsLocked)
                         Column(Modifier.width(d(120f)), verticalArrangement = Arrangement.spacedBy(d(3f))) {
                             Text("SES", color = Color.White.copy(.65f), fontSize = sp(8f), fontWeight = FontWeight.Bold)
                             Box(Modifier.fillMaxWidth().height(d(6f)).clip(CircleShape).background(Color.White.copy(.22f))
@@ -1273,15 +1287,16 @@ private fun HayalOSReferencePlayerChrome(
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        ModernPlayerIconButton(Icons.Rounded.AspectRatio, "Görüntü oranı", accent, d(34f), onClick = onAspect)
-                        ModernPlayerIconButton(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favori", accent, d(34f), isFavorite, onFavorite)
-                        ModernPlayerIconButton(Icons.Rounded.Subtitles, "Altyazı", accent, d(34f), onClick = onSubtitle)
-                        ModernPlayerIconButton(Icons.Rounded.AudioFile, "Ses dili", accent, d(34f), onClick = onAudio)
-                        ModernPlayerIconButton(Icons.Rounded.Speed, "Hız", accent, d(34f), onClick = onTools)
-                        ModernPlayerIconButton(Icons.Rounded.HighQuality, "Kalite", accent, d(34f), onClick = onQuality)
-                        ModernPlayerIconButton(Icons.Rounded.Info, "EPG", accent, d(34f), onClick = onInfo)
-                        ModernPlayerIconButton(Icons.Rounded.List, "Kütüphane", accent, d(34f), onClick = onLibrary)
-                        ModernPlayerIconButton(Icons.Rounded.Tv, "Mini oynatıcı", accent, d(34f), onClick = onPip)
+                        ModernPlayerIconButton(Icons.Rounded.AspectRatio, "Görüntü oranı", accent, d(34f), onClick = onAspect, enabled = !controlsLocked)
+                        ModernPlayerIconButton(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favori", accent, d(34f), isFavorite, onFavorite, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.Subtitles, "Altyazı", accent, d(34f), onClick = onSubtitle, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.AudioFile, "Ses dili", accent, d(34f), onClick = onAudio, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.Speed, "Hız", accent, d(34f), onClick = onTools, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.HighQuality, "Kalite", accent, d(34f), onClick = onQuality, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.Info, "EPG", accent, d(34f), onClick = onInfo, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.List, "Kütüphane", accent, d(34f), onClick = onLibrary, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.Tv, "Mini oynatıcı", accent, d(34f), onClick = onPip, enabled = !controlsLocked)
+                        ModernPlayerIconButton(if (controlsLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock, "Kontrol kilidi", accent, d(34f), controlsLocked, onToggleLock)
                     }
                 }
             }
@@ -1296,13 +1311,14 @@ private fun ModernPlayerIconButton(
     accent: Color,
     size: androidx.compose.ui.unit.Dp,
     emphasized: Boolean = false,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    enabled: Boolean = true
 ) {
     val actualSize = size.coerceAtLeast(28.dp)
     Box(Modifier.size(actualSize).clip(RoundedCornerShape(actualSize * .32f))
         .background(if (emphasized) accent.copy(.24f) else Color.White.copy(.045f))
         .border(1.dp, if (emphasized) accent.copy(.75f) else Color.White.copy(.10f), RoundedCornerShape(actualSize * .32f))
-        .clickable(onClick = onClick).focusable(), contentAlignment = Alignment.Center) {
+        .clickable(enabled = enabled, onClick = onClick).focusable(enabled = enabled), contentAlignment = Alignment.Center) {
         Icon(icon, description, tint = Color.White, modifier = Modifier.size(actualSize * .52f))
     }
 }
