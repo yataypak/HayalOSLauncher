@@ -29,6 +29,7 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
     private val pendingCandidates = mutableListOf<IceCandidate>()
     @Volatile private var remoteDescriptionReady = false
     private var closed = false
+    @Volatile private var offerInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,11 +93,11 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
         val connection = factory!!.createPeerConnection(PeerConnection.RTCConfiguration(iceServers), object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
-                if (state == PeerConnection.IceConnectionState.FAILED || state == PeerConnection.IceConnectionState.CLOSED) runOnUiThread { finish() }
+                if (state == PeerConnection.IceConnectionState.CLOSED) runOnUiThread { finish() }
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
             override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
-                if (state == PeerConnection.PeerConnectionState.FAILED || state == PeerConnection.PeerConnectionState.CLOSED) runOnUiThread { finish() }
+                if (state == PeerConnection.PeerConnectionState.CLOSED) runOnUiThread { finish() }
             }
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
             override fun onIceCandidate(candidate: IceCandidate?) {
@@ -113,6 +114,30 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
             }
         }) ?: throw IllegalStateException("TV alıcı WebRTC bağlantısı kurulamadı.")
         peer = connection
+        handlePhoneOffer(connection, offer)
+        lifecycleScope.launch {
+            HayTvPhoneRemote.relaySignals.collect { event ->
+                if (event.optString("phoneHash") != phoneHash || closed) return@collect
+                val signal = event.optJSONObject("signal") ?: return@collect
+                when {
+                    event.optString("kind") == "offer" && signal.optString("type") == "offer" ->
+                        handlePhoneOffer(connection, signal)
+                    event.optString("kind") == "ice" && signal.has("candidate") -> {
+                        val candidate = IceCandidate(signal.optString("sdpMid"), signal.optInt("sdpMLineIndex"), signal.optString("candidate"))
+                        if (remoteDescriptionReady) connection.addIceCandidate(candidate)
+                        else synchronized(pendingCandidates) { if (pendingCandidates.size < 128) pendingCandidates.add(candidate) }
+                    }
+                    event.optString("kind") == "ice" && signal.optString("type") in setOf("phone_share_stopped", "viewer_disconnected") ->
+                        runOnUiThread { finish() }
+                }
+            }
+        }
+    }
+
+    private fun handlePhoneOffer(connection: PeerConnection, offer: JSONObject) {
+        if (closed || offerInProgress) return
+        offerInProgress = true
+        val description = SessionDescription(SessionDescription.Type.OFFER, offer.optString("sdp"))
         connection.setRemoteDescription(object : org.webrtc.SdpObserver {
             override fun onCreateSuccess(value: SessionDescription?) = Unit
             override fun onSetSuccess() {
@@ -120,37 +145,25 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
                 synchronized(pendingCandidates) { pendingCandidates.forEach { connection.addIceCandidate(it) }; pendingCandidates.clear() }
                 connection.createAnswer(object : org.webrtc.SdpObserver {
                     override fun onCreateSuccess(answer: SessionDescription?) {
-                        if (answer == null) { runOnUiThread { finish() }; return }
+                        if (answer == null) { offerInProgress = false; runOnUiThread { finish() }; return }
                         connection.setLocalDescription(object : org.webrtc.SdpObserver {
                             override fun onCreateSuccess(value: SessionDescription?) = Unit
                             override fun onSetSuccess() {
-                                HayCastRelayClient.sendWebRtcSignal(phoneHash, "answer", JSONObject().put("type", "answer").put("sdp", answer.description))
+                                offerInProgress = false
+                                if (!HayCastRelayClient.sendWebRtcSignal(phoneHash, "answer", JSONObject().put("type", "answer").put("sdp", answer.description))) android.util.Log.w(TAG, "WebRTC answer could not be sent")
                             }
-                            override fun onCreateFailure(error: String?) { android.util.Log.e(TAG, "Answer local create failed: $error") }
-                            override fun onSetFailure(error: String?) { android.util.Log.e(TAG, "Answer local set failed: $error") }
+                            override fun onCreateFailure(error: String?) { offerInProgress = false; android.util.Log.e(TAG, "Answer local create failed: $error") }
+                            override fun onSetFailure(error: String?) { offerInProgress = false; android.util.Log.e(TAG, "Answer local set failed: $error") }
                         }, answer)
                     }
                     override fun onSetSuccess() = Unit
-                    override fun onCreateFailure(error: String?) { android.util.Log.e(TAG, "Answer creation failed: $error"); runOnUiThread { finish() } }
-                    override fun onSetFailure(error: String?) = Unit
+                    override fun onCreateFailure(error: String?) { offerInProgress = false; android.util.Log.e(TAG, "Answer creation failed: $error") }
+                    override fun onSetFailure(error: String?) { offerInProgress = false; android.util.Log.e(TAG, "Answer creation set failed: $error") }
                 }, org.webrtc.MediaConstraints())
             }
-            override fun onCreateFailure(error: String?) = Unit
-            override fun onSetFailure(error: String?) { android.util.Log.e(TAG, "Phone offer rejected: $error"); runOnUiThread { finish() } }
-        }, SessionDescription(SessionDescription.Type.OFFER, offer.optString("sdp")))
-        lifecycleScope.launch {
-            HayTvPhoneRemote.relaySignals.collect { event ->
-                if (event.optString("phoneHash") != phoneHash || closed) return@collect
-                val signal = event.optJSONObject("signal") ?: return@collect
-                if (event.optString("kind") == "ice" && signal.has("candidate")) {
-                    val candidate = IceCandidate(signal.optString("sdpMid"), signal.optInt("sdpMLineIndex"), signal.optString("candidate"))
-                    if (remoteDescriptionReady) peer?.addIceCandidate(candidate)
-                    else synchronized(pendingCandidates) { pendingCandidates.add(candidate) }
-                } else if (event.optString("kind") == "ice" && signal.optString("type") in setOf("phone_share_stopped", "viewer_disconnected")) {
-                    runOnUiThread { finish() }
-                }
-            }
-        }
+            override fun onCreateFailure(error: String?) { offerInProgress = false; android.util.Log.e(TAG, "Remote offer creation failed: $error") }
+            override fun onSetFailure(error: String?) { offerInProgress = false; android.util.Log.e(TAG, "Phone offer rejected: $error") }
+        }, description)
     }
 
     private fun showTrack(track: VideoTrack) { runOnUiThread { renderer?.let(track::addSink) } }
