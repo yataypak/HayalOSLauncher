@@ -157,4 +157,30 @@ class IptvParsingInstrumentationTest {
         assertEquals("now", programs.single().channelId)
         assertEquals("user-source", programs.single().sourceId)
     }
+
+    @Test
+    fun sourceCatalogCacheRoundTripsEncryptedStreamMetadata() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val sourceId = "instrumentation-cache-${System.nanoTime()}"
+        val entry = IptvEntry(
+            id = "cache-channel",
+            name = "Önbellek Kanalı",
+            streamUrl = "https://secure.example/live/index.m3u8",
+            group = "Haber",
+            kind = "live",
+            epgId = "cache.epg",
+            sourceId = sourceId
+        )
+
+        IptvVault.saveCatalogCache(context, sourceId, listOf(entry))
+        val restored = IptvVault.loadCatalogCache(context, sourceId)
+
+        assertEquals(1, restored.size)
+        assertEquals(entry.name, restored.single().name)
+        assertEquals(entry.streamUrl, restored.single().streamUrl)
+        assertEquals(sourceId, restored.single().sourceId)
+
+        context.getSharedPreferences("hayalos_iptv_secure", android.content.Context.MODE_PRIVATE)
+            .edit().remove("catalog_cache_" + sourceId.hashCode()).apply()
+    }
 }
