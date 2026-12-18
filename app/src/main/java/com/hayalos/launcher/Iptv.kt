@@ -4851,6 +4851,10 @@ private object HayTvLogoCatalog {
 }
 
 
+/** Oynatıcı için uzantısız yayın adreslerinde HLS/DASH türünü arka planda algılar. */
+internal fun detectIptvStreamMimeType(address: String, source: IptvSource?): String? =
+    IptvRepository.detectStreamMimeType(address, source)
+
 /** HayTv Player için XMLTV program rehberi yükleyicisi. */
 internal suspend fun loadHayTvEpg(source: IptvSource): List<IptvProgram> =
     if (source.type == "nexus") IptvNexusCatalog.loadEpg(source) else IptvRepository.loadEpg(source)
