@@ -3,6 +3,7 @@ package com.hayalos.launcher
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.hayalos.components.api.SpeechEngine
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
@@ -18,7 +19,7 @@ internal class HayTvLiveCaptionEngine(context: Context) {
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private val speech = SuVoskSpeech()
+    @Volatile private var speech: SpeechEngine? = null
     @Volatile private var running = false
     @Volatile private var translator: Translator? = null
     @Volatile private var activeTarget = "en"
@@ -37,7 +38,9 @@ internal class HayTvLiveCaptionEngine(context: Context) {
         worker.execute {
             try {
                 main.post { onStatus("Türkçe konuşma modeli hazırlanıyor…") }
-                speech.prepare(appContext) { percent ->
+                val engine = HayalComponents.speech(appContext)
+                speech = engine
+                engine.prepare(appContext) { percent ->
                     main.post { if (running) onStatus("Türkçe ses modeli indiriliyor: %$percent") }
                 }
                 if (!running) return@execute
@@ -71,7 +74,8 @@ internal class HayTvLiveCaptionEngine(context: Context) {
     ) {
         if (!running) return
         try {
-            speech.start(
+            val engine = speech ?: error("Ses tanıma bileşeni kurulmadı.")
+            engine.start(
                 onPartialText = { text -> main.post { if (running) onPartial(text) } },
                 onRecognized = { text ->
                     main.post {
@@ -108,7 +112,8 @@ internal class HayTvLiveCaptionEngine(context: Context) {
     fun stop() {
         running = false
         main.removeCallbacksAndMessages(null)
-        runCatching { speech.stop() }
+        runCatching { speech?.stop() }
+        speech = null
         runCatching { translator?.close() }
         translator = null
     }
