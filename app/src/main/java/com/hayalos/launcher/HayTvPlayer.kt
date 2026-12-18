@@ -238,7 +238,7 @@ object HayTvRemoteActionBus {
 }
 
 @Composable
-fun HayTvPlayerPage(
+internal fun HayTvPlayerPage(
     onBack: () -> Unit,
     initialStreamUrl: String = "",
     onOpenApps: (() -> Unit)? = null,
