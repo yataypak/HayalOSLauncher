@@ -11,6 +11,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -42,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -116,6 +121,7 @@ object Ink {
 
 val LocalHues = compositionLocalOf { Palettes[0] }
 val LocalHideDock = compositionLocalOf { false }
+val LocalRemoteLongPressKeys = compositionLocalOf { emptySet<Int>() }
 
 /**
  * Ortak kumanda odağı görünümü. Ayar değiştiğinde Compose snapshot state'i,
@@ -132,6 +138,10 @@ object FocusAppearanceState {
         private set
     var surface by mutableStateOf(0)
         private set
+    var color by mutableStateOf(0)
+        private set
+    var borderThickness by mutableStateOf(1)
+        private set
     private var initialized = false
 
     fun initialize(context: Context) {
@@ -142,11 +152,14 @@ object FocusAppearanceState {
         scale = prefs.getInt("scale", 1).coerceIn(0, 2)
         speed = prefs.getInt("speed", 1).coerceIn(0, 2)
         surface = prefs.getInt("surface", 0).coerceIn(0, 2)
+        color = prefs.getInt("color", 0).coerceIn(0, 5)
+        borderThickness = prefs.getInt("borderThickness", 1).coerceIn(0, 2)
         initialized = true
     }
 
     fun set(context: Context, key: String, value: Int) {
-        val safeValue = value.coerceIn(0, 2)
+        initialize(context)
+        val safeValue = value.coerceIn(0, if (key == "color") 5 else 2)
         context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
             .edit().putInt(key, safeValue).apply()
         when (key) {
@@ -155,19 +168,38 @@ object FocusAppearanceState {
             "scale" -> scale = safeValue
             "speed" -> speed = safeValue
             "surface" -> surface = safeValue
+            "color" -> color = safeValue
+            "borderThickness" -> borderThickness = safeValue
         }
         initialized = true
     }
 
+    fun reload(context: Context) {
+        initialized = false
+        initialize(context)
+    }
+
     fun reset(context: Context) {
         val prefs = context.getSharedPreferences("hayalos_remote_focus", Context.MODE_PRIVATE)
-        prefs.edit().putInt("style", 0).putInt("intensity", 0).putInt("scale", 0).putInt("speed", 1).putInt("surface", 0).apply()
+        prefs.edit().putInt("style", 0).putInt("intensity", 1).putInt("scale", 1).putInt("speed", 1)
+            .putInt("surface", 0).putInt("color", 0).putInt("borderThickness", 1).apply()
         style = 0
-        intensity = 0
-        scale = 0
+        intensity = 1
+        scale = 1
         speed = 1
         surface = 0
+        color = 0
+        borderThickness = 1
         initialized = true
+    }
+
+    fun tint(accent: Color, baseTheme: Boolean): Color = when (color) {
+        1 -> Color.White
+        2 -> Color(0xFF59D8FF)
+        3 -> Color(0xFFFFC45E)
+        4 -> Color(0xFFB69CFF)
+        5 -> Color(0xFF65D99A)
+        else -> if (baseTheme) Color.White else accent
     }
 }
 
@@ -181,12 +213,17 @@ fun FocusBox(
     showFocusBorder: Boolean = true,
     bareSurface: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val pressedByPointer by interactionSource.collectIsPressedAsState()
     val remoteClick by androidx.compose.runtime.rememberUpdatedState(onClick)
     val remoteFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val remoteLongPressKeys = LocalRemoteLongPressKeys.current
     androidx.compose.runtime.LaunchedEffect(focused) {
         if (focused) {
             HayalGameRemoteInput.actions.collect { action ->
@@ -204,6 +241,7 @@ fun FocusBox(
     }
     var longFired by remember { mutableStateOf(false) }
     var pressed by remember { mutableStateOf(false) }
+    var lastRemoteClickAt by remember { mutableStateOf(0L) }
     val h = LocalHues.current
     val isTvOs = LocalTheme.current.id == "tvos26"
     val surfaceShape = shape
@@ -216,10 +254,16 @@ fun FocusBox(
         else listOf(75, 115, 175)[FocusAppearanceState.speed]
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(focusMotionDuration), label = "focusScale")
     val focusAlpha = listOf(0.08f, 0.15f, 0.22f)[focusIntensity]
+    val focusTint = FocusAppearanceState.tint(h.a, LocalTheme.current.isBaseVisualTheme())
+    val focusBorderWidth = listOf(0.8f, 0.95f, 1.5f)[FocusAppearanceState.borderThickness]
     val fillBrush = when {
         bareSurface -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+        focused && focusStyle == 0 -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+        focused && focusStyle == 1 -> androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(focusTint.copy(alpha = .24f + focusAlpha), Color(0xAA385C82).copy(alpha = .48f + focusAlpha), Color(0xCC34465F).copy(alpha = .54f + focusAlpha))
+        )
         focused -> androidx.compose.ui.graphics.Brush.linearGradient(
-            listOf(h.a.copy(alpha = if (focusStyle == 1) .46f else .34f), Color(0xAA385C82), Color(0xCC34465F))
+            listOf(focusTint.copy(alpha = .10f + focusAlpha * .65f), Color(0x66385C82), Color(0x8834465F))
         )
         selected -> androidx.compose.ui.graphics.Brush.linearGradient(
             listOf(h.a.copy(alpha = .30f), Color(0xAA34465F), Color(0x883D5270))
@@ -248,7 +292,7 @@ fun FocusBox(
             .drawBehind {
                 if (focused && focusStyle == 2) {
                     drawRoundRect(
-                        color = h.a.copy(alpha = 0.45f + focusIntensity * 0.16f),
+                        color = focusTint.copy(alpha = 0.45f + focusIntensity * 0.16f),
                         topLeft = Offset(0f, size.height - 2.dp.toPx()),
                         size = Size(size.width, 2.dp.toPx()),
                         cornerRadius = CornerRadius(2.dp.toPx())
@@ -258,61 +302,179 @@ fun FocusBox(
             .clip(surfaceShape)
             .background(fillBrush)
             .border(
-                if (showFocusBorder && !bareSurface) { if (focused) (if (focusStyle == 1) 0.85.dp else 0.95.dp) else 0.65.dp } else 0.dp,
+                if (showFocusBorder && !bareSurface) { if (focused) focusBorderWidth.dp else 0.65.dp } else 0.dp,
                 if (focused) {
                     val focusBorderAlpha = 0.36f + focusIntensity * 0.06f
-                    if (LocalTheme.current.isBaseVisualTheme()) Color.White.copy(alpha = focusBorderAlpha)
-                    else h.a.copy(alpha = focusBorderAlpha)
+                    focusTint.copy(alpha = focusBorderAlpha)
                 } else if (selected) h.a.copy(alpha = 0.58f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
                 surfaceShape
             )
+            .drawWithContent {
+                drawContent()
+                // Özel arka plan/çerçeve kullanan butonların iç çizimi genel odak
+                // halkasını kapatmasın; renk ve kalınlık ayarları burada da geçerli.
+                if (focused && showFocusBorder && bareSurface) {
+                    when (focusStyle) {
+                        1 -> drawRoundRect(
+                            color = focusTint.copy(alpha = 0.10f + focusAlpha * 0.65f),
+                            cornerRadius = CornerRadius(16.dp.toPx()),
+                            style = androidx.compose.ui.graphics.drawscope.Fill
+                        )
+                        2 -> drawLine(
+                            focusTint.copy(alpha = 0.45f + focusIntensity * 0.12f),
+                            start = Offset(0f, size.height - 2.dp.toPx()),
+                            end = Offset(size.width, size.height - 2.dp.toPx()),
+                            strokeWidth = 2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    drawRoundRect(
+                        color = focusTint.copy(alpha = 0.36f + focusIntensity * 0.06f),
+                        cornerRadius = CornerRadius(16.dp.toPx()),
+                        style = Stroke(width = focusBorderWidth.dp.toPx())
+                    )
+                }
+            }
             .onPreviewKeyEvent { e ->
                 val n = e.nativeKeyEvent
                 val code = n.keyCode
                 val isOk = code == AndroidKeyEvent.KEYCODE_DPAD_CENTER || code == AndroidKeyEvent.KEYCODE_ENTER ||
                     code == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER || code == AndroidKeyEvent.KEYCODE_BUTTON_A
                 val isMenu = code == AndroidKeyEvent.KEYCODE_MENU || code == AndroidKeyEvent.KEYCODE_INFO
-                if (isMenu && onLongClick != null) {
+                // Parent FocusBox'lar çocuklarının OK tuşunu önceden yakalamamalı.
+                // Namaz kartının içindeki Ezan anahtarı TV kumandasında aksi halde
+                // ebeveyn kartın tıklamasına düşüyordu.
+                if (!focused) false
+                else if (isMenu && onLongClick != null) {
                     if (e.type == KeyEventType.KeyDown && n.repeatCount == 0) onLongClick()
                     true
                 } else if (isOk) {
                     if (e.type == KeyEventType.KeyDown) {
                         if (n.repeatCount == 0) { pressed = true; longFired = false }
-                        else if (pressed && !longFired && onLongClick != null) { longFired = true; onLongClick() }
+                        else if (pressed && !longFired && onLongClick != null && code !in remoteLongPressKeys) { longFired = true; onLongClick() }
                     } else if (e.type == KeyEventType.KeyUp) {
                         // Uzun basmayla açılan menüde tuş bırakılınca ilk düğme yanlışlıkla çalışmasın: yalnızca bu düğmede başlayan basış sayılır.
-                        if (pressed) { pressed = false; if (!longFired) onClick(); longFired = false }
+                        if (pressed) {
+                            pressed = false
+                            if (!longFired) {
+                                val clickAt = android.os.SystemClock.uptimeMillis()
+                                if (onDoubleClick != null && lastRemoteClickAt > 0L && clickAt - lastRemoteClickAt in 1L..360L) {
+                                    lastRemoteClickAt = 0L
+                                    onDoubleClick()
+                                } else {
+                                    onClick()
+                                    lastRemoteClickAt = clickAt
+                                }
+                            }
+                            longFired = false
+                        }
                     }
                     true
                 } else false
             }
-            .onFocusChanged { focused = it.isFocused }
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-    ) { content(focused) }
+            .onFocusChanged {
+                focused = it.isFocused
+                // Odak, tuş bırakılmadan başka öğeye geçerse eski basış durumu
+                // taşınmasın; yeniden odaklanınca sahte OK/uzun basma oluşmasın.
+                if (!it.isFocused) {
+                    pressed = false
+                    lastRemoteClickAt = 0L
+                    longFired = false
+                }
+            }
+            .hoverable(interactionSource)
+            .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick, onDoubleClick = onDoubleClick)
+    ) { content(focused || hovered || pressedByPointer) }
 }
 
 @Composable
 fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
     val h = LocalHues.current
+    val theme = LocalTheme.current
+    val context = LocalContext.current
     val mobile = LocalConfiguration.current.screenWidthDp < 600
-    FocusBox(modifier, RoundedCornerShape(if (mobile) 11.dp else 14.dp), selected, onClick = onClick) { f ->
-        Row(Modifier.padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = if (f || selected) h.a else Ink.muted, modifier = Modifier.size(if (mobile) 15.dp else 18.dp))
+    val elementId = "button.${text.hashCode()}"
+    val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 3)
+    val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else RoundedCornerShape(if (mobile) 11.dp else 14.dp)
+    var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
+    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
+    val widthScale = 0.85f + appearance.width * 0.075f
+    val heightScale = 0.85f + appearance.height * 0.075f
+    FocusBox(
+        modifier.then(themeElementMotion(appearance)).graphicsLayer { scaleX = widthScale; scaleY = heightScale },
+        shape,
+        selected,
+        showFocusBorder = true,
+        bareSurface = customSurface,
+        onLongClick = { showAppearance = true },
+        onClick = onClick
+    ) { focused ->
+        val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color(0xAA34465F)
+        val fill = when {
+            appearance.backgroundPack > 0 -> themeElementBackgroundBrush(appearance, base, h.a)
+            appearance.background != 0x332A3548 -> Brush.linearGradient(listOf(base, base.copy(alpha = .82f)))
+            focused || selected -> Brush.linearGradient(listOf(h.a.copy(alpha = .34f), Color(0xAA34465F), Color(0x66202B3D)))
+            else -> Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), theme), themeColor(Color(0x66202B3D), theme), themeColor(Color(0x553D5270), theme)))
+        }
+        val border = if (appearance.border != 0x667E9AB8) Color(appearance.border) else if (focused || selected) h.a.copy(alpha = .72f) else Ink.line
+        Row(
+            Modifier.fillMaxSize()
+                .then(if (customSurface) Modifier.clip(shape).background(fill, shape)
+                    .border(1.dp, border, shape) else Modifier)
+                .padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, tint = themeElementIconTint(appearance, if (focused || selected) h.a else Ink.muted, h.a),
+                modifier = Modifier.size(if (mobile) 15.dp else 18.dp))
             Spacer(Modifier.width(if (mobile) 5.dp else 8.dp))
-            Text(text, color = if (f || selected) Ink.text else Ink.muted, fontSize = if (mobile) 10.sp else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(text,
+                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (focused || selected) Ink.text else Ink.muted,
+                fontSize = if (mobile) 10.sp else 12.sp,
+                fontFamily = themeElementFontFamily(appearance),
+                fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
+    if (showAppearance) ThemeElementAppearanceDialog(
+        themeId = theme.id,
+        elementId = elementId,
+        title = text,
+        onDismiss = { showAppearance = false },
+        defaultRadius = 3
+    )
 }
 
 @Composable
 fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
     val h = LocalHues.current
+    val theme = LocalTheme.current
+    val context = LocalContext.current
     val mobile = LocalConfiguration.current.screenWidthDp < 600
-    FocusBox(Modifier.size(if (mobile) 34.dp else 40.dp), CircleShape, onClick = onClick) { f ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(if (mobile) 17.dp else 20.dp))
+    val title = icon.name.ifBlank { "İkon düğmesi" }
+    val elementId = "icon-button.${title.hashCode()}"
+    val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 5)
+    val shape = if (appearance.radius != 5) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else CircleShape
+    var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
+    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
+    val widthScale = 0.85f + appearance.width * 0.075f
+    val heightScale = 0.85f + appearance.height * 0.075f
+    FocusBox(Modifier.size((if (mobile) 34.dp else 40.dp) * widthScale, (if (mobile) 34.dp else 40.dp) * heightScale).then(themeElementMotion(appearance)), shape,
+        showFocusBorder = true, bareSurface = customSurface,
+        onLongClick = { showAppearance = true }, onClick = onClick) { focused ->
+        val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
+        Box(Modifier.fillMaxSize().then(if (customSurface) Modifier.clip(shape)
+            .then(if (appearance.backgroundPack > 0) Modifier.background(themeElementBackgroundBrush(appearance, base, h.a), shape)
+                else if (appearance.background != 0x332A3548) Modifier.background(base, shape) else Modifier)
+            .then(if (appearance.border != 0x667E9AB8) Modifier.border(1.dp, Color(appearance.border), shape) else Modifier) else Modifier),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null,
+                tint = themeElementIconTint(appearance, if (focused) h.a else Ink.text, h.a),
+                modifier = Modifier.size(if (mobile) 17.dp else 20.dp))
         }
     }
+    if (showAppearance) ThemeElementAppearanceDialog(
+        themeId = theme.id, elementId = elementId, title = title,
+        onDismiss = { showAppearance = false }, defaultRadius = 5
+    )
 }
 
 @Composable

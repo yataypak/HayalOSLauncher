@@ -97,10 +97,9 @@ val Themes = listOf(
     AppTheme("atlas", "TURKUAZ", "Turkuaz ve deniz camı tonları", Hues("Deniz", Color(0xFF267C9B), Color(0xFF123F52), Color(0xFF9AD7E8)), Color(0xCC151D2B), Color(0x66267C9B), Color(0x33123F52), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("glass-label", "CAM ETİKET", "Ana tema görünümü ve cam efektli kategori etiketleri", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("orbit", "ORBIT", "Uzay atmosferli sinematik merkez arayüzü", Hues("Nebula", Color(0xFFC99BFF), Color(0xFF45CFC5), Color(0xFFFF91D7)), Color(0xCC101020), Color(0x66C99BFF), Color(0x3345CFC5), 24.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
-    AppTheme("minimal-white", "MİNİMAL BEYAZ", "Aydınlık, sade ve kart tabanlı ana ekran", Hues("Buz", Color(0xFF58799B), Color(0xFF9BB4C9), Color(0xFF263746)), Color(0xFFF0F1F3), Color(0x3395A2AF), Color(0x2295A2AF), 18.dp, false, FontWeight.Medium, false, light = true, tile = 1, dockStyle = 1),
+    AppTheme("minimal-white", "MİNİMAL BEYAZ", "Kırık beyaz, taş grisi ve yumuşak füme tonlarında sade arayüz", Hues("Taş", Color(0xFF65788C), Color(0xFFB9C3CE), Color(0xFF344252)), Color(0xFFF7F8FA), Color(0x1F65788C), Color(0x1465788C), 18.dp, false, FontWeight.Medium, false, light = true, tile = 1, dockStyle = 1),
     AppTheme("aether-glass", "AETHER GLASS", "Kozmik mavi, buzlu cam ve Dünya ufku", Hues("Aether", Color(0xFF36BFFF), Color(0xFF063B79), Color(0xFFB8E8FF)), Color(0xCC071D3A), Color(0xAA35BFFF), Color(0x663B8DDB), 22.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
     AppTheme("noir-luxe", "NOIR LUXE", "Siyah ve altın şehir gecesi", Hues("Noir", Color(0xFFFFD477), Color(0xFF3B2810), Color(0xFFFFE8AD)), Color(0xE6100D09), Color(0xAAE5B85C), Color(0x66A87828), 18.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
-    AppTheme("blank-studio", "BOŞ STÜDYO", "Sıfırdan kendi ana ekranını tasarla", Hues("Studio", Color(0xFF7B65FF), Color(0xFF182C4A), Color(0xFF8DE1FF)), Color(0xFF080D17), Color(0x887B65FF), Color(0x448DE1FF), 18.dp, false, FontWeight.Medium, false, light = false, tile = 2, dockStyle = 2)
 )
 
 val HayalMainDockPalette = listOf(
@@ -168,6 +167,9 @@ fun Panel(
         )
     }
     var editing by remember(widgetKey, baseTheme.id) { mutableStateOf(false) }
+    val panelAppearanceId = "panel.${title?.hashCode() ?: 0}"
+    var showPanelAppearance by remember(panelAppearanceId, baseTheme.id) { mutableStateOf(false) }
+    val panelAppearance = ThemeElementAppearancePrefs.get(context, baseTheme.id, panelAppearanceId, defaultRadius = 2)
     // Kart, bir üst widget tarafından zaten yönetiliyorsa ikinci bir düzenleme katmanı ekleme.
     val hasOuterEditor = LocalWidgetEditorHost.current != null
     val screen = LocalConfiguration.current
@@ -181,39 +183,48 @@ fun Panel(
             Modifier.requiredHeight(WidgetLayoutState.height(widgetKey).coerceAtMost(maxHeight).dp)
         } else Modifier)
         else modifier
-    val panelInputModifier = if (widgetKey != null && !hasOuterEditor) {
-        sizedModifier.combinedClickable(onClick = {}, onLongClick = { editing = true })
-    } else sizedModifier
+    val panelInputModifier = when {
+        widgetKey != null && !hasOuterEditor -> sizedModifier.combinedClickable(onClick = {}, onLongClick = { editing = true })
+        widgetKey == null -> sizedModifier.combinedClickable(onClick = {}, onLongClick = { showPanelAppearance = true })
+        else -> sizedModifier
+    }
     CompositionLocalProvider(LocalTheme provides panelTheme) {
         val cardModifier = run {
-            val surfaceShape = panelTheme.shape()
+            val surfaceShape = if (panelAppearance.radius != 2) RoundedCornerShape((panelAppearance.radius.coerceIn(0, 5) * 4).dp) else panelTheme.shape()
             val surfaceAlpha = chosenAlpha.coerceIn(0f, 1f)
-            panelInputModifier.clip(surfaceShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            themeColor(Color(0xAA34465F), panelTheme).copy(alpha = surfaceAlpha),
-                            themeColor(Color(0x66202B3D), panelTheme).copy(alpha = surfaceAlpha),
-                            themeColor(Color(0x553D5270), panelTheme).copy(alpha = surfaceAlpha)
-                        )
-                    )
+            val defaultBrush = Brush.linearGradient(
+                listOf(
+                    themeColor(Color(0xAA34465F), panelTheme).copy(alpha = surfaceAlpha),
+                    themeColor(Color(0x66202B3D), panelTheme).copy(alpha = surfaceAlpha),
+                    themeColor(Color(0x553D5270), panelTheme).copy(alpha = surfaceAlpha)
                 )
-                .border(
-                    1.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            panelTheme.hues.a.copy(alpha = 0.48f * surfaceAlpha),
-                            themeColor(Color.White.copy(alpha = 0.16f), panelTheme).copy(alpha = surfaceAlpha),
-                            panelTheme.hues.b.copy(alpha = 0.32f * surfaceAlpha)
-                        )
-                    ),
-                    surfaceShape
+            )
+            val panelBase = if (panelAppearance.background != 0x332A3548) Color(panelAppearance.background) else panelTheme.panelFill
+            val panelBrush = when {
+                panelAppearance.backgroundPack > 0 -> themeElementBackgroundBrush(panelAppearance, panelBase, panelTheme.hues.a)
+                panelAppearance.background != 0x332A3548 -> Brush.linearGradient(listOf(panelBase, panelBase.copy(alpha = .82f)))
+                else -> defaultBrush
+            }
+            val panelBorderBrush = if (panelAppearance.border != 0x667E9AB8) {
+                Brush.linearGradient(listOf(Color(panelAppearance.border), Color(panelAppearance.border)))
+            } else Brush.linearGradient(
+                listOf(
+                    panelTheme.hues.a.copy(alpha = 0.48f * surfaceAlpha),
+                    themeColor(Color.White.copy(alpha = 0.16f), panelTheme).copy(alpha = surfaceAlpha),
+                    panelTheme.hues.b.copy(alpha = 0.32f * surfaceAlpha)
                 )
+            )
+            panelInputModifier.then(themeElementMotion(panelAppearance)).then(themeElementSizeScale(panelAppearance)).clip(surfaceShape)
+                .background(panelBrush, surfaceShape)
+                .border(1.dp, panelBorderBrush, surfaceShape)
         }
         Column(cardModifier.padding(pad)) {
             if (title != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(displayTitle, color = if (baseTheme.isBaseVisualTheme()) Ink.text else panelTheme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(displayTitle,
+                        color = if (panelAppearance.foreground != 0xFFFFFFFF.toInt()) Color(panelAppearance.foreground) else if (baseTheme.isBaseVisualTheme()) Ink.text else panelTheme.hues.a,
+                        fontSize = 12.sp, fontFamily = themeElementFontFamily(panelAppearance),
+                        fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
                     if (actionText != null && onAction != null) {
                         FocusBox(Modifier, RoundedCornerShape(10.dp), onClick = onAction) { focused ->
                             Text(actionText + " →", color = if (focused) Ink.text else panelTheme.hues.a, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
@@ -228,6 +239,13 @@ fun Panel(
     if (editing && widgetKey != null) {
         LocalUiCtx.current?.let { ui -> WidgetEditDialog(widgetKey, ui, context, baseTheme.id) { editing = false } }
     }
+    if (showPanelAppearance && widgetKey == null) ThemeElementAppearanceDialog(
+        themeId = baseTheme.id,
+        elementId = panelAppearanceId,
+        title = title ?: "Panel",
+        onDismiss = { showPanelAppearance = false },
+        defaultRadius = 2
+    )
 }
 
 private fun widgetKeyForPanelTitle(title: String?): String? {

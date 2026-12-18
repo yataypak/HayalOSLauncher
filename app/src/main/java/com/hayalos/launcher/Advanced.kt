@@ -68,11 +68,36 @@ enum class HayalProfile(val title: String) { MAIN("Ana kullanıcı"), CHILD("Ço
 
 /** HayalOS gelişmiş özellikleri. PIN hiçbir zaman açık metin olarak saklanmaz. */
 class AdvancedPrefs(context: Context) {
+    companion object {
+        @Volatile private var sharedInstance: AdvancedPrefs? = null
+
+        fun get(context: Context): AdvancedPrefs = sharedInstance ?: synchronized(this) {
+            sharedInstance ?: AdvancedPrefs(context.applicationContext).also { sharedInstance = it }
+        }
+    }
+
+    private val appContext = context.applicationContext
     private val p = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
     private val repository = HayalSettingsRepository(context)
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var dataStoreValues by mutableStateOf<Map<String, Any>>(emptyMap())
     private val themeDockRows = mutableStateMapOf<String, Int>()
+
+    init {
+        // Eski sürümlerde F2 widget'a, F3 ise boş komuta atanıyordu.
+        // Bir defalık geçişle gerçek Netflix ve Prime/YouTube varsayılanlarını kur.
+        if (!p.getBoolean("remote_media_keys_migrated_v2", false)) {
+            val f2 = p.getString("remote_${KeyEvent.KEYCODE_F2}_short", null)
+            val f3 = p.getString("remote_${KeyEvent.KEYCODE_F3}_short", null)
+            if (f2 == null || f2 == "none" || f2 == "widgets") {
+                setRemoteAction(KeyEvent.KEYCODE_F2, defaultMediaKeyAction(KeyEvent.KEYCODE_F2))
+            }
+            if (f3 == null || f3 == "none") {
+                setRemoteAction(KeyEvent.KEYCODE_F3, defaultMediaKeyAction(KeyEvent.KEYCODE_F3))
+            }
+            p.edit().putBoolean("remote_media_keys_migrated_v2", true).apply()
+        }
+    }
 
     private fun saveValue(key: String, value: Any) {
         when (value) {
@@ -329,9 +354,23 @@ class AdvancedPrefs(context: Context) {
         }
     }
 
+    private fun installedRemotePackage(candidates: List<String>): String? =
+        candidates.firstOrNull { pkg -> runCatching { appContext.packageManager.getApplicationInfo(pkg, 0) }.isSuccess }
+
+    private fun defaultMediaKeyAction(keyCode: Int): String = when (keyCode) {
+        KeyEvent.KEYCODE_F2 -> installedRemotePackage(listOf("com.netflix.ninja", "com.netflix.mediaclient"))
+            ?.let { "app:$it" } ?: "haytv"
+        KeyEvent.KEYCODE_F3 -> installedRemotePackage(listOf("com.amazon.amazonvideo.livingroom", "com.amazon.avod.thirdpartyclient"))
+            ?.let { "app:$it" }
+            ?: installedRemotePackage(listOf("com.google.android.youtube.tv", "com.google.android.youtube"))
+                ?.let { "app:$it" } ?: "none"
+        else -> "none"
+    }
+
     fun remoteAction(keyCode: Int, longPress: Boolean = false): String {
         val key = "remote_${keyCode}_${if (longPress) "long" else "short"}"
-        val fallback = if (longPress) "none" else p.getString("remote_$keyCode", "none") ?: "none"
+        val defaultAction = if (longPress) "none" else defaultMediaKeyAction(keyCode)
+        val fallback = if (longPress) "none" else p.getString("remote_$keyCode", defaultAction) ?: defaultAction
         return dataStoreValues[key] as? String ?: p.getString(key, fallback) ?: fallback
     }
 
@@ -375,25 +414,27 @@ class AdvancedPrefs(context: Context) {
     }
 
     fun setRemoteComboAction(first: Int, second: Int, action: String) {
+        if (first == second || first in reservedRemoteNavigationKeys || second in reservedRemoteNavigationKeys) return
         val key = remoteComboKey(first, second)
         dataStoreValues = dataStoreValues + (key to action)
         saveValue(key, action)
     }
 
-    fun remoteCombos(): List<Triple<Int, Int, String>> = p.all.mapNotNull { (key, value) ->
+    fun remoteCombos(): List<Triple<Int, Int, String>> = (p.all + dataStoreValues).mapNotNull { (key, value) ->
         if (!key.startsWith("remote_combo_") || value !is String) null
         else key.removePrefix("remote_combo_").split("_").takeIf { it.size == 2 }?.let { parts ->
             val first = parts[0].toIntOrNull()
             val second = parts[1].toIntOrNull()
             if (first != null && second != null) Triple(first, second, value) else null
         }
-    }.filter { it.third != "none" }
+    }.filter { it.third != "none" && it.first != it.second &&
+        it.first !in reservedRemoteNavigationKeys && it.second !in reservedRemoteNavigationKeys }
 
     private var customRemoteKeyRevision by mutableStateOf(0)
 
     fun customRemoteKeys(): List<Pair<Int, String>> {
         customRemoteKeyRevision // Compose'u yeni yakalanan tuşta yeniden çiz.
-        return p.all.mapNotNull { (key, value) ->
+        return (p.all + dataStoreValues).mapNotNull { (key, value) ->
         if (!key.startsWith("remote_label_") || value !is String) null
         else key.removePrefix("remote_label_").toIntOrNull()?.let { it to value }
         }.sortedBy { it.second }
@@ -405,14 +446,20 @@ class AdvancedPrefs(context: Context) {
 
     fun addCustomRemoteKey(keyCode: Int, label: String) {
         if (keyCode !in remoteKeyCodes && keyCode !in reservedRemoteNavigationKeys && keyCode > 0) {
-            p.edit().putString("remote_label_$keyCode", label).apply()
+            saveValue("remote_label_$keyCode", label)
             customRemoteKeyRevision++
         }
     }
 
     fun removeCustomRemoteKey(keyCode: Int) {
-        if (keyCode in remoteKeyCodes || keyCode in reservedRemoteNavigationKeys) return
+        if (keyCode in remoteKeyCodes) return
+        val hasCustomLabel = (dataStoreValues["remote_label_$keyCode"] as? String)
+            ?: p.getString("remote_label_$keyCode", null)
+        if (hasCustomLabel.isNullOrBlank()) return
         val comboKeys = p.all.keys.filter { key ->
+            key.startsWith("remote_combo_") &&
+                key.removePrefix("remote_combo_").split("_").any { it.toIntOrNull() == keyCode }
+        } + dataStoreValues.keys.filter { key ->
             key.startsWith("remote_combo_") &&
                 key.removePrefix("remote_combo_").split("_").any { it.toIntOrNull() == keyCode }
         }
@@ -432,21 +479,30 @@ class AdvancedPrefs(context: Context) {
         customRemoteKeyRevision++
     }
 
-    fun remoteProfile(): String = p.getString("remote_profile", "android_tv") ?: "android_tv"
+    fun remoteProfile(): String = (dataStoreValues["remote_profile"] as? String)
+        ?: p.getString("remote_profile", "android_tv") ?: "android_tv"
 
     fun setRemoteProfile(profile: String) {
         val safeProfile = remoteProfiles.firstOrNull { it.first == profile }?.first ?: "android_tv"
-        p.edit().putString("remote_profile", safeProfile).apply()
+        // Getter önce DataStore snapshot'ını okuduğundan profil değişiminde
+        // bellekteki değeri de hemen güncelle; aksi halde ekranda eski profil kalır.
+        dataStoreValues = dataStoreValues + ("remote_profile" to safeProfile)
         saveValue("remote_profile", safeProfile)
-        val defaults = when (safeProfile) {
-            "mibox" -> mapOf(KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_ASSIST to "search")
+        val profileDefaults = when (safeProfile) {
+            "mibox" -> mapOf(KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_ASSIST to "search", KeyEvent.KEYCODE_TV to "haytv")
             "hiremco" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_GUIDE to "control")
-            "samsung" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_TV to "home")
-            "fire_tv" -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_MEDIA_NEXT to "apps", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "favorites", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search")
+            "samsung" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_INFO to "notif")
+            "fire_tv" -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "media_toggle", KeyEvent.KEYCODE_MEDIA_NEXT to "media_next", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "media_previous", KeyEvent.KEYCODE_MEDIA_REWIND to "media_rewind", KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to "media_fast_forward", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search")
             "lg" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_GUIDE to "control", KeyEvent.KEYCODE_INFO to "notif")
             "arcelik" -> mapOf(KeyEvent.KEYCODE_PROG_RED to "nowplaying", KeyEvent.KEYCODE_PROG_GREEN to "apps", KeyEvent.KEYCODE_PROG_YELLOW to "search", KeyEvent.KEYCODE_PROG_BLUE to "settings", KeyEvent.KEYCODE_GUIDE to "control", KeyEvent.KEYCODE_INFO to "notif")
-            else -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "nowplaying", KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search", KeyEvent.KEYCODE_F2 to "widgets")
+            else -> mapOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "media_toggle", KeyEvent.KEYCODE_MEDIA_PLAY to "media_play", KeyEvent.KEYCODE_MEDIA_PAUSE to "media_pause", KeyEvent.KEYCODE_MEDIA_STOP to "media_stop", KeyEvent.KEYCODE_MEDIA_REWIND to "media_rewind", KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to "media_fast_forward", KeyEvent.KEYCODE_GUIDE to "apps", KeyEvent.KEYCODE_INFO to "notif", KeyEvent.KEYCODE_F1 to "search")
         }
+        // F2/F3 üretici kumandalarında sık kullanılan Netflix ve Prime/YouTube
+        // kısayollarıdır. Profil sıfırlaması bunları "none" ile ezmemeli.
+        val defaults = profileDefaults + mapOf(
+            KeyEvent.KEYCODE_F2 to defaultMediaKeyAction(KeyEvent.KEYCODE_F2),
+            KeyEvent.KEYCODE_F3 to defaultMediaKeyAction(KeyEvent.KEYCODE_F3)
+        )
         remoteKeys.forEach { (key, _) ->
             setRemoteAction(key, "none")
             setRemoteAction(key, "none", true)
@@ -459,7 +515,7 @@ class AdvancedPrefs(context: Context) {
     /** Tüm özel tuş ve kombinasyon komutlarını temizler; seçili cihaz profilinin varsayılanlarını geri yükler. */
     fun resetRemoteMappings() {
         val keyCodes = (remoteKeyCodes + customRemoteKeys().map { it.first }).filterNot { it in reservedRemoteNavigationKeys }.toSet()
-        val comboKeys = p.all.keys.filter { it.startsWith("remote_combo_") }
+        val comboKeys = (p.all.keys + dataStoreValues.keys).filter { it.startsWith("remote_combo_") }.distinct()
         val actionKeys = keyCodes.flatMap { code ->
             listOf("remote_$code", "remote_${code}_short", "remote_${code}_long", "remote_${code}_double", "remote_${code}_triple")
         } + comboKeys
@@ -494,8 +550,9 @@ fun playHayalBootSound() {
 private val remoteKeys: List<Pair<Int, String>> = listOf(
     KeyEvent.KEYCODE_DPAD_CENTER to "OK / D-Pad Center",
     KeyEvent.KEYCODE_ENTER to "Enter", KeyEvent.KEYCODE_BUTTON_A to "A",
-    KeyEvent.KEYCODE_F1 to "F1", KeyEvent.KEYCODE_F2 to "F2",
-    KeyEvent.KEYCODE_F3 to "F3", KeyEvent.KEYCODE_F4 to "F4",
+    KeyEvent.KEYCODE_ASSIST to "Google Asistan",
+    KeyEvent.KEYCODE_F1 to "F1", KeyEvent.KEYCODE_F2 to "Netflix / Canlı TV",
+    KeyEvent.KEYCODE_F3 to "Prime Video / YouTube", KeyEvent.KEYCODE_F4 to "F4",
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "Oynat / Duraklat",
     KeyEvent.KEYCODE_MEDIA_NEXT to "Sonraki", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "Önceki",
     KeyEvent.KEYCODE_GUIDE to "Guide", KeyEvent.KEYCODE_INFO to "Info",
@@ -533,8 +590,12 @@ private val reservedRemoteNavigationKeys = setOf(
     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
     KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_POWER,
-    KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_MENU
+    KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE,
+    KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_APP_SWITCH, KeyEvent.KEYCODE_TV_POWER, KeyEvent.KEYCODE_SLEEP
 )
+
+/** Android/TV işletim sisteminin kendisinin yönettiği, launcher içinde eşlenemeyen tuşlar. */
+fun isRemoteKeySystemHandled(keyCode: Int): Boolean = keyCode in reservedRemoteNavigationKeys
 private val remoteProfiles = listOf(
     "android_tv" to "Android TV / Google TV",
     "mibox" to "Xiaomi Mi Box / Mi TV Stick",
@@ -549,9 +610,10 @@ private val remoteActions = listOf(
     "settings" to "Ayarlar", "search" to "Ara", "control" to "Kontrol merkezi",
     "widgets" to "Widget Studio", "favorites" to "Favoriler", "recent" to "Son uygulamalar",
     "nowplaying" to "Medya oynatıcı", "notif" to "Bildirim merkezi",
+    "haytv" to "Canlı TV (HayTv)",
     "open_apps" to "Sistem açık uygulamalar",
     "volume_up" to "Ses artır", "volume_down" to "Ses azalt", "mute" to "Sessize al",
-    "media_play" to "Oynat", "media_pause" to "Duraklat", "media_next" to "Sonraki içerik", "media_previous" to "Önceki içerik"
+    "media_toggle" to "Oynat / Duraklat", "media_play" to "Oynat", "media_pause" to "Duraklat", "media_stop" to "Durdur", "media_rewind" to "Geri sar", "media_fast_forward" to "İleri sar", "media_next" to "Sonraki içerik", "media_previous" to "Önceki içerik"
 )
 
 
@@ -575,15 +637,19 @@ fun performRemoteAction(
         action == "open_apps" -> if (systemAction != null) systemAction.invoke("open_apps") else go("recent")
         action == "nowplaying" -> go("nowplaying")
         action == "notif" -> go("notif")
-        action in setOf("volume_up", "volume_down", "mute", "media_play", "media_pause", "media_next", "media_previous") -> systemAction?.invoke(action)
+        action == "haytv" -> go("haytv")
+        action in setOf("volume_up", "volume_down", "mute", "media_toggle", "media_play", "media_pause", "media_stop", "media_rewind", "media_fast_forward", "media_next", "media_previous") -> systemAction?.invoke(action)
     }
 }
 
 @Composable
 fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialSection: Int = 0) {
     val ctx = LocalContext.current
-    val advanced = remember { AdvancedPrefs(ctx) }
+    val advanced = remember { AdvancedPrefs.get(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
+    val previewPrefs = remember { CardPreviewPrefs(ctx) }
+    var previewPrefsRevision by remember { mutableStateOf(0) }
+    val previewPrefsRevisionSnapshot = previewPrefsRevision
     val scope = rememberCoroutineScope()
     var pinDialog by remember { mutableStateOf(false) }
     var captureRemoteKey by remember { mutableStateOf(false) }
@@ -625,7 +691,16 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val soundNames = mapOf("standard" to "Standart", "cinema" to "Sinema", "night" to "Gece", "dialogue" to "Diyalog", "music" to "Müzik")
     val availableRemoteActions = remoteActions + all.map { ("app:" + it.pkg) to ("Uygulama: " + it.label) }
     val configuredRemoteKeys = (remoteKeys + advanced.customRemoteKeys()).distinctBy { it.first }
+    val activeRemoteKeys = configuredRemoteKeys.filter { (key, _) ->
+        advanced.remoteAction(key, false) != "none" ||
+            advanced.remoteAction(key, true) != "none" ||
+            advanced.remoteDoubleAction(key) != "none" ||
+            advanced.remoteTripleAction(key) != "none" ||
+            advanced.remoteCombos().any { it.first == key || it.second == key }
+    }
+    val editableRemoteKeys = configuredRemoteKeys.filterNot { isRemoteKeySystemHandled(it.first) }
     val rows = buildList {
+        previewPrefsRevisionSnapshot.hashCode()
         HayalProfile.values().forEach { mode ->
             add(SRow(mode.title, when (mode) {
                 HayalProfile.MAIN -> "Tüm uygulamalara erişim"
@@ -672,7 +747,23 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
         add(SRow("Eşlemeleri varsayılana döndür", "Özel komutları ve kombinasyonları temizler; seçili kumandanın varsayılanlarını yükler", "Sıfırla") { resetRemoteMappingsDialog = true })
-        configuredRemoteKeys.forEach { (key, label) ->
+        add(SRow("Film / dizi fragman önizlemesi", "Kart üzerinde odak beklediğinde sessiz fragmanı aç", if (previewPrefs.trailersEnabled()) "Açık" else "Kapalı") {
+            previewPrefs.setTrailersEnabled(!previewPrefs.trailersEnabled())
+            previewPrefsRevision++
+        })
+        add(SRow("Canlı kanal kartı önizlemesi", "Odaklanan kanal kartında sessiz canlı yayın göster", if (previewPrefs.liveEnabled()) "Açık" else "Kapalı") {
+            previewPrefs.setLiveEnabled(!previewPrefs.liveEnabled())
+            previewPrefsRevision++
+        })
+        add(SRow("Kart önizleme gecikmesi", "Önizleme başlamadan önce odakta beklenecek süre", "${previewPrefs.delayMs()} ms") {
+            previewPrefs.cycleDelay()
+            previewPrefsRevision++
+        })
+        add(SRow("Düşük veri modu", "Açıkken kartlardaki video önizlemelerini kapatır", if (previewPrefs.lowDataMode()) "Açık" else "Kapalı") {
+            previewPrefs.setLowDataMode(!previewPrefs.lowDataMode())
+            previewPrefsRevision++
+        })
+        editableRemoteKeys.forEach { (key, label) ->
             listOf("short", "long", "double", "triple").forEach { pressType ->
                 val action = when (pressType) {
                     "long" -> advanced.remoteAction(key, true)
@@ -721,7 +812,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var remoteSearchQuery by remember { mutableStateOf("") }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
-    val remoteNames = configuredRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
+    val remoteNames = editableRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
         advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet() +
         setOf("Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
@@ -745,16 +836,19 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             }
         }
         if (section == 1) {
-            RemoteControlVisual(advanced.remoteProfile(), configuredRemoteKeys) { code ->
+            RemoteControlVisual(advanced.remoteProfile(), activeRemoteKeys) { code ->
                 remoteActionTarget = code to "short"
             }
+            val (remoteSearchEditing, remoteSearchGate) = rememberTvKeyboardGate()
             OutlinedTextField(
                 value = remoteSearchQuery,
                 onValueChange = { remoteSearchQuery = it },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                readOnly = !remoteSearchEditing,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).then(remoteSearchGate),
                 label = { Text("Kumanda tuşu veya işlem ara") },
                 singleLine = true
             )
+            TvTextEditActions(remoteSearchQuery, onValueChange = { remoteSearchQuery = it })
         }
         SettingsList(visibleRows, Modifier.weight(1f))
     }
@@ -790,7 +884,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         )
     }
     if (remoteComboDialog) {
-        val comboPairs = configuredRemoteKeys.flatMapIndexed { index, first ->
+        val comboPairs = editableRemoteKeys.flatMapIndexed { index, first ->
             configuredRemoteKeys.drop(index + 1).map { second -> Triple(first.first, second.first, "${first.second} + ${second.second}") }
         }
         AlertDialog(
@@ -1012,7 +1106,7 @@ fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
                     .focusRequester(requester).focusable()
                     .onPreviewKeyEvent { event ->
                         val code = event.nativeKeyEvent.keyCode
-                        if (event.type == KeyEventType.KeyDown && code > 0 &&
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0 && code > 0 &&
                             code !in reservedRemoteNavigationKeys && code != KeyEvent.KEYCODE_DPAD_CENTER &&
                             code != KeyEvent.KEYCODE_ENTER
                         ) {

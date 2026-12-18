@@ -76,6 +76,13 @@ internal fun LiveTvExperience(
     var group by remember { mutableStateOf("Tümü") }
     var homeChannelGroup by remember { mutableStateOf("Tümü") }
     var sourceFilter by remember { mutableStateOf("Tümü") }
+    var sourceSearch by rememberSaveable { mutableStateOf("") }
+    val filteredSources = remember(sources, sourceSearch) {
+        sources.filter { sourceSearch.isBlank() ||
+            it.name.contains(sourceSearch, true) || it.type.contains(sourceSearch, true) ||
+            it.address.contains(sourceSearch, true)
+        }
+    }
     var sortAscending by remember { mutableStateOf(true) }
     var previewKey by remember { mutableStateOf("") }
     var showSourceWizard by remember { mutableStateOf(false) }
@@ -370,6 +377,14 @@ internal fun LiveTvExperience(
                                     Spacer(Modifier.weight(1f))
                                     Text("${sources.size} kaynak", color = mutedText, fontSize = 8.sp)
                                 }
+                                OutlinedTextField(
+                                    value = sourceSearch,
+                                    onValueChange = { sourceSearch = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Kaynak ara: ad, tür veya adres") },
+                                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = accent) }
+                                )
                                 if (sources.isEmpty()) {
                                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                         LiveEmpty(
@@ -380,7 +395,10 @@ internal fun LiveTvExperience(
                                     }
                                 } else {
                                     LazyColumn(Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        items(sources, key = { it.id }) { src ->
+                                        if (filteredSources.isEmpty()) {
+                                            item { LiveEmpty("Kaynak bulunamadı", "Arama ifadesini değiştir veya yeni kaynak ekle.", "ARAMAYI TEMİZLE") { sourceSearch = "" } }
+                                        }
+                                        items(filteredSources, key = { it.id }) { src ->
                                             var sourceFocused by remember(src.id) { mutableStateOf(false) }
                                             Column(
                                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
@@ -420,7 +438,7 @@ internal fun LiveTvExperience(
                                                         Text(src.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                         Text(
-                                                            "${src.type.uppercase()} • ${if (src.id == activeSourceId) "ETKİN" else "KAYITLI"} • ${if (src.id == activeSourceId) entries.size else "seçmek için tıkla"}",
+                                                            "${src.type.uppercase()} • ${entries.count { it.sourceId == src.id }} içerik • ${entries.count { it.sourceId == src.id && it.kind == "live" }} TV • ${entries.count { it.sourceId == src.id && it.kind == "movie" }} film • ${entries.count { it.sourceId == src.id && it.kind == "series" }} dizi",
                                                             color = if (src.id == activeSourceId) accent else mutedText, fontSize = 7.sp
                                                         )
                                                     }
@@ -462,14 +480,34 @@ internal fun LiveTvExperience(
                                 Text("KAYNAK DURUMU", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
                                 Text("Etkin kaynak", color = mutedText, fontSize = 8.sp)
                                 Text(active?.name ?: "Seçilmedi", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                val activeEntries = entries.filter { it.sourceId == activeSourceId }
+                                val activePrograms = programs.count { it.sourceId.equals(activeSourceId, true) }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = .045f)).padding(8.dp)) {
+                                        Text(activeEntries.size.toString(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                                        Text("İÇERİK", color = mutedText, fontSize = 7.sp)
+                                    }
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = .045f)).padding(8.dp)) {
+                                        Text(activePrograms.toString(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                                        Text("EPG PROGRAMI", color = mutedText, fontSize = 7.sp)
+                                    }
+                                }
+                                Text("TV ${activeEntries.count { it.kind == "live" }}  •  Film ${activeEntries.count { it.kind == "movie" }}  •  Dizi ${activeEntries.count { it.kind == "series" }}",
+                                    color = mutedText, fontSize = 8.sp, maxLines = 2)
+                                Text(if (active?.epgUrl?.isNotBlank() == true) "EPG: ÖZEL REHBER TANIMLI" else "EPG: OTOMATİK / KAYNAK REHBERİ",
+                                    color = if (activePrograms > 0) Color(0xFF8FE5CE) else mutedText, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .09f)))
                                 Text("DESTEKLENEN BİÇİMLER", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
                                 Text("M3U / M3U8", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text("Xtream Codes", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text("Stremio manifest", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text("JSON / yerel dosya", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("Xtream Codes • Stalker / MAG", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("Enigma2 • TVHeadend", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("Stremio • JSON / yerel dosya", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.weight(1f))
-                                Text("Hazır kaynaklar ve kendi bağlantıların, üstteki tek KAYNAK EKLE penceresinde yönetilir.",
+                                if (active != null) {
+                                    LiveAction("İÇERİKLERİ GÖR", Icons.Rounded.VideoLibrary, accent) { route = LiveRoute.HOME }
+                                    LiveAction("EPG REHBERİNİ AÇ", Icons.Rounded.Event, accent) { route = LiveRoute.GUIDE }
+                                }
+                                Text("Kaynağı seç, test et, düzenle veya kaldır. Kaynak seçimi yalnızca bu kaynağın içeriklerini etkinleştirir.",
                                     color = mutedText, fontSize = 8.sp, lineHeight = 12.sp)
                             }
                         }
@@ -554,11 +592,13 @@ internal fun LiveTvExperience(
                                 items(visible,key={it.sourceId+"|"+it.id+"|"+it.kind+"|"+it.seriesId}) { item ->
                                     var channelFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
                                     val current = programs.firstOrNull { p ->
-                                        (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
+                                        p.sourceId.equals(item.sourceId, true) &&
+                                            (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
                                             nowMillis>=p.startMillis && nowMillis<p.endMillis
                                     }
                                     val next = programs.filter { p ->
-                                        (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
+                                        p.sourceId.equals(item.sourceId, true) &&
+                                            (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
                                             p.startMillis >= (current?.endMillis ?: nowMillis)
                                     }.minByOrNull { it.startMillis }
                                     Row(Modifier.fillMaxWidth().height(if(compact) 66.dp else 76.dp)
@@ -1056,9 +1096,23 @@ internal fun LiveTvExperience(
                                     sourceFilePicker.launch(arrayOf("*/*"))
                                 }
                             }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                SourceTypeCard("STALKER / MAG", "Portal + MAC", Icons.Rounded.Tv, accent, Modifier.weight(1f)) {
+                                    sourceKind = "stalker"; sourceTitle = ""; sourceUrl = ""; sourceUser = "00:1A:79:00:00:00"; sourcePass = ""; editingSource = null
+                                    showReadySourcePicker = false; showSourceWizard = true
+                                }
+                                SourceTypeCard("ENIGMA2", "Bouquet URL", Icons.Rounded.Storage, accent, Modifier.weight(1f)) {
+                                    sourceKind = "enigma2"; sourceTitle = ""; sourceUrl = ""; sourceUser = ""; sourcePass = ""; editingSource = null
+                                    showReadySourcePicker = false; showSourceWizard = true
+                                }
+                                SourceTypeCard("TVHEADEND", "Sunucu URL", Icons.Rounded.Dns, accent, Modifier.weight(1f)) {
+                                    sourceKind = "tvheadend"; sourceTitle = ""; sourceUrl = ""; sourceUser = ""; sourcePass = ""; editingSource = null
+                                    showReadySourcePicker = false; showSourceWizard = true
+                                }
+                            }
                         }
                         Text(
-                            "M3U / Xtream / Stremio kaynakları doğrudan oynatılır. CloudStream ve Nuvio depoları burada biçim ve adres açısından doğrulanıp kaydedilir; JavaScript / CS3 sağlayıcı motoru eklenmeden eklentiler henüz çalıştırılmaz.",
+                            "M3U, Xtream, Stalker/MAG, Enigma2, TVHeadend, Stremio ve JSON kaynakları desteklenir. CloudStream/Nuvio eklenti depoları ise sağlayıcı motoru tamamlanana kadar yalnızca doğrulanıp kaydedilir.",
                             color = mutedText, fontSize = 7.sp, lineHeight = 10.sp
                         )
                     }
@@ -1076,15 +1130,23 @@ internal fun LiveTvExperience(
                         ) {
                             Text("Bağlantı türü", color = Color(0xFFB7C5D5), fontSize = 11.sp)
                             LazyRow(Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(listOf("m3u" to "M3U / M3U8", "xtream" to "Xtream", "json" to "JSON", "stremio" to "Stremio", "url" to "Tekil URL")) { pair ->
+                                items(listOf("m3u" to "M3U / M3U8", "xtream" to "Xtream", "stalker" to "Stalker / MAG", "enigma2" to "Enigma2", "tvheadend" to "TVHeadend", "json" to "JSON", "stremio" to "Stremio", "url" to "Tekil URL")) { pair ->
                                     LiveAction((if (sourceKind == pair.first) "✓ " else "") + pair.second, null, accent) { sourceKind = pair.first }
                                 }
                             }
                             OutlinedTextField(sourceTitle, { sourceTitle = it }, label = { Text("Kaynak adı") }, singleLine = true)
-                            OutlinedTextField(sourceUrl, { sourceUrl = it }, label = { Text(if(sourceKind == "xtream") "Sunucu adresi" else if(sourceKind == "stremio") "manifest.json adresi" else if(sourceKind == "url") "Yayın adresi (HLS / DASH / MP4)" else if(sourceKind == "json") "JSON / Raw URL" else "M3U / M3U8 / Raw URL") }, singleLine = true)
-                            if(sourceKind == "xtream") {
-                                OutlinedTextField(sourceUser, { sourceUser = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
-                                OutlinedTextField(sourcePass, { sourcePass = it }, label = { Text("Şifre") }, singleLine = true,
+                            OutlinedTextField(sourceUrl, { sourceUrl = it }, label = { Text(when(sourceKind) {
+                                "xtream", "tvheadend" -> "Sunucu adresi"
+                                "stalker" -> "Stalker portal adresi"
+                                "enigma2" -> "Enigma2 bouquet / OpenWebif adresi"
+                                "stremio" -> "manifest.json adresi"
+                                "url" -> "Yayın adresi (HLS / DASH / MP4)"
+                                "json" -> "JSON / Raw URL"
+                                else -> "M3U / M3U8 / Raw URL"
+                            }) }, singleLine = true)
+                            if(sourceKind in setOf("xtream", "stalker", "tvheadend", "enigma2")) {
+                                OutlinedTextField(sourceUser, { sourceUser = it }, label = { Text(if (sourceKind == "stalker") "Cihaz MAC adresi" else "Kullanıcı adı (isteğe bağlı)") }, singleLine = true)
+                                if (sourceKind != "stalker") OutlinedTextField(sourcePass, { sourcePass = it }, label = { Text("Şifre (isteğe bağlı)") }, singleLine = true,
                                     visualTransformation = PasswordVisualTransformation())
                             }
                             OutlinedTextField(sourceEpg, { sourceEpg = it }, label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
@@ -1102,6 +1164,7 @@ internal fun LiveTvExperience(
                             when {
                                 address.isBlank() || !validUrl -> sourceError = "Geçerli bir http:// veya https:// adresi gir."
                                 sourceKind == "xtream" && (sourceUser.isBlank() || sourcePass.isBlank()) -> sourceError = "Xtream kullanıcı adı ve şifresi gerekli."
+                                sourceKind == "stalker" && !Regex("^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$").matches(sourceUser.trim()) -> sourceError = "Stalker için MAC adresi AA:BB:CC:DD:EE:FF biçiminde olmalı."
                                 sourceKind == "stremio" && !address.substringBefore('?').endsWith("/manifest.json", true) -> sourceError = "Stremio adresi manifest.json ile bitmeli."
                                 sourceEpg.isNotBlank() && !(sourceEpg.startsWith("http://", true) || sourceEpg.startsWith("https://", true)) -> sourceError = "EPG adresi http:// veya https:// ile başlamalı."
                                 else -> {

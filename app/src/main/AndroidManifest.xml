@@ -2,7 +2,9 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
@@ -14,6 +16,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
@@ -22,6 +25,9 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
@@ -60,12 +66,12 @@
         <package android:name="com.birth1mark.picoplay.full" />
     </queries>
     <application
-        android:extractNativeLibs="true"
+        android:extractNativeLibs="false"
         android:allowBackup="false"
         android:banner="@drawable/banner_hayalos"
         android:label="HayalOS"
-        android:icon="@drawable/ic_hayalos"
-        android:roundIcon="@drawable/ic_hayalos"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.HayalOS"
         android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize|layoutDirection|locale" android:supportsPictureInPicture="true" android:resizeableActivity="true">
@@ -103,6 +109,21 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/x-mpegURL" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.apple.mpegurl" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/vnd.apple.mpegurl" />
             </intent-filter>
             <intent-filter>
@@ -128,6 +149,8 @@
                 <data android:scheme="content" android:mimeType="application/dash+xml" />
             </intent-filter>
         </activity>
+        <activity android:name=".HayCastPhoneShareActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
+        <activity android:name=".HayCastCapturePermissionActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
         <activity android:name=".RetroGameActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
         <activity android:name=".RetroLibraryActivity" android:exported="false" android:screenOrientation="unspecified" />
         <activity android:name=".TvInputActivity" android:exported="false" android:screenOrientation="landscape" />
@@ -145,6 +168,8 @@
             </intent-filter>
         </service>
         <service android:name=".AdhanPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".HayCastCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <service android:name=".HayCastWebRtcCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <service android:name=".service.HayalNotificationListener" android:label="HayalOS Bildirim Köprüsü" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>

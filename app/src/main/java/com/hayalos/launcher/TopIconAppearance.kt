@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 data class TopIconAppearance(
-    val shape: Int = 1,
+    val shape: Int = 2,
     val color: Int = 0,
     val size: Int = 2,
     val ring: Boolean = true,
@@ -61,7 +62,7 @@ data class TopIconAppearance(
     val customGlyph: String = "",
     val horizontalPadding: Int = 2,
     val verticalPadding: Int = 2,
-    val cornerRadius: Int = 2
+    val cornerRadius: Int = 0
 )
 
 object TopIconAppearancePrefs {
@@ -75,14 +76,14 @@ object TopIconAppearancePrefs {
     )
     private val scales = listOf(.62f, .76f, .88f, 1f, 1.14f, 1.28f, 1.42f)
     private val shapes = listOf<Shape>(
-        CircleShape, RoundedCornerShape(10.dp), RoundedCornerShape(2.dp),
+        CircleShape, RoundedCornerShape(10.dp), RoundedCornerShape(0.dp),
         CutCornerShape(7.dp), RoundedCornerShape(3.dp), RoundedCornerShape(18.dp)
     )
     fun get(context: Context, key: String): TopIconAppearance {
         if (loaded.add(key)) {
             val p = context.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE)
             cache[key] = TopIconAppearance(
-                shape = p.getInt("${key}_shape", 1).coerceIn(0, shapes.lastIndex),
+                shape = (p.getInt("${key}_shape", 2).let { saved -> if (key == "prayer" && saved == 1 && !p.contains("${key}_shape")) 2 else saved }).coerceIn(0, shapes.lastIndex),
                 color = p.getInt("${key}_color", 0).coerceIn(0, palette.size),
                 size = p.getInt("${key}_size", 3).coerceIn(0, scales.lastIndex),
                 ring = p.getBoolean("${key}_ring", true),
@@ -101,7 +102,7 @@ object TopIconAppearancePrefs {
                 customGlyph = p.getString("${key}_customGlyph", "") ?: "",
                 horizontalPadding = p.getInt("${key}_horizontalPadding", 2).coerceIn(0, 5),
                 verticalPadding = p.getInt("${key}_verticalPadding", 2).coerceIn(0, 5),
-                cornerRadius = p.getInt("${key}_cornerRadius", 2).coerceIn(0, 5)
+                cornerRadius = p.getInt("${key}_cornerRadius", 0).coerceIn(0, 5)
             )
         }
         return cache[key] ?: TopIconAppearance()
@@ -142,8 +143,11 @@ object TopIconAppearancePrefs {
     fun ring(context: Context, key: String): Boolean = get(context, key).ring
     fun shape(context: Context, key: String): Shape {
         val a = get(context, key)
-        return if (a.shape == 4 || a.shape == 5) RoundedCornerShape(listOf(4, 8, 12, 18, 24, 30)[a.cornerRadius].dp)
-        else shapes[a.shape]
+        return when (a.shape) {
+            5 -> CircleShape
+            4 -> RoundedCornerShape(listOf(4, 8, 12, 18, 24, 30)[a.cornerRadius].dp)
+            else -> shapes[a.shape]
+        }
     }
     fun reset(context: Context, key: String) = set(context, key, TopIconAppearance())
     fun clearCache() { cache.clear(); loaded.clear() }
@@ -161,7 +165,7 @@ fun TopIconAppearanceDialog(
     val colors = listOf("Otomatik", "Altın", "Buz mavisi", "Mor", "Yeşil", "Mercan", "Beyaz", "Pembe", "Mavi", "Turkuaz", "Turuncu")
     val colorValues = listOf(Color(0xFF9EACC0)) + TopIconAppearancePrefs.palette
     val sizes = listOf("Minik", "Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük", "Dev")
-    val shapes = listOf("Daire", "Yuvarlak kare", "Kare", "Kesik köşe", "Yumuşak kare", "Oval")
+    val shapes = listOf("Daire", "Yuvarlak kare", "Dikdörtgen", "Kesik köşe", "Yumuşak kare", "Oval")
     val opacities = listOf(4, 8, 14, 22, 32, 46)
     @Composable fun toggle(label: String, value: Boolean, change: (Boolean) -> Unit) {
         FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(8.dp), selected = value, onClick = { change(!value) }) {
@@ -181,23 +185,34 @@ fun TopIconAppearanceDialog(
             if (index % 5 == 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 colorValues.drop(index).take(5).forEachIndexed { offset, swatch ->
                     val swatchIndex = index + offset
-                    FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(8.dp), selected = selected == swatchIndex, onClick = { change(swatchIndex) }) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Box(Modifier.size(13.dp).clip(CircleShape).background(swatch).border(if (selected == swatchIndex) 2.dp else 0.dp, Color.White, CircleShape))
-                            Text(if (swatchIndex == 0) "Oto" else colors[swatchIndex - 1], color = Color.White, fontSize = 7.sp, maxLines = 1)
+                    FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(8.dp), selected = selected == swatchIndex, onClick = { change(swatchIndex) }) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(19.dp).clip(CircleShape).background(swatch).border(if (selected == swatchIndex) 2.dp else 1.dp, Color.White.copy(alpha = .85f), CircleShape))
+                            Text(if (swatchIndex == 0) "Otomatik" else colors[swatchIndex - 1], color = Color.White, fontSize = 8.sp, maxLines = 1)
                         }
                     }
                 }
             }
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth(.96f).widthIn(max = 470.dp).verticalScroll(rememberScrollState())
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(.92f).widthIn(max = 760.dp).heightIn(max = 820.dp).verticalScroll(rememberScrollState())
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
-            .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp)).padding(14.dp),
+            .border(1.dp, Color(0x8875CFFF), RoundedCornerShape(18.dp)).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("$title • AYRINTILI İKON STÜDYOSU", color = Color.White)
             Text("Bu ayarlar yalnızca seçtiğin üst menü ikonuna uygulanır.", color = Color(0xFF9FB2C8))
+            Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            val iconPreviewShape = TopIconAppearancePrefs.shape(context, iconKey)
+            val iconPreviewColor = if (a.backgroundColor == 0) Color(0xFF34465F) else TopIconAppearancePrefs.palette[(a.backgroundColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)]
+            Box(Modifier.fillMaxWidth().height(48.dp).clip(iconPreviewShape)
+                .background(if (a.iconBackground) iconPreviewColor.copy(alpha = listOf(.04f, .08f, .14f, .22f, .32f, .46f)[a.backgroundOpacity.coerceIn(0, 5)]) else Color.Transparent)
+                .border(if (a.outline) (a.outlineWidth + 1).dp else 0.dp, if (a.outline) TopIconAppearancePrefs.palette[(a.outlineColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)] else Color.Transparent, iconPreviewShape), contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(a.customGlyph.ifBlank { "✦" }, color = TopIconAppearancePrefs.tint(context, iconKey, Color.White), fontSize = 18.sp)
+                    if (!a.iconOnly && a.labelVisible) Text(a.customLabel.ifBlank { title }, color = Color.White, fontSize = 11.sp)
+                }
+            }
             Text("HAZIR İKON TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             listOf(
                 "Cam" to a.copy(shape = 1, ring = true, iconBackground = true, backgroundColor = 3, backgroundOpacity = 3, outline = true, outlineColor = 2, outlineWidth = 1, shadow = true),
@@ -256,10 +271,10 @@ fun TopIconAppearanceDialog(
 data class TopMenuFrameAppearance(
     val background: Boolean = true,
     val outline: Boolean = true,
-    val radius: Int = 2,
+    val radius: Int = 0,
     val opacity: Int = 2,
     val outlineWidth: Int = 1,
-    val shape: Int = 1,
+    val shape: Int = 0,
     val backgroundColor: Int = 0,
     val outlineColor: Int = 1,
     val gradientStyle: Int = 1,
@@ -279,10 +294,10 @@ object TopMenuFramePrefs {
         return TopMenuFrameAppearance(
             background = p.getBoolean("background", true),
             outline = p.getBoolean("outline", true),
-            radius = p.getInt("radius", 2).coerceIn(0, 4),
+            radius = p.getInt("radius", 0).coerceIn(0, 4),
             opacity = p.getInt("opacity", 2).coerceIn(0, 4),
             outlineWidth = p.getInt("outlineWidth", 1).coerceIn(0, 3),
-            shape = p.getInt("shape", 1).coerceIn(0, 5),
+            shape = p.getInt("shape", 0).coerceIn(0, 5),
             backgroundColor = p.getInt("backgroundColor", 0).coerceIn(0, 10),
             outlineColor = p.getInt("outlineColor", 0).coerceIn(0, 10),
             gradientStyle = p.getInt("gradientStyle", 1).coerceIn(0, 4),
@@ -361,6 +376,15 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit 
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("ÜST MENÜ • ÇERÇEVE VE ARKA PLAN STÜDYOSU", color = Color.White, fontWeight = FontWeight.Black)
             Text("Dış halka, menü zemini ve çerçeve birbirinden bağımsız ayarlanır.", color = Color(0xFF9FB2C8), fontSize = 9.sp)
+            Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            val framePreviewShape = when (a.shape) { 0 -> RoundedCornerShape(0.dp); 1 -> RoundedCornerShape(listOf(0, 8, 16, 30, 40)[a.radius].dp); 2 -> RoundedCornerShape(22.dp); 3 -> RoundedCornerShape(50.dp); 4 -> CutCornerShape(12.dp); else -> CircleShape }
+            val framePreviewColor = if (a.backgroundColor == 0) Color(0xFF34465F) else colors[(a.backgroundColor - 1).coerceIn(0, colors.lastIndex)]
+            val framePreviewBorder = if (a.outlineColor == 0) Color(0xFF75D8FF) else colors[(a.outlineColor - 1).coerceIn(0, colors.lastIndex)]
+            Box(Modifier.fillMaxWidth().height(48.dp).clip(framePreviewShape)
+                .background(if (a.background) Brush.horizontalGradient(listOf(framePreviewColor.copy(alpha = opacity[a.opacity]), framePreviewBorder.copy(alpha = opacity[a.opacity]))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                .border(if (a.outline) (a.outlineWidth + 1).dp else 0.dp, if (a.outline) framePreviewBorder else Color.Transparent, framePreviewShape), contentAlignment = Alignment.Center) {
+                Text("ÜST MENÜ  •  SAAT  •  HAVA  •  KISAYOLLAR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
             Text("HAZIR GÖRÜNÜMLER", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             listOf(
                 "Aurora cam" to a.copy(background = true, outline = true, shape = 1, radius = 3, opacity = 3, gradientStyle = 3, shadow = true, glow = true, backgroundColor = 3, outlineColor = 2),
@@ -386,7 +410,7 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit 
             toggle("Çerçeve gölgesi", a.shadow) { TopMenuFramePrefs.set(context, a.copy(shadow = it)) }
             toggle("Dış parlama", a.glow) { TopMenuFramePrefs.set(context, a.copy(glow = it)) }
             stepper("Çerçeve şekli", a.shape, shapeNames) { TopMenuFramePrefs.set(context, a.copy(shape = it)) }
-            stepper("Köşe yuvarlaklığı", a.radius, listOf("8 dp", "16 dp", "24 dp", "30 dp", "40 dp")) { TopMenuFramePrefs.set(context, a.copy(radius = it)) }
+            stepper("Köşe yuvarlaklığı", a.radius, listOf("0 dp • Dikdörtgen", "8 dp", "16 dp", "30 dp", "40 dp")) { TopMenuFramePrefs.set(context, a.copy(radius = it)) }
             stepper("Arka plan stili", a.gradientStyle, gradientNames) { TopMenuFramePrefs.set(context, a.copy(gradientStyle = it)) }
             swatches("Arka plan rengi", a.backgroundColor) { TopMenuFramePrefs.set(context, a.copy(backgroundColor = it)) }
             swatches("Çerçeve rengi", a.outlineColor) { TopMenuFramePrefs.set(context, a.copy(outlineColor = it)) }
@@ -430,7 +454,7 @@ data class ShelfTitleAppearance(
     val iconColor: Int = 9,
     val categoryBackground: Boolean = true,
     val categoryOutline: Boolean = true,
-    val categoryRadius: Int = 2,
+    val categoryRadius: Int = 0,
     val cardRadius: Int = 2,
     val cardOverlay: Boolean = true,
     val cardOutline: Boolean = true,
@@ -471,7 +495,7 @@ object ShelfTitleAppearancePrefs {
                 p.getInt("${key}_iconColor", 9).coerceIn(0, 9),
                 p.getBoolean("${key}_categoryBackground", true),
                 p.getBoolean("${key}_categoryOutline", true),
-                p.getInt("${key}_categoryRadius", 2).coerceIn(0, 4),
+                p.getInt("${key}_categoryRadius", 0).coerceIn(0, 4),
                 p.getInt("${key}_cardRadius", 2).coerceIn(0, 4),
                 p.getBoolean("${key}_cardOverlay", true),
                 p.getBoolean("${key}_cardOutline", true),
@@ -551,7 +575,15 @@ fun ShelfTitleAppearanceDialog(
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
             .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp))
             .padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("RAF BAŞLIK AYARLARI", color = Color.White)
+            Text("RAF VE KART GÖRÜNÜM STÜDYOSU", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Önizleme, kategori etiketini ve içerik kartlarını birlikte gösterir. Ayarlar yalnızca bu raf türüne uygulanır.", color = Color(0xFF9FB2C8), fontSize = 9.sp)
+            Text("CANLI ÖNİZLEME", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            val shelfPreviewRadius = listOf(0, 4, 7, 12, 18)[a.cardRadius.coerceIn(0, 4)]
+            val categoryPreviewRadius = listOf(0, 4, 8, 12, 18)[a.categoryRadius.coerceIn(0, 4)]
+            Row(Modifier.fillMaxWidth().height(62.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(categoryPreviewRadius.dp)).background(swatches[(a.categoryColor.coerceAtLeast(0)).coerceIn(0, swatches.lastIndex)].copy(alpha = .8f)), contentAlignment = Alignment.Center) { Text("KATEGORİ", color = Color.White, fontSize = 9.sp) }
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(shelfPreviewRadius.dp)).background(swatches[(a.cardColor.coerceAtLeast(0)).coerceIn(0, swatches.lastIndex)].copy(alpha = .65f)), contentAlignment = Alignment.Center) { Text("İÇERİK KARTI", color = Color.White, fontSize = 9.sp) }
+            }
             Text("HAZIR RAF TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             listOf(
                 "Cam / Aurora" to a.copy(background = true, outline = true, iconBackground = true, radius = 3, opacity = 3, accent = 2, categoryBackground = true, categoryOutline = true, cardOverlay = true, cardOutline = true, cardRadius = 3, categoryRadius = 3, cardColor = 2, categoryColor = 3, fontFamily = 0),
@@ -635,8 +667,15 @@ fun ShelfTitleAppearanceDialog(
                 }
             }
             
-            adjustRow("Kart köşe yuvarlaklığı", a.cardRadius) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardRadius = it)) }
-            adjustRow("Kategori köşe yuvarlaklığı", a.categoryRadius) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryRadius = it)) }
+            @Composable fun radiusRow(label: String, value: Int, labels: List<String>, update: (Int) -> Unit) {
+                Text("$label: ${labels[value.coerceIn(0, labels.lastIndex)]}", color = Color(0xFFB8C7D9), fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp), onClick = { update((value - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                    FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp), onClick = { update((value + 1).coerceAtMost(labels.lastIndex)) }) { Text("+", color = Color.White) }
+                }
+            }
+            radiusRow("Kart köşe biçimi", a.cardRadius, listOf("Dikdörtgen • 0 dp", "Hafif • 4 dp", "Yumuşak • 7 dp", "Yuvarlak • 12 dp", "Belirgin • 18 dp")) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardRadius = it)) }
+            radiusRow("Kategori köşe biçimi", a.categoryRadius, listOf("Dikdörtgen • 0 dp", "Hafif • 4 dp", "Yumuşak • 8 dp", "Yuvarlak • 12 dp", "Belirgin • 18 dp")) { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryRadius = it)) }
             FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.categoryBackground, onClick = {
                 ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryBackground = !a.categoryBackground))
             }) { Text(if (a.categoryBackground) "Kategori arka planı: AÇIK" else "Kategori arka planı: KAPALI", color = Color.White) }

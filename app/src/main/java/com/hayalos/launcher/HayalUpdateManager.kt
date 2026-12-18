@@ -1,5 +1,7 @@
 package com.hayalos.launcher
 
+import com.android.apksig.ApkVerifier
+
 import android.Manifest
 import android.app.DownloadManager
 import android.app.NotificationChannel
@@ -38,6 +40,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.jar.JarFile
 
 internal data class HayalUpdateRelease(
     val tag: String,
@@ -349,15 +352,31 @@ internal object HayalUpdateManager {
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı." }
         destination.parentFile?.let { parent -> require(parent.exists() || parent.mkdirs()) { "Güncelleme klasörü oluşturulamadı." } }
         var attempt = 0
+        var integrityRetries = 0
         var useAssetApi = false
         while (true) {
             try {
                 val downloadRelease = if (useAssetApi) release.copy(apkUrl = release.assetApiUrl) else release
                 downloadToFile(downloadRelease, destination, onProgress)
                 return
-            } catch (error: IllegalStateException) {
+            } catch (error: Exception) {
                 val message = error.message.orEmpty()
                 when {
+                    message.contains("sha-256", ignoreCase = true) ||
+                        message.contains("bütünlük", ignoreCase = true) ||
+                        message.contains("digest", ignoreCase = true) -> {
+                        // A resumed partial file can be damaged by vendor TV download/storage
+                        // stacks. Never keep appending to a file that failed its digest:
+                        // discard it and retry from byte zero. On the second retry, switch
+                        // to GitHub's immutable asset API URL when it is available.
+                        if (integrityRetries >= 2) throw error
+                        destination.delete()
+                        integrityRetries++
+                        if (integrityRetries == 2 && isTrustedAsset(release.assetApiUrl)) {
+                            useAssetApi = true
+                        }
+                        Thread.sleep(1200L)
+                    }
                     message.contains("HTTP 416") && destination.length() > 0L -> {
                         destination.delete()
                     }
@@ -478,33 +497,91 @@ internal object HayalUpdateManager {
     @Suppress("DEPRECATION")
     internal fun verifyApk(context: Context, file: File) {
         val pm = context.packageManager
-        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-        val candidate = pm.getPackageArchiveInfo(file.absolutePath, flags)
+        // Some Android TV / Mi Box firmware builds return PackageInfo without signingInfo
+        // for archive queries, even when GET_SIGNING_CERTIFICATES was requested. Retry with
+        // the legacy flag and read both representations before deciding that a signer is absent.
+        val modernFlags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0
+        val legacyFlags = PackageManager.GET_SIGNATURES
+        val candidate = pm.getPackageArchiveInfo(file.absolutePath, modernFlags)
+            ?: pm.getPackageArchiveInfo(file.absolutePath, legacyFlags)
             ?: throw IllegalStateException("İndirilen dosya geçerli bir Android APK paketi değil.")
         require(candidate.packageName == context.packageName) { "İndirilen APK başka bir uygulamaya ait." }
-        val installed = pm.getPackageInfo(context.packageName, flags)
+        val installed = if (Build.VERSION.SDK_INT >= 28) {
+            pm.getPackageInfo(context.packageName, modernFlags)
+        } else {
+            pm.getPackageInfo(context.packageName, legacyFlags)
+        }
         val candidateVersion = if (Build.VERSION.SDK_INT >= 28) candidate.longVersionCode else candidate.versionCode.toLong()
         val installedVersion = if (Build.VERSION.SDK_INT >= 28) installed.longVersionCode else installed.versionCode.toLong()
         require(candidateVersion > installedVersion) { "İndirilen sürüm yüklü sürümden yeni değil." }
-        val candidateSigners = signerDigests(candidate)
-        val installedSigners = signerDigests(installed)
+        // Parse the APK signing block directly instead of relying on vendor PackageManager.
+        // Several Android TV / Mi Box ROMs return a valid PackageInfo but omit archive signatures.
+        val candidateSigners = apkSignerDigests(file).ifEmpty {
+            signerDigests(candidate).ifEmpty {
+                signerDigests(pm.getPackageArchiveInfo(file.absolutePath, legacyFlags) ?: candidate)
+            }
+        }
+        val installedSigners = signerDigests(installed).ifEmpty {
+            signerDigests(pm.getPackageInfo(context.packageName, legacyFlags))
+        }
         if (candidateSigners.isEmpty() || installedSigners.isEmpty() || candidateSigners != installedSigners) {
             val installedFingerprint = installedSigners.sorted().joinToString(", ").ifBlank { "okunamadı" }
             val candidateFingerprint = candidateSigners.sorted().joinToString(", ").ifBlank { "okunamadı" }
             throw IllegalStateException(
                 "APK imzası kurulu HayalOS ile eşleşmiyor. " +
                     "Kurulu imza SHA-256: $installedFingerprint. " +
-                    "İndirilen APK SHA-256: $candidateFingerprint. Kurulum engellendi."
+                    "İndirilen APK imza SHA-256: $candidateFingerprint. Kurulum engellendi."
             )
         }
     }
 
+    private fun apkSignerDigests(file: File): Set<String> {
+        val result = ApkVerifier.Builder(file).build().verify()
+        require(result.isVerified) {
+            "İndirilen APK imzası doğrulanamadı: " +
+                result.errors.take(3).joinToString("; ").ifBlank { "APK imza doğrulaması başarısız." }
+        }
+        val blockSigners = result.signerCertificates.map { certificate ->
+            MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }.toSet()
+        if (blockSigners.isNotEmpty()) return blockSigners
+
+        // Some vendor Android TV PackageManager builds omit archive signing metadata.
+        // If apksig verifies the APK but exposes no certificate list, inspect the
+        // APK's v1/JAR signing records as an additional certificate source. Every
+        // signed entry is fully read before its certificates are trusted.
+        val jarSigners = linkedSetOf<String>()
+        JarFile(file, true).use { jar ->
+            val entries = jar.entries()
+            val buffer = ByteArray(16 * 1024)
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                if (entry.isDirectory || entry.name.startsWith("META-INF/", ignoreCase = true)) continue
+                jar.getInputStream(entry).use { input ->
+                    while (input.read(buffer) != -1) { /* consume entry to trigger JAR signature verification */ }
+                }
+                entry.certificates?.forEach { certificate ->
+                    jarSigners += MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+                        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                }
+            }
+        }
+        return jarSigners
+    }
+
     @Suppress("DEPRECATION")
     private fun signerDigests(info: PackageInfo): Set<String> {
-        val signatures = if (Build.VERSION.SDK_INT >= 28) {
-            val signingInfo = info.signingInfo ?: return emptySet()
-            if (signingInfo.hasMultipleSigners()) signingInfo.apkContentsSigners else signingInfo.signingCertificateHistory
-        } else info.signatures ?: return emptySet()
+        val modern = if (Build.VERSION.SDK_INT >= 28) {
+            val signingInfo = info.signingInfo
+            if (signingInfo != null) {
+                if (signingInfo.hasMultipleSigners()) signingInfo.apkContentsSigners
+                else signingInfo.signingCertificateHistory
+            } else emptyArray()
+        } else emptyArray()
+        // Legacy signatures are intentionally used as a fallback for vendor PackageManager
+        // implementations that omit SigningInfo on Android TV despite the modern query flag.
+        val signatures = modern.takeIf { it.isNotEmpty() } ?: info.signatures ?: return emptySet()
         return signatures.map { signature ->
             MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
@@ -587,8 +664,8 @@ internal data class ExternalApkDownloadStatus(val progress: Int, val state: Stri
             message.contains("http 403") || message.contains("http 429") -> "UPD-HTTP-RATE-LIMIT"
             message.contains("http 404") -> "UPD-HTTP-NOT-FOUND"
             message.contains("http") -> "UPD-HTTP-RESPONSE"
-            message.contains("sha-256") || message.contains("digest") -> "UPD-INTEGRITY"
             message.contains("imza") || message.contains("sign") -> "UPD-SIGNATURE"
+            message.contains("sha-256") || message.contains("digest") -> "UPD-INTEGRITY"
             message.contains("depolama") || message.contains("storage") || message.contains("space") -> "UPD-STORAGE"
             message.contains("izin") || message.contains("permission") -> "UPD-PERMISSION"
             message.contains("content-range") || message.contains("416") -> "UPD-RESUME"

@@ -57,7 +57,7 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-        jniLibs { useLegacyPackaging = true }
+        jniLibs { useLegacyPackaging = false }
     }
 }
 
@@ -85,11 +85,15 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    // Verify APK signer certificates directly; Android TV vendor PackageManager APIs can omit archive signatures.
+    implementation("com.android.tools.build:apksig:8.7.3")
     // Nuvio-compatible JS plugin engine and its HTML/network bridge.
     implementation("io.github.dokar3:quickjs-kt-android:1.0.0-alpha13")
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.jsoup:jsoup:1.17.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Apache-2.0 prebuilt WebRTC core used for consent-based HayCast screen streaming.
+    implementation("io.getstream:stream-webrtc-android:1.3.9")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")
     // Turkish offline speech recognition (Apache-2.0 Vosk engine).

@@ -29,23 +29,6 @@ Kullanıcı "HayalOS Launcher projesine kaldığımız yerden devam et" dediğin
 - [ ] Hazır, lisansı uygun Android/Android TV oyun projelerini kaynak kodlarıyla incele ve launcher içine doğrudan entegre edilebilecekleri seç.
 - [ ] Telefonla katılım ve çok oyunculu oda/koltuk sistemi için teknik uygulamayı tamamla.
 
-## HayTv — kullanıcı önceliği (18.12.2026)
-
-Bu oturum kullanıcının açık talebiyle HayTv/Canlı TV'ye ayrıldı; diğer modüllerin görevleri korunuyor.
-
-- Son doğrulanmış HayTv derlemesi: `4a07fb302a53377e82cef40c9fac436856d27d42`, Actions [50348004169](https://github.com/yataypak/HayalOSLauncher/actions/runs/50348004169), başarılı; cihaz testi yok.
-- Main üzerinde aşamalı kaynak açılışı, son içerik önceliği, EPG indeksleme, kategori erişimi, sayaç optimizasyonu, duraklatmaya duyarlı kurtarma, ses odağı ve panel gizleme ayarı işlendi. Son kod commit'i `95f2107d6563583ceedf2a65c9fbe1a1ed547c41`; birleşik derleme ve cihaz doğrulaması açık.
-- Büyük metadata katalog geçişi ayrı `haytv/catalog-index` dalında, taslak [PR #23](https://github.com/yataypak/HayalOSLauncher/pull/23). SQLite kaynak bazlı atomik güncelleme, toplam kayıt sayısı ve sayfalama, 100.001 kayıt Android testi eklendi; test henüz çalıştırılmadı. Oynatılabilir katalog ve parser hâlâ RAM tabanlı; metadata PR'ı tam Paging geçişi değildir.
-- Sıradaki açık işler: önce yeni main derlemesinin hatalarını gider, PR derlemesi ve cihaz testi; sonra oynatılabilir katalog için şifreli veritabanı/Paging, kalıcı kimlik ve favori göçü, akış tabanlı JSON, hızlı arama, ithalat sayacı/iptal/geri alma. Ardından oynatma/odak regresyonları, EPG zaman çizelgesi ve kayıt, kaynak protokolleri, codec/ses/altyazı/istatistikler, film/dizi ve cihaz kapasitesine göre çoklu ekran. Yeni kontroller gerçek işlevlere bağlanmalı.
-- Ana ekran, temalar ve mevcut HayTv görünümü değiştirilmemeli. Yeni geniş refaktörleri ayrı dalda test et; doğrulanmadan kapatılmış sayma.
-
-## HayTv — son devam kaydı (18.12.2026)
-
-- Son başarılı main build: [50358229256](https://github.com/yataypak/HayalOSLauncher/actions/runs/50358229256), commit `606494368bce8073919266b3e6e052dddbda9606`. EPG, altyazı, istatistikler derlendi; cihaz testi açık.
-- SQLite PR #23 dalı main ile birleştirme çakışması giderildi: `948eb54b865b3e00b729cbb32ba5fa3d77de4383`. [APK derlemesi](https://github.com/yataypak/HayalOSLauncher/actions/runs/50360236126) ve [100.001 kayıt emülatör testi](https://github.com/yataypak/HayalOSLauncher/actions/runs/50360236292) devam ediyor. PR henüz birleştirilmedi; oynatılabilir katalog tam SQLite/Paging geçişi eksik.
-- Main üzerinde uyumlu şifresiz MPEG-TS HLS için kalıcı ön plan kaydı, Kayıtlarım, oynatma/silme, depolama sınırı ve ebeveyn kilidi eklendi. Son kod commit'i `39c03ba3aaed45b30e40b3225d043e69800b6f40`; [50360648997](https://github.com/yataypak/HayalOSLauncher/actions/runs/50360648997) derleme bekliyor. Gerçek cihaz doğrulaması yok.
-- Kalan: yeni derleme hatalarını düzelt, SQLite testlerini tamamla ve güncel main ile uyumlu halde birleştir; oynatılabilir katalog Paging, kalıcı kimlik/göç, akış JSON, kaynak bazlı arama; kayıt zamanlama/USB; kanal düzenleme ve profiller; ses/altyazı senkronizasyonu; ağ medya kaynakları; gelişmiş çoklu ekran, performans ve regresyon testleri. Mevcut görsel tasarımı koru.
-
 ## Modül bazında açık durum
 
 | Modül | Açık kalan işler |
@@ -92,3 +75,25 @@ Detaylı maddeler ve öncelik sırası `docs/ROADMAP_MASTER.md` dosyasındadır.
 - Tamamlanan işi açık görev olarak tutma.
 - Her kapanış için commit SHA, Actions run, APK/ZIP ve cihaz testini ayrı kaydet.
 - Build başarılı olsa bile cihaz testi yapılmadıysa açık cihaz doğrulamasını koru.
+
+## HayTv — kullanıcı önceliği (18.12.2026)
+
+Bu oturum kullanıcının açık talebiyle HayTv/Canlı TV'ye ayrıldı; diğer modüllerin görevleri korunuyor.
+
+- Son doğrulanmış HayTv derlemesi: `4a07fb302a53377e82cef40c9fac436856d27d42`, Actions [50348004169](https://github.com/yataypak/HayalOSLauncher/actions/runs/50348004169), başarılı; cihaz testi yok.
+- Main üzerinde aşamalı kaynak açılışı, son içerik önceliği, EPG indeksleme, kategori erişimi, sayaç optimizasyonu, duraklatmaya duyarlı kurtarma, ses odağı ve panel gizleme ayarı işlendi. Son kod commit'i `95f2107d6563583ceedf2a65c9fbe1a1ed547c41`; birleşik derleme ve cihaz doğrulaması açık.
+- Büyük metadata katalog geçişi ayrı `haytv/catalog-index` dalında, taslak [PR #23](https://github.com/yataypak/HayalOSLauncher/pull/23). SQLite kaynak bazlı atomik güncelleme, toplam kayıt sayısı ve sayfalama, 100.001 kayıt Android testi eklendi; test henüz çalıştırılmadı. Oynatılabilir katalog ve parser hâlâ RAM tabanlı; metadata PR'ı tam Paging geçişi değildir.
+- Sıradaki açık işler: önce yeni main derlemesinin hatalarını gider, PR derlemesi ve cihaz testi; sonra oynatılabilir katalog için şifreli veritabanı/Paging, kalıcı kimlik ve favori göçü, akış tabanlı JSON, hızlı arama, ithalat sayacı/iptal/geri alma. Ardından oynatma/odak regresyonları, EPG zaman çizelgesi ve kayıt, kaynak protokolleri, codec/ses/altyazı/istatistikler, film/dizi ve cihaz kapasitesine göre çoklu ekran. Yeni kontroller gerçek işlevlere bağlanmalı.
+- Ana ekran, temalar ve mevcut HayTv görünümü değiştirilmemeli. Yeni geniş refaktörleri ayrı dalda test et; doğrulanmadan kapatılmış sayma.
+
+## HayTv — son devam kaydı (18.12.2026)
+
+- Son başarılı main build: [50358229256](https://github.com/yataypak/HayalOSLauncher/actions/runs/50358229256), commit `606494368bce8073919266b3e6e052dddbda9606`. EPG, altyazı, istatistikler derlendi; cihaz testi açık.
+- SQLite PR #23 dalı main ile birleştirme çakışması giderildi: `948eb54b865b3e00b729cbb32ba5fa3d77de4383`. [APK derlemesi](https://github.com/yataypak/HayalOSLauncher/actions/runs/50360236126) ve [100.001 kayıt emülatör testi](https://github.com/yataypak/HayalOSLauncher/actions/runs/50360236292) devam ediyor. PR henüz birleştirilmedi; oynatılabilir katalog tam SQLite/Paging geçişi eksik.
+- Main üzerinde uyumlu şifresiz MPEG-TS HLS için kalıcı ön plan kaydı, Kayıtlarım, oynatma/silme, depolama sınırı ve ebeveyn kilidi eklendi. Son kod commit'i `39c03ba3aaed45b30e40b3225d043e69800b6f40`; [50360648997](https://github.com/yataypak/HayalOSLauncher/actions/runs/50360648997) derleme bekliyor. Gerçek cihaz doğrulaması yok.
+- Kalan: yeni derleme hatalarını düzelt, SQLite testlerini tamamla ve güncel main ile uyumlu halde birleştir; oynatılabilir katalog Paging, kalıcı kimlik/göç, akış JSON, kaynak bazlı arama; kayıt zamanlama/USB; kanal düzenleme ve profiller; ses/altyazı senkronizasyonu; ağ medya kaynakları; gelişmiş çoklu ekran, performans ve regresyon testleri. Mevcut görsel tasarımı koru.
+
+
+## HayCast kurtarma
+
+Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru APK 6263). Eski main: `806a78af34ef225d746a6fe3fb7d3d7b8ea343d9`. Her iki dal yedeklendi. Yeni kurtarma dalında HayTv/Iptv/MainActivity/SourceCenter üç yönlü birleştirildi; HayCast, YouTube, tema ve telefon bağlantısı dosyaları doğru dal üzerinden korunuyor. SQLite metadata indeksi oyuncu ve seçili ana ekran kartlarının cast alanı dahil korunarak aktarıldı. Eski SQLite 100.001 kayıt emülatör testi başarılı (50360236292); birleşik sürüm henüz derleme ve cihaz doğrulaması bekliyor.

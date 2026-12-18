@@ -9,6 +9,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,6 +60,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -99,7 +104,8 @@ internal data class BlankCanvasItem(
     val shadow: Float = 0f,
     val htmlCode: String = "",
     val cssCode: String = "",
-    val jsCode: String = ""
+    val jsCode: String = "",
+    val cardTitles: List<String> = listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet")
 )
 
 internal object BlankCanvasStore {
@@ -129,19 +135,22 @@ internal object BlankCanvasStore {
                 shadow = o.optDouble("shadow", 0.0).toFloat().coerceIn(0f, 24f),
                 htmlCode = o.optString("htmlCode", "").take(24000),
                 cssCode = o.optString("cssCode", "").take(24000),
-                jsCode = o.optString("jsCode", "").take(24000)
+                jsCode = o.optString("jsCode", "").take(24000),
+                cardTitles = o.optJSONArray("cardTitles")?.let { cards -> (0 until cards.length()).map { cards.optString(it) }.filter { it.isNotBlank() }.take(8) }
+                    ?.takeIf { it.isNotEmpty() } ?: listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet")
             )
         }
     }.getOrDefault(emptyList())
     fun save(context: android.content.Context, items: List<BlankCanvasItem>) {
         val a = JSONArray()
         items.forEach { item ->
+            val cardTitles = JSONArray().apply { item.cardTitles.forEach { put(it) } }
             a.put(JSONObject().put("id", item.id).put("type", item.type).put("title", item.title)
                 .put("action", item.action).put("mediaUri", item.mediaUri)
                 .put("x", item.x).put("y", item.y).put("w", item.w).put("h", item.h).put("color", item.color)
                 .put("textColor", item.textColor).put("fontSize", item.fontSize).put("opacity", item.opacity).put("corner", item.corner)
                 .put("frameColor", item.frameColor).put("frameWidth", item.frameWidth).put("shadow", item.shadow)
-                .put("htmlCode", item.htmlCode).put("cssCode", item.cssCode).put("jsCode", item.jsCode))
+                .put("htmlCode", item.htmlCode).put("cssCode", item.cssCode).put("jsCode", item.jsCode).put("cardTitles", cardTitles))
         }
         val p = context.getSharedPreferences(PREFS, 0)
         p.edit().putString(ITEMS, a.toString()).putLong("remote_revision", p.getLong("remote_revision", 0L) + 1L).apply()
@@ -198,9 +207,11 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     var bgW by remember { mutableStateOf(savedBgRect[2]) }
     var bgH by remember { mutableStateOf(savedBgRect[3]) }
     var selectedItemId by remember { mutableStateOf<String?>(null) }
+    var remoteEditMode by remember { mutableStateOf("off") }
     var phonePairUrl by remember { mutableStateOf("") }
     var phonePairError by remember { mutableStateOf("") }
     var showAdd by remember { mutableStateOf(false) }
+    var showTemplatePicker by remember { mutableStateOf(false) }
     var showBackground by remember { mutableStateOf(false) }
     var showAppPicker by remember { mutableStateOf(false) }
     var showTargetPicker by remember { mutableStateOf(false) }
@@ -211,6 +222,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     var draftHtml by remember { mutableStateOf("<div class=\"widget\">Merhaba HayalOS!</div>") }
     var draftCss by remember { mutableStateOf("body{margin:0;background:transparent;color:white;font-family:sans-serif}.widget{padding:12px;border-radius:12px;background:#17243a;text-align:center}") }
     var draftJs by remember { mutableStateOf("") }
+    var draftCardTitles by remember { mutableStateOf("Öne çıkan\nYeni içerik\nFavoriler\nKeşfet") }
     val addFocus = remember { FocusRequester() }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -221,8 +233,21 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
     val itemPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            val item = BlankCanvasItem(type = draftType, title = draftTitle.ifBlank { if (draftType == "video") "Video" else "Görsel" }, mediaUri = uri.toString())
-            items.add(item); BlankCanvasStore.save(context, items)
+            val existingIndex = items.indexOfFirst { it.id == editing }
+            if (existingIndex >= 0) {
+                items[existingIndex] = items[existingIndex].copy(
+                    type = draftType,
+                    title = draftTitle.ifBlank { if (draftType == "video") "Video" else "Görsel" },
+                    mediaUri = uri.toString()
+                )
+                selectedItemId = items[existingIndex].id
+            } else {
+                val item = BlankCanvasItem(type = draftType, title = draftTitle.ifBlank { if (draftType == "video") "Video" else "Görsel" }, mediaUri = uri.toString())
+                items.add(item)
+                editing = item.id
+                selectedItemId = item.id
+            }
+            BlankCanvasStore.save(context, items)
         }
     }
     LaunchedEffect(Unit) { runCatching { addFocus.requestFocus() } }
@@ -243,14 +268,39 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(background)).pointerInput(Unit) { detectTapGestures(onLongPress = { showAdd = true }) }) {
-        Button(onClick = {
-            phonePairError = ""
-            phonePairUrl = BlankCanvasRemoteServer.start(context)
-            if (phonePairUrl.isBlank()) phonePairError = "Telefon ve TV aynı Wi‑Fi ağına bağlı olmalı. Ağ bağlantısını kontrol et."
-        }, modifier = Modifier.align(Alignment.TopEnd).padding(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC17243A))) {
-            Text("TELEFONLA DÜZENLE", fontSize = 11.sp)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(background)).pointerInput(Unit) { detectTapGestures(onLongPress = { showAdd = true }) }
+                .onPreviewKeyEvent { event ->
+            val selectedId = selectedItemId
+            if (selectedId == null || remoteEditMode == "off" || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val step = .01f
+            val index = items.indexOfFirst { it.id == selectedId }
+            if (index < 0) return@onPreviewKeyEvent false
+            val current = items[index]
+            val changed = when (event.key) {
+                Key.DirectionLeft -> if (remoteEditMode == "move") current.copy(x = (current.x-step).coerceAtLeast(0f)) else current.copy(w = (current.w-step).coerceAtLeast(.08f))
+                Key.DirectionRight -> if (remoteEditMode == "move") current.copy(x = (current.x+step).coerceAtMost(1f-current.w)) else current.copy(w = (current.w+step).coerceAtMost(.8f))
+                Key.DirectionUp -> if (remoteEditMode == "move") current.copy(y = (current.y-step).coerceAtLeast(0f)) else current.copy(h = (current.h-step).coerceAtLeast(.06f))
+                Key.DirectionDown -> if (remoteEditMode == "move") current.copy(y = (current.y+step).coerceAtMost(1f-current.h)) else current.copy(h = (current.h+step).coerceAtMost(.6f))
+                Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> { BlankCanvasStore.save(context, items); remoteEditMode = "off"; return@onPreviewKeyEvent true }
+                else -> return@onPreviewKeyEvent false
+            }
+            recordUndo()
+            items[index] = changed
+            BlankCanvasStore.save(context, items)
+            true
+        }) {
+        Row(Modifier.align(Alignment.TopEnd).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { remoteEditMode = when (remoteEditMode) { "off" -> "move"; "move" -> "resize"; else -> "off" } },
+                colors = ButtonDefaults.buttonColors(containerColor = if (remoteEditMode == "off") Color(0xCC17243A) else Color(0xFF245B78))) {
+                Text(when (remoteEditMode) { "move" -> "KUMANDA: TAŞI"; "resize" -> "KUMANDA: BOYUT"; else -> "KUMANDA DÜZENLE" }, fontSize = 11.sp)
+            }
+            Button(onClick = {
+                phonePairError = ""
+                phonePairUrl = BlankCanvasRemoteServer.start(context)
+                if (phonePairUrl.isBlank()) phonePairError = "Telefon ve TV aynı Wi‑Fi ağına bağlı olmalı. Ağ bağlantısını kontrol et."
+            }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC17243A))) {
+                Text("TELEFONLA DÜZENLE", fontSize = 11.sp)
+            }
         }
         val canvasWidth = maxWidth
         val canvasHeight = maxHeight
@@ -288,14 +338,17 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 .clip(RoundedCornerShape(item.corner.dp))
                 .background(Color(item.color).copy(alpha = item.opacity))
                 .border(if (selected) 2.dp else item.frameWidth.dp, if (selected) Color(0xFF70D8FF) else Color(item.frameColor), RoundedCornerShape(item.corner.dp))
+                .onFocusChanged { if (it.isFocused) selectedItemId = item.id }
+
                 .combinedClickable(onClick = { selectedItemId = item.id; runBlankAction(context, ui, item) }, onLongClick = {
                     selectedItemId = item.id
                     editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
                     draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode
+                    draftCardTitles = item.cardTitles.joinToString("\n")
                 }).focusable(), contentAlignment = Alignment.Center) {
                 when (item.type) {
-                    "image" -> if (item.mediaUri.isNotBlank()) AsyncImage(model = Uri.parse(item.mediaUri), contentDescription = item.title, modifier = Modifier.fillMaxSize())
-                    "video" -> if (item.mediaUri.isNotBlank()) AndroidView(factory = { ctx -> VideoView(ctx).apply { setVideoURI(Uri.parse(item.mediaUri)); setOnPreparedListener { it.isLooping = true; start() } } }, modifier = Modifier.fillMaxSize())
+                    "image" -> if (item.mediaUri.isNotBlank()) AsyncImage(model = Uri.parse(item.mediaUri), contentDescription = item.title, modifier = Modifier.fillMaxSize()) else Text("＋ Görsel ekle", color = Color(item.textColor), fontSize = item.fontSize.sp)
+                    "video" -> if (item.mediaUri.isNotBlank()) AndroidView(factory = { ctx -> VideoView(ctx).apply { setVideoURI(Uri.parse(item.mediaUri)); setOnPreparedListener { it.isLooping = true; start() } } }, modifier = Modifier.fillMaxSize()) else Text("＋ Video ekle", color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "custom" -> {
                         val document = remember(item.htmlCode, item.cssCode, item.jsCode) {
                             "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>${item.cssCode}</style></head><body>${item.htmlCode}<script>${item.jsCode.replace("</script", "<\\/script", ignoreCase = true)}</script></body></html>"
@@ -319,15 +372,63 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             if (view.tag != version) { view.tag = version; view.loadDataWithBaseURL(null, document, "text/html", "UTF-8", null) }
                         }, modifier = Modifier.fillMaxSize())
                     }
+                    "text" -> Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.Center) {
+                        Text(item.title, color = Color(item.textColor), fontSize = item.fontSize.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 5,
+                            textAlign = TextAlign.Center)
+                        if (item.action.isNotBlank()) Text(item.action, color = Color(item.textColor).copy(alpha = .72f),
+                            fontSize = (item.fontSize * .72f).sp, maxLines = 6, textAlign = TextAlign.Center)
+                    }
                     "clock" -> Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "weather" -> WeatherPanel(ui, Modifier.fillMaxSize(), editable = false)
                     "prayer" -> PrayerPanel(ui, Modifier.fillMaxSize(), editable = false)
                     "calendar" -> CalendarPanel(Modifier.fillMaxSize())
                     "menu" -> Text("☷  ${item.title}", color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "widget" -> Text("▣  ${item.title}", color = Color.White, fontSize = 14.sp)
-                    "app" -> Text("▣  ${item.title}", color = Color(item.textColor), fontSize = item.fontSize.sp)
+                    "app" -> {
+                        val linkedApp = ui.apps.firstOrNull { it.pkg == item.action }
+                        if (linkedApp != null) {
+                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                AndroidView(
+                                    factory = { ctx -> android.widget.ImageView(ctx).apply {
+                                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                                        setImageDrawable(runCatching { ctx.packageManager.getApplicationIcon(linkedApp.pkg) }.getOrNull())
+                                    } },
+                                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
+                                )
+                                Text(linkedApp.label, color = Color(item.textColor), fontSize = item.fontSize.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
+                                    textAlign = TextAlign.Center)
+                            }
+                        } else Text("＋ Uygulama seç", color = Color(item.textColor), fontSize = item.fontSize.sp,
+                            textAlign = TextAlign.Center)
+                    }
                     "button", "link" -> Text("●  ${item.title}", color = Color.White, fontSize = 14.sp)
-                    "shelf" -> Text("▤  ${item.title}", color = Color.White, fontSize = 14.sp)
+                    "shelf" -> Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.title, color = Color(item.textColor), fontSize = item.fontSize.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("TÜMÜ  ›", color = Color(0xFF8FCBFF), fontSize = 9.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("TV", "Film", "Dizi", "Uygulamalar").forEachIndexed { index, category ->
+                                Box(Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(if (index == 0) Color(0xFF285C88) else Color(0xFF26364B)).padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+                                    Text(category, color = Color.White, fontSize = 8.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            (ui.apps.take(4).ifEmpty { listOf(null, null, null, null) }).forEachIndexed { index, app ->
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26364B)).combinedClickable(
+                                    onClick = { selectedItemId = item.id; editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type; draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode; draftCardTitles = item.cardTitles.joinToString("\n") },
+                                    onLongClick = { selectedItemId = item.id; editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type; draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode; draftCardTitles = item.cardTitles.joinToString("\n") }
+                                ).padding(5.dp), verticalArrangement = Arrangement.Center) {
+                                    Text(if (app != null) "▣" else "▶", color = Color(0xFF8FCBFF), fontSize = 14.sp)
+                                    Text(item.cardTitles.getOrElse(index) { "Kart ${index + 1}" }, color = Color.White, fontSize = 8.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
                     else -> Text(item.title, color = Color.White, fontSize = 15.sp)
                 }
                 if (selected) {
@@ -424,24 +525,132 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         }
         if (showAdd) {
             AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Bileşen ekle") },
-                text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu aracı", "prayer" to "Namaz vakitleri aracı", "calendar" to "Takvim aracı", "app" to "Uygulama", "shortcut" to "Kısayol", "icon" to "İkon", "menu" to "Menü", "shelf" to "Raf / içerik kartı", "widget" to "Araç / bileşen", "image" to "Görsel", "video" to "Video", "custom" to "Kod bileşeni").forEach { (type, label) ->
-                        TextButton(onClick = {
-                            draftType = type; draftTitle = when(type) { "clock" -> "Saat"; "app", "shortcut" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "icon" -> "İkon"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; "custom" -> "Özel Bileşen"; else -> label }
-                            draftAction = when(type) { "app", "shortcut" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
-                            showAdd = false
-                            if (type == "app" || type == "shortcut") {
-                                showAppPicker = true
-                            } else if (type == "image" || type == "video") {
-                                itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
-                            } else {
-                                val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
-                                items.add(newItem); BlankCanvasStore.save(context, items)
-                                editing = newItem.id
+                text = { Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Button(onClick = { showAdd = false; showTemplatePicker = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF355A80), contentColor = Color.White)) { Text("✦  Hazır şablon seç") }
+                    val addOptions = listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri", "calendar" to "Takvim", "app" to "Uygulama", "shortcut" to "Kısayol", "icon" to "İkon", "menu" to "Menü", "shelf" to "Raf / kartlar", "widget" to "Widget", "image" to "Görsel", "video" to "Video", "custom" to "Kod bileşeni")
+                    addOptions.chunked(2).forEach { optionRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            optionRow.forEach { (type, label) ->
+                                Button(onClick = {
+                                    draftType = type
+                                    draftTitle = when(type) { "clock" -> "Saat"; "app", "shortcut" -> ui.apps.firstOrNull()?.label ?: "Uygulama"; "shelf" -> "Yeni Raf"; "icon" -> "İkon"; "image" -> "Görsel"; "video" -> "Video"; "weather" -> "Hava Durumu"; "prayer" -> "Namaz Vakitleri"; "calendar" -> "Takvim"; "menu" -> "Menü"; "custom" -> "Özel Bileşen"; else -> label }
+                                    draftAction = when(type) { "app", "shortcut" -> ui.apps.firstOrNull()?.pkg.orEmpty(); "link" -> "https://"; else -> "" }
+                                    draftCardTitles = "Öne çıkan\nYeni içerik\nFavoriler\nKeşfet"
+                                    showAdd = false
+                                    if (type == "app" || type == "shortcut") showAppPicker = true
+                                    else if (type == "image" || type == "video") itemPicker.launch(arrayOf(if(type=="image") "image/*" else "video/*"))
+                                    else {
+                                        val newItem = BlankCanvasItem(type = type, title = draftTitle, action = draftAction, w = if (type == "shelf") .72f else .22f, h = if (type == "shelf") .34f else .15f, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
+                                        items.add(newItem); BlankCanvasStore.save(context, items); editing = newItem.id
+                                    }
+                                }, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF20334B), contentColor = Color.White)) { Text(label, maxLines = 2) }
                             }
-                        }) { Text(label) }
+                            if (optionRow.size == 1) Spacer(Modifier.weight(1f))
+                        }
                     }
                 } }, confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Kapat") } })
+        }
+        if (showTemplatePicker) {
+            val readyTemplates = listOf(
+                "shelf" to "Sinema vitrin rafı", "shelf" to "Dizi bölüm rafı", "shelf" to "Canlı TV kanal rafı", "shelf" to "Favori uygulamalar", "shelf" to "İzlemeye devam",
+                "shelf" to "Yatay poster şeridi", "shelf" to "Dikey içerik listesi", "shelf" to "Türlere göre raf", "shelf" to "Yeni eklenenler rafı", "shelf" to "En çok izlenenler rafı",
+                "app" to "Uygulama • Büyük ikon", "app" to "Uygulama • Kompakt", "app" to "Uygulama • Etiketli", "app" to "Uygulama • Cam kart", "app" to "Uygulama • Neon kart",
+                "app" to "Uygulama • Yuvarlak ikon", "app" to "Uygulama • Geniş kutu", "app" to "Uygulama • Minimal satır", "app" to "Uygulama • Renk bloğu", "app" to "Uygulama • Favori rozeti",
+                "button" to "Kart • Altın çerçeve", "button" to "Kart • Cam yüzey", "button" to "Kart • Renkli", "button" to "Kart • Minimal", "button" to "Kart • Geniş eylem",
+                "button" to "Kart • Neon kenar", "button" to "Kart • Yumuşak gölge", "button" to "Kart • Çift satır", "button" to "Kart • Simge alanı", "button" to "Kart • Şeffaf yüzey",
+                "menu" to "Üst gezinme menüsü", "menu" to "Yatay kategori menüsü", "menu" to "Dikey yan menü", "menu" to "Cam sekme menüsü", "menu" to "Kompakt menü şeridi",
+                "menu" to "Alt gezinme menüsü", "menu" to "İkonlu sekmeler", "menu" to "Renkli kategori şeridi", "menu" to "Minimal metin menüsü", "menu" to "Bölümlü menü paneli",
+                "clock" to "Dijital saat", "weather" to "Hava durumu paneli", "prayer" to "Namaz vakitleri", "calendar" to "Takvim ve ajanda", "widget" to "Genel bilgi widget'ı",
+                "clock" to "Analog saat", "weather" to "Hava tahmin kartı", "prayer" to "Ezan ve imsak paneli", "calendar" to "Aylık takvim", "widget" to "Sistem bilgi paneli",
+                "image" to "Film afişi vitrini", "image" to "Geniş tanıtım bannerı", "image" to "Poster duvarı", "image" to "Tek görsel kartı", "image" to "Kapak + açıklama",
+                "image" to "Tam ekran kapak", "image" to "Yatay galeri", "image" to "Dikey poster", "image" to "Kolaj görsel alanı", "image" to "Logo ve arka plan",
+                "video" to "Video • Geniş oynatıcı", "video" to "Video • Mini pencere", "video" to "Video • Tanıtım kartı", "video" to "Video • Döngü", "video" to "Video • Sinema paneli",
+                "video" to "Video • Fragman kutusu", "video" to "Video • Tam ekran", "video" to "Video • Yatay önizleme", "video" to "Video • Dikey önizleme", "video" to "Video • Sessiz vitrin",
+                "text" to "Metin • Başlık", "text" to "Metin • Açıklama", "text" to "Metin • Bilgi etiketi", "text" to "Metin • Alıntı kartı", "text" to "Metin • Duyuru",
+                "text" to "Metin • Büyük tipografi", "text" to "Metin • İki satır", "text" to "Metin • Rozet", "text" to "Metin • Haber başlığı", "text" to "Metin • Bilgi paneli",
+                "custom" to "Kod • HTML bileşeni", "custom" to "Kod • CSS tasarım", "custom" to "Kod • JavaScript widget", "custom" to "Kod • Medya paneli", "custom" to "Kod • Gelişmiş bileşen",
+                "custom" to "Kod • Kart şablonu", "custom" to "Kod • Animasyon alanı", "custom" to "Kod • Veri görünümü", "custom" to "Kod • Etkileşimli panel", "custom" to "Kod • Özel düzen",
+                "link" to "Kısayol • Web bağlantısı", "link" to "Kısayol • Bölüm aç", "link" to "Kısayol • Harici içerik", "link" to "Kısayol • Hızlı işlem", "link" to "Kısayol • Özel hedef",
+                "link" to "Kısayol • Uygulama aç", "link" to "Kısayol • Ayar sayfası", "link" to "Kısayol • Medya kaynağı", "link" to "Kısayol • Favori hedef", "link" to "Kısayol • Çoklu işlem"
+            )
+            val templatePalettes = listOf(
+                0xFF142C49L to 0xFF69CFFF, 0xFF172B3DL to 0xFF8BE8FF, 0xFF27203FL to 0xFFB8A1FF,
+                0xFF302315L to 0xFFFFD477, 0xFF102F2BL to 0xFF80E0C0, 0xFF321D2BL to 0xFFFF91B5,
+                0xFF202A3BL to 0xFFA6BFFF, 0xFF28313BL to 0xFFE4EAF2, 0xFF3A2020L to 0xFFFFA078,
+                0xFF152F3AL to 0xFF73E6E0
+            )
+            val templateSections = listOf(
+                "RAF VE MEDYA" to readyTemplates.filter { it.first == "shelf" },
+                "UYGULAMA" to readyTemplates.filter { it.first == "app" },
+                "KART" to readyTemplates.filter { it.first == "button" },
+                "MENÜ" to readyTemplates.filter { it.first == "menu" },
+                "WIDGET" to readyTemplates.filter { it.first in setOf("clock", "weather", "prayer", "calendar", "widget") },
+                "GÖRSEL" to readyTemplates.filter { it.first == "image" },
+                "VİDEO" to readyTemplates.filter { it.first == "video" },
+                "METİN" to readyTemplates.filter { it.first == "text" },
+                "KOD" to readyTemplates.filter { it.first == "custom" },
+                "KISAYOL" to readyTemplates.filter { it.first == "link" }
+            )
+            AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("100 hazır tasarım • 10 kategori") },
+                text = { Column(Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Her kategoride 10 farklı başlangıç tasarımı var. Ekledikten sonra konum, boyut, renk, çerçeve ve içerik ayarlarını değiştirebilirsin.", color = Color(0xFFB8C7D9), fontSize = 11.sp)
+                    templateSections.forEachIndexed { sectionIndex, section ->
+                        Text(section.first, color = Color(0xFF70D8FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        section.second.chunked(2).forEachIndexed { rowIndex, templateRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            templateRow.forEachIndexed { columnIndex, (type, label) ->
+                                val templateIndex = sectionIndex * 10 + rowIndex * 2 + columnIndex
+                                val palette = templatePalettes[templateIndex % templatePalettes.size]
+                                Button(onClick = {
+                                    val (w, h) = when (type) {
+                                        "shelf" -> (.70f + (templateIndex % 3) * .06f) to (.28f + (templateIndex % 2) * .05f)
+                                        "clock" -> (.22f + (templateIndex % 3) * .04f) to (.16f + (templateIndex % 2) * .04f)
+                                        "weather", "prayer", "calendar", "widget" -> (.28f + (templateIndex % 3) * .04f) to (.20f + (templateIndex % 2) * .04f)
+                                        "menu" -> (.72f + (templateIndex % 3) * .05f) to (.10f + (templateIndex % 2) * .025f)
+                                        "button", "link", "text", "app" -> (.24f + (templateIndex % 3) * .06f) to (.12f + (templateIndex % 2) * .03f)
+                                        "image", "video" -> (.58f + (templateIndex % 3) * .08f) to (.32f + (templateIndex % 2) * .06f)
+                                        else -> (.36f + (templateIndex % 3) * .05f) to (.20f + (templateIndex % 2) * .04f)
+                                    }
+                                    val firstApp = ui.apps.firstOrNull()
+                                    val item = BlankCanvasItem(
+                                        type = type, title = if (type == "app" && firstApp != null) firstApp.label else label,
+                                        action = when (type) { "app" -> firstApp?.pkg.orEmpty(); "link" -> "https://"; else -> "" },
+                                        x = .05f + (templateIndex % 3) * .025f, y = .10f + (templateIndex % 4) * .025f,
+                                        w = w, h = h, color = palette.first, frameColor = palette.second,
+                                        textColor = 0xFFFFFFFF, fontSize = if (type == "clock") 22f + (templateIndex % 3) * 2f else 13f,
+                                        opacity = .82f + (templateIndex % 3) * .06f,
+                                        corner = 10f + (templateIndex % 5) * 5f,
+                                        frameWidth = 1f + (templateIndex % 3) * .5f,
+                                        shadow = (templateIndex % 4) * 3f,
+                                        cardTitles = listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet"),
+                                        htmlCode = if (type == "custom") draftHtml else "",
+                                        cssCode = if (type == "custom") draftCss else "",
+                                        jsCode = if (type == "custom") draftJs else ""
+                                    )
+                                    recordUndo(); items.add(item); BlankCanvasStore.save(context, items)
+                                    selectedItemId = item.id; editing = item.id; draftTitle = item.title; draftAction = item.action; draftType = item.type
+                                    draftHtml = item.htmlCode; draftCss = item.cssCode; draftJs = item.jsCode; draftCardTitles = item.cardTitles.joinToString("\n")
+                                    showTemplatePicker = false
+                                    if (type == "app") showAppPicker = true
+                                    else if (type == "image" || type == "video") itemPicker.launch(arrayOf(if (type == "image") "image/*" else "video/*"))
+                                }, modifier = Modifier.weight(1f).height(62.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(palette.first), contentColor = Color.White)) {
+                                    Column(Modifier.fillMaxSize().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Box(Modifier.fillMaxWidth(if (type == "shelf" || type == "menu" || type == "image") .82f else .58f)
+                                            .height(if (type == "clock") 15.dp else 10.dp)
+                                            .clip(RoundedCornerShape((6 + templateIndex % 5 * 2).dp))
+                                            .background(Brush.horizontalGradient(listOf(Color(palette.second), Color(palette.first))))
+                                            .border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape((6 + templateIndex % 5 * 2).dp)))
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(label, maxLines = 2, fontSize = 9.sp, lineHeight = 10.sp, textAlign = TextAlign.Center)
+                                    }
+                                }
+                            }
+                            if (templateRow.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                        }
+                    }
+                    }
+                }, confirmButton = { TextButton(onClick = { showTemplatePicker = false }) { Text("Kapat") } })
         }
         if (showTargetPicker) {
             val targets = listOf(
@@ -477,10 +686,28 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         } else {
                             ui.apps.sortedBy { it.label.lowercase(java.util.Locale.getDefault()) }.forEach { app ->
                                 TextButton(onClick = {
-                                    val newItem = BlankCanvasItem(type = "app", title = app.label, action = app.pkg)
-                                    items.add(newItem)
+                                    val existingIndex = items.indexOfFirst { it.id == editing }
+                                    if (existingIndex >= 0) {
+                                        val targetType = if (draftType == "custom") "custom" else "app"
+                                        items[existingIndex] = items[existingIndex].copy(
+                                            type = targetType,
+                                            title = if (targetType == "app") app.label else items[existingIndex].title,
+                                            action = app.pkg
+                                        )
+                                        selectedItemId = items[existingIndex].id
+                                        draftTitle = if (targetType == "app") app.label else draftTitle
+                                        draftAction = app.pkg
+                                        draftType = targetType
+                                    } else {
+                                        val newItem = BlankCanvasItem(type = "app", title = app.label, action = app.pkg)
+                                        items.add(newItem)
+                                        editing = newItem.id
+                                        selectedItemId = newItem.id
+                                        draftTitle = newItem.title
+                                        draftAction = newItem.action
+                                        draftType = newItem.type
+                                    }
                                     BlankCanvasStore.save(context, items)
-                                    editing = newItem.id
                                     showAppPicker = false
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text(app.label, color = Color.White, maxLines = 1)
@@ -529,18 +756,28 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         editing?.let { id ->
             val item = items.firstOrNull { it.id == id }
             if (item != null) AlertDialog(onDismissRequest = { editing = null }, title = { Text("Bileşeni düzenle") },
-                text = { Column(Modifier.fillMaxWidth().height(480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                text = { Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { undo() }, enabled = undoStack.isNotEmpty()) { Text("Geri al") }
                         TextButton(onClick = { redo() }, enabled = redoStack.isNotEmpty()) { Text("Yinele") }
                     }
+                    Text("İÇERİK", color = Color(0xFF8FCBFF), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     OutlinedTextField(draftTitle, { draftTitle = it }, label = { Text("Başlık / görünen yazı") }, singleLine = true)
                     OutlinedTextField(draftAction, { draftAction = it }, label = { Text("Görev / bağlantı / paket adı") }, singleLine = true)
+                    if (draftType == "shelf") {
+                        OutlinedTextField(draftCardTitles, { draftCardTitles = it }, label = { Text("Raf kart başlıkları") }, minLines = 3, maxLines = 8)
+                        Text("Her satır bir karttır. En fazla 8 kart başlığı yazabilirsin; kart adları raf önizlemesinde ayrı ayrı görünür.", fontSize = 10.sp)
+                    }
                     if (draftType == "custom") {
                         OutlinedTextField(draftHtml, { draftHtml = it }, label = { Text("HTML") }, minLines = 3, maxLines = 6)
                         OutlinedTextField(draftCss, { draftCss = it }, label = { Text("CSS") }, minLines = 3, maxLines = 6)
                         OutlinedTextField(draftJs, { draftJs = it }, label = { Text("JavaScript") }, minLines = 3, maxLines = 6)
                         Text("Kod, dosya ve dış ağ erişimi kapalı izole alanda çalışır.", fontSize = 10.sp)
+                    }
+                    if (draftType == "image" || draftType == "video") {
+                        TextButton(onClick = { itemPicker.launch(arrayOf(if (draftType == "image") "image/*" else "video/*")) }) {
+                            Text(if (draftType == "image") "Görsel dosyası seç" else "Video dosyası seç")
+                        }
                     }
                     Text("Görev örnekleri: web adresi, uygulama veya launcher bölümü", fontSize = 10.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -553,6 +790,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         TextButton(onClick = { recordUndo()
                                 val i = items.indexOfFirst { it.id == id }; if(i>=0) items[i] = items[i].copy(w=(items[i].w+.03f).coerceAtMost(.8f), h=(items[i].h+.02f).coerceAtMost(.6f)); BlankCanvasStore.save(context, items) }) { Text("+ Boyut") }
                     }
+                    Text("YERLEŞİM VE BOYUT", color = Color(0xFF8FCBFF), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text("Kumandayla konumlandır", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("←" to (-.02f to 0f), "↑" to (0f to -.02f), "↓" to (0f to .02f), "→" to (.02f to 0f)).forEach { (label, delta) ->
@@ -564,6 +802,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             }) { Text(label) }
                         }
                     }
+                    Text("GÖRÜNÜM", color = Color(0xFF8FCBFF), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text("Yazı boyutu: ${item.fontSize.toInt()} sp", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = { recordUndo()
@@ -627,6 +866,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                                 val i = items.indexOfFirst { it.id == id }; if (i >= 0) items[i] = items[i].copy(shadow = value); BlankCanvasStore.save(context, items) }) { Text(value.toInt().toString()) }
                         }
                     }
+                    Text("KATMAN VE İŞLEMLER", color = Color(0xFF8FCBFF), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text("Katman sırası", fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = {
@@ -686,7 +926,8 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 } }, confirmButton = { TextButton(onClick = {
                     recordUndo()
                                 val i = items.indexOfFirst { it.id == id }
-                    if (i >= 0) items[i] = items[i].copy(title = draftTitle, action = draftAction, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs)
+                    if (i >= 0) items[i] = items[i].copy(title = draftTitle, action = draftAction, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs,
+                        cardTitles = draftCardTitles.lines().map { it.trim() }.filter { it.isNotBlank() }.take(8).ifEmpty { listOf("Öne çıkan", "Yeni içerik", "Favoriler", "Keşfet") })
                     BlankCanvasStore.save(context, items); editing = null
                 }) { Text("Kaydet") } }, dismissButton = { TextButton(onClick = { editing = null }) { Text("Vazgeç") } })
         }

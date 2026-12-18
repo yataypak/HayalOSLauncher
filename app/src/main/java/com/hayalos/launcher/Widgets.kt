@@ -9,6 +9,8 @@ import androidx.compose.material.icons.rounded.Palette
 import com.hayalos.launcher.service.HayalNotificationListener
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Build
 import android.graphics.BitmapFactory
 import android.webkit.WebView
@@ -84,6 +86,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
@@ -102,8 +105,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
@@ -159,16 +166,46 @@ class UiCtx(
 val LocalUiCtx = compositionLocalOf<UiCtx?> { null }
 val LocalWidgetEditorHost = compositionLocalOf<String?> { null }
 
-/** TV alanları odak alınca değil, OK/Enter veya dokunma ile düzenlenir. */
+/**
+ * TV metin alanı: odak almak klavyeyi açmaz. Yalnızca dokunma veya kumanda OK/Enter
+ * ile açıkça düzenleme başlatılır. Alan odağını kaybedince IME kapatılır.
+ */
 @Composable
 fun rememberTvKeyboardGate(): Pair<Boolean, Modifier> {
     var editing by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(editing) {
-        if (editing) { delay(80L); keyboard?.show() } else keyboard?.hide()
+        if (editing) { delay(100L); keyboard?.show() } else keyboard?.hide()
     }
-    val gate = Modifier.onFocusChanged { if (!it.isFocused) editing = false }.clickable { editing = true }
+    val gate = Modifier
+        .onPreviewKeyEvent { event ->
+            if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyUp &&
+                (event.key == androidx.compose.ui.input.key.Key.DirectionCenter ||
+                 event.key == androidx.compose.ui.input.key.Key.Enter ||
+                 event.key == androidx.compose.ui.input.key.Key.NumPadEnter)) {
+                editing = true
+                true
+            } else false
+        }
+        .onFocusChanged { if (!it.isFocused) editing = false }
+        .clickable { editing = true }
     return editing to gate
+}
+
+/** Kumandayla erişilebilir temel metin panosu işlemleri. */
+@Composable
+fun TvTextEditActions(value: String, onValueChange: (String) -> Unit) {
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { if (value.isNotEmpty()) clipboard.setPrimaryClip(ClipData.newPlainText("HayalOS", value)) }, enabled = value.isNotEmpty()) { Text("Kopyala", fontSize = 10.sp) }
+        TextButton(onClick = { if (value.isNotEmpty()) { clipboard.setPrimaryClip(ClipData.newPlainText("HayalOS", value)); onValueChange("") } }, enabled = value.isNotEmpty()) { Text("Kes", fontSize = 10.sp) }
+        TextButton(onClick = {
+            val clip = clipboard.primaryClip
+            if (clip != null && clip.itemCount > 0) onValueChange(clip.getItemAt(0).coerceToText(context).toString())
+        }) { Text("Yapıştır", fontSize = 10.sp) }
+        TextButton(onClick = { onValueChange("") }, enabled = value.isNotEmpty()) { Text("Temizle", fontSize = 10.sp) }
+    }
 }
 
 @Composable
@@ -253,8 +290,16 @@ fun HayalCategoryChip(
 
 /** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
-fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 11.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null) {
-    FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 11.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null, onLongClick: (() -> Unit)? = null) {
+    val activeTheme = LocalTheme.current
+    val context = LocalContext.current
+    val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
+    val defaultTileShape = tileShape(shapeKind, 20.dp)
+    val appShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else defaultTileShape
+    val widthScale = 0.85f + appearance.width * 0.075f
+    val heightScale = 0.85f + appearance.height * 0.075f
+    FocusBox(Modifier.then(themeElementMotion(appearance)), appShape,
+        onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
             targetValue = if (focused) focusScaleFactor.coerceIn(1f, 1.3f) else 1f,
             animationSpec = tween(durationMillis = 190),
@@ -265,11 +310,8 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-lift"
         )
-        val tileShape = tileShape(shapeKind, 20.dp)
         val angledDockTile = shapeKind == 2
-        val activeTheme = LocalTheme.current
-        // Ana Mosaic görünümü korunur; diğer temalarda ikonun çevresindeki kartın içi de
-        // seçili temanın ana/ikincil renginden türetilir.
+        // Ana Mosaic görünümü korunur; tema ve kullanıcı seçimi yalnızca bu uygulama kartına uygulanır.
         val tileFill = if (tileAccentOverride != null) Brush.linearGradient(listOf(tileAccentOverride.copy(alpha = if (focused) .98f else .48f), tileAccentOverride.copy(alpha = if (focused) .84f else .26f), Color.White.copy(alpha = if (focused) .12f else .035f))) else if (activeTheme.id == "midnight") {
             if (focused) Brush.linearGradient(
                 if (angledDockTile) listOf(Color(0xFFFFD978), Color(0xFF8E6414))
@@ -281,30 +323,34 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         } else {
             val primary = activeTheme.hues.a
             val secondary = activeTheme.hues.b
-            if (focused) Brush.linearGradient(
-                listOf(primary.copy(alpha = .98f), secondary.copy(alpha = .92f), primary.copy(alpha = .88f))
-            ) else Brush.linearGradient(
-                listOf(primary.copy(alpha = if (angledDockTile) .94f else .74f), secondary.copy(alpha = if (angledDockTile) .88f else .62f), primary.copy(alpha = if (angledDockTile) .90f else .68f))
-            )
+            if (focused) Brush.linearGradient(listOf(primary.copy(alpha = .98f), secondary.copy(alpha = .92f), primary.copy(alpha = .88f)))
+            else Brush.linearGradient(listOf(primary.copy(alpha = if (angledDockTile) .94f else .74f), secondary.copy(alpha = if (angledDockTile) .88f else .62f), primary.copy(alpha = if (angledDockTile) .90f else .68f)))
         }
         val tileBorder = if (focused) activeTheme.hues.a.copy(alpha = 1f)
             else if (tileAccentOverride != null) tileAccentOverride.copy(alpha = .78f)
             else activeTheme.hues.a.copy(alpha = if (activeTheme.id == "midnight") .18f else if (angledDockTile) .92f else .72f)
+        val customBase = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
+        val effectiveFill = when {
+            appearance.backgroundPack > 0 -> themeElementBackgroundBrush(appearance, customBase, activeTheme.hues.a)
+            appearance.background != 0x332A3548 -> Brush.linearGradient(listOf(customBase, customBase.copy(alpha = .82f)))
+            else -> tileFill
+        }
+        val effectiveBorder = if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileBorder
         Column(
-            Modifier.width(if (angledDockTile) size + 14.dp else size + 26.dp)
+            Modifier.width((if (angledDockTile) size + 14.dp else size + 26.dp) * widthScale)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
                     translationY = focusLift * density
                 }
+                .then(if (appearance.shadow > 1 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, appShape) else Modifier)
+                .then(themeElementMotion(appearance))
                 .then(
-                    if (showIconRing) {
-                        Modifier.clip(tileShape)
-                            .background(tileFill)
-                            .border(if (angledDockTile) 1.2.dp else 1.dp, tileBorder, tileShape)
+                    if (showIconRing || appearance.backgroundPack > 0 || appearance.background != 0x332A3548) {
+                        Modifier.clip(appShape).background(effectiveFill, appShape)
+                            .border(if (appearance.border != 0x667E9AB8) 1.dp else if (angledDockTile) 1.2.dp else 1.dp, effectiveBorder, appShape)
                             .padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
                     } else {
-                        // Halka kapalıyken ikonun arkasındaki kart zemini ve çerçeve de kaldırılır.
                         Modifier.padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
                     }
                 ),
@@ -313,18 +359,19 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             Image(
                 rememberAppIcon(app),
                 app.label,
-                Modifier.size(size)
-                    .clip(tileShape(shapeKind, 14.dp))
+                Modifier.size(size * heightScale)
+                    .clip(if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp))
                     .border(
-                        if (tileAccentOverride != null) 1.dp else 0.dp,
-                        tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
-                        tileShape(shapeKind, 14.dp)
+                        if (appearance.border != 0x667E9AB8 || tileAccentOverride != null) 1.dp else 0.dp,
+                        if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
+                        if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp)
                     )
             )
             if (label) Text(
                 app.label,
-                color = if (focused) Color.White else (labelColorOverride ?: Ink.muted),
+                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
                 fontSize = if (angledDockTile) 7.sp else labelSize,
+                fontFamily = themeElementFontFamily(appearance),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
@@ -335,6 +382,8 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
 
 @Composable
 fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modifier: Modifier = Modifier, size: Dp = 40.dp, action: String? = null, onAction: (() -> Unit)? = null) {
+    val theme = LocalTheme.current
+    var appearanceTarget by remember(title, theme.id) { mutableStateOf<TvApp?>(null) }
     Panel(modifier, title, action, onAction) {
         if (list.isEmpty()) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -346,8 +395,16 @@ fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modi
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.focusGroup(),
                 contentPadding = PaddingValues(horizontal = 2.dp)
-            ) { items(list.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, size) } }
+            ) {
+                items(list.distinctBy { it.pkg }, key = { it.pkg }) { app ->
+                    AppTile(app, ui, size, onLongClick = { appearanceTarget = app })
+                }
+            }
         }
+    }
+    appearanceTarget?.let { app ->
+        ThemeElementAppearanceDialog(themeId = theme.id, elementId = "app.${app.pkg}",
+            title = app.label, onDismiss = { appearanceTarget = null }, defaultRadius = 4)
     }
 }
 
@@ -721,43 +778,76 @@ fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
 
 // ───────────────────────── Durum simgeleri ─────────────────────────
 @Composable
-private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, compact: Boolean = false, onClick: () -> Unit) {
-    val h = LocalTheme.current.hues
-    val controlSize = if (compact) 19.dp else 24.dp
-    FocusBox(Modifier.size(controlSize), RoundedCornerShape(0.dp), onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (focused) Color.White else tint, modifier = Modifier.size(if (compact) 13.dp else 16.dp))
+private fun StatusBtn(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    compact: Boolean = false,
+    appearanceKey: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    val theme = LocalTheme.current
+    val context = LocalContext.current
+    val appearance = if (appearanceKey != null) ThemeElementAppearancePrefs.get(context, theme.id, "top.$appearanceKey") else ThemeElementAppearance()
+    val shape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
+    val baseSize = if (compact) 19.dp else 24.dp
+    val width = baseSize * (0.85f + appearance.width * 0.075f)
+    val height = baseSize * (0.85f + appearance.height * 0.075f)
+    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
+    var showAppearance by remember(theme.id, appearanceKey) { mutableStateOf(false) }
+    FocusBox(
+        Modifier.size(width, height).then(if (appearanceKey != null) themeElementMotion(appearance) else Modifier),
+        shape,
+        showFocusBorder = !customSurface,
+        bareSurface = customSurface,
+        onLongClick = { if (onLongClick != null) onLongClick() else showAppearance = true },
+        onClick = onClick
+    ) { focused ->
+        val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
+        Box(
+            Modifier.fillMaxSize().clip(shape)
+                .then(if (appearance.backgroundPack > 0) Modifier.background(themeElementBackgroundBrush(appearance, base, tint), shape)
+                    else if (appearance.background != 0x332A3548) Modifier.background(base, shape) else Modifier)
+                .then(if (appearance.border != 0x667E9AB8) Modifier.border(1.dp, Color(appearance.border), shape) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null,
+                tint = if (focused) Color.White else themeElementIconTint(appearance, if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else tint, tint),
+                modifier = Modifier.size(if (compact) minOf(width, height) * .68f else minOf(width, height) * .70f))
             if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
-                .clip(RoundedCornerShape(2.dp)).background(h.a))
+                .clip(RoundedCornerShape(2.dp)).background(tint))
         }
     }
+    if (showAppearance && appearanceKey != null) ThemeElementAppearanceDialog(
+        themeId = theme.id,
+        elementId = "top.$appearanceKey",
+        title = when (appearanceKey) {
+            "wifi" -> "Wi-Fi"
+            "bluetooth" -> "Bluetooth"
+            "sound" -> "Ses"
+            "notifications" -> "Bildirimler"
+            else -> appearanceKey
+        },
+        onDismiss = { showAppearance = false }
+    )
 }
 
 @Composable
-fun StatusIcons(ui: UiCtx, accentOverride: Color? = null, compact: Boolean = false) {
+fun StatusIcons(
+    ui: UiCtx,
+    accentOverride: Color? = null,
+    compact: Boolean = false,
+    onLongClick: ((String) -> Unit)? = null
+) {
     val h = LocalTheme.current.hues
     val statusAccent = accentOverride ?: h.a
-    val controlSize = if (compact) 19.dp else 24.dp
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 7.dp)) {
-        StatusBtn(Icons.Rounded.Wifi, statusAccent, compact) { ui.quick() }
-        FocusBox(Modifier.size(controlSize), RoundedCornerShape(0.dp), onClick = { ui.quick() }) { focused ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Bluetooth, null,
-                    tint = if (focused) Color.White else statusAccent,
-                    modifier = Modifier.size(if (compact) 14.dp else 18.dp))
-                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
-                    .clip(RoundedCornerShape(2.dp)).background(h.a))
-            }
-        }
-        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, statusAccent, compact) { ui.quick() }
-        FocusBox(Modifier.size(controlSize), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else statusAccent, modifier = Modifier.size(if (compact) 14.dp else 18.dp))
-                if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(if (compact) 4.dp else 5.dp).clip(CircleShape).background(themeColor(Color(0xFFFF4D5E), LocalTheme.current)))
-                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
-                    .clip(RoundedCornerShape(2.dp)).background(h.a))
-            }
-        }
+        StatusBtn(Icons.Rounded.Wifi, statusAccent, compact, "wifi", { onLongClick?.invoke("wifi") }) { ui.quick() }
+        StatusBtn(Icons.Rounded.Bluetooth, statusAccent, compact, "bluetooth", { onLongClick?.invoke("bluetooth") }) { ui.quick() }
+        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+            statusAccent, compact, "sound", { onLongClick?.invoke("sound") }) { ui.quick() }
+        StatusBtn(Icons.Rounded.Notifications, statusAccent, compact, "notifications",
+            { onLongClick?.invoke("notifications") }) { ui.go("notif") }
     }
 }
 
@@ -1187,10 +1277,18 @@ private fun ReferenceDockTile(
     iconSize: Dp,
     label: Boolean,
     focusScaleFactor: Float,
-    tileIndex: Int
+    tileIndex: Int,
+    onLongClick: (() -> Unit)? = null
 ) {
     val shape = remember { ReferenceDockTileShape() }
     val activeTheme = LocalTheme.current
+    val context = LocalContext.current
+    val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
+    val itemShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else shape
+    val widthScale = 0.85f + appearance.width * 0.075f
+    val heightScale = 0.85f + appearance.height * 0.075f
+    val customBackground = appearance.background != 0x332A3548 || appearance.backgroundPack > 0
+    val customBorder = appearance.border != 0x667E9AB8
     // Referans renkleri yalnızca özgün Mosaic temasında kullanılır.
     // Diğer temalarda bütün dock kutuları seçili temanın ana/ikincil renklerinden üretilir.
     val accent = if (activeTheme.id == "midnight") HayalMainDockPalette[tileIndex.mod(HayalMainDockPalette.size)]
@@ -1208,9 +1306,9 @@ private fun ReferenceDockTile(
         alpha = 1f
     )
     FocusBox(
-        Modifier.width(tileWidth).height(34.dp),
-        shape,
-        onLongClick = { ui.sheet(app) },
+        Modifier.width(tileWidth * widthScale).height(34.dp * heightScale).then(themeElementMotion(appearance)),
+        itemShape,
+        onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) },
         onClick = { ui.open(app) }
     ) { focused ->
         val scale by animateFloatAsState(
@@ -1221,22 +1319,29 @@ private fun ReferenceDockTile(
         Column(
             Modifier.fillMaxSize()
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(shape)
+                .then(if (appearance.shadow > 1 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, itemShape) else Modifier)
+                .clip(itemShape)
                 .background(
-                    Brush.verticalGradient(
+                    if (customBackground) {
+                        val base = Color(appearance.background)
+                        if (appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, base, accent)
+                        else Brush.verticalGradient(listOf(base, base.copy(alpha = .82f)))
+                    } else Brush.verticalGradient(
                         if (focused) listOf(accent.copy(red = (accent.red * 1.12f).coerceAtMost(1f),
                             green = (accent.green * 1.12f).coerceAtMost(1f),
                             blue = (accent.blue * 1.12f).coerceAtMost(1f)), secondary)
                         else listOf(accent.copy(alpha = .92f), deepAccent.copy(alpha = .96f))
-                    )
+                    ),
+                    itemShape
                 )
                 .border(
                     if (focused) 2.dp else 1.2.dp,
-                    Brush.horizontalGradient(
+                    if (customBorder) Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border)))
+                    else Brush.horizontalGradient(
                         if (focused) listOf(Color.White.copy(alpha = .95f), accent, Color.White.copy(alpha = .95f))
                         else listOf(accent, secondary.copy(alpha = .92f), accent)
                     ),
-                    shape
+                    itemShape
                 )
                 .padding(horizontal = 2.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1249,6 +1354,7 @@ private fun ReferenceDockTile(
                     color = if (focused) Color.White else themeColor(Color(0xFFE9DFCB), LocalTheme.current),
                     fontSize = 6.sp,
                     fontWeight = FontWeight.Bold,
+                    fontFamily = themeElementFontFamily(appearance),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
@@ -1329,10 +1435,11 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val themedGlass = glassTheme || oceanTheme
     val g = LocalGlass.current
     val context = LocalContext.current
-    val advanced = remember(context) { AdvancedPrefs(context) }
+    val advanced = remember(context) { AdvancedPrefs.get(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
     var showDockAppearance by remember { mutableStateOf(false) }
+    var dockItemAppearanceTarget by remember { mutableStateOf<TvApp?>(null) }
     var dockAppearanceRevision by remember { mutableIntStateOf(0) }
     val appearanceRevision = dockAppearanceRevision
     val iconShapeKind = if (angledTiles) 2 else dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
@@ -1423,7 +1530,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                     GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
                 } else {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
-                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor) }
+                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, onLongClick = { dockItemAppearanceTarget = app }) }
                     }
                     if (showAllButton) {
                         if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
@@ -1443,7 +1550,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             itemsIndexed(uniqueDockItems.drop(rowIndex * perRow).take(perRow), key = { _, app -> app.pkg }) { index, app ->
-                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor)
+                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, onLongClick = { dockItemAppearanceTarget = app })
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) {
@@ -1454,6 +1561,10 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                 }
             }
         }
+    }
+    dockItemAppearanceTarget?.let { target ->
+        ThemeElementAppearanceDialog(themeId = t.id, elementId = "app.${target.pkg}", title = target.label,
+            onDismiss = { dockItemAppearanceTarget = null })
     }
     if (showDockAppearance) DockAppearanceDialog(onDismiss = { showDockAppearance = false }, onChanged = { dockAppearanceRevision++ })
 }
@@ -1467,6 +1578,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val context = LocalContext.current
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
     var showDockAppearance by remember { mutableStateOf(false) }
+    var dockItemAppearanceTarget by remember { mutableStateOf<TvApp?>(null) }
     var dockAppearanceRevision by remember { mutableIntStateOf(0) }
     val appearanceRevision = dockAppearanceRevision
     val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
@@ -1510,6 +1622,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     }
     Column(
         modifier.clip(shape).background(railBackground)
+            .pointerInput(Unit) { detectTapGestures(onLongPress = { showDockAppearance = true }) }
             .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && dockPrefs.getInt("borderWidth", 2) > 0) Modifier.border((dockPrefs.getInt("borderWidth", 2).coerceIn(0, 4) * .5f).dp, if (customBorderIndex in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[customBorderIndex], dockPalette[customBorderIndex].copy(alpha = .55f))) else Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
             .padding(vertical = railPadding.dp, horizontal = (railPadding / 2).dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1523,13 +1636,17 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
-                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor) }
+                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { app -> AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, onLongClick = { dockItemAppearanceTarget = app }) }
             }
         }
         if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape,
             onLongClick = { showDockAppearance = true }, onClick = { ui.goApps("Tümü") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null, tint = if (f) t.hues.a else Ink.text, modifier = Modifier.size(20.dp)) }
         }
+    }
+    dockItemAppearanceTarget?.let { target ->
+        ThemeElementAppearanceDialog(themeId = t.id, elementId = "app.${target.pkg}", title = target.label,
+            onDismiss = { dockItemAppearanceTarget = null })
     }
     if (showDockAppearance) DockAppearanceDialog(onDismiss = { showDockAppearance = false }, onChanged = { dockAppearanceRevision++ })
 }

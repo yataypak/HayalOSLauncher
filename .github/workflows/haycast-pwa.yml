@@ -1,0 +1,67 @@
+name: HayCast PWA Download
+
+on:
+  push:
+    branches:
+      - main
+      - feat/blank-studio-template-library
+    paths:
+      - "haycast-pwa/**"
+      - ".github/workflows/haycast-pwa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: haycast-pwa-download
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: HayCast PWA ZIP paketi
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kaynak kodunu al
+        uses: actions/checkout@v4
+
+      - name: PWA paketini hazırla
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s haycast-pwa/index.html
+          test -s haycast-pwa/manifest.webmanifest
+          test -s haycast-pwa/sw.js
+          test -s haycast-pwa/icon.svg
+          mkdir -p dist
+          cd haycast-pwa
+          zip -r ../dist/HayCast-PWA-latest.zip . -x "*.DS_Store"
+          cd ..
+          unzip -l dist/HayCast-PWA-latest.zip
+
+      - name: ZIP dosyasını Actions artifact olarak sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayCast-PWA-${{ github.run_number }}
+          path: dist/HayCast-PWA-latest.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: GitHub Releases üzerinde sabit PWA indirme bağlantısını güncelle
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/blank-studio-template-library') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view latest-pwa --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload latest-pwa dist/HayCast-PWA-latest.zip --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit latest-pwa --repo "$GITHUB_REPOSITORY" --title "HayCast PWA - Güncel İndirme" --notes "HayCast PWA'nın güncel kaynak paketi. ZIP'i çıkarıp HTTPS destekli bir statik sunucuda yayınlayın. Bu paket APK değildir; kurulum tarayıcı üzerinden yapılır."
+          else
+            gh release create latest-pwa dist/HayCast-PWA-latest.zip \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --prerelease \
+              --title "HayCast PWA - Güncel İndirme" \
+              --notes "HayCast PWA'nın güncel kaynak paketi. ZIP'i çıkarıp HTTPS destekli bir statik sunucuda yayınlayın. Bu paket APK değildir; kurulum tarayıcı üzerinden yapılır."
+          fi

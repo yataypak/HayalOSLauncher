@@ -6,8 +6,25 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.graphics.Bitmap
+import android.hardware.HardwareBuffer
+import android.view.Display
+import android.view.View
+import android.graphics.Path
+import android.graphics.Rect
+import android.accessibilityservice.GestureDescription
+import java.io.ByteArrayOutputStream
+import android.os.Bundle
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
+import com.hayalos.launcher.HayTvPhoneRemote
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 
 /**
  * Opens the device's own recent-task switcher. Android decides which task cards are exposed
@@ -16,17 +33,38 @@ import android.widget.Toast
 class HayalRemoteAccessibilityService : AccessibilityService() {
 
     private var receiverRegistered = false
+    private var serviceScope: CoroutineScope? = null
+    @Volatile private var captureInProgress = false
+    @Volatile private var passwordFieldFocused = false
 
     private val commandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != ACTION_OPEN_RECENTS) return
-            val opened = runCatching { performGlobalAction(GLOBAL_ACTION_RECENTS) }.getOrDefault(false)
-            if (!opened) {
-                Toast.makeText(
-                    this@HayalRemoteAccessibilityService,
-                    "Bu Android TV cihazı sistem uygulama pencerelerini göstermiyor.",
-                    Toast.LENGTH_LONG
-                ).show()
+            when (intent?.action) {
+                ACTION_OPEN_RECENTS -> {
+                    val opened = runCatching { performGlobalAction(GLOBAL_ACTION_RECENTS) }.getOrDefault(false)
+                    if (!opened) Toast.makeText(this@HayalRemoteAccessibilityService, "Bu Android TV cihazı sistem uygulama pencerelerini göstermiyor.", Toast.LENGTH_LONG).show()
+                }
+                ACTION_DEVICE_HOME -> {
+                    val opened = runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }.getOrDefault(false)
+                    if (!opened) Toast.makeText(this@HayalRemoteAccessibilityService, "Cihazın ana ekranı bu TV tarafından uzaktan açılamadı.", Toast.LENGTH_LONG).show()
+                }
+                ACTION_REMOTE_KEY -> {
+                    handleRemoteKey(intent.getStringExtra(EXTRA_REMOTE_KEY).orEmpty())
+                }
+                ACTION_INSERT_TEXT -> {
+                    val text = intent.getStringExtra(EXTRA_TEXT).orEmpty().take(512)
+                    val input = runCatching { rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull()
+                    val editableInput = input?.takeIf { it.isFocused && it.isEditable }
+                    val inserted = editableInput?.let { node ->
+                        runCatching {
+                            node.performAction(
+                                AccessibilityNodeInfo.ACTION_SET_TEXT,
+                                Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+                            )
+                        }.getOrDefault(false)
+                    } ?: false
+                    if (!inserted) Toast.makeText(this@HayalRemoteAccessibilityService, "TV'de metin yazılabilecek bir alan seçili değil veya erişilebilirlik izni yok.", Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -34,8 +72,18 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         connected = true
+        serviceScope?.cancel()
+        serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope ->
+            scope.launch { HayTvPhoneRemote.screenCaptureRequests.collect { captureTvScreen() } }
+            scope.launch { HayTvPhoneRemote.tapRequests.collect { performRemoteTap(it) } }
+            scope.launch { HayTvPhoneRemote.swipeRequests.collect { performRemoteSwipe(it) } }
+            scope.launch { HayTvPhoneRemote.powerRequests.collect {
+                val shown = runCatching { performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) }.getOrDefault(false)
+                if (!shown) Toast.makeText(this@HayalRemoteAccessibilityService, "Bu TV güç menüsünü uzaktan açmayı desteklemiyor.", Toast.LENGTH_LONG).show()
+            } }
+        }
         if (!receiverRegistered) {
-            val filter = IntentFilter(ACTION_OPEN_RECENTS)
+            val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_DEVICE_HOME); addAction(ACTION_INSERT_TEXT); addAction(ACTION_REMOTE_KEY) }
             if (Build.VERSION.SDK_INT >= 33) {
                 registerReceiver(commandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
@@ -46,12 +94,230 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    /** Best-effort navigation for the currently foreground external app. */
+    private fun handleRemoteKey(action: String) {
+        when (action) {
+            "back", "b" -> runCatching { performGlobalAction(GLOBAL_ACTION_BACK) }
+            "up", "down", "left", "right" -> {
+                val direction = when (action) {
+                    "up" -> View.FOCUS_UP
+                    "down" -> View.FOCUS_DOWN
+                    "left" -> View.FOCUS_LEFT
+                    else -> View.FOCUS_RIGHT
+                }
+                val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
+                val current = runCatching {
+                    root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+                        ?: root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                }.getOrNull()
+                val next = runCatching {
+                    (current ?: root).focusSearch(direction)
+                }.getOrNull()
+                if (next != null) {
+                    val focused = runCatching { next.performAction(AccessibilityNodeInfo.ACTION_FOCUS) }.getOrDefault(false)
+                    if (!focused) runCatching { next.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS) }
+                    runCatching { next.recycle() }
+                }
+                runCatching { current?.recycle() }
+                runCatching { root.recycle() }
+            }
+            "ok", "select", "a" -> {
+                val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
+                val focused = runCatching {
+                    root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+                        ?: root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                }.getOrNull()
+                val clicked = focused?.let { runCatching { it.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false) } ?: false
+                if (!clicked) runCatching { root.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+                runCatching { focused?.recycle() }
+                runCatching { root.recycle() }
+            }
+        }
+    }
+
+    private fun captureTvScreen() {
+        refreshPasswordFocus()
+        if (passwordFieldFocused) {
+            HayTvPhoneRemote.publishScreenError("Gizlilik için parola alanı açıkken TV ekranı paylaşılmıyor.")
+            return
+        }
+        if (captureInProgress) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            HayTvPhoneRemote.publishScreenError("TV ekranını telefonda gösterme için Android 11 veya üzeri gerekir.")
+            return
+        }
+        captureInProgress = true
+        runCatching {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+                override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                    refreshPasswordFocus()
+                    if (passwordFieldFocused) {
+                        runCatching { screenshot.hardwareBuffer.close() }
+                        HayTvPhoneRemote.publishScreenError("Gizlilik için parola alanı açıkken TV ekranı paylaşılmıyor.")
+                        captureInProgress = false
+                        return
+                    }
+                    try {
+                        val hardwareBuffer: HardwareBuffer = screenshot.hardwareBuffer
+                        val hardwareBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
+                        hardwareBuffer.close()
+                        val softwareBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        hardwareBitmap?.recycle()
+                        if (softwareBitmap == null) {
+                            HayTvPhoneRemote.publishScreenError("TV ekran görüntüsü dönüştürülemedi.")
+                        } else {
+                            val scaled = if (softwareBitmap.width > 960) {
+                                val height = (softwareBitmap.height * (960f / softwareBitmap.width)).toInt().coerceAtLeast(1)
+                                Bitmap.createScaledBitmap(softwareBitmap, 960, height, true)
+                            } else softwareBitmap
+                            ByteArrayOutputStream().use { output ->
+                                scaled.compress(Bitmap.CompressFormat.JPEG, 62, output)
+                                HayTvPhoneRemote.publishScreenSnapshot(output.toByteArray())
+                            }
+                            if (scaled !== softwareBitmap) scaled.recycle()
+                            softwareBitmap.recycle()
+                        }
+                    } catch (_: Exception) {
+                        HayTvPhoneRemote.publishScreenError("TV ekran görüntüsü işlenemedi.")
+                    } finally {
+                        captureInProgress = false
+                    }
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    captureInProgress = false
+                    HayTvPhoneRemote.publishScreenError(
+                        if (errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) "Güvenli/DRM ekran Android tarafından gizlendi."
+                        else "Ekran görüntüsü alınamadı. Erişilebilirlik hizmetini ve cihaz desteğini kontrol edin."
+                    )
+                }
+            })
+        }.onFailure {
+            captureInProgress = false
+            HayTvPhoneRemote.publishScreenError("Ekran paylaşımı başlatılamadı.")
+        }
+    }
+
+    private fun performRemoteSwipe(raw: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        val parts = raw.split(',')
+        if (parts.size < 5) return
+        val values = parts.take(4).map { it.toFloatOrNull() ?: return }
+        val nx1 = values[0].coerceIn(0f, 1f)
+        val ny1 = values[1].coerceIn(0f, 1f)
+        val nx2 = values[2].coerceIn(0f, 1f)
+        val ny2 = values[3].coerceIn(0f, 1f)
+        val duration = parts[4].toLongOrNull()?.coerceIn(100L, 1_200L) ?: 280L
+        val metrics = resources.displayMetrics
+        val width = metrics.widthPixels.toFloat()
+        val height = metrics.heightPixels.toFloat()
+        val path = Path().apply {
+            moveTo(nx1 * width, ny1 * height)
+            lineTo(nx2 * width, ny2 * height)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, duration))
+            .build()
+        runCatching { dispatchGesture(gesture, null, null) }
+    }
+
+    private fun performRemoteTap(raw: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        val parts = raw.split(',')
+        val nx = parts.getOrNull(0)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: return
+        val ny = parts.getOrNull(1)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: return
+        val duration = parts.getOrNull(2)?.toLongOrNull()?.coerceIn(90L, 1_200L) ?: 90L
+        val gestureType = parts.getOrNull(3) ?: "single"
+        val metrics = resources.displayMetrics
+        val x = (nx * metrics.widthPixels).coerceIn(1f, (metrics.widthPixels - 1).coerceAtLeast(1).toFloat())
+        val y = (ny * metrics.heightPixels).coerceIn(1f, (metrics.heightPixels - 1).coerceAtLeast(1).toFloat())
+
+        if (gestureType == "context" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val root = runCatching { rootInActiveWindow }.getOrNull()
+            val target = findNodeAt(root, x.toInt(), y.toInt())
+            val contextClicked = target?.let { node ->
+                val clicked = runCatching { node.performAction(16908348) }.getOrDefault(false)
+                runCatching { node.recycle() }
+                clicked
+            } ?: false
+            if (contextClicked) return
+        }
+
+        val holdDuration = if (gestureType == "context") 650L else duration
+        fun tapPath() = Path().apply { moveTo(x, y) }
+        val builder = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(tapPath(), 0L, holdDuration))
+        if (gestureType == "double") {
+            builder.addStroke(GestureDescription.StrokeDescription(tapPath(), holdDuration + 110L, holdDuration))
+        }
+        runCatching { dispatchGesture(builder.build(), null, null) }
+    }
+
+    private fun findNodeAt(
+        node: AccessibilityNodeInfo?,
+        x: Int,
+        y: Int,
+        depth: Int = 0
+    ): AccessibilityNodeInfo? {
+        if (node == null || depth > 18) return null
+        val bounds = Rect()
+        runCatching { node.getBoundsInScreen(bounds) }
+        if (!bounds.contains(x, y)) return null
+        for (index in node.childCount - 1 downTo 0) {
+            val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
+            val match = findNodeAt(child, x, y, depth + 1)
+            if (match != null) {
+                if (match !== child) runCatching { child.recycle() }
+                return match
+            }
+            runCatching { child.recycle() }
+        }
+        return runCatching { AccessibilityNodeInfo.obtain(node) }.getOrNull()
+    }
+
+    private fun refreshPasswordFocus() {
+        val root = runCatching { rootInActiveWindow }.getOrNull()
+        val focusedInput = runCatching {
+            root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        }.getOrNull()
+        // Keep the secure state if Android temporarily exposes no active window.
+        // A live window with no focused input means the password field is no longer active.
+        if (focusedInput != null) {
+            passwordFieldFocused = focusedInput.isPassword
+        } else if (root != null) {
+            passwordFieldFocused = false
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null || (event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED &&
+                    event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) return
+        val node = runCatching { event.source }.getOrNull()
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            foregroundPackageName = event.packageName?.toString().orEmpty()
+        } else if (node?.packageName != null) {
+            foregroundPackageName = node.packageName.toString()
+        }
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED && node != null) {
+            passwordFieldFocused = node.isPassword
+        } else if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            refreshPasswordFocus()
+        }
+        val label = if (node?.isPassword == true) {
+            "Parola alanı"
+        } else {
+            val text = node?.text?.toString().orEmpty().ifBlank { node?.contentDescription?.toString().orEmpty() }
+            text.ifBlank { node?.className?.toString()?.substringAfterLast('.')?.take(48).orEmpty() }
+        }
+        HayTvPhoneRemote.publishRemoteFocus(label)
+    }
 
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
         connected = false
+        serviceScope?.cancel()
+        serviceScope = null
         if (receiverRegistered) {
             runCatching { unregisterReceiver(commandReceiver) }
             receiverRegistered = false
@@ -61,6 +327,13 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
 
     companion object {
         const val ACTION_OPEN_RECENTS = "com.hayalos.launcher.action.OPEN_SYSTEM_RECENTS"
+        const val ACTION_DEVICE_HOME = "com.hayalos.launcher.action.OPEN_DEVICE_HOME"
+        const val ACTION_INSERT_TEXT = "com.hayalos.launcher.action.INSERT_REMOTE_TEXT"
+        const val EXTRA_TEXT = "remote_text"
+        const val ACTION_REMOTE_KEY = "com.hayalos.launcher.action.REMOTE_EXTERNAL_KEY"
+        const val EXTRA_REMOTE_KEY = "remote_external_key"
+        @Volatile var foregroundPackageName: String = ""
+            private set
         @Volatile var connected: Boolean = false
             private set
     }

@@ -426,6 +426,13 @@ class Store(private val p: SharedPreferences, context: Context) {
         private set
     var hidden by mutableStateOf(p.getStringSet("hidden", emptySet())?.toSet() ?: emptySet())
         private set
+    val appGroups = mutableStateMapOf<String, String>().apply {
+        p.all.forEach { (key, value) -> if (key.startsWith("app_group.") && value is String && value.isNotBlank()) put(key.removePrefix("app_group."), value) }
+    }
+    val appFolders = mutableStateMapOf<String, String>().apply {
+        p.all.forEach { (key, value) -> if (key.startsWith("app_folder.") && value is String && value.isNotBlank()) put(key.removePrefix("app_folder."), value) }
+    }
+    var appFolderNames by mutableStateOf(p.getStringSet("app_folder_names", emptySet())?.toSet() ?: emptySet())
     val counts = mutableStateMapOf<String, Int>()
     val last = mutableStateMapOf<String, Long>()
     val names = mutableStateMapOf<String, String>()
@@ -472,6 +479,10 @@ class Store(private val p: SharedPreferences, context: Context) {
         hidden = p.getStringSet("hidden", emptySet())?.toSet() ?: emptySet()
         dock = p.getString("dock", "")?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
         appWidgets = p.getStringSet("app_widgets", emptySet())?.toSet() ?: emptySet()
+        appFolders.clear()
+        p.all.forEach { (key, value) ->
+            if (key.startsWith("app_folder.") && value is String && value.isNotBlank()) appFolders[key.removePrefix("app_folder.")] = value
+        }
         counts.clear(); last.clear(); names.clear()
         p.all.forEach { (key, value) ->
             if (key.startsWith("cnt.") && value is Int) counts[key.removePrefix("cnt.")] = value
@@ -492,7 +503,8 @@ class Store(private val p: SharedPreferences, context: Context) {
             val repository = HayalSettingsRepository(context)
             val legacyKeys = repository.configValues().first().filterKeys { key ->
                 key in setOf("fav", "hidden", "dock", "app_widgets") ||
-                    key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.")
+                    key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.") ||
+                    key.startsWith("app_folder.")
             }
             if (legacyKeys.isNotEmpty() && withContext(Dispatchers.Main.immediate) { restoreLegacyPreferences(legacyKeys) }) {
                 repository.removeConfigValues(legacyKeys.keys)
@@ -547,6 +559,65 @@ class Store(private val p: SharedPreferences, context: Context) {
         persistRoom()
     }
 
+    fun assignAppGroup(pkg: String, group: String) {
+        val normalized = group.trim().take(28)
+        if (normalized.isBlank()) { appGroups.remove(pkg); p.edit().remove("app_group.$pkg").apply() }
+        else { appGroups[pkg] = normalized; p.edit().putString("app_group.$pkg", normalized).apply() }
+    }
+
+    fun renameAppGroup(oldName: String, newName: String) {
+        val old = oldName.trim()
+        val normalized = newName.trim().take(28)
+        if (old.isBlank() || normalized.isBlank()) return
+        appGroups.filterValues { it == old }.keys.toList().forEach { pkg ->
+            appGroups[pkg] = normalized
+            p.edit().putString("app_group.$pkg", normalized).apply()
+        }
+    }
+
+    fun createAppFolder(name: String): Boolean {
+        val normalized = name.trim().take(32)
+        if (normalized.isBlank() || appFolderNames.any { it.equals(normalized, true) }) return false
+        appFolderNames = appFolderNames + normalized
+        p.edit().putStringSet("app_folder_names", appFolderNames).apply()
+        return true
+    }
+
+    fun assignAppFolder(pkg: String, folder: String) {
+        val normalized = folder.trim().take(32)
+        if (normalized.isBlank()) {
+            appFolders.remove(pkg)
+            p.edit().remove("app_folder.$pkg").apply()
+        } else {
+            appFolders[pkg] = normalized
+            appFolderNames = appFolderNames + normalized
+            p.edit().putString("app_folder.$pkg", normalized).putStringSet("app_folder_names", appFolderNames).apply()
+        }
+    }
+
+    fun renameAppFolder(oldName: String, newName: String) {
+        val old = oldName.trim()
+        val normalized = newName.trim().take(32)
+        if (old.isBlank() || normalized.isBlank()) return
+        appFolders.filterValues { it == old }.keys.toList().forEach { pkg ->
+            appFolders[pkg] = normalized
+            p.edit().putString("app_folder.$pkg", normalized).apply()
+        }
+        appFolderNames = (appFolderNames - old) + normalized
+        p.edit().putStringSet("app_folder_names", appFolderNames).apply()
+    }
+
+    fun removeAppFolder(folderName: String) {
+        val folder = folderName.trim()
+        if (folder.isBlank()) return
+        appFolders.filterValues { it == folder }.keys.toList().forEach { pkg ->
+            appFolders.remove(pkg)
+            p.edit().remove("app_folder.$pkg").apply()
+        }
+        appFolderNames = appFolderNames - folder
+        p.edit().putStringSet("app_folder_names", appFolderNames).apply()
+    }
+
     fun toggleFav(pkg: String) {
         favorites = if (pkg in favorites) favorites - pkg else favorites + pkg
         p.edit().putStringSet("fav", favorites.toSet()).apply()
@@ -569,6 +640,13 @@ class Store(private val p: SharedPreferences, context: Context) {
         persistRoom()
     }
 
+    fun clearAppUsage(pkg: String) {
+        counts.remove(pkg)
+        last.remove(pkg)
+        p.edit().remove("cnt.$pkg").remove("last.$pkg").apply()
+        persistRoom()
+    }
+
     fun clearUsage() {
         val e = p.edit()
         counts.keys.forEach { e.remove("cnt.$it") }
@@ -581,6 +659,7 @@ class Store(private val p: SharedPreferences, context: Context) {
     fun resetAll() {
         favorites = emptySet(); hidden = emptySet(); dock = emptyList(); appWidgets = emptySet()
         counts.clear(); last.clear(); names.clear()
+        appGroups.clear(); appFolders.clear(); appFolderNames = emptySet()
         p.edit().clear().apply()
         persistRoom()
     }
