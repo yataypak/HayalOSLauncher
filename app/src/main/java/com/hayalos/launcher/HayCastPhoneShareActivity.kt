@@ -117,7 +117,7 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
         peer = connection
         handlePhoneOffer(connection, offer)
         lifecycleScope.launch {
-            HayTvPhoneRemote.relaySignals.collect { event ->
+            relayEvents.collect { event ->
                 if (event.optString("phoneHash") != phoneHash || closed) return@collect
                 val signal = event.optJSONObject("signal") ?: return@collect
                 when {
@@ -173,7 +173,7 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
 
     override fun onDestroy() {
         closed = true
-        synchronized(ACTIVE_LOCK) { active = false }
+        synchronized(ACTIVE_LOCK) { active = false; activePhoneHash = ""; relayEvents.resetReplayCache() }
         if (phoneHash.matches(Regex("[a-f0-9]{64}"))) HayCastRelayClient.sendWebRtcSignal(phoneHash, "ice", JSONObject().put("type", "viewer_disconnected"))
         runCatching { peer?.close() }; runCatching { peer?.dispose() }; peer = null
         runCatching { factory?.dispose() }; factory = null
@@ -188,12 +188,24 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
         private const val EXTRA_OFFER = "offer"
         private val FACTORY_LOCK = Any()
         private val ACTIVE_LOCK = Any()
+        private val relayEvents = kotlinx.coroutines.flow.MutableSharedFlow<JSONObject>(replay = 64, extraBufferCapacity = 64)
         @Volatile private var active = false
+        @Volatile private var activePhoneHash = ""
         @Volatile private var factoryInitialized = false
+        fun isActive(): Boolean = active
+        fun isActiveFor(phoneHash: String): Boolean = active && activePhoneHash == phoneHash
+        fun deliverSignal(event: JSONObject) {
+            if (!active || event.optString("phoneHash") != activePhoneHash) return
+            relayEvents.tryEmit(JSONObject(event.toString()))
+        }
+
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
         fun open(context: android.content.Context, phoneHash: String, offer: JSONObject) {
             if (!phoneHash.matches(Regex("[a-f0-9]{64}")) || offer.optString("type") != "offer" || offer.optString("sdp").isBlank()) return
             synchronized(ACTIVE_LOCK) {
                 if (active) return
+                relayEvents.resetReplayCache()
+                activePhoneHash = phoneHash
                 active = true
             }
             val intent = android.content.Intent(context, HayCastPhoneShareActivity::class.java)
@@ -202,7 +214,7 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
             try {
                 context.startActivity(intent)
             } catch (error: Exception) {
-                synchronized(ACTIVE_LOCK) { active = false }
+                synchronized(ACTIVE_LOCK) { active = false; activePhoneHash = ""; relayEvents.resetReplayCache() }
                 throw error
             }
         }
