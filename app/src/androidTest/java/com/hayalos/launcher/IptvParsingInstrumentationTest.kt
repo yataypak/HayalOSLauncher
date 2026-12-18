@@ -109,4 +109,52 @@ class IptvParsingInstrumentationTest {
         assertFalse(programs.any { it.title == "Kanalsız" })
         assertTrue(programs.isEmpty())
     }
+
+    @Test
+    fun nexusEpgMatchesChannelIdsAndKeepsSourceId() {
+        val channel = IptvEntry(
+            id = "trt-1",
+            name = "TRT 1",
+            streamUrl = "https://stream.example/trt1.m3u8",
+            epgId = "trt1"
+        )
+        val xml = """
+            <tv>
+              <channel id="trt1"><display-name>TRT 1</display-name></channel>
+              <programme start="20261218090000 +0000" stop="20261218100000 +0000" channel="trt1">
+                <title>Haber</title>
+              </programme>
+            </tv>
+        """.trimIndent()
+
+        val programs = IptvNexusCatalog.parseGuideForTest(xml, listOf(channel), "nexus-source")
+
+        assertEquals(1, programs.size)
+        assertEquals("trt1", programs.single().channelId)
+        assertEquals("nexus-source", programs.single().sourceId)
+    }
+
+    @Test
+    fun nexusEpgCanMatchByNormalizedChannelNameWhenIdsDiffer() {
+        val channel = IptvEntry(
+            id = "now-tv",
+            name = "NOW HD",
+            streamUrl = "https://stream.example/now.m3u8",
+            epgId = "now"
+        )
+        val xml = """
+            <tv>
+              <channel id="provider-channel-42"><display-name>NOW TV HD</display-name></channel>
+              <programme start="20261218100000 +0000" stop="20261218110000 +0000" channel="provider-channel-42">
+                <title>Gündem</title>
+              </programme>
+            </tv>
+        """.trimIndent()
+
+        val programs = IptvNexusCatalog.parseGuideForTest(xml, listOf(channel), "user-source", matchByName = true)
+
+        assertEquals(1, programs.size)
+        assertEquals("now", programs.single().channelId)
+        assertEquals("user-source", programs.single().sourceId)
+    }
 }
