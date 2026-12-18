@@ -122,3 +122,12 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - İmza ve indirme hızlandırma kaynağı: `9606c1bdb361d0d5d169a9af3e963d4e11a2ea72`.
 - Yeni tema, DNS/VPN temizliği, isteğe bağlı bileşenler ve güncelleme güvenliği tek main ağacında birleştirildi. Yeni CI ve cihaz testi henüz doğrulanmadı.
 - APK yayınları yalnızca main üzerinden yapılmalı. Eski dallardan APK yayınlanmamalı.
+
+
+## 19.12.2026 — son kullanıcı denetimi ve düzeltmeleri
+- Main kaynak geçmişi korunuyor; 6401 tasarımı ve güncelleme düzeltmelerinden geri dönüş yapılmadı.
+- `249ff179`: ana ekran raf sıralaması ve tema şematik önizlemesi, Player çekmecesinde odak izolasyonu, eski 5.000 kayıtlı şifreli cache yolunun ortak parçalı depoya yönlendirilmesi.
+- `59b1a286`: dosya olarak APK kaydetme ve Güncelle düğmelerinde ortak doğrulamalı hızlı indirme motoru, aktarılan bayt/hız/ETA.
+- `cf379e6`: raf sıralaması ve 5.001 kayıt regresyon testleri, EPG kenara yaslanan tam yükseklik, hız ölçümü düzeltmesi.
+- Kurulum rehberine kumanda/dokunmatik seçim alıştırması eklendi; yeni ana APK push derlemeleri main ile sınırlandı.
+- Açık: önceki onaylı asıl görsel referanslarla piksel/görünüm doğrulaması, tam bağımsız öğe konumu/ölçek, gerçek Android TV kumanda/izin/kurulum testi, büyük oynatılabilir katalog için tam SQLite/Paging ve akış JSON; zamanlanmış kayıt/USB, gelişmiş kanal/profil, AV senkron, ağ medya sunucuları, HayCast cihaz testi ve eski dalların güvenli silinmesi. Bu işler tamamlanmış sayılmamalı.

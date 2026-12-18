@@ -3361,6 +3361,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     }
                     else -> Unit
                 }
+                Unit
             }
         }
     }

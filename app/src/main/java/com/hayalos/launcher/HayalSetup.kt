@@ -214,6 +214,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
     val completedInitially = remember { isHayalSetupComplete(prefs) }
     var step by rememberSaveable { mutableIntStateOf(if (completedInitially) 0 else prefs.getInt("setup_step_v3", 0).coerceIn(0, setupChapters.lastIndex)) }
     var skipDialog by rememberSaveable { mutableStateOf(false) }
+    var practiceSelection by rememberSaveable { mutableIntStateOf(-1) }
     var refresh by remember { mutableIntStateOf(0) }
     val detectedDevice = remember(ctx) {
         when {
@@ -366,6 +367,18 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 }
                             }
                             8 -> {
+                                Text("Kumanda / dokunmatik alıştırması", color = chapter.color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("Yön tuşlarıyla aşağıdaki kartları seç ve OK ile çalıştır; dokunmatik ekranda karta dokun.", color = Color(0xFFB7C6DB), fontSize = 11.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("TV", "Film", "Dizi").forEachIndexed { index, label ->
+                                        FocusBox(Modifier.weight(1f).height(40.dp), RoundedCornerShape(10.dp), selected = practiceSelection == index, onClick = { practiceSelection = index }) { focused ->
+                                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(chapter.color.copy(alpha = if (focused || practiceSelection == index) .26f else .07f)).border(if (focused) 2.dp else 1.dp, if (focused) Color.White else chapter.color.copy(alpha = .22f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                                Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                                if (practiceSelection >= 0) Text("Seçim başarılı: " + listOf("TV", "Film", "Dizi")[practiceSelection.coerceIn(0, 2)], color = chapter.color, fontSize = 12.sp)
                                 listOf("HAYTV" to "TV, film, dizi ve radyo: OK ile kontrolleri aç; Geri ile paneli kapat. Kaynak merkezinden kendi listenizi ekleyin.", "HAYCAST" to "Telefon bağlantısı: QR kodunu okut ve bağlantıyı açıkça onayla.", "HAYSTORE" to "Uygulama ve oyun kataloğu; indirme ve kurulum Android onayına bağlıdır.", "DOCK" to "Uygulamalarına hızlı erişim; uzun basarak düzenleme seçeneklerini aç.", "ANA EKRAN" to "Bileşenleri, rafları ve üst menü öğelerini görünürlük ve düzenleme ayarlarıyla kişiselleştir.", "TEMALAR" to "Dokuz renk görünümü; aynı ana ekran yerleşimi. Ayarlardan değiştirebilirsin.", "GÜNCELLEME" to "Güncelleme Merkezi sürümü denetler, APK bütünlüğünü ve imzasını doğrular.", "İZİNLER" to "İzin merkezinden verdiğin izinleri ve ayrı bileşenleri her zaman yönetebilirsin.").forEach { (name, desc) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .06f)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Text(name, color = chapter.color, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(80.dp))

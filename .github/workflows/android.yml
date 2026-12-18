@@ -2,7 +2,7 @@ name: HayalOS
 
 on:
   push:
-    branches: [ "**" ]
+    branches: [ "main" ]
     paths:
       - "app/**"
       - "updater/**"
