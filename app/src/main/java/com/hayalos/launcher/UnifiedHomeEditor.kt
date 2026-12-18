@@ -76,6 +76,9 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                     sections.reset()
                     ui.cfg.setBool("wContinue", ui.cfg.wContinue, true)
                     ui.cfg.setBool("wDock", ui.cfg.wDock, true)
+                    TopNavButtonPrefs.keys.forEach { TopNavButtonPrefs.setVisible(context, it, true) }
+                    TopMenuButtonPrefs.keys.forEach { TopMenuButtonPrefs.setVisible(context, it, true) }
+                    listOf("weather", "prayer", "clock").forEach { ui.cfg.setWidgetEnabled(it, true) }
                 }
                 GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.weight(1f)) { onDismiss(); ui.go("settings") }
                 GlassButton("Tamam", Icons.Rounded.CheckCircle, Modifier.weight(1f), onClick = onDismiss)

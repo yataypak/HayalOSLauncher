@@ -3792,7 +3792,7 @@ private fun MosaicContentShelf(
                 val categoryColor = categoryColorOverride ?: palette[index % palette.size]
                 // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
                 val categoryTextScale = dimensionScale[shelfAppearance.categoryTextSize]
-                val categoryLabel = ShelfCategoryLabelPrefs.get(shelfContext, shelfId), category)
+                val categoryLabel = ShelfCategoryLabelPrefs.get(shelfContext, shelfId, category)
                 val categoryWidth = (categoryLabel.length * (if (compact) 6.3f else 8.0f) * categoryTextScale +
                     (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
                 val dockHues = LocalTheme.current.hues
