@@ -2544,31 +2544,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
     private fun parseM3u(text: String, baseAddress: String = ""): List<IptvEntry> = parseM3uLines(text.lineSequence(), baseAddress)
 
     private fun parseM3uLines(lines: Sequence<String>, baseAddress: String = ""): List<IptvEntry> {
-        val hlsManifest = text.lineSequence().any { line ->
-            val marker = line.trim().uppercase(Locale.ROOT)
-            marker.startsWith("#EXT-X-TARGETDURATION") ||
-                marker.startsWith("#EXT-X-MEDIA-SEQUENCE") ||
-                marker.startsWith("#EXT-X-STREAM-INF") ||
-                marker.startsWith("#EXT-X-PLAYLIST-TYPE")
-        }
-        if (hlsManifest) {
-            require(baseAddress.startsWith("http://", true) || baseAddress.startsWith("https://", true)) {
-                "Bu dosya kanal listesi değil, HLS yayın manifesti. Oynatmak için manifestin doğrudan HTTPS/HTTP adresini kaynak olarak ekleyin."
-            }
-            val isVod = text.contains("#EXT-X-PLAYLIST-TYPE:VOD", true) ||
-                text.lineSequence().any { it.trim().equals("#EXT-X-ENDLIST", true) }
-            val name = Uri.parse(baseAddress).lastPathSegment.orEmpty()
-                .substringBefore('?').substringBeforeLast('.').replace(Regex("[-_]+"), " ")
-                .ifBlank { "HLS Yayını" }
-            return listOf(IptvEntry(
-                id = "hls-manifest-" + baseAddress.hashCode(),
-                name = name,
-                streamUrl = baseAddress,
-                group = if (isVod) "Filmler" else "Tekil yayınlar",
-                kind = if (isVod) "movie" else "live",
-                versionLabel = "HLS"
-            ))
-        }
+        var hlsManifest = false
+        var isVod = false
         val result = ArrayList<IptvEntry>()
         var info = ""
         var group = ""
@@ -2578,6 +2555,14 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         val attrRegex = Regex("""([\w-]+)\s*=\s*["']([^"']*)["']""")
         lines.forEach { raw ->
             val line = raw.trim().removePrefix("\uFEFF")
+            val marker = line.uppercase(Locale.ROOT)
+            if (marker.startsWith("#EXT-X-TARGETDURATION") || marker.startsWith("#EXT-X-MEDIA-SEQUENCE") ||
+                marker.startsWith("#EXT-X-STREAM-INF") || marker.startsWith("#EXT-X-PLAYLIST-TYPE") || marker == "#EXT-X-ENDLIST") {
+                if (!hlsManifest) result.clear()
+                hlsManifest = true
+                if (marker == "#EXT-X-ENDLIST" || marker.startsWith("#EXT-X-PLAYLIST-TYPE:VOD")) isVod = true
+            }
+            if (hlsManifest) return@forEach
             when {
                 line.startsWith("#EXTINF", true) -> {
                     info = line
@@ -2603,6 +2588,9 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     val resolvedStream = if (baseAddress.startsWith("http://", true) || baseAddress.startsWith("https://", true)) {
                         runCatching { URL(URL(baseAddress), line).toString() }.getOrDefault(line)
                     } else line
+                    if (!resolvedStream.startsWith("http://", true) && !resolvedStream.startsWith("https://", true) && !resolvedStream.startsWith("rtsp://", true)) {
+                        info = ""; return@forEach
+                    }
                     val extension = resolvedStream.substringBefore('?').substringBefore('#')
                         .substringAfterLast('.', "").takeIf { it.length <= 8 }.orEmpty()
                     result.add(
@@ -2626,6 +2614,22 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     channelName = ""
                 }
             }
+        }
+        if (hlsManifest) {
+            require(baseAddress.startsWith("http://", true) || baseAddress.startsWith("https://", true)) {
+                "Bu dosya kanal listesi değil, HLS yayın manifesti. Oynatmak için manifestin doğrudan HTTPS/HTTP adresini kaynak olarak ekleyin."
+            }
+            val name = Uri.parse(baseAddress).lastPathSegment.orEmpty()
+                .substringBefore('?').substringBeforeLast('.').replace(Regex("[-_]+"), " ")
+                .ifBlank { "HLS Yayını" }
+            return listOf(IptvEntry(
+                id = "hls-manifest-" + baseAddress.hashCode(),
+                name = name,
+                streamUrl = baseAddress,
+                group = if (isVod) "Filmler" else "Tekil yayınlar",
+                kind = if (isVod) "movie" else "live",
+                versionLabel = "HLS"
+            ))
         }
         if (result.isEmpty()) {
             error("M3U dosyasında #EXTINF sonrasında http:// veya https:// yayın adresi bulunamadı.")
