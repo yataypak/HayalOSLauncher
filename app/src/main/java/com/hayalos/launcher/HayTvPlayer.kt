@@ -271,7 +271,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var radioScreenOff by remember { mutableStateOf(prefs.getBoolean("radio_screen_off", false)) }
     var sources by remember { mutableStateOf(HAYALOS_BUILTIN_IPTV_SOURCES + IptvVault.load(context)) }
     var activeSourceId by remember { mutableStateOf("") }
-    var programs by remember { mutableStateOf<List<IptvProgram>>(emptyList()) }
+    var epgSnapshot by remember { mutableStateOf<Pair<IptvSource, List<IptvProgram>>?>(null) }
+    val epgCache = remember { linkedMapOf<IptvSource, Pair<Long, List<IptvProgram>>>() }
+    var epgRefreshSignal by remember { mutableIntStateOf(0) }
+    var epgLoading by remember { mutableStateOf(false) }
+    var epgError by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var sourceError by remember { mutableStateOf("") }
     var playbackError by remember { mutableStateOf("") }
@@ -475,39 +479,51 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         reconnectJob = null
         reconnectAttempts = 0
     }
-    val isLiveContent = currentChannel?.kind == "live"
-    val currentProgram = programs.firstOrNull { program ->
-        isLiveContent && currentChannel?.let { channel ->
-            hayEpgChannelMatches(program.channelId, channel)
-        } == true && program.startMillis <= System.currentTimeMillis() &&
-            program.endMillis > System.currentTimeMillis()
-    }
-    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, programs) {
-        val item = currentChannel ?: return@LaunchedEffect
-        val source = sources.firstOrNull { it.id == item.sourceId } ?: return@LaunchedEffect
-        if (source.type == "nexus" && programs.none { hayEpgChannelMatches(it.channelId, item) }) {
-            val channelGuide = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
-                .filter { program -> hayEpgChannelMatches(program.channelId, item) }
-            if (channelGuide.isNotEmpty()) {
-                programs = (programs + channelGuide)
-                    .distinctBy { it.channelId + "|" + it.startMillis + "|" + it.endMillis }
+    val isLiveContent = currentChannel?.kind == "live" && currentChannel?.let(::hayIsRadioEntry) != true
+    val guideSource = if (isLiveContent) sources.firstOrNull { it.id == currentChannel?.sourceId } else null
+    val programs = epgSnapshot?.takeIf { it.first == guideSource }?.second.orEmpty()
+    LaunchedEffect(guideSource, epgRefreshSignal) {
+        val source = guideSource
+        epgLoading = false
+        epgError = ""
+        epgSnapshot = null
+        if (source == null) return@LaunchedEffect
+        while (true) {
+            val cached = epgCache[source]
+            val age = cached?.let { android.os.SystemClock.elapsedRealtime() - it.first } ?: Long.MAX_VALUE
+            if (cached != null) epgSnapshot = source to cached.second
+            if (age >= 15 * 60_000L) {
+                epgLoading = true
+                try {
+                    val loaded = withContext(Dispatchers.IO) { loadHayTvEpg(source) }
+                        .filter { it.endMillis > System.currentTimeMillis() - 24 * 60 * 60_000L && it.endMillis > it.startMillis }
+                        .distinctBy { Triple(it.channelId, it.startMillis, it.endMillis) }
+                    if (loaded.isNotEmpty()) {
+                        epgCache.remove(source)
+                        epgCache[source] = android.os.SystemClock.elapsedRealtime() to loaded
+                        while (epgCache.size > 4) epgCache.remove(epgCache.keys.first())
+                        epgSnapshot = source to loaded
+                        epgError = ""
+                    } else epgError = "Kaynak program bilgisi döndürmedi."
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    epgError = "Program rehberi yüklenemedi."
+                } finally {
+                    epgLoading = false
+                }
             }
+            delay(if (epgError.isNotBlank()) 2 * 60_000L else 15 * 60_000L)
         }
     }
-
-    val nextProgram = programs
-        .filter { program ->
-            isLiveContent && currentChannel?.let { hayEpgChannelMatches(program.channelId, it) } == true &&
-                program.startMillis > System.currentTimeMillis()
-        }
-        .minByOrNull { it.startMillis }
-    val guideProgramItems = remember(programs, currentChannel?.id, currentChannel?.epgId, clock, currentProgram) {
-        val now = System.currentTimeMillis()
-        programs.filter { program ->
-            isLiveContent && currentChannel?.let { hayEpgChannelMatches(program.channelId, it) } == true &&
-                program.endMillis > now
-        }.sortedBy { it.startMillis }.take(4)
+    val channelPrograms = remember(programs, currentChannel?.sourceId, currentChannel?.id, currentChannel?.epgId, currentChannel?.name) {
+        programs.filter { program -> currentChannel?.let { hayEpgChannelMatches(program.channelId, it) } == true }
+            .sortedBy { it.startMillis }
     }
+    val guideNow = System.currentTimeMillis()
+    val currentProgram = channelPrograms.firstOrNull { it.startMillis <= guideNow && it.endMillis > guideNow }
+    val nextProgram = channelPrograms.firstOrNull { it.startMillis > guideNow }
+    val guideProgramItems = channelPrograms.filter { it.endMillis > guideNow }.take(4)
 
     val categoryItems = remember(mediaMode, channels, selectedSeries, favorites) {
         if (mediaMode == "live" || mediaMode == "radio") {
@@ -620,7 +636,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     } + directory).distinctBy { it.sourceId + "|" + it.id }
                     allEntries = merged
                     activeSourceId = radioSource.id
-                    programs = emptyList()
                     sourceError = ""
                     channels = merged.filter { it.sourceId == radioSource.id && it.kind == "live" && hayIsRadioEntry(it) }
                     if (channels.isNotEmpty()) {
@@ -658,7 +673,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     }.getOrDefault(emptyList())
                     if (builtInEntries.isNotEmpty()) {
                         allEntries = allEntries.filterNot { it.sourceId == builtIn.id } + builtInEntries
-                        programs = runCatching { loadHayTvEpg(builtIn) }.getOrDefault(emptyList())
                     }
                 }
                 if (builtInEntries.isNotEmpty()) setMediaMode("live")
@@ -691,7 +705,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 sources = HAYALOS_BUILTIN_IPTV_SOURCES + saved
                 activeSourceId = source.id
                 allEntries = allEntries.filterNot { it.sourceId == source.id } + taggedEntries
-                programs = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
                 val initialMode = when {
                     taggedEntries.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
                     taggedEntries.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
@@ -720,14 +733,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         recentEntryKeys = (listOf(entryKey) + recentEntryKeys.filterNot { it == entryKey }).take(12)
         prefs.edit().putString("recent_entries_ordered", recentEntryKeys.joinToString("\n")).apply()
         val source = sources.firstOrNull { it.id == entry.sourceId }
-        if (activeSourceId != entry.sourceId) {
-            activeSourceId = entry.sourceId
-            if (source != null) {
-                scope.launch {
-                    programs = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
-                }
-            }
-        }
+        if (activeSourceId != entry.sourceId) activeSourceId = entry.sourceId
         if (entry.kind == "series") {
             val seriesId = entry.seriesId.ifBlank {
                 entry.id.substringAfter("stremio:series:", "").ifBlank { entry.id }
@@ -953,7 +959,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 ?: successfulSources.firstOrNull()
             if (activeSource != null) {
                 activeSourceId = activeSource.id
-                programs = runCatching { loadHayTvEpg(activeSource) }.getOrDefault(emptyList())
                 val requestedItemId = pendingHomeOpen?.takeIf { it.first == activeSource.id }?.second
                 val requestedEntry = allEntries.firstOrNull {
                     it.sourceId == activeSource.id && it.id == requestedItemId
@@ -1005,7 +1010,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             )
             allEntries = allEntries.filterNot { it.sourceId == "external-share" } + externalEntry
             activeSourceId = "external-share"
-            programs = emptyList()
             selectedSeries = null
             channels = listOf(externalEntry)
             channelIndex = 0
@@ -1806,9 +1810,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     else Icon(Icons.Rounded.LiveTv, null, tint = Color(0xFFFFC247), modifier = Modifier.size(if (wide) 16.dp else 12.dp))
                 }
                 if (mediaMode == "live") {
-                    val nowProgram = currentProgram ?: guideProgramItems.firstOrNull()
-                    val nextProgram = guideProgramItems.firstOrNull { it.startMillis > System.currentTimeMillis() }
-                        ?: guideProgramItems.getOrNull(1)
+                    val nowProgram = currentProgram
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                         Text("ŞİMDİ", color = HayPurpleBright, fontSize = if (wide) 8.sp else 6.sp,
                             fontWeight = FontWeight.Bold, maxLines = 1)
@@ -2134,7 +2136,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 runCatching {
                                     val entries = loadHayTvEntries(context, item)
                                     IptvHomeContentRepository.save(context, item, entries)
-                                    programs = runCatching { loadHayTvEpg(item) }.getOrDefault(emptyList())
                                     val loaded = entries.map { it.copy(sourceId = item.id) }
                                     require(loaded.any { it.kind in setOf("live", "movie", "series", "episode") }) {
                                         "Bu kaynakta TV, film veya dizi içeriği bulunamadı."
@@ -2236,7 +2237,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         runCatching {
                             val entries = loadHayTvEntries(context, item)
                             IptvHomeContentRepository.save(context, item, entries)
-                            programs = runCatching { loadHayTvEpg(item) }.getOrDefault(emptyList())
                             val loaded = entries.map { it.copy(sourceId = item.id) }
                             require(loaded.any { it.kind in setOf("live", "movie", "series", "episode") }) {
                                 "Bu kaynakta TV, film veya dizi içeriği bulunamadı."
@@ -2348,7 +2348,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     "Kaynakta TV, film veya dizi içeriği bulunamadı."
                                 }
                                 IptvHomeContentRepository.save(context, source, entries)
-                                programs = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
                                 val saved = IptvVault.load(context).filterNot { it.id == source.id } + source
                                 IptvVault.save(context, saved); sources = HAYALOS_BUILTIN_IPTV_SOURCES + saved; activeSourceId = source.id
                                 editingSourceId = ""
@@ -2387,13 +2386,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         if (activeSourceId == deleteSourceId) {
                             val nextSource = remaining.firstOrNull()
                             activeSourceId = nextSource?.id.orEmpty()
-                            if (nextSource != null) {
-                                scope.launch {
-                                    programs = runCatching { loadHayTvEpg(nextSource) }.getOrDefault(emptyList())
-                                }
-                            } else {
-                                programs = emptyList()
-                            }
                             if (allEntries.isNotEmpty()) setMediaMode(mediaMode)
                             else {
                                 channels = emptyList()
@@ -2472,12 +2464,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Spacer(Modifier.height(8.dp))
                     Text("PROGRAM AKIŞI", color = HayTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                     Spacer(Modifier.height(7.dp))
-                    val channelPrograms = programs
-                        .filter { currentChannel?.let { channel -> hayEpgChannelMatches(it.channelId, channel) } == true }
-                        .sortedBy { it.startMillis }
-                        .take(60)
-                    if (channelPrograms.isEmpty()) {
-                        Text("Bu kanal için EPG programı bulunamadı.", color = HayTextMuted, fontSize = 11.sp)
+                    val upcomingPrograms = channelPrograms.filter { it.endMillis > guideNow }.take(60)
+                    if (upcomingPrograms.isEmpty()) {
+                        Text(if (epgLoading) "Program rehberi yükleniyor…" else epgError.ifBlank { "Bu kanal için EPG programı bulunamadı." }, color = HayTextMuted, fontSize = 11.sp)
+                        if (!epgLoading) TextButton(onClick = { guideSource?.let { epgCache.remove(it) }; epgRefreshSignal += 1 }) { Text("EPG'yi yenile") }
                     } else {
                         Column(
                             Modifier.weight(1f).fillMaxWidth()
@@ -2487,7 +2477,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            channelPrograms.forEach { program ->
+                            upcomingPrograms.forEach { program ->
                                 var programFocused by remember(program.channelId, program.startMillis) { mutableStateOf(false) }
                                 Row(
                                     Modifier.fillMaxWidth()
