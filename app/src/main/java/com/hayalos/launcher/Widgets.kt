@@ -1431,7 +1431,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val glassTheme = t.id == "glass-label"
-    val oceanTheme = t.id == "ember"
+    val oceanTheme = false
     val themedGlass = glassTheme || oceanTheme
     val g = LocalGlass.current
     val context = LocalContext.current

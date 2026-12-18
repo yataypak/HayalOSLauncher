@@ -32,10 +32,11 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("ANA EKRANI DÜZENLE", color = homeInk(theme), fontSize = 19.sp, fontWeight = FontWeight.Black)
             Text("Seçili görünüm: ${theme.title} • Değişiklikler anında kaydedilir.", color = homeMuted(theme), fontSize = 12.sp)
+            val context = androidx.compose.ui.platform.LocalContext.current
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 listOf("top" to "Üst menü", "poster" to "Büyük poster", "continue" to "İzlemeye devam et", "movies" to "Filmler",
                     "series" to "Diziler", "channels" to "Kanallar", "favorite_tv" to "Favori TV", "favorite_radio" to "Favori Radyo",
-                    "catalog_permission" to "İçerik erişimi hatırlatması", "dock" to "Dock").forEach { (key, label) ->
+                    "radio" to "Radyolar", "widgets" to "Ek widget rafı", "catalog_permission" to "İçerik erişimi hatırlatması", "dock" to "Dock").forEach { (key, label) ->
                     val visible = sections.visible(key) && when(key) { "continue" -> ui.cfg.wContinue.value; "dock" -> ui.cfg.wDock.value; else -> true }
                     FocusBox(Modifier.fillMaxWidth().height(35.dp), RoundedCornerShape(9.dp), onClick = {
                         sections.set(key, !visible)
@@ -46,6 +47,26 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                             verticalAlignment = Alignment.CenterVertically) {
                             Text(label, color = homeInk(theme), fontSize = 12.sp, modifier = Modifier.weight(1f))
                             Text(if (visible) "GÖRÜNÜR" else "EKLE", color = if(visible) theme.hues.c else homeMuted(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Text("ÜST MENÜ ÖĞELERİ", color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                listOf("home" to "Ana", "tv" to "Canlı TV", "store" to "HayStore", "games" to "Oyun", "search" to "Arama",
+                    "weather" to "Hava durumu", "prayer" to "Namaz", "adhan" to "Ezan", "clock" to "Saat ve tarih", "qr" to "HayCast").forEach { (key, label) ->
+                    val isNav = key in TopNavButtonPrefs.keys
+                    val visible = if (isNav) TopNavButtonPrefs.visible(context, key) else TopMenuButtonPrefs.visible(context, key) &&
+                        (key !in setOf("weather", "prayer", "clock") || widgetEnabled(ui.cfg, key))
+                    FocusBox(Modifier.fillMaxWidth().height(35.dp), RoundedCornerShape(9.dp), onClick = {
+                        if (isNav) TopNavButtonPrefs.setVisible(context, key, !visible)
+                        else {
+                            TopMenuButtonPrefs.setVisible(context, key, !visible)
+                            if (key in setOf("weather", "prayer", "clock")) ui.cfg.setWidgetEnabled(key, !visible)
+                        }
+                    }) { focused ->
+                        Row(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if(focused) .20f else .07f), RoundedCornerShape(9.dp)).padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, color = homeInk(theme), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Text(if (visible) "GÖRÜNÜR" else "EKLE", color = homeInk(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

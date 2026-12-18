@@ -112,3 +112,5 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Eski tema seçenekleri yerine RENKLİ/DARK, LIGHT, İSLAMİ, UZAY, MİSTİK, GÜNBATIMI, SAHİL, AŞK ve DOĞA; aynı canlı arayüz ve veriler, sadece renk/zemin değişir. Eski kimlikler kayıt uyumluluğu için içsel olarak korunur.
 - Kod temelli dekoratif arka planlar; maketlerdeki film görselleri sabit kaynak olarak eklenmez.
 - [ ] Derleme, gerçek cihaz ekran görüntüsü ve referansla görsel karşılaştırma, tüm bileşenlerin bağımsız yönetimi; mevcut ana işlevler ve kayıtlar korunur.
+
+- Ortak ana ekran editörü eklendi: Dock kapalı olsa da erişilebilir; ana bölümler ve üst düğmeler görünür/gizli yapılabilir. Normal radyo ve ek widget rafları varsayılan kapalı. Favori raflarının görünüm kimlikleri ayrılıyor. Serbest taşıma/yeniden boyutlandırma ve tüm bireysel kart kontrolleri henüz tamamlanmadı.

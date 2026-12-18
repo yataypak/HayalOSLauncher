@@ -686,13 +686,13 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val equalExpansion = if (visibleTopButtons.isEmpty()) 0.dp else freedWidth / visibleTopButtons.size
     fun topButtonWidth(key: String) = topButtonWidths.getValue(key) + equalExpansion
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 2.dp else 4.dp)) {
-        if (TopMenuButtonPrefs.visible(context, "weather")) CompactFiveDayWeatherStrip(
+        if (TopMenuButtonPrefs.visible(context, "weather") && widgetEnabled(ui.cfg, "weather")) CompactFiveDayWeatherStrip(
             ui,
             width = topButtonWidth("weather"),
             onClick = { showWeatherForecast = true },
             onLongClick = { topButtonConfigKey = "weather" }
         )
-        if (TopMenuButtonPrefs.visible(context, "prayer")) {
+        if (TopMenuButtonPrefs.visible(context, "prayer") && widgetEnabled(ui.cfg, "prayer")) {
         val prayerAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.prayer")
         val prayerAppearance = TopIconAppearancePrefs.get(context, "prayer")
         val prayerAdvancedShape = TopIconAppearancePrefs.shape(context, "prayer")
@@ -826,7 +826,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                     prayerNames.take(4).forEach { prayer ->
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(prayer.name, color = Color(prayerAdvanced.foreground).copy(alpha = .82f),
+                            Text(prayer.name, color = (if (prayerAdvanced.foreground == 0xFFFFFFFF.toInt()) homeInk(LocalTheme.current) else Color(prayerAdvanced.foreground)).copy(alpha = .82f),
                                 fontSize = if (ultraCompact) 3.6.sp else if (narrow) 4.2.sp else 5.sp,
                                 fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                             Text(Prayer.fmt(prayer.millis), color = Color(prayerAdvanced.foreground),
@@ -849,7 +849,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         }
         }
         val clockAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.clock")
-        if (TopMenuButtonPrefs.visible(context, "clock")) FocusBox(Modifier.width(topButtonWidth("clock") * (0.85f + clockAdvanced.width * 0.075f))
+        if (TopMenuButtonPrefs.visible(context, "clock") && widgetEnabled(ui.cfg, "clock")) FocusBox(Modifier.width(topButtonWidth("clock") * (0.85f + clockAdvanced.width * 0.075f))
             .height((if (ultraCompact && ClockAppearancePrefs.style.intValue in 10..39) 36.dp else if (ultraCompact) 23.dp else 38.dp) * (0.85f + clockAdvanced.height * 0.075f)).then(themeElementMotion(clockAdvanced)), TopIconAppearancePrefs.shape(context, "clock"), showFocusBorder = !glassTheme, bareSurface = glassTheme,
             onLongClick = { topButtonConfigKey = "clock" }, onClick = { }) { focused ->
             Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "clock"))
@@ -950,13 +950,17 @@ private fun HayCastHomeQrButton(
     }
 }
 
-private object TopNavButtonPrefs {
+internal object TopNavButtonPrefs {
     private const val PREFS = "hayalos_top_nav_buttons"
     val keys = listOf("home", "tv", "store", "games", "search")
-    fun visible(context: android.content.Context, key: String): Boolean =
-        context.getSharedPreferences(PREFS, 0).getBoolean(key, true)
+    private val revision = mutableIntStateOf(0)
+    fun visible(context: android.content.Context, key: String): Boolean {
+        revision.intValue
+        return context.getSharedPreferences(PREFS, 0).getBoolean(key, true)
+    }
     fun setVisible(context: android.content.Context, key: String, visible: Boolean) {
         context.getSharedPreferences(PREFS, 0).edit().putBoolean(key, visible).apply()
+        revision.intValue++
     }
 }
 
@@ -1006,13 +1010,17 @@ private fun TopNavButtonSettingsDialog(
     }
 }
 
-private object TopMenuButtonPrefs {
+internal object TopMenuButtonPrefs {
     val keys = listOf("weather", "prayer", "adhan", "clock", "qr")
     private const val PREFS = "hayalos_top_menu_buttons"
-    fun visible(context: android.content.Context, key: String): Boolean =
-        context.getSharedPreferences(PREFS, 0).getBoolean(key, true)
+    private val revision = mutableIntStateOf(0)
+    fun visible(context: android.content.Context, key: String): Boolean {
+        revision.intValue
+        return context.getSharedPreferences(PREFS, 0).getBoolean(key, true)
+    }
     fun setVisible(context: android.content.Context, key: String, visible: Boolean) {
         context.getSharedPreferences(PREFS, 0).edit().putBoolean(key, visible).apply()
+        revision.intValue++
     }
 }
 
@@ -2629,6 +2637,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     var liveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var favoriteTvItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var favoriteRadioItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
+    var radioItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var availableLiveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var preferredGenres by remember { mutableStateOf(emptyList<String>()) }
     var watchedTitles by remember { mutableStateOf(emptySet<String>()) }
@@ -2778,6 +2787,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     it.kind == "live" && it.title.isNotBlank() &&
                         (it.sourceId == radioSourceId || it.group.contains("radio", true) || it.group.contains("radyo", true))
                 }.distinctBy { it.sourceId + "|" + it.id }
+                radioItems = allRadio.map { item -> MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title, item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L, sourceId = item.sourceId, sourceItemId = item.id) }
                 val favoriteIds = IptvVault.favorites(context)
                 val shownLive = allLive.sortedByDescending { item -> IptvVault.isFavorite(favoriteIds, item.id, item.sourceId) }
                 favoriteTvItems = allLive.filter { IptvVault.isFavorite(favoriteIds, it.id, it.sourceId) }
@@ -3154,15 +3164,15 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                             }
                                         }
                                         Column(Modifier.weight(.66f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                                            Text(item.title, color = Color.White, fontSize = 8.sp * continueTextScale, fontWeight = FontWeight.Bold,
+                                            Text(item.title, color = homeInk(homeTheme), fontSize = 10.sp * continueTextScale, fontWeight = FontWeight.Bold,
                                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            Text(item.subtitle, color = Color(0xFFB8C5D5), fontSize = 6.sp * continueTextScale,
+                                            Text(item.subtitle, color = homeMuted(homeTheme), fontSize = 8.sp * continueTextScale,
                                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             val progress = if (item.durationMs > 0L) (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
                                             Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .20f))) {
-                                                if (progress > 0f) Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
+                                                if (progress > 0f) Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(homeFocus(homeTheme)))
                                             }
-                                            Text(if (progress > 0f) "Devam et" else "Devam et", color = accent, fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                            Text("Devam et", color = homeFocus(homeTheme), fontSize = 6.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                         }
                                     }
                                 }
@@ -3281,7 +3291,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
         }
 
         if (sections.visible("favorite_tv") && favoriteTvItems.isNotEmpty()) {
-            MosaicContentShelf("FAVORİ TV", favoriteTvItems, compact, accent, categoryType = "live",
+            MosaicContentShelf("FAVORİ TV", favoriteTvItems, compact, accent, categoryType = "live", shelfId = "favorite_tv",
                 onEntryClick = { item ->
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
                     ui.go("haytv")
@@ -3294,7 +3304,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             MosaicShelfDivider()
         }
         if (sections.visible("favorite_radio") && favoriteRadioItems.isNotEmpty()) {
-            MosaicContentShelf("FAVORİ RADYO", favoriteRadioItems, compact, accent, categoryType = "live",
+            MosaicContentShelf("FAVORİ RADYO", favoriteRadioItems, compact, accent, categoryType = "live", shelfId = "favorite_radio",
                 onEntryClick = { item ->
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
                     ui.go("haytv")
@@ -3319,6 +3329,15 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     ui.go("haytv")
                 } else if (item.intentUri.isNotBlank()) openHomeMediaEntry(item) else ui.go("haytv")
             }) { ui.go("haytv") }
+        if (sections.visible("radio")) {
+            MosaicShelfDivider()
+            MosaicContentShelf("RADYOLAR", radioItems, compact, accent, categoryType = "live", shelfId = "radio",
+                onEntryClick = { item ->
+                    IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
+                    ui.go("haytv")
+                }) { radioItems.firstOrNull()?.let { IptvHomeContentRepository.requestOpen(context, it.sourceId, it.sourceItemId) }; ui.go("haytv") }
+        }
+        if (sections.visible("widgets")) ThemeExtraWidgets(ui, homeTheme, compact)
     }
 }
 
@@ -3545,6 +3564,7 @@ private fun MosaicContentShelf(
     compact: Boolean,
     accent: Color,
     categoryType: String,
+    shelfId: String = categoryType,
     actionLabel: String? = null,
     onEntryClick: ((MosaicMediaEntry) -> Unit)? = null,
     onAction: () -> Unit
@@ -3563,7 +3583,7 @@ private fun MosaicContentShelf(
     val previewsEnabled = previewPrefs.trailersEnabled() && !previewPrefs.lowDataMode()
     val livePreviewsEnabled = previewPrefs.liveEnabled() && !previewPrefs.lowDataMode()
     val previewDelay = previewPrefs.delayMs()
-    val shelfAppearance = ShelfTitleAppearancePrefs.get(shelfContext, categoryType)
+    val shelfAppearance = ShelfTitleAppearancePrefs.get(shelfContext, shelfId)
     val shelfDisplayTitle = shelfAppearance.titleOverride.ifBlank { title }
     var showShelfAppearance by remember(categoryType) { mutableStateOf(false) }
     var categoryToRename by remember(categoryType) { mutableStateOf<String?>(null) }
@@ -3616,7 +3636,7 @@ private fun MosaicContentShelf(
     }
     val dimensionScale = listOf(.75f, .88f, 1f, 1.14f, 1.28f)
     val shelfRailWidth = (if (compact) 44.dp else 52.dp) * dimensionScale[shelfAppearance.railWidth]
-    val shelfCardHeight = (if (compact) 66.dp else 90.dp) * dimensionScale[shelfAppearance.cardHeight]
+    val shelfCardHeight = (if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight]
     val shelfCategoryHeight = (if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight]
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
     val shelfIcon = when (shelfAppearance.titleIcon) {
@@ -3764,7 +3784,7 @@ private fun MosaicContentShelf(
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
                     LazyRow(
                         modifier = Modifier.fillMaxSize().clipToBounds().focusRestorer().focusGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(0.dp)
+                        horizontalArrangement = Arrangement.spacedBy((-6).dp)
                     ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
@@ -3772,12 +3792,12 @@ private fun MosaicContentShelf(
                 val categoryColor = categoryColorOverride ?: palette[index % palette.size]
                 // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
                 val categoryTextScale = dimensionScale[shelfAppearance.categoryTextSize]
-                val categoryLabel = ShelfCategoryLabelPrefs.get(shelfContext, categoryType, category)
+                val categoryLabel = ShelfCategoryLabelPrefs.get(shelfContext, shelfId), category)
                 val categoryWidth = (categoryLabel.length * (if (compact) 6.3f else 8.0f) * categoryTextScale +
                     (if (compact) 24f else 30f)).coerceAtLeast(if (compact) 58f else 66f)
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
-                val categoryElementId = "shelf-category.$categoryType.$category"
+                val categoryElementId = "shelf-category.$shelfId.$category"
                 val categoryAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, categoryElementId, defaultRadius = 0)
                 val categoryShape = RoundedCornerShape(listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp)[shelfAppearance.categoryRadius])
                 val categoryElementShape = if (categoryAppearance.radius == 0) HayalCategoryRibbonShape() else RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[categoryAppearance.radius.coerceIn(0, 5)])
@@ -3834,7 +3854,7 @@ private fun MosaicContentShelf(
                 }
             }
             if (actionLabel != null) {
-                val actionAppearanceKey = "shelf-action.$categoryType"
+                val actionAppearanceKey = "shelf-action.$shelfId"
                 val actionAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, actionAppearanceKey)
                 val actionShape = RoundedCornerShape((4 + actionAppearance.radius * 4).dp)
                 FocusBox(Modifier.height(21.dp * (0.85f + actionAppearance.height * 0.075f)).widthIn(min = (58.dp * (0.85f + actionAppearance.width * 0.075f))),
@@ -3861,7 +3881,7 @@ private fun MosaicContentShelf(
                 horizontalArrangement = Arrangement.spacedBy(listOf(2.dp, 5.dp, 9.dp, 13.dp, 18.dp)[shelfAppearance.cardGap])) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
                     val cardAccent = if (shelfAppearance.cardColor >= 0) titleTextPalette[shelfAppearance.cardColor] else palette[index % palette.size]
-                    val itemAppearanceKey = "shelf.$categoryType.${item.id}"
+                    val itemAppearanceKey = "shelf.$shelfId.${item.id}"
                     val itemAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, itemAppearanceKey, defaultRadius = shelfAppearance.cardRadius)
                     val radiusCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "radius")
                     val widthCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "width")
@@ -3883,7 +3903,7 @@ private fun MosaicContentShelf(
                     val itemWidthScale = if (widthCustomized) 0.70f + itemAppearance.width * 0.15f else 1f
                     val itemHeightScale = if (heightCustomized) 0.70f + itemAppearance.height * 0.15f else 1f
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    FocusBox(Modifier.width((if (item.kind == "live") { if (compact) 128.dp else 178.dp } else { if (compact) 128.dp else 210.dp }) * dimensionScale[shelfAppearance.cardWidth] * itemWidthScale).height(shelfCardHeight * itemHeightScale),
+                    FocusBox(Modifier.width((if (item.kind == "live") { if (compact) 118.dp else 178.dp } else { if (compact) 140.dp else 210.dp }) * dimensionScale[shelfAppearance.cardWidth] * itemWidthScale).height(shelfCardHeight * itemHeightScale),
                         elementShape, onLongClick = {
                             cardAppearancePreviewModel = item.artwork.takeIf { it.isNotBlank() }
                             cardAppearanceTarget = itemAppearanceKey to item.title
@@ -3974,8 +3994,8 @@ private fun MosaicContentShelf(
                             }
                             if (overlayCustomized) {
                                 if (itemAppearance.overlay > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = listOf(0f, .10f, .18f, .28f, .40f)[itemAppearance.overlay.coerceIn(0, 4)])))
-                            } else if (shelfAppearance.cardOverlay) {
-                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xEE000000), LocalTheme.current)))))
+                            } else if (shelfAppearance.cardOverlay && (item.kind != "live" || item.artwork.isBlank())) {
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))))
                             }
                             val cardLabel = turkishShelfCardLabel(item.subtitle, item.kind)
                             if (LocalTheme.current.id == "glass-label" && cardLabel.isNotBlank()) {
@@ -4022,12 +4042,12 @@ private fun MosaicContentShelf(
                                         textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleAlignment")) itemAppearance.titleAlignment else itemAppearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
-                            } else {
+                            } else if (item.kind != "live" || item.artwork.isBlank()) {
                                 Column(Modifier.align(when (itemAppearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth().padding(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "textPadding")) listOf(3, 5, 7, 9, 12)[itemAppearance.textPadding.coerceIn(0, 4)].dp else 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "subtitleAlignment")) itemAppearance.subtitleAlignment else itemAppearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    if (cardLabel.isNotBlank()) {
+                                    if (cardLabel.isNotBlank() && item.artwork.isBlank()) {
                                         Box(
                                             Modifier.align(Alignment.Start)
                                                 .background(Color(0xCC101820), RoundedCornerShape(4.dp))
@@ -4343,7 +4363,7 @@ private fun MosaicContentShelf(
     }
     if (showShelfAppearance) {
         ShelfTitleAppearanceDialog(
-            shelfKey = categoryType,
+            shelfKey = shelfId,
             title = shelfDisplayTitle,
             onDismiss = { showShelfAppearance = false }
         )
