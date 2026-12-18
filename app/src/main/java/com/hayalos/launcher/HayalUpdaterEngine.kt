@@ -27,6 +27,96 @@ import java.io.File
  */
 internal object HayalUpdaterEngine {
     private val installMutex = Mutex()
+
+    data class Transfer(val tag: String = "", val bytes: Long = 0L, val total: Long = 0L,
+                        val bytesPerSecond: Double = 0.0, val phase: String = "")
+    private val _transfer = kotlinx.coroutines.flow.MutableStateFlow(Transfer())
+    val transfer: kotlinx.coroutines.flow.StateFlow<Transfer> = _transfer
+
+    private class Meter(private val release: HayalUpdateRelease) {
+        private var lastTime = android.os.SystemClock.elapsedRealtime()
+        private var lastBytes = 0L
+        private var speed = 0.0
+        init { _transfer.value = Transfer(release.tag, 0, release.apkSize, 0.0, "İndiriliyor") }
+        @Synchronized fun bytes(value: Long) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (value < lastBytes) { lastBytes = value; lastTime = now; speed = 0.0; publish(value); return }
+            val elapsed = now - lastTime
+            if (elapsed >= 500 || value == release.apkSize) {
+                if (elapsed > 0) {
+                    val measured = (value - lastBytes) * 1000.0 / elapsed
+                    speed = if (speed == 0.0) measured else speed * .60 + measured * .40
+                }
+                lastBytes = value
+                lastTime = now
+                publish(value)
+            }
+        }
+        private fun publish(value: Long) {
+            _transfer.value = Transfer(release.tag, value.coerceIn(0, release.apkSize), release.apkSize, speed, "İndiriliyor")
+        }
+        fun phase(label: String) {
+            val current = _transfer.value
+            _transfer.value = current.copy(phase = label, bytesPerSecond = 0.0,
+                bytes = if (label == "Doğrulanıyor" || label == "Kaydediliyor" || label == "Hazır") release.apkSize else current.bytes)
+        }
+    }
+
+    /** Export uses the same authenticated, resumable downloader as the installer. */
+    suspend fun saveVerifiedApk(context: Context, release: HayalUpdateRelease, target: android.net.Uri?, onProgress: (Int) -> Unit): String =
+        installMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val meter = Meter(release)
+                var outputUri: android.net.Uri? = target
+                var ownsMediaStoreRow = false
+                try {
+                    require(release.apkSize in 1L..350L * 1024L * 1024L)
+                    require(release.sha256.matches(Regex("[a-f0-9]{64}")))
+                    val dir = File(context.cacheDir, "hayalos-updates").apply { require(exists() || mkdirs()) }
+                    val tag = release.tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    val apk = File(dir, "$tag.apk")
+                    val partial = File(dir, "$tag.apk.part")
+                    if (!apk.isFile || apk.length() != release.apkSize || !HayalUpdateManager.sha256(apk).equals(release.sha256, true)) {
+                        if (apk.exists()) require(apk.delete())
+                        HayalUpdateManager.downloadVerifiedApk(release, partial, meter::bytes, onProgress)
+                        require(partial.renameTo(apk)) { "APK dosyası kaydedilemedi." }
+                    }
+                    meter.phase("Doğrulanıyor")
+                    HayalUpdateManager.verifyApk(context, apk)
+                    if (outputUri == null) {
+                        require(Build.VERSION.SDK_INT >= 29) { "Bu Android sürümünde dosya konumu seçilmelidir." }
+                        val values = android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "HayalOS-$tag.apk")
+                            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
+                            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                        }
+                        outputUri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            ?: error("İndirilenler klasöründe dosya oluşturulamadı.")
+                        ownsMediaStoreRow = true
+                    }
+                    val uri = requireNotNull(outputUri)
+                    meter.phase("Kaydediliyor")
+                    val copied = context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                        apk.inputStream().use { it.copyTo(out, 256 * 1024) }
+                    } ?: error("Dosya yazılamadı.")
+                    require(copied == release.apkSize) { "Kaydedilen APK boyutu eşleşmiyor." }
+                    if (ownsMediaStoreRow && Build.VERSION.SDK_INT >= 29) {
+                        context.contentResolver.update(uri, android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                        }, null, null)
+                    }
+                    meter.phase("Hazır")
+                    onProgress(100)
+                    HayalUpdateManager.recordHistory(context, release, "completed", "APK doğrulandı ve dosya olarak kaydedildi.", 100)
+                    "APK doğrulandı ve kaydedildi."
+                } catch (error: Exception) {
+                    if (ownsMediaStoreRow) outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                    meter.phase("Başarısız")
+                    throw error
+                }
+            }
+        }
     @Volatile private var instance: Updater? = null
 
     private fun updater(context: Context): Updater {
@@ -97,6 +187,7 @@ internal object HayalUpdaterEngine {
     ): String = installMutex.withLock {
         withContext(Dispatchers.IO) {
             val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
+            val meter = Meter(release)
             try {
                 require(release.apkSize in 1L..350L * 1024L * 1024L) {
                     "Yayın APK boyutu geçersiz."
@@ -145,7 +236,7 @@ internal object HayalUpdaterEngine {
                         // Updating SharedPreferences and notifications for every 64 KB chunk was
                         // adding thousands of unnecessary writes during a large APK transfer.
                         var lastPersistedPercent = -1
-                        HayalUpdateManager.downloadVerifiedApk(release, partialApk) { percent ->
+                        HayalUpdateManager.downloadVerifiedApk(release, partialApk, meter::bytes) { percent ->
                             if (percent != lastPersistedPercent) {
                                 lastPersistedPercent = percent
                                 onProgress(percent)
@@ -166,7 +257,9 @@ internal object HayalUpdaterEngine {
                         "APK SHA-256 doğrulaması başarısız. Dosya kurulmayacak."
                     }
                 }
+                meter.phase("Doğrulanıyor")
                 HayalUpdateManager.verifyApk(context, apk)
+                meter.phase("Hazır")
                 onProgress(100)
 
                 prefs.edit()
@@ -207,6 +300,7 @@ internal object HayalUpdaterEngine {
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (error: Exception) {
+                meter.phase("Başarısız")
                 val code = HayalUpdateManager.errorCode(error)
                 val message = "$code • ${HayalUpdateManager.errorExplanation(code)} ${error.message.orEmpty()}".trim()
                 val state = if (code == "UPD-NETWORK" || code == "UPD-TIMEOUT") "paused" else "failed"

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -118,6 +120,34 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var externalProgress by remember { mutableIntStateOf(0) }
     var externalState by remember { mutableStateOf("none") }
     var externalMessage by remember { mutableStateOf("") }
+    val transfer by HayalUpdaterEngine.transfer.collectAsState()
+    var exportRelease by remember { mutableStateOf<HayalUpdateRelease?>(null) }
+    fun exportApk(targetRelease: HayalUpdateRelease, uri: Uri?) {
+        externalState = "downloading"
+        externalProgress = 0
+        externalMessage = "APK güvenli indirme motoruyla hazırlanıyor."
+        scope.launch {
+            try {
+                val result = HayalUpdaterEngine.saveVerifiedApk(context, targetRelease, uri) { percent ->
+                    scope.launch { externalProgress = percent }
+                }
+                externalState = "completed"
+                externalMessage = result
+                Toast.makeText(context, result, Toast.LENGTH_LONG).show()
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                externalState = "failed"
+                externalMessage = error.message ?: "APK kaydedilemedi."
+                Toast.makeText(context, externalMessage, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")) { uri ->
+        val selected = exportRelease
+        exportRelease = null
+        if (uri != null && selected != null) exportApk(selected, uri)
+    }
     var shareConsent by remember { mutableStateOf(HayalDiagnostics.shareConsent(context)) }
     var autoCheck by remember { mutableStateOf(prefs.getBoolean("auto_check", true)) }
     var startupCheck by remember { mutableStateOf(prefs.getBoolean("check_on_startup", true)) }
@@ -262,21 +292,16 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     },
                     icon = Icons.Rounded.Download,
                     progress = if (externalState == "downloading") externalProgress else if (externalState == "completed") 100 else 0,
-                    enabled = isNewer && !checking && externalState != "downloading",
+                    enabled = isNewer && !checking && !installing && externalState != "downloading",
                     size = 86.dp,
                     accent = hues.b
                 ) {
                     if (release != null && isNewer && externalState != "downloading") {
-                        scope.launch {
-                            runCatching { withContext(Dispatchers.IO) { HayalUpdateManager.downloadApkToDownloads(context, release) } }
-                                .onSuccess { id ->
-                                    externalId = id
-                                    externalProgress = 0
-                                    externalState = "downloading"
-                                    externalMessage = "APK İndirilenler klasörüne indiriliyor."
-                                    Toast.makeText(context, "APK indiriliyor.", Toast.LENGTH_SHORT).show()
-                                }
-                                .onFailure { Toast.makeText(context, it.message ?: "APK indirme başlatılamadı.", Toast.LENGTH_LONG).show() }
+                        if (android.os.Build.VERSION.SDK_INT >= 29) exportApk(release, null)
+                        else {
+                            exportRelease = release
+                            runCatching { exportPicker.launch("HayalOS-${release.tag}.apk") }
+                                .onFailure { exportRelease = null; Toast.makeText(context, "Bu cihazda dosya seçici açılamadı.", Toast.LENGTH_LONG).show() }
                         }
                     }
                 }
@@ -295,7 +320,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         pendingInstall -> 100
                         else -> 0
                     },
-                    enabled = isNewer && !checking && !installing,
+                    enabled = isNewer && !checking && !installing && externalState != "downloading",
                     size = 86.dp,
                     accent = hues.a
                 ) {
@@ -332,6 +357,16 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         }
                     }
                 }
+            }
+            if ((installing || externalState == "downloading") && transfer.tag == release?.tag && transfer.total > 0L) {
+                val mib = 1024.0 * 1024.0
+                val speed = transfer.bytesPerSecond
+                val remaining = if (speed > 0 && transfer.bytes < transfer.total) ((transfer.total - transfer.bytes) / speed).toLong() else 0L
+                val detail = if (transfer.phase == "İndiriliyor") {
+                    String.format(Locale.US, "%.1f / %.1f MB • %.2f MB/s", transfer.bytes / mib, transfer.total / mib, speed / mib) +
+                        if (remaining > 0) " • ~${remaining / 60} dk ${remaining % 60} sn" else ""
+                } else transfer.phase
+                Text(detail, color = hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             if (externalMessage.isNotBlank()) Text(externalMessage, color = Color(0xFF9FB0C1), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (installState in setOf("failed", "paused", "awaiting_confirmation", "confirmation_blocked", "completed") && installMessage.isNotBlank()) {

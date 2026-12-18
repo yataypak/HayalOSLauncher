@@ -391,7 +391,7 @@ internal object HayalUpdateManager {
      * parallel file: only a completely verified file can replace the normal partial.
      * Unsupported Range/CDN errors automatically fall back to the resumable stream.
      */
-    private fun tryParallelApk(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit): Boolean {
+    private fun tryParallelApk(release: HayalUpdateRelease, destination: File, onBytes: (Long) -> Unit, onProgress: (Int) -> Unit): Boolean {
         if (release.apkSize < PARALLEL_MIN_BYTES || destination.length() > 0L ||
             Runtime.getRuntime().availableProcessors() < 2) return false
 
@@ -442,6 +442,7 @@ internal object HayalUpdateManager {
                                     remaining -= count
                                     synchronized(progressLock) {
                                         transferred += count
+                                        onBytes(transferred)
                                         val progress = ((transferred * 80L) / release.apkSize).toInt().coerceIn(0, 80)
                                         if (progress != lastProgress) {
                                             lastProgress = progress
@@ -480,12 +481,13 @@ internal object HayalUpdateManager {
         }
     }
 
-    internal fun downloadVerifiedApk(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit) {
+    internal fun downloadVerifiedApk(release: HayalUpdateRelease, destination: File, onBytes: (Long) -> Unit = {}, onProgress: (Int) -> Unit) {
         require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı." }
         destination.parentFile?.let { parent -> require(parent.exists() || parent.mkdirs()) { "Güncelleme klasörü oluşturulamadı." } }
-        if (tryParallelApk(release, destination, onProgress)) return
+        if (tryParallelApk(release, destination, onBytes, onProgress)) return
+        onBytes(destination.length().coerceAtMost(release.apkSize))
         onProgress(((destination.length().coerceAtMost(release.apkSize) * 80L) / release.apkSize).toInt())
         var networkRetries = 0
         var integrityRetries = 0
@@ -501,7 +503,7 @@ internal object HayalUpdateManager {
                     require(destination.delete()) { "Bozuk APK parçası silinemedi." }
                 }
                 val downloadRelease = if (useAssetApi) release.copy(apkUrl = release.assetApiUrl) else release
-                downloadToFile(downloadRelease, destination, onProgress)
+                downloadToFile(downloadRelease, destination, onBytes, onProgress)
                 return
             } catch (error: Exception) {
                 if (error is CancellationException || error is InterruptedException) throw error
@@ -540,7 +542,7 @@ internal object HayalUpdateManager {
         }
     }
 
-    private fun downloadToFile(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit) {
+    private fun downloadToFile(release: HayalUpdateRelease, destination: File, onBytes: (Long) -> Unit, onProgress: (Int) -> Unit) {
         val offset = if (destination.isFile) destination.length() else 0L
         require(offset < release.apkSize) { "İndirme parçası beklenen dosya boyutuna ulaştı." }
         val active = openApkConnection(release.apkUrl, if (offset > 0L) "bytes=$offset-" else null)
@@ -573,6 +575,7 @@ internal object HayalUpdateManager {
                     }
                 }
             }
+            onBytes(total)
             var lastProgress = -1
             FileOutputStream(destination, append).use { output ->
                 active.inputStream.use { input ->
@@ -584,6 +587,7 @@ internal object HayalUpdateManager {
                         require(total <= release.apkSize) { "İndirilen dosya beklenen boyutu aştı." }
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
+                        onBytes(total)
                         val progress = ((total * 80L) / release.apkSize).toInt().coerceIn(0, 80)
                         if (progress != lastProgress) {
                             lastProgress = progress
