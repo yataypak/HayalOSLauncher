@@ -106,3 +106,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - 6384 build (50381380826): Debug ve Release APK, ayrı bileşenler, ana APK'da kaldırılan motorların bulunmaması, hazır WebRTC/ML Kit ve imza doğrulaması başarılı. Release 130.45 MB, Debug 139.95 MB, ses APK 13.77 MB, oyun APK 2.96 MB. Bağımsız testte bileşen yükleme testleri geçti; iki eski widget/sahne testi başarısız kaldı.
 - Yeni 10 adımlı animasyonlu kurulum ve ayrı tema galerisi işlendi; DNS ekranı/rotası/kataloğu ve eski SU dinleme kodu kaldırıldı. DNS kullanıcı tercih dosyası temizlenir, Android'in kendi Özel DNS ayarı değiştirilmez. WRITE_SECURE_SETTINGS ADB yönetiminde hâlâ kullanılmaktadır.
 - [ ] DNS ve kurulum sonrası son APK derlemesi, gerçek cihazda ekran/odak, izin ve bileşen kurulum/iptal, eksik/yanlış imza, ARM32/ARM64 testleri; eski widget/sahne hatalarının çözümü. Yeni kod doğrulanmadan main'e alınmaz.
+
+## Birleşik HayalOS ana görünümü — 19.12.2026
+- Kullanıcı tarafından onaylanan tek Mosaic ana ekran düzeni: solda afiş, sağda 3×2 devam kartı, dikey raf başlıkları, bitişik renkli kategori şeritleri, yatay kesik köşeli Dock.
+- Eski tema seçenekleri yerine RENKLİ/DARK, LIGHT, İSLAMİ, UZAY, MİSTİK, GÜNBATIMI, SAHİL, AŞK ve DOĞA; aynı canlı arayüz ve veriler, sadece renk/zemin değişir. Eski kimlikler kayıt uyumluluğu için içsel olarak korunur.
+- Kod temelli dekoratif arka planlar; maketlerdeki film görselleri sabit kaynak olarak eklenmez.
+- [ ] Derleme, gerçek cihaz ekran görüntüsü ve referansla görsel karşılaştırma, tüm bileşenlerin bağımsız yönetimi; mevcut ana işlevler ve kayıtlar korunur.

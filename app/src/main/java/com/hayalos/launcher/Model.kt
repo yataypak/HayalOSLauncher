@@ -74,7 +74,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         persistedValues = values
         fun int(key: String, state: MutableIntState) { (values[key] as? Int)?.let { state.intValue = it } }
         fun bool(key: String, state: MutableState<Boolean>) { (values[key] as? Boolean)?.let { state.value = it } }
-        int("palette", palette); int("bg", bg); int("sort", sort); int("theme", theme); theme.intValue = theme.intValue.coerceIn(0, Themes.lastIndex); int("city", city)
+        int("palette", palette); int("bg", bg); int("sort", sort); int("theme", theme); theme.intValue = unifiedThemeIndex(theme.intValue); int("city", city)
         int("glass", glass); int("focusGrow", focusGrow); int("interfaceScale", interfaceScale); int("motionSpeed", motionSpeed); int("feedRefreshMinutes", feedRefreshMinutes)
         int("appIconSize", appIconSize); int("appGridSize", appGridSize)
         bool("anim", anim); bool("boot", boot); bool("clock24", clock24)
@@ -105,7 +105,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     val showDate = mutableStateOf(p.getBoolean("showDate", true))
     val showStats = mutableStateOf(p.getBoolean("showStats", true))
     val favFirst = mutableStateOf(p.getBoolean("favFirst", true))
-    val theme = mutableIntStateOf(p.getInt("theme", 0).coerceIn(0, Themes.lastIndex))
+    val theme = mutableIntStateOf(unifiedThemeIndex(p.getInt("theme", 0)))
     val city = mutableIntStateOf(p.getInt("city", 0))
     val glass = mutableIntStateOf(p.getInt("glass", 1))
     val focusGrow = mutableIntStateOf(p.getInt("focusGrow", 1))

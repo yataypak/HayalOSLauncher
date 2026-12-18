@@ -1291,8 +1291,8 @@ private fun ReferenceDockTile(
     val customBorder = appearance.border != 0x667E9AB8
     // Referans renkleri yalnızca özgün Mosaic temasında kullanılır.
     // Diğer temalarda bütün dock kutuları seçili temanın ana/ikincil renklerinden üretilir.
-    val accent = if (activeTheme.id == "midnight") HayalMainDockPalette[tileIndex.mod(HayalMainDockPalette.size)]
-        else if (tileIndex % 2 == 0) activeTheme.hues.a else activeTheme.hues.b
+    val palette = homePalette(activeTheme)
+    val accent = palette[listOf(6,7,1,0,4,2,8,9,3,5)[tileIndex.mod(10)]]
     val secondary = Color(
         red = (accent.red * .72f).coerceIn(0f, 1f),
         green = (accent.green * .72f).coerceIn(0f, 1f),
@@ -1306,7 +1306,7 @@ private fun ReferenceDockTile(
         alpha = 1f
     )
     FocusBox(
-        Modifier.width(tileWidth * widthScale).height(34.dp * heightScale).then(themeElementMotion(appearance)),
+        Modifier.width(tileWidth * widthScale).height(48.dp * heightScale).then(themeElementMotion(appearance)),
         itemShape,
         onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) },
         onClick = { ui.open(app) }
@@ -1347,12 +1347,12 @@ private fun ReferenceDockTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Image(rememberAppIcon(app), app.label, Modifier.size(iconSize.coerceIn(22.dp, 26.dp)).clip(RoundedCornerShape(8.dp)))
+            Image(rememberAppIcon(app), app.label, Modifier.size(iconSize.coerceIn(22.dp, 29.dp)).clip(RoundedCornerShape(8.dp)))
             if (label) {
                 Text(
                     app.label,
-                    color = if (focused) Color.White else themeColor(Color(0xFFE9DFCB), LocalTheme.current),
-                    fontSize = 6.sp,
+                    color = Color.White,
+                    fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = themeElementFontFamily(appearance),
                     maxLines = 1,
@@ -1368,10 +1368,10 @@ private fun ReferenceDockTile(
 private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp, onLongClick: () -> Unit = {}) {
     val shape = remember { ReferenceDockTileShape() }
     val theme = LocalTheme.current
-    val accent = if (theme.id == "midnight") Color(0xFFE4B93F) else theme.hues.a
+    val accent = if (theme.light) Color(0xFF71849B) else theme.hues.a
     val deep = if (theme.id == "midnight") Color(0xFF8D6418) else theme.hues.b
     FocusBox(
-        Modifier.width(tileWidth).height(34.dp),
+        Modifier.width(tileWidth).height(48.dp),
         shape,
         onLongClick = onLongClick,
         onClick = { ui.goApps("Tümü") }
@@ -1454,7 +1454,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else null
     val dockTileColor = if (customTileColorIndex in dockPalette.indices) dockPalette[customTileColorIndex] else null
     val itemGap = if (angledTiles) 0.dp else dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
-    val showLabels = dockPrefs.getBoolean("showLabels", false)
+    val showLabels = dockPrefs.getBoolean("showLabels", true)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
     val macStyle = visualStyle == 4 || visualStyle == 5

@@ -85,22 +85,26 @@ data class AppTheme(
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
-// Yedi tema aynı ana ekran yapısını kullanır; yalnızca renk paleti değişir.
- // İlk yedi kimlik korunarak eski tercihlerin sırası mümkün olduğunca korunur.
+// Tek yerleşim, dokuz görünüm. İlk yedi eski kayıt kimliği veri uyumu için korunur.
 val Themes = listOf(
-    AppTheme("midnight", "RENKLİ", "Varsayılan renkli palet", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("aurora", "MONOKROM", "Grafit ve gümüş tonları", Hues("Kobalt", Color(0xFF1769B5), Color(0xFF0B315A), Color(0xFF8CCBFA)), Color(0xCC151D2B), Color(0x661769B5), Color(0x330B315A), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("ember", "OKYANUS MAVİSİ", "Derin mavi ve açık okyanus tonları", Hues("Lacivert", Color(0xFF3157A5), Color(0xFF182D5A), Color(0xFFA9BDF4)), Color(0xCC151D2B), Color(0x663157A5), Color(0x33182D5A), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("mosaic-ruby", "KRALİYET MORU", "Asil mor ve lavanta tonları", Hues("Mor", Color(0xFF7434B5), Color(0xFF3D1C63), Color(0xFFC99AF2)), Color(0xCC151D2B), Color(0x667434B5), Color(0x333D1C63), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("mosaic-violet", "ZÜMRÜT YEŞİLİ", "Canlı zümrüt ve koyu yeşil tonları", Hues("Yeşil", Color(0xFF078B78), Color(0xFF06483F), Color(0xFF8FE3D3)), Color(0xCC151D2B), Color(0x66078B78), Color(0x3306483F), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("horizon", "BORDO", "Derin bordo ve yakut tonları", Hues("Kızıl", Color(0xFFB71936), Color(0xFF651020), Color(0xFFF19AAA)), Color(0xCC151D2B), Color(0x66B71936), Color(0x33651020), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("atlas", "TURKUAZ", "Turkuaz ve deniz camı tonları", Hues("Deniz", Color(0xFF267C9B), Color(0xFF123F52), Color(0xFF9AD7E8)), Color(0xCC151D2B), Color(0x66267C9B), Color(0x33123F52), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("glass-label", "CAM ETİKET", "Ana tema görünümü ve cam efektli kategori etiketleri", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("orbit", "ORBIT", "Uzay atmosferli sinematik merkez arayüzü", Hues("Nebula", Color(0xFFC99BFF), Color(0xFF45CFC5), Color(0xFFFF91D7)), Color(0xCC101020), Color(0x66C99BFF), Color(0x3345CFC5), 24.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
-    AppTheme("minimal-white", "MİNİMAL BEYAZ", "Kırık beyaz, taş grisi ve yumuşak füme tonlarında sade arayüz", Hues("Taş", Color(0xFF65788C), Color(0xFFB9C3CE), Color(0xFF344252)), Color(0xFFF7F8FA), Color(0x1F65788C), Color(0x1465788C), 18.dp, false, FontWeight.Medium, false, light = true, tile = 1, dockStyle = 1),
-    AppTheme("aether-glass", "AETHER GLASS", "Kozmik mavi, buzlu cam ve Dünya ufku", Hues("Aether", Color(0xFF36BFFF), Color(0xFF063B79), Color(0xFFB8E8FF)), Color(0xCC071D3A), Color(0xAA35BFFF), Color(0x663B8DDB), 22.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
-    AppTheme("noir-luxe", "NOIR LUXE", "Siyah ve altın şehir gecesi", Hues("Noir", Color(0xFFFFD477), Color(0xFF3B2810), Color(0xFFFFE8AD)), Color(0xE6100D09), Color(0xAAE5B85C), Color(0x66A87828), 18.dp, false, FontWeight.Medium, true, light = false, tile = 2, dockStyle = 2),
+    AppTheme("midnight", "RENKLİ • DARK", "Onaylanan ana görünüm", Hues("Renkli", Color(0xFFF9C650), Color(0xFF101B32), Color(0xFF72C9FF)), Color(0xFF18243A), Color(0xFFF9C650).copy(alpha = .60f), Color(0xFF101B32).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("aurora", "LIGHT", "Açık buz beyazı ve pastel yüzeyler", Hues("Light", Color(0xFFB78020), Color(0xFFC8D7E8), Color(0xFF3768A4)), Color(0xFFDCE7F3), Color(0xFFB78020).copy(alpha = .60f), Color(0xFFC8D7E8).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = true, tile = 2, dockStyle = 2),
+    AppTheme("ember", "SAHİL", "Turkuaz deniz ve kum tonları", Hues("Sahil", Color(0xFF73DDE4), Color(0xFF07576C), Color(0xFFF9D099)), Color(0xFF0B536A), Color(0xFF73DDE4).copy(alpha = .60f), Color(0xFF07576C).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("mosaic-ruby", "MİSTİK", "Mor gece ve altın ince detaylar", Hues("Mistik", Color(0xFFD2A3FF), Color(0xFF28143E), Color(0xFFF4CE8B)), Color(0xFF251B3B), Color(0xFFD2A3FF).copy(alpha = .60f), Color(0xFF28143E).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("mosaic-violet", "İSLAMİ", "Zümrüt yeşili ve altın bezeme", Hues("İslami", Color(0xFFE9C66D), Color(0xFF073F33), Color(0xFFF9E4A4)), Color(0xFF0C392F), Color(0xFFE9C66D).copy(alpha = .60f), Color(0xFF073F33).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("horizon", "AŞK", "Bordo, gül ve romantik ışıklar", Hues("Aşk", Color(0xFFFF9DAF), Color(0xFF59172D), Color(0xFFFFD1B6)), Color(0xFF47182D), Color(0xFFFF9DAF).copy(alpha = .60f), Color(0xFF59172D).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("atlas", "DOĞA", "Orman yeşili, yaprak ve toprak", Hues("Doğa", Color(0xFFA8C76A), Color(0xFF203A1D), Color(0xFFE3CF82)), Color(0xFF263F24), Color(0xFFA8C76A).copy(alpha = .60f), Color(0xFF203A1D).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("sunset", "GÜNBATIMI", "Turuncu, mercan ve sıcak mor", Hues("Günbatımı", Color(0xFFFFAA56), Color(0xFF5B2338), Color(0xFFFFD399)), Color(0xFF502A36), Color(0xFFFFAA56).copy(alpha = .60f), Color(0xFF5B2338).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("orbit", "UZAY", "Nebula, yıldızlar ve kozmik mavi", Hues("Uzay", Color(0xFF75C7FF), Color(0xFF17265C), Color(0xFFE0B1FF)), Color(0xFF141E43), Color(0xFF75C7FF).copy(alpha = .60f), Color(0xFF17265C).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
 )
+
+/** Eski 12 görünümün son üç seçim kaydını yeni eşdeğerlerine taşı. */
+internal fun unifiedThemeIndex(index: Int): Int = when (index) {
+    9 -> 1
+    10 -> 8
+    11 -> 0
+    else -> index.coerceIn(0, Themes.lastIndex)
+}
 
 val HayalMainDockPalette = listOf(
     Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
@@ -116,7 +120,7 @@ val LocalBrandMark = compositionLocalOf { "H" }
 val LocalBrandTagline = compositionLocalOf { "BEYOND THE SCREEN" }
 
 /** Cam Etiket, ana temanın tüm temel yüzey ve renk davranışını aynen kullanır. */
-fun AppTheme.isBaseVisualTheme(): Boolean = id == "midnight" || id == "glass-label"
+fun AppTheme.isBaseVisualTheme(): Boolean = id == "midnight"
 
 /** Temaya ait cam yüzey. */
 @OptIn(ExperimentalFoundationApi::class)

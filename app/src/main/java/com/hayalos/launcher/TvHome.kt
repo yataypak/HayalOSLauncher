@@ -297,13 +297,7 @@ private fun WeatherAppearanceDialog(onDismiss: () -> Unit) {
  */
 @Composable
 fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
-    when (theme.id) {
-        "orbit" -> OrbitThemeHome(ui)
-        "minimal-white" -> MinimalWhiteThemeHome(ui)
-        "aether-glass" -> AetherGlassReferenceHome(ui)
-        "noir-luxe" -> NoirLuxeReferenceHome(ui)
-        else -> MosaicTvHome(ui, theme)
-    }
+    MosaicTvHome(ui, theme)
 }
 
 /** Beş farklı raf düzeninde de ortak, kumandayla kullanılabilen üst gezinme. */
@@ -2615,8 +2609,9 @@ private fun ContinueShelfAppearanceDialog(onDismiss: () -> Unit) {
 @Composable
 private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val oceanTheme = LocalTheme.current.id == "ember"
-    val themedGlass = oceanTheme || LocalTheme.current.id == "glass-label"
+    val oceanTheme = false
+    val themedGlass = false
+    val homeTheme = LocalTheme.current
     val themeHues = LocalTheme.current.hues
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
@@ -2908,18 +2903,18 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
     }
 
     Column(
-        modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 11.dp else 16.dp)
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 9.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (compact) 96.dp else 154.dp),
+            Modifier.fillMaxWidth().height(if (compact) 126.dp else 154.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             val featured = featuredItems.getOrNull(
                 if (featuredItems.isEmpty()) 0 else featuredIndex.coerceIn(0, featuredItems.lastIndex)
             )
             FocusBox(
-                Modifier.weight(.92f).fillMaxHeight()
+                Modifier.weight(1f).fillMaxHeight()
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && featuredItems.size > 1) {
                             when (event.key) {
@@ -2963,7 +2958,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 SideEffect { featuredFocused = focused }
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))
                     .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19))))
-                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (themedGlass) themeHues.b.copy(alpha = .58f) else Color.White.copy(alpha = .12f), RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))) {
+                    .border(if (focused) 2.dp else 1.dp, if (focused) homeFocus(homeTheme) else homeTheme.border1, RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))) {
                     if (featured?.artwork?.isNotBlank() == true) {
                         AsyncImage(model = featured.artwork, contentDescription = featured.title,
                             modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -2978,10 +2973,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                         SilentYouTubeTrailerPreview(featuredTrailerId!!, Modifier.fillMaxSize())
                     }
                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                        listOf(Color(0xF0080D16), Color(0xA8080D16), Color.Transparent)
+                        listOf(Color(0xE9080D16), Color(0x77080D16), Color.Transparent)
                     )))
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                        listOf(Color.Transparent, Color(0xAA080D16), Color(0xEE080D16))
+                        listOf(Color.Transparent, Color(0x33080D16), Color(0x77080D16))
                     )))
                     Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.70f).padding(start = 12.dp, top = 7.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -2998,12 +2993,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(7.dp))
-                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else Brush.linearGradient(listOf(Color(0xFF222633).copy(alpha = .92f), Color(0xFF222633).copy(alpha = .92f))))
+                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else Brush.linearGradient(listOf(Color(0xFFFFD36F), Color(0xFFF2B32F))))
                             .border(1.dp, if (themedGlass) accent.copy(alpha = .85f) else Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                            Text("İzle", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFF211707), modifier = Modifier.size(13.dp))
+                            Text("İzle", color = Color(0xFF211707), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     FocusBox(
@@ -3043,14 +3038,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                 }
             }
 
-            Column(Modifier.weight(2.08f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(1.94f).fillMaxHeight().clip(RoundedCornerShape(13.dp)).background(homePanel(homeTheme)).border(1.dp, homeTheme.border1, RoundedCornerShape(13.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(
                         if (themedGlass) Brush.verticalGradient(listOf(themeHues.a, themeHues.b))
                         else if (LocalTheme.current.id == "midnight") Brush.verticalGradient(listOf(HayalMainDockPalette[2], HayalMainDockPalette[6]))
                         else Brush.verticalGradient(listOf(Color(0xFFFFC400), Color(0xFFFFC400)))))
                     val headingBackgrounds = listOf(Color.Transparent, Color(0xFF17243A), Color(0xFF263B59), Color(0xFF7657FF), Color(0xFF0C756B), Color(0xFF9A5420), Color(0xFF8C2945), Color(0xFF101010))
-                    val headingColors = listOf(if (themedGlass) themeHues.a else if (LocalTheme.current.id == "midnight") HayalMainDockPalette[2] else Color.White, Color.White, Color(0xFFFFD166), Color(0xFF8DE1FF), Color(0xFFB7F34A), Color(0xFFFF8E9E), Color(0xFF101820), Color(0xFF000000))
+                    val headingColors = listOf(homeInk(homeTheme), Color.White, Color(0xFFFFD166), Color(0xFF8DE1FF), Color(0xFFB7F34A), Color(0xFFFF8E9E), Color(0xFF101820), Color(0xFF000000))
                     val headingSizes = listOf(7, 8, 9, 10, 12)
                     val headingWidths = listOf(108, 138, 168, 198)
                     val headingHeights = listOf(22, 26, 30, 34)
@@ -3073,7 +3068,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                             contentAlignment = Alignment.Center
                         ) {
                             Text("İZLEMEYE DEVAM ET",
-                                color = if (focused) Color.White else headingColors[ContinueShelfPrefs.headingTextColor.intValue],
+                                color = if (focused) homeInk(homeTheme) else headingColors[ContinueShelfPrefs.headingTextColor.intValue],
                                 fontSize = headingSizes[ContinueShelfPrefs.headingSize.intValue].sp,
                                 fontWeight = headingWeights[ContinueShelfPrefs.headingWeight.intValue],
                                 letterSpacing = if (ContinueShelfPrefs.headingWeight.intValue == 0) .2.sp else .8.sp,
@@ -3132,8 +3127,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                                         }
                                     }
                                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius))
-                                        .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .30f else .16f), themeHues.b.copy(alpha = .10f), Color(0xAA101A28))) else Brush.linearGradient(listOf(if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738), if (focused) accent.copy(alpha = .20f) else Color(0xAA1B2738))))
-                                        .border(if (focused) continueBorder + 1.dp else continueBorder, if (focused) accent else if (themedGlass) themeHues.b.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(continueRadius))
+                                        .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .30f else .16f), themeHues.b.copy(alpha = .10f), Color(0xAA101A28))) else Brush.linearGradient(listOf(homePanel(homeTheme), homePanel(homeTheme))))
+                                        .border(if (focused) continueBorder + 1.dp else continueBorder, if (focused) homeFocus(homeTheme) else homeTheme.border1, RoundedCornerShape(continueRadius))
                                         .padding(continueHeightInset + 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.fillMaxHeight().weight(.34f).clip(RoundedCornerShape(5.dp))
                                             .background(if (themedGlass) Brush.linearGradient(listOf(themeHues.b.copy(alpha = .22f), Color(0xFF152234))) else Brush.linearGradient(listOf(Color(0xFF26364A), Color(0xFF26364A)))), contentAlignment = Alignment.Center) {
@@ -3545,7 +3540,9 @@ private fun MosaicContentShelf(
     onAction: () -> Unit
 ) {
     val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
-    val glassTheme = LocalTheme.current.id == "glass-label"
+    val glassTheme = false
+    val homeTheme = LocalTheme.current
+    val palette = homePalette(homeTheme)
     val themeHues = LocalTheme.current.hues
     val shelfContext = androidx.compose.ui.platform.LocalContext.current
     val mobilePreviewInput = !shelfContext.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
@@ -3563,19 +3560,11 @@ private fun MosaicContentShelf(
     var categoryAppearanceTarget by remember(categoryType) { mutableStateOf<Pair<String, String>?>(null) }
     var cardAppearanceTarget by remember(categoryType) { mutableStateOf<Pair<String, String>?>(null) }
     var cardAppearancePreviewModel by remember(categoryType) { mutableStateOf<Any?>(null) }
-    val shelfAccentBase = when (LocalTheme.current.id) {
-        "glass-label" -> when (categoryType) {
-            "movie" -> HayalDockAccentPalette[7]
-            "series" -> HayalDockAccentPalette[6]
-            "live" -> HayalDockAccentPalette[8]
-            else -> accent
-        }
-        else -> when (categoryType) {
-            "movie" -> HayalMainDockPalette[2]
-            "series" -> HayalMainDockPalette[6]
-            "live" -> HayalMainDockPalette[4]
-            else -> HayalMainDockPalette[7]
-        }
+    val shelfAccentBase = when (categoryType) {
+        "movie" -> palette[0]
+        "series" -> palette[1]
+        "live" -> palette[3]
+        else -> palette[4]
     }
     val shelfAccent = when {
         shelfAppearance.accent >= 0 -> listOf(
@@ -3617,8 +3606,8 @@ private fun MosaicContentShelf(
     }
     val dimensionScale = listOf(.75f, .88f, 1f, 1.14f, 1.28f)
     val shelfRailWidth = (if (compact) 44.dp else 52.dp) * dimensionScale[shelfAppearance.railWidth]
-    val shelfCardHeight = (if (compact) 66.dp else 100.dp) * dimensionScale[shelfAppearance.cardHeight]
-    val shelfCategoryHeight = (if (compact) 24.dp else 31.dp) * dimensionScale[shelfAppearance.categoryHeight]
+    val shelfCardHeight = (if (compact) 66.dp else 90.dp) * dimensionScale[shelfAppearance.cardHeight]
+    val shelfCategoryHeight = (if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight]
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
     val shelfIcon = when (shelfAppearance.titleIcon) {
         0 -> Icons.Rounded.Movie
@@ -3640,8 +3629,8 @@ private fun MosaicContentShelf(
         Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4),
         Color(0xFFFFB86B), Color.White
     )
-    val shelfTitleColor = titleTextPalette[shelfAppearance.titleTextColor]
-    val shelfIconColor = titleTextPalette[shelfAppearance.iconColor]
+    val shelfTitleColor = if (homeTheme.light && shelfAppearance.titleTextColor == 9) homeInk(homeTheme) else titleTextPalette[shelfAppearance.titleTextColor]
+    val shelfIconColor = if (homeTheme.light && shelfAppearance.iconColor == 9) homeInk(homeTheme) else titleTextPalette[shelfAppearance.iconColor]
     val categoryColorOverride = if (shelfAppearance.categoryColor >= 0) titleTextPalette[shelfAppearance.categoryColor] else null
     val railRadius = listOf(4.dp, 8.dp, 12.dp, 18.dp, 24.dp)[shelfAppearance.radius]
     val railShape = RoundedCornerShape(topStart = railRadius, bottomStart = railRadius, topEnd = (railRadius - 4.dp).coerceAtLeast(0.dp), bottomEnd = (railRadius - 4.dp).coerceAtLeast(0.dp))
@@ -3667,8 +3656,8 @@ private fun MosaicContentShelf(
                     if (shelfAppearance.background) Brush.verticalGradient(
                         listOf(
                             shelfAccent.copy(alpha = railOpacity),
-                            Color(0xD9141D2A).copy(alpha = railOpacity.coerceAtLeast(.08f)),
-                            Color(0xEE0B111A).copy(alpha = railOpacity.coerceAtLeast(.08f)),
+                            homePanel(homeTheme).copy(alpha = .88f),
+                            homePanel(homeTheme).copy(alpha = .92f),
                             shelfAccent.copy(alpha = (railOpacity * .72f).coerceAtLeast(.06f))
                         )
                     ) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
@@ -3770,9 +3759,7 @@ private fun MosaicContentShelf(
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
                 val glassTheme = LocalTheme.current.id == "glass-label"
-                val categoryColor = categoryColorOverride ?: if (glassTheme) {
-                    HayalDockAccentPalette[index % HayalDockAccentPalette.size]
-                } else {
+                val categoryColor = categoryColorOverride ?: palette[index % palette.size] else {
                     HayalMainDockPalette[index % HayalMainDockPalette.size]
                 }
                 // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
@@ -3785,17 +3772,17 @@ private fun MosaicContentShelf(
                 val categoryElementId = "shelf-category.$categoryType.$category"
                 val categoryAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, categoryElementId, defaultRadius = 0)
                 val categoryShape = RoundedCornerShape(listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp)[shelfAppearance.categoryRadius])
-                val categoryElementShape = RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[categoryAppearance.radius.coerceIn(0, 5)])
+                val categoryElementShape = if (categoryAppearance.radius == 0) HayalCategoryRibbonShape() else RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[categoryAppearance.radius.coerceIn(0, 5)])
                 FocusBox(Modifier.height(shelfCategoryHeight * (0.85f + categoryAppearance.height * 0.075f))
                     .width((categoryWidth * (0.85f + categoryAppearance.width * 0.075f)).dp),
                     categoryElementShape,
                     onLongClick = { categoryAppearanceTarget = categoryElementId to categoryLabel },
                     onClick = { selectedCategory = category }) { focused ->
                     val activeGradient = if (selected || focused) {
-                        Brush.linearGradient(listOf(categoryColor, categoryColor.copy(alpha = .94f), categoryColor.copy(alpha = .72f), Color(0xF00B1420)))
+                        Brush.linearGradient(listOf(categoryColor, categoryColor.copy(alpha = .94f), categoryColor.copy(alpha = .72f), categoryColor.copy(alpha = .72f)))
                     } else Brush.linearGradient(listOf(
                         categoryColor.copy(alpha = .88f), categoryColor.copy(alpha = .68f),
-                        categoryColor.copy(alpha = .38f), Color(0xD9101A28)
+                        categoryColor.copy(alpha = .75f), categoryColor.copy(alpha = .57f)
                     ))
                     Box(
                         Modifier.fillMaxSize()
@@ -3844,7 +3831,7 @@ private fun MosaicContentShelf(
                 val actionShape = RoundedCornerShape((4 + actionAppearance.radius * 4).dp)
                 FocusBox(Modifier.height(21.dp * (0.85f + actionAppearance.height * 0.075f)).widthIn(min = (58.dp * (0.85f + actionAppearance.width * 0.075f))),
                     actionShape, onLongClick = { categoryAppearanceTarget = actionAppearanceKey to actionLabel }, onClick = onAction) { focused ->
-                    val actionAccent = if (glassTheme) HayalDockAccentPalette[7] else HayalMainDockPalette[7]
+                    val actionAccent = palette[7]
                     Box(Modifier.fillMaxSize()
                         .background(if (actionAppearance.background != 0x332A3548) Color(actionAppearance.background) else actionAccent.copy(alpha = if (glassTheme) .20f else .16f), actionShape)
                         .border(1.dp, if (focused) actionAccent else if (actionAppearance.border != 0x667E9AB8) Color(actionAppearance.border) else actionAccent.copy(alpha = .42f), actionShape)
@@ -3857,7 +3844,7 @@ private fun MosaicContentShelf(
             Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp)
                 .pointerInput(categoryType) { detectTapGestures(onLongPress = { showShelfAppearance = true }) }
                 .clip(RoundedCornerShape(9.dp))
-                .background((if (glassTheme) HayalDockAccentPalette[2] else HayalMainDockPalette[2]).copy(alpha = .10f)), contentAlignment = Alignment.CenterStart) {
+                .background((palette[2]).copy(alpha = .10f)), contentAlignment = Alignment.CenterStart) {
                 Text(if (entries.isEmpty() && categoryType == "live") "Canlı TV kaynaklarında henüz kanal bulunamadı. Kaynaklarını kontrol edip yeniden yükleyebilirsin." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
@@ -3865,9 +3852,7 @@ private fun MosaicContentShelf(
             LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds().focusRestorer(),
                 horizontalArrangement = Arrangement.spacedBy(listOf(2.dp, 5.dp, 9.dp, 13.dp, 18.dp)[shelfAppearance.cardGap])) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
-                    val cardAccent = if (shelfAppearance.cardColor >= 0) titleTextPalette[shelfAppearance.cardColor] else if (glassTheme) {
-                        HayalDockAccentPalette[index % HayalDockAccentPalette.size]
-                    } else {
+                    val cardAccent = if (shelfAppearance.cardColor >= 0) titleTextPalette[shelfAppearance.cardColor] else palette[index % palette.size] else {
                         HayalMainDockPalette[index % HayalMainDockPalette.size]
                     }
                     val itemAppearanceKey = "shelf.$categoryType.${item.id}"
@@ -3944,7 +3929,7 @@ private fun MosaicContentShelf(
                                 ) else if (backgroundCustomized) Brush.linearGradient(listOf(Color(itemAppearance.background), Color(itemAppearance.background)))
                                 else Brush.linearGradient(listOf(
                                     cardAccent.copy(alpha = if (glassTheme) .22f else .16f),
-                                    Color(0xFF11182B), Color(0xFF080F1B),
+                                    homePanel(homeTheme), homePanel(homeTheme),
                                     cardAccent.copy(alpha = .12f)
                                 ))
                             )
@@ -3960,7 +3945,7 @@ private fun MosaicContentShelf(
                                     borderWidthCustomized && itemAppearance.borderWidth == 0 -> Color.Transparent
                                     !shelfAppearance.cardOutline && !borderWidthCustomized && !borderColorCustomized -> Color.Transparent
                                     borderColorCustomized -> Color(itemAppearance.border)
-                                    focused -> Color.White.copy(alpha = .94f)
+                                    focused -> homeFocus(homeTheme)
                                     else -> cardAccent.copy(alpha = if (glassTheme) .98f else .82f)
                                 }, cardAccent),
                                 elementShape
@@ -4052,7 +4037,7 @@ private fun MosaicContentShelf(
                     }
                     if (index < filteredEntries.lastIndex) {
                         Box(Modifier.width(1.dp).height(if (compact) 50.dp else 76.dp)
-                            .background((if (glassTheme) HayalDockAccentPalette[index % HayalDockAccentPalette.size] else HayalMainDockPalette[index % HayalMainDockPalette.size]).copy(alpha = .55f)))
+                            .background((palette[index % palette.size]).copy(alpha = .55f)))
                     }
                     }
                 }
@@ -4502,8 +4487,7 @@ private fun HayalTopNavItem(
 private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
     val weatherContext = LocalContext.current
     WeatherAppearancePrefs.load(weatherContext)
-    BoxWithConstraints(Modifier.fillMaxSize().background(if (theme.id == "ember") Brush.linearGradient(listOf(Color(0xFF071824), Color(0xFF0B2638), Color(0xFF06131E), Color(0xFF0D3448))) else Brush.linearGradient(listOf(Color(0xFF080D13), Color(0xFF080D13)))),
-        contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)), contentAlignment = Alignment.Center) {
         // Yatay telefon/tablet: TV ana ekranını 16:9 sanal tuvalde tek parça ölçekle.
         // Böylece menü, raflar, kartlar ve dock birbirine göre aynı ölçüde kalır.
         val landscapeTouchCanvas = maxWidth > maxHeight &&
@@ -4577,34 +4561,21 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         }
     }
     val searchScale = TopIconAppearancePrefs.scale(homeContext, "search")
-    val defaultHomeBackground =         when (theme.id) {
-            "midnight" -> Brush.linearGradient(listOf(
-                Color(0xFF101725), HayalMainDockPalette[2].copy(alpha = .15f),
-                Color(0xFF080F19), HayalMainDockPalette[6].copy(alpha = .12f),
-                Color(0xFF0B111B), HayalMainDockPalette[4].copy(alpha = .10f)
-            ))
-            "glass-label", "ember" -> Brush.linearGradient(listOf(
-                theme.hues.a.copy(alpha = .20f), Color(0xFF101A27), Color(0xFF080F19),
-                theme.hues.b.copy(alpha = .13f), Color(0xFF0B111B)))
-            else -> Brush.linearGradient(listOf(
-                themeColor(Color(0xFF242416), theme), themeColor(Color(0xFF111815), theme),
-                themeColor(Color(0xFF080D13), theme), themeColor(Color(0xFF10131C), theme),
-                themeColor(Color(0xFF260F16), theme)
-            ))
-        }
+    val defaultHomeBackground = homeBackgroundBrush(theme)
     val homeBackground = when {
         backgroundAppearance.backgroundPack > 0 -> themeElementBackgroundBrush(backgroundAppearance, Color(backgroundAppearance.background), theme.hues.a)
         backgroundAppearance.background != 0x332A3548 -> Brush.linearGradient(listOf(Color(backgroundAppearance.background), Color(backgroundAppearance.background)))
         else -> defaultHomeBackground
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackground)) {
+        if (backgroundAppearance.backgroundPack == 0 && backgroundAppearance.background == 0x332A3548) UnifiedHomeBackdrop(theme)
         Box(Modifier.fillMaxSize().pointerInput(theme.id) {
             detectTapGestures(onLongPress = { showBackgroundAppearance = true })
         })
         val narrow = maxWidth < 900.dp
         val ultraTiny = maxWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
-        val glassTheme = theme.id == "glass-label"
+        val glassTheme = false
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(Modifier.fillMaxWidth(frameWidths[frameAppearance.widthScale])
                 .height((if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp) * frameHeights[frameAppearance.heightScale])
@@ -4630,6 +4601,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     .pointerInput(Unit) { detectTapGestures(onLongPress = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }) }
                     .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusRestorer().focusGroup(),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
+                if (!ultraTiny) Text("HayalOS", color = homeInk(theme), fontSize = if (compact) 17.sp else 22.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 if (TopNavButtonPrefs.visible(homeContext, "home")) HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f),
                     onLongClick = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }) { ui.go("home") }
                 if (TopNavButtonPrefs.visible(homeContext, "tv")) HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_canli_tv"; showTopMenuActions = true }) { ui.go("haytv") }
@@ -4676,20 +4648,27 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = c.wDock.value && !LocalHideDock.current
+                val dockHeight = (54 * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 4).dp
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
-                MosaicMediaPanels(ui, compact, if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.a,
+                MosaicMediaPanels(ui, compact, theme.hues.a,
                     Modifier.fillMaxSize().padding(
                         start = if (verticalDock) 66.dp else 0.dp,
-                        bottom = if (showDock && !verticalDock) 64.dp else 0.dp
+                        bottom = if (showDock && !verticalDock) dockHeight + 6.dp else 0.dp
                     ))
                 if (showDock && !verticalDock) {
-                    DockBar(ui, Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth(.94f).height(58.dp)
+                    DockBar(ui, Modifier.align(Alignment.BottomStart)
+                        .fillMaxWidth(.86f).height(dockHeight)
                         .clip(dockContainerShape)
                         .background(Color(dockContainerAppearance.background))
                         .border((dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape)
                         .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockContainerAppearance = true }) },
                         36.dp, angledTiles = true)
+                    FocusBox(Modifier.align(Alignment.BottomEnd).width(96.dp).height(48.dp), RoundedCornerShape(10.dp), onClick = { ui.go("settings") }, onLongClick = { showDockContainerAppearance = true }) { focused ->
+                        Row(Modifier.fillMaxSize().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            Icon(Icons.Rounded.Edit, null, tint = if (focused) homeFocus(theme) else homeInk(theme), modifier = Modifier.size(17.dp))
+                            Text("Ana Ekranı\nDüzenle", color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
                 if (verticalDock) {
                     DockRail(ui, Modifier.align(Alignment.CenterStart)
