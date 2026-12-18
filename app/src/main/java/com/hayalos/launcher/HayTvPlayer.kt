@@ -402,7 +402,7 @@ internal fun HayTvPlayerPage(
                 val code = pair.getOrNull(1)?.toIntOrNull()
                 if (action != null && code != null && code > 0) action to code else null
             }
-            .distinctBy { it.second }
+            .distinctBy { (key, code) -> key.substringBefore("/", "short") to code }
             .toMap()
     }.getOrDefault(emptyMap())) }
     var captionDialog by remember { mutableStateOf(false) }
@@ -1668,7 +1668,7 @@ internal fun HayTvPlayerPage(
                     moveBrowseChannel(if (direction == FocusDirection.Left) -1 else 1)
                     runCatching { channelEntryFocusRequester.requestFocus() }
                 } else if (mediaMode != "live" && mediaMode != "radio") {
-                    seekBy(if (direction == FocusDirection.Left) -10_000L else 10_000L)
+                    seekBy(if (direction == FocusDirection.Left) -seekSeconds * 1000L else seekSeconds * 1000L)
                 }
             }
         }
@@ -1677,10 +1677,8 @@ internal fun HayTvPlayerPage(
 
 
     fun dispatchRemoteAction(action: String, steps: Int = 1): Boolean {
-        if (playerControlsLocked && !controlsVisible) {
-            if (action in setOf("ok", "controls", "back")) controlsVisible = true
-            return true
-        }
+        if (playerControlsLocked && action !in setOf("lock_controls", "ok", "select", "a", "controls", "back", "b", "menu", "start", "home", "exit")) return true
+        if (playerControlsLocked && !controlsVisible && action in setOf("ok", "select", "a", "controls", "back", "b")) { controlsVisible = true; return true }
         when (action) {
             "up" -> if (controlsVisible) movePlayerFocus(FocusDirection.Up) else stepChannel(-steps)
             "down" -> if (controlsVisible) movePlayerFocus(FocusDirection.Down) else stepChannel(steps)
@@ -2121,12 +2119,12 @@ internal fun HayTvPlayerPage(
                     bindRemoteKey(captureAction, pressedKeyCode)
                     return@onPreviewKeyEvent true
                 }
-                if (playerControlsLocked && !controlsVisible) {
+                if (playerControlsLocked && pressedKeyCode != remoteKeyMappings["lock_controls"] && !controlsVisible) {
                     remotePendingTaps.values.forEach { it.cancel() }
                     remotePendingTaps.clear()
                     remoteActiveKeys.clear()
                     remoteHandledLong.clear()
-                    if (event.type == KeyEventType.KeyDown && (event.key == Key.Back || event.key == Key.Escape || event.key == Key.Enter || event.key == Key.DirectionCenter)) {
+                    if (event.type == KeyEventType.KeyDown && (event.key == Key.Back || event.key == Key.Escape || event.key == Key.Enter || event.key == Key.DirectionCenter || pressedKeyCode == android.view.KeyEvent.KEYCODE_MENU)) {
                         controlsVisible = true
                     }
                     return@onPreviewKeyEvent true
@@ -2592,7 +2590,7 @@ internal fun HayTvPlayerPage(
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 visibleCategoryItems.forEach { item ->
-                    val selected = category == item.title
+                    val selected = category == item.filterKey
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(10.dp))
@@ -2600,9 +2598,9 @@ internal fun HayTvPlayerPage(
                             .border(if (selected) 1.2.dp else .6.dp,
                                 if (selected) item.accent else Color.White.copy(.14f), RoundedCornerShape(10.dp))
                             .clickable {
-                                category = item.title
-                                channelIndex = 0
+                                category = item.filterKey
                                 browseChannelIndex = 0
+                                browseFocusSignal += 1
                             }
                             .focusable()
                             .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -2751,12 +2749,12 @@ internal fun HayTvPlayerPage(
             PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 40.dp, 30.dp, enabled = !playerControlsLocked) { togglePlayback() }
             if (mediaMode != "live" && mediaMode != "radio") {
                 PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { stepChannel(-1) }
-                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri sar", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(-seekSeconds * 1000L) }
+                PlayerTransportButton(Icons.Rounded.Replay10, "$seekSeconds saniye geri sar", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(-seekSeconds * 1000L) }
             }
             if (mediaMode == "live" || mediaMode == "radio") {
                 PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki kanal", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { stepChannel(-1) }
-                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(-seekSeconds * 1000L) }
-                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(seekSeconds * 1000L) }
+                PlayerTransportButton(Icons.Rounded.Replay10, "$seekSeconds saniye geri", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(-seekSeconds * 1000L) }
+                PlayerTransportButton(Icons.Rounded.Forward10, "$seekSeconds saniye ileri", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(seekSeconds * 1000L) }
                 PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki kanal", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { stepChannel(1) }
                 Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(.20f)))
                 PlayerMuteButton(muted, wide, ::toggleMute, enabled = !playerControlsLocked)
@@ -2810,7 +2808,7 @@ internal fun HayTvPlayerPage(
                 Text(if (duration > 0L) "${timeLabel(position)} / ${timeLabel(duration)}" else "00:00 / --:--",
                     color = Color.White, fontSize = if (wide) 13.sp else 9.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.widthIn(min = if (wide) 95.dp else 48.dp), maxLines = 1)
-                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(seekSeconds * 1000L) }
+                PlayerTransportButton(Icons.Rounded.Forward10, "$seekSeconds saniye ileri sar", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(seekSeconds * 1000L) }
                 PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { stepChannel(1) }
                 Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(.20f)))
                 PlayerMuteButton(muted, wide, ::toggleMute, enabled = !playerControlsLocked)
@@ -2849,7 +2847,6 @@ internal fun HayTvPlayerPage(
                 )
             }
         }
-            }
         }
 
         if (sourceListDialog) AlertDialog(
@@ -3991,8 +3988,8 @@ internal fun HayTvPlayerPage(
                         "volume_down" -> "Sesi azalt"
                         "tools" -> "Araçlar menüsü"
                         "library" -> "Kütüphanem"
-                        "seek_back" -> "10 saniye geri sar"
-                        "seek_forward" -> "10 saniye ileri sar"
+                        "seek_back" -> "$seekSeconds saniye geri sar"
+                        "seek_forward" -> "$seekSeconds saniye ileri sar"
                         "mini_player" -> "Mini oynatıcı"
                         "last_channel" -> "Son izlenen kanal"
                         "epg" -> "Program rehberi"
@@ -4012,8 +4009,8 @@ internal fun HayTvPlayerPage(
                     "volume_down" to "Sesi azalt",
                     "tools" to "Araçlar menüsü",
                     "library" to "Kütüphanem",
-                    "seek_back" to "10 saniye geri sar",
-                    "seek_forward" to "10 saniye ileri sar",
+                    "seek_back" to "$seekSeconds saniye geri sar",
+                    "seek_forward" to "$seekSeconds saniye ileri sar",
                     "mini_player" to "Mini oynatıcı",
                     "last_channel" to "Son izlenen kanal",
                     "epg" to "Program rehberi",
