@@ -77,7 +77,9 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private fun findPlayerActivity(context: Context): Activity? {
     var current: Context? = context
@@ -91,6 +93,12 @@ private fun findPlayerActivity(context: Context): Activity? {
 private fun modernIsRadioEntry(item: IptvEntry): Boolean =
     item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) ||
         item.group.contains("radio", true) || item.id.startsWith("radio:", true)
+
+private fun modernNormalizeEpgName(value: String): String =
+    java.text.Normalizer.normalize(value.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .replace(Regex("\\b(hd|sd|uhd|4k|tv)\\b"), "")
+        .filter { it.isLetterOrDigit() }
 
 private fun formatModernPlayerTime(milliseconds: Long): String {
     val seconds = milliseconds.coerceAtLeast(0L) / 1000L
@@ -106,12 +114,14 @@ internal fun LiveTvCinemaPlayerModern(
     programs: List<IptvProgram>,
     onFavorite: (String, String) -> Unit,
     onSelect: (IptvEntry) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onRefreshSource: () -> Unit
 ) {
     val context = LocalContext.current
     val playerLifecycleOwner = LocalLifecycleOwner.current
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val accent = LocalTheme.current.hues.a
+    val refreshSource by rememberUpdatedState(onRefreshSource)
     val preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
     val preferredTextLanguages = IptvPreferences.preferredTextLanguages(context)
     val trackSelector = remember(context, preferredAudioLanguages, preferredTextLanguages) {
@@ -208,16 +218,28 @@ internal fun LiveTvCinemaPlayerModern(
     }
     val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     val isFavorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
-    val epgKey = entry.epgId.ifBlank { entry.name.trim() }
-    val nowMillis = System.currentTimeMillis()
-    val nowProgram = programs.firstOrNull {
-        it.sourceId.equals(entry.sourceId, true) && it.channelId.equals(epgKey, true) &&
-            nowMillis >= it.startMillis && nowMillis < it.endMillis
+    val epgKeys = remember(entry.id, entry.epgId, entry.name) {
+        listOf(entry.epgId, entry.id, entry.name).filter { it.isNotBlank() }.toSet()
     }
-    val nextProgram = programs.filter {
-        it.sourceId.equals(entry.sourceId, true) && it.channelId.equals(epgKey, true) &&
-            it.startMillis >= (nowProgram?.endMillis ?: nowMillis)
-    }.minByOrNull { it.startMillis }
+    val normalizedEpgKeys = remember(epgKeys) { epgKeys.map(::modernNormalizeEpgName).filter { it.isNotBlank() }.toSet() }
+    val epgKey = entry.epgId.ifBlank { entry.id }
+    var epgClockMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(entry.id, entry.sourceId, isLiveContent) {
+        while (isLiveContent) {
+            epgClockMillis = System.currentTimeMillis()
+            delay(30_000L)
+        }
+    }
+    val nowMillis = epgClockMillis
+    val matchingPrograms = remember(programs, entry.sourceId, epgKeys, normalizedEpgKeys) {
+        programs.filter { program ->
+            program.sourceId.equals(entry.sourceId, true) &&
+                (program.channelId.trim() in epgKeys ||
+                    modernNormalizeEpgName(program.channelId) in normalizedEpgKeys)
+        }.sortedBy { it.startMillis }
+    }
+    val nowProgram = matchingPrograms.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
+    val nextProgram = matchingPrograms.firstOrNull { it.startMillis >= (nowProgram?.endMillis ?: nowMillis) }
 
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var channelPanelVisible by rememberSaveable { mutableStateOf(false) }
@@ -296,19 +318,38 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
 
-    LaunchedEffect(entry.streamUrl, entry.id, entry.sourceId, player, autoPlay) {
+    LaunchedEffect(entry.streamUrl, entry.id, entry.sourceId, player, autoPlay, source) {
         playbackError = ""
         loading = true
+        reconnectAttempt = 0
         if (entry.streamUrl.isBlank()) {
             loading = false
             playbackError = "Bu içerik için oynatılabilir yayın adresi bulunamadı. Kaynağı yeniden yükleyin."
             return@LaunchedEffect
         }
-        player.setMediaItem(MediaItem.fromUri(entry.streamUrl))
-        player.prepare()
-        player.playWhenReady = autoPlay
-        controlsVisible = true
-        activityToken++
+        try {
+            val path = runCatching { android.net.Uri.parse(entry.streamUrl).path.orEmpty() }.getOrDefault("")
+            val extension = path.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)
+            val explicitMime = when (extension) {
+                "m3u8" -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
+                "mpd" -> androidx.media3.common.MimeTypes.APPLICATION_MPD
+                else -> null
+            }
+            val detectedMime = explicitMime ?: if (extension.isBlank()) {
+                withContext(Dispatchers.IO) { IptvRepository.detectStreamMimeType(entry.streamUrl, source) }
+            } else null
+            val mediaItem = MediaItem.Builder().setUri(entry.streamUrl)
+                .apply { detectedMime?.let { setMimeType(it) } }
+                .build()
+            player.setMediaItem(mediaItem)
+            player.prepare()
+            player.playWhenReady = autoPlay
+            controlsVisible = true
+            activityToken++
+        } catch (error: Exception) {
+            loading = false
+            playbackError = error.message ?: "Yayın adresi çözümlenemedi."
+        }
     }
     LaunchedEffect(player, entry.id) {
         while (true) {
@@ -319,11 +360,25 @@ internal fun LiveTvCinemaPlayerModern(
     }
     LaunchedEffect(reconnectToken) {
         if (reconnectToken > 0) {
-            delay(1200L * reconnectAttempt.coerceAtLeast(1))
+            delay(1500L * reconnectAttempt.coerceAtLeast(1))
             playbackError = ""
             loading = true
-            player.prepare()
-            player.playWhenReady = true
+            runCatching {
+                player.seekToDefaultPosition()
+                player.prepare()
+                player.playWhenReady = true
+            }.onFailure {
+                loading = false
+                playbackError = it.message ?: "Yayın yeniden başlatılamadı."
+            }
+        }
+    }
+    LaunchedEffect(refreshMinutes, entry.sourceId, isLiveContent) {
+        if (isLiveContent && refreshMinutes > 0) {
+            while (true) {
+                delay(refreshMinutes.coerceIn(1, 120) * 60_000L)
+                refreshSource()
+            }
         }
     }
 
@@ -452,13 +507,13 @@ internal fun LiveTvCinemaPlayerModern(
                     }
                     Key.DirectionLeft -> {
                         if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible && !epgPanelVisible) {
-                            seekBy(-10_000L)
+                            if (isLiveContent) openChannelPanel() else seekBy(-10_000L)
                             true
                         } else false
                     }
                     Key.DirectionRight -> {
                         if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible && !epgPanelVisible) {
-                            seekBy(10_000L)
+                            if (isLiveContent) openChannelPanel() else seekBy(10_000L)
                             true
                         } else false
                     }
@@ -782,10 +837,12 @@ internal fun LiveTvCinemaPlayerModern(
                     items(channels.filter { it.kind == "live" }.take(100), key = { "epg-${it.sourceId}-${it.id}" }) { channel ->
                         // Aynı EPG kanal kimliği farklı kaynaklarda tekrar edebilir.
                         // Önce kaynak kimliğini, ardından EPG kimliği/kanal adını eşleştir.
-                        val channelKey = channel.epgId.ifBlank { channel.id }
+                        val channelKeys = listOf(channel.epgId, channel.id, channel.name).filter { it.isNotBlank() }.toSet()
+                        val normalizedChannelKeys = channelKeys.map(::modernNormalizeEpgName).filter { it.isNotBlank() }.toSet()
                         val channelPrograms = programs.asSequence().filter { program ->
                             program.sourceId.equals(channel.sourceId, true) &&
-                                (program.channelId.equals(channelKey, true) || program.channelId.equals(channel.name.trim(), true))
+                                (program.channelId.trim() in channelKeys ||
+                                    modernNormalizeEpgName(program.channelId) in normalizedChannelKeys)
                         }.sortedBy { it.startMillis }.toList()
                         val channelNow = channelPrograms.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
                         val channelNext = channelPrograms.firstOrNull { it.startMillis >= (channelNow?.endMillis ?: nowMillis) }
