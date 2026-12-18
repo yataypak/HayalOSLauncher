@@ -678,7 +678,20 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 .height((if (ultraCompact) 48.dp else if (narrow) 54.dp else 58.dp) * (0.85f + prayerAdvanced.height * 0.075f))
                 .then(themeElementMotion(prayerAdvanced)),
             prayerAdvancedShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
-            onLongClick = { editingTopIcon = "prayer" }, onClick = { ui.go("prayer_settings") }
+            onLongClick = { editingTopIcon = "prayer" },
+            onDoubleClick = { ui.go("prayer_settings") },
+            onClick = {
+                val nextEnabled = !PrayerPrefs.enabled(context)
+                adhanEnabled = nextEnabled
+                PrayerPrefs.setEnabled(context, nextEnabled)
+                if (!nextEnabled && adhanPlaying) {
+                    val stopIntent = Intent(context, AdhanPlaybackService::class.java).apply { action = AdhanPlaybackService.ACTION_STOP }
+                    if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(stopIntent) else context.startService(stopIntent)
+                } else if (nextEnabled && prayerAlert != null && now >= prayerAlert.millis && !adhanPlaying) {
+                    val playIntent = Intent(context, AdhanPlaybackService::class.java).apply { action = AdhanPlaybackService.ACTION_PLAY_TEST }
+                    if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(playIntent) else context.startService(playIntent)
+                }
+            }
         ) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(prayerAdvancedShape)
