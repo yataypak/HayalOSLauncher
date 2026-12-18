@@ -4584,6 +4584,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         else -> defaultHomeBackground
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackground)) {
+        val canvasWidth = maxWidth
         if (backgroundAppearance.backgroundPack == 0 && backgroundAppearance.background == 0x332A3548) UnifiedHomeBackdrop(theme)
         Box(Modifier.fillMaxSize().pointerInput(theme.id) {
             detectTapGestures(onLongPress = { showBackgroundAppearance = true })
@@ -4676,7 +4677,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 val dockHeight = (48 * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 4).dp * sections.sizeScale("dock")
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
                 MosaicMediaPanels(ui, compact, theme.hues.a,
-                    (maxWidth - (if (ultraTiny) 8.dp else if (narrow) 16.dp else 28.dp) - (if (verticalDock) 66.dp else 0.dp)),
+                    (canvasWidth - (if (ultraTiny) 8.dp else if (narrow) 16.dp else 28.dp) - (if (verticalDock) 66.dp else 0.dp)).coerceAtLeast(1.dp),
                     Modifier.fillMaxSize().padding(
                         start = if (verticalDock) 66.dp else 0.dp,
                         bottom = if (showDock && !verticalDock) dockHeight + 6.dp else 40.dp

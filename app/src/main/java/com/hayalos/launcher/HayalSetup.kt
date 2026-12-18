@@ -357,6 +357,15 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 SetupStatus("Mikrofon", "Yalnızca mikrofon kullanan sesli işlevler için. Ses tanıma bileşeni ayrıca isteğe bağlıdır.", if (microphone) "Verildi" else "İsteğe bağlı", Icons.Rounded.Mic, chapter.color, "Mikrofon izni") { mic.launch(Manifest.permission.RECORD_AUDIO) }
                                 val battery = remember(refresh) { runCatching { (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName) }.getOrDefault(false) }
                                 SetupStatus("Pil ve arka plan", "Android'in arka plan kısıtlamaları bildirimleri ve bağlantıları geciktirebilir. Pil istisnası zorunlu değildir.", if (battery) "İstisna etkin" else "Standart pil yönetimi", Icons.Rounded.Settings, chapter.color, "Pil ayarlarını yönet") { setupSystem(ctx, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) }
+                                val overlay = remember(refresh) { runCatching { Settings.canDrawOverlays(ctx) }.getOrDefault(false) }
+                                SetupStatus("Ekran üstünde gösterme", "Desteklenen yüzen kontroller için özel erişim. Normal ana ekran ve Player kullanımı için zorunlu değildir.", if (overlay) "Açık" else "Kapalı", Icons.Rounded.Settings, chapter.color, "Ekran üstü iznini yönet") { setupSystem(ctx, Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true) }
+                                val writeSystem = remember(refresh) { runCatching { Settings.System.canWrite(ctx) }.getOrDefault(false) }
+                                SetupStatus("Sistem ayarlarını değiştirme", "Android'in izin verdiği cihaz ayarlarını değiştiren işlevler için. Sistem güvenlik sınırları korunur.", if (writeSystem) "Açık" else "Kapalı", Icons.Rounded.Settings, chapter.color, "Sistem ayarları izni") { setupSystem(ctx, Settings.ACTION_MANAGE_WRITE_SETTINGS, true) }
+                                val usage = remember(refresh) { runCatching {
+                                    val appOps = ctx.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+                                    appOps.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, ctx.applicationInfo.uid, ctx.packageName) == android.app.AppOpsManager.MODE_ALLOWED
+                                }.getOrDefault(false) }
+                                SetupStatus("Uygulama kullanım erişimi", "Son kullanılan uygulamalar ve kullanım bilgisi gerektiren özellikler için. İsteğe bağlıdır.", if (usage) "Açık" else "Kapalı", Icons.Rounded.Security, chapter.color, "Kullanım erişimini yönet") { setupSystem(ctx, Settings.ACTION_USAGE_ACCESS_SETTINGS) }
                                 GlassButton("Diğer özel erişimler ve yardım", Icons.Rounded.Security) { ui.go("permissions") }
                             }
                             7 -> {

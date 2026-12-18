@@ -25,3 +25,8 @@ Başlangıç: 19.12.2026, main `145c9d61d0c2e50637e4fe05f8f296954dfdd0b4`. Son k
 - Önceki onaylı tasarım referansının aslı yoksa piksel eşleşmesi iddia edilmez.
 - Eski dal silme yalnızca eşsiz değişiklikleri birleştirip silme erişimini doğruladıktan sonra yapılır.
 - Durum dosyası ve ROADMAP_MASTER güncel kalır; iş bitmeden açık maddeler kapatılmaz.
+
+## Ek düzeltme
+- 6417 derleme hatası: TvHome içindeki Compose DSL kapsamı nedeniyle maxWidth okunamıyordu; dış kapsamda yerel canvasWidth olarak alındı.
+- Kurulumun özel erişimler adımına ekran üstünde gösterme, sistem ayarlarını değiştirme ve uygulama kullanım erişimi durumları ve ayrı Android ayar bağlantıları eklendi. İzinler otomatik verilmez.
+- Yeni kaynak için derleme ve cihaz testi açık.
