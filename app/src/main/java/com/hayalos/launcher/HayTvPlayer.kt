@@ -1070,27 +1070,49 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val onEpisodeEnded = rememberUpdatedState {
         if (currentChannel?.kind == "episode") stepChannel(1)
     }
-    LaunchedEffect(Unit) {
-        HayTvPhoneRemote.commands.collect { action ->
-            when (action) {
-                "up" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(-1) else adjustVolume(.05f)
-                "down" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(1) else adjustVolume(-.05f)
-                "left" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(-1) else seekBy(-10_000L)
-                "right" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(1) else seekBy(10_000L)
-                "ok" -> {
-                    if (controlsVisible) {
-                        val target = shownChannels.getOrNull(browseChannelIndex)
-                        if (target != null && (target.id != currentChannel?.id || target.sourceId != currentChannel?.sourceId)) selectChannel(shownChannels.indexOf(target))
-                        else controlsVisible = false
-                    } else controlsVisible = true
-                }
-                "back" -> handlePlayerBack()
-                "menu" -> { controlsVisible = true; quickMenuDialog = true }
-                "vol_up" -> adjustVolume(.05f)
-                "vol_down" -> adjustVolume(-.05f)
-                "play_pause" -> if (player.isPlaying) player.pause() else player.play()
-            }
+    var playerControlsLocked by remember { mutableStateOf(false) }
+
+    fun dispatchRemoteAction(action: String, steps: Int = 1): Boolean {
+        if (playerControlsLocked && !controlsVisible) {
+            if (action in setOf("ok", "controls", "back")) controlsVisible = true
+            return true
         }
+        when (action) {
+            "up" -> if (controlsVisible) moveBrowseChannel(-steps) else stepChannel(-steps)
+            "down" -> if (controlsVisible) moveBrowseChannel(steps) else stepChannel(steps)
+            "left" -> if (controlsVisible) moveBrowseChannel(-steps) else seekBy(-10_000L)
+            "right" -> if (controlsVisible) moveBrowseChannel(steps) else seekBy(10_000L)
+            "ok" -> {
+                if (!controlsVisible) {
+                    controlsVisible = true
+                    browseChannelIndex = selectedChannelPosition
+                } else if (!toolsDrawer && !libraryDialog) {
+                    selectChannel(browseChannelIndex)
+                    controlsVisible = false
+                }
+            }
+            "controls" -> {
+                controlsVisible = !controlsVisible
+                if (controlsVisible) browseChannelIndex = selectedChannelPosition
+            }
+            "back" -> handlePlayerBack()
+            "menu" -> { controlsVisible = true; quickMenuDialog = true }
+            "tools" -> { controlsVisible = true; toolsDrawer = !toolsDrawer; libraryDialog = false }
+            "library" -> { controlsVisible = true; libraryDialog = !libraryDialog; toolsDrawer = false }
+            "channel_prev" -> stepChannel(-steps)
+            "channel_next" -> stepChannel(steps)
+            "vol_up", "volume_up" -> adjustVolume(.05f)
+            "vol_down", "volume_down" -> adjustVolume(-.05f)
+            "seek_back" -> seekBy(-10_000L)
+            "seek_forward" -> seekBy(10_000L)
+            "play_pause" -> if (player.isPlaying) player.pause() else player.play()
+            else -> return false
+        }
+        return true
+    }
+    val latestRemoteAction = rememberUpdatedState<(String) -> Unit> { action -> dispatchRemoteAction(action) }
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.commands.collect { action -> latestRemoteAction.value(action) }
     }
     DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.stop() } }
 
@@ -1175,7 +1197,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     BackHandler(onBack = ::handlePlayerBack)
 
     var playerClockText by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
-    var playerControlsLocked by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             playerClockText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -1205,28 +1226,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 }
                 val mappedAction = remoteKeyMappings.entries.firstOrNull { it.value == pressedKeyCode }?.key
                 if (mappedAction != null) {
-                    when (mappedAction) {
-                        "play_pause" -> if (player.isPlaying) player.pause() else player.play()
-                        "controls" -> {
-                            controlsVisible = !controlsVisible
-                            if (controlsVisible) browseChannelIndex = selectedChannelPosition
-                        }
-                        "channel_prev" -> stepChannel(-1)
-                        "channel_next" -> stepChannel(1)
-                        "volume_up" -> adjustVolume(.05f)
-                        "volume_down" -> adjustVolume(-.05f)
-                        "seek_back" -> seekBy(-10_000L)
-                        "seek_forward" -> seekBy(10_000L)
-                        "tools" -> { controlsVisible = true; toolsDrawer = !toolsDrawer; libraryDialog = false }
-                        "library" -> { controlsVisible = true; libraryDialog = !libraryDialog; toolsDrawer = false }
-                        "mini_player" -> {
+                    if (mappedAction == "mini_player") {
                             if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
                                 controlsVisible = false
                                 runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
                                     .onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
                             }
-                        }
-                        "back" -> handlePlayerBack()
+                    } else {
+                        dispatchRemoteAction(mappedAction)
                     }
                     return@onKeyEvent true
                 }
@@ -1254,23 +1261,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 }
                 when (event.key) {
                     Key.DirectionLeft -> {
-                        if (controlsVisible) false else { seekBy(-10_000L); true }
+                        if (controlsVisible) false else dispatchRemoteAction("left", repeatStep)
                     }
                     Key.DirectionRight -> {
-                        if (controlsVisible) false else { seekBy(10_000L); true }
+                        if (controlsVisible) false else dispatchRemoteAction("right", repeatStep)
                     }
                     Key.DirectionUp -> {
-                        if (controlsVisible) false else { stepChannel(-repeatStep); true }
+                        if (controlsVisible) false else dispatchRemoteAction("up", repeatStep)
                     }
                     Key.DirectionDown -> {
-                        if (controlsVisible) false else { stepChannel(repeatStep); true }
+                        if (controlsVisible) false else dispatchRemoteAction("down", repeatStep)
                     }
                     Key.Enter, Key.DirectionCenter -> {
-                        if (!controlsVisible) {
-                            controlsVisible = true
-                            browseChannelIndex = selectedChannelPosition
-                            true
-                        } else false
+                        if (event.nativeKeyEvent.repeatCount > 0) true
+                        else if (!controlsVisible) dispatchRemoteAction("ok") else false
                     }
                     Key.MediaNext -> { stepChannel(1); true }
                     Key.MediaPrevious -> { stepChannel(-1); true }
