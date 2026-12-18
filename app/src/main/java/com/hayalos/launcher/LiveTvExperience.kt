@@ -76,6 +76,13 @@ internal fun LiveTvExperience(
     var group by remember { mutableStateOf("Tümü") }
     var homeChannelGroup by remember { mutableStateOf("Tümü") }
     var sourceFilter by remember { mutableStateOf("Tümü") }
+    var sourceSearch by rememberSaveable { mutableStateOf("") }
+    val filteredSources = remember(sources, sourceSearch) {
+        sources.filter { sourceSearch.isBlank() ||
+            it.name.contains(sourceSearch, true) || it.type.contains(sourceSearch, true) ||
+            it.address.contains(sourceSearch, true)
+        }
+    }
     var sortAscending by remember { mutableStateOf(true) }
     var previewKey by remember { mutableStateOf("") }
     var showSourceWizard by remember { mutableStateOf(false) }
@@ -370,6 +377,14 @@ internal fun LiveTvExperience(
                                     Spacer(Modifier.weight(1f))
                                     Text("${sources.size} kaynak", color = mutedText, fontSize = 8.sp)
                                 }
+                                OutlinedTextField(
+                                    value = sourceSearch,
+                                    onValueChange = { sourceSearch = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Kaynak ara: ad, tür veya adres") },
+                                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = accent) }
+                                )
                                 if (sources.isEmpty()) {
                                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                         LiveEmpty(
@@ -380,7 +395,10 @@ internal fun LiveTvExperience(
                                     }
                                 } else {
                                     LazyColumn(Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        items(sources, key = { it.id }) { src ->
+                                        if (filteredSources.isEmpty()) {
+                                            item { LiveEmpty("Kaynak bulunamadı", "Arama ifadesini değiştir veya yeni kaynak ekle.", "ARAMAYI TEMİZLE") { sourceSearch = "" } }
+                                        }
+                                        items(filteredSources, key = { it.id }) { src ->
                                             var sourceFocused by remember(src.id) { mutableStateOf(false) }
                                             Column(
                                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
@@ -420,7 +438,7 @@ internal fun LiveTvExperience(
                                                         Text(src.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                         Text(
-                                                            "${src.type.uppercase()} • ${if (src.id == activeSourceId) "ETKİN" else "KAYITLI"} • ${if (src.id == activeSourceId) entries.size else "seçmek için tıkla"}",
+                                                            "${src.type.uppercase()} • ${entries.count { it.sourceId == src.id }} içerik • ${entries.count { it.sourceId == src.id && it.kind == "live" }} TV • ${entries.count { it.sourceId == src.id && it.kind == "movie" }} film • ${entries.count { it.sourceId == src.id && it.kind == "series" }} dizi",
                                                             color = if (src.id == activeSourceId) accent else mutedText, fontSize = 7.sp
                                                         )
                                                     }
