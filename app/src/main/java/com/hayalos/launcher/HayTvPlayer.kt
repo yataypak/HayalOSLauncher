@@ -458,9 +458,28 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val currentChannel = channels.getOrNull(channelIndex)
     val entryPlaybackKey = currentChannel?.let { "${it.sourceId}|${it.id}" }.orEmpty()
     var archiveSelection by remember(entryPlaybackKey) { mutableStateOf<Pair<String, String>?>(null) }
-    var alternateIndex by remember(entryPlaybackKey, currentChannel?.streamUrl) { mutableIntStateOf(0) }
-    val playbackUrls = listOfNotNull(currentChannel?.streamUrl?.takeIf { it.isNotBlank() }) +
-        currentChannel?.alternateUrls.orEmpty()
+    val selectedPortalSource = sources.firstOrNull { it.id == currentChannel?.sourceId }
+    val needsPortalResolution = currentChannel != null && currentChannel.kind != "series" && selectedPortalSource?.type in setOf("stalker", "stremio")
+    var resolvedPortalEntry by remember(entryPlaybackKey, selectedPortalSource) { mutableStateOf<IptvEntry?>(null) }
+    var portalResolutionAttempt by remember(entryPlaybackKey) { mutableIntStateOf(0) }
+    var portalAutoRefreshed by remember(entryPlaybackKey) { mutableStateOf(false) }
+    var portalResolving by remember(entryPlaybackKey) { mutableStateOf(false) }
+    var unlockedPlaybackKey by remember { mutableStateOf("") }
+    val mayPlaySelectedEntry = entryPlaybackKey !in lockedChannelKeys || unlockedPlaybackKey == entryPlaybackKey
+    LaunchedEffect(entryPlaybackKey, selectedPortalSource, portalResolutionAttempt, mayPlaySelectedEntry) {
+        val item = currentChannel ?: return@LaunchedEffect
+        val source = selectedPortalSource ?: return@LaunchedEffect
+        if (!needsPortalResolution || !mayPlaySelectedEntry) return@LaunchedEffect
+        resolvedPortalEntry = null
+        portalResolving = true
+        try { resolvedPortalEntry = resolveHayTvStream(source, item) }
+        catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+        catch (_: Exception) { sourceError = "Portal yayın bağlantısı alınamadı. Hesap yetkisini ve ağı kontrol edin." }
+        finally { portalResolving = false }
+    }
+    val playableEntry = if (needsPortalResolution) resolvedPortalEntry else currentChannel
+    var alternateIndex by remember(entryPlaybackKey, playableEntry?.streamUrl) { mutableIntStateOf(0) }
+    val playbackUrls = listOfNotNull(playableEntry?.streamUrl?.takeIf { it.isNotBlank() }) + playableEntry?.alternateUrls.orEmpty()
     var localTimeshiftEnabled by remember(entryPlaybackKey) { mutableStateOf(false) }
     var localTimeshiftUrl by remember(entryPlaybackKey) { mutableStateOf<String?>(null) }
     val providerPlaybackUrl = playbackUrls.getOrNull(alternateIndex).orEmpty()
@@ -804,14 +823,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     fun openEntry(entry: IptvEntry) {
         val entryKey = entry.sourceId + "|" + entry.id
-        if (entryKey in lockedChannelKeys && authorizedUnlockKey != entryKey) {
+        if (entryKey in lockedChannelKeys && authorizedUnlockKey != entryKey && unlockedPlaybackKey != entryKey) {
             pendingLockedEntry = entry
             pinInput = ""
             pinError = ""
             if (prefs.getString("parental_pin", "").isNullOrBlank()) pinSetupDialog = true else pinDialog = true
             return
         }
-        if (authorizedUnlockKey == entryKey) authorizedUnlockKey = ""
+        if (authorizedUnlockKey == entryKey) { unlockedPlaybackKey = entryKey; authorizedUnlockKey = "" } else if (unlockedPlaybackKey != entryKey) unlockedPlaybackKey = ""
         recentEntryKeys = (listOf(entryKey) + recentEntryKeys.filterNot { it == entryKey }).take(12)
         prefs.edit().putString("recent_entries_ordered", recentEntryKeys.joinToString("\n")).apply()
         val source = sources.firstOrNull { it.id == entry.sourceId }
@@ -829,9 +848,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 sourceError = ""
                 runCatching {
                     val loaded = when (source?.type) {
-                        "xtream" -> source?.let { loadHayTvEpisodes(it, entry) }.orEmpty()
+                        "xtream", "stalker" -> source?.let { loadHayTvEpisodes(it, entry) }.orEmpty()
                         "stremio" -> source?.let { loadHayTvStremioEpisodes(it, entry.copy(seriesId = seriesId)) }.orEmpty()
-                        else -> allEntries.filter { it.kind == "episode" && it.seriesId == seriesId }
+                        else -> allEntries.filter { it.kind == "episode" && it.seriesId == seriesId && it.sourceId == entry.sourceId }
                     }
                     loaded.map { it.copy(sourceId = entry.sourceId, seriesId = seriesId) }
                         .sortedWith(
@@ -893,27 +912,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
 
         val index = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
-        if (entry.streamUrl.isBlank() && source?.type in setOf("stremio", "stalker")) {
-            scope.launch {
-                loading = true
-                sourceError = ""
-                runCatching { source?.let { resolveHayTvStream(it, entry) } ?: error("Kaynak bulunamadı.") }
-                    .onSuccess { resolved ->
-                        allEntries = allEntries.map {
-                            if (it.id == resolved.id && it.sourceId == resolved.sourceId) resolved else it
-                        }
-                        channels = channels.map {
-                            if (it.id == resolved.id && it.sourceId == resolved.sourceId) resolved else it
-                        }
-                        channelIndex = channels.indexOfFirst {
-                            it.id == resolved.id && it.sourceId == resolved.sourceId
-                        }.coerceAtLeast(0)
-                    }
-                    .onFailure { sourceError = it.message ?: "İçerik akışı çözümlenemedi." }
-                loading = false
+        if (source?.type in setOf("stremio", "stalker") || entry.streamUrl.isNotBlank()) {
+            if (index >= 0) channelIndex = index
+            else {
+                channels = channels + entry
+                channelIndex = channels.lastIndex
             }
-        } else if (entry.streamUrl.isNotBlank()) {
-            channelIndex = index.coerceAtLeast(0)
+            if (entryKey == entryPlaybackKey && needsPortalResolution && resolvedPortalEntry == null && !portalResolving) portalResolutionAttempt += 1
         } else {
             sourceError = "Bu içerik için oynatılabilir yayın adresi bulunamadı."
         }
@@ -925,7 +930,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val target = shownChannels[safeIndex]
         val sameItem = target.id == currentChannel?.id && target.sourceId == currentChannel?.sourceId
         browseChannelIndex = safeIndex
-        if (sameItem) controlsVisible = false else openEntry(target)
+        if (sameItem && mayPlaySelectedEntry && (!needsPortalResolution || resolvedPortalEntry != null || portalResolving)) controlsVisible = false else openEntry(target)
     }
 
     fun moveBrowseChannel(delta: Int) {
@@ -1106,11 +1111,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             controlsVisible = true
         }
     }
-    LaunchedEffect(currentChannel?.id, activePlaybackUrl, currentChannel?.sourceId) {
+    LaunchedEffect(currentChannel?.id, activePlaybackUrl, currentChannel?.sourceId, mayPlaySelectedEntry) {
         val item = currentChannel ?: run { player.stop(); player.clearMediaItems(); return@LaunchedEffect }
         reconnectAttempts = 0
         val stream = activePlaybackUrl
-        if (stream.isBlank()) {
+        if (stream.isBlank() || !mayPlaySelectedEntry) {
             player.stop()
             player.clearMediaItems()
             return@LaunchedEffect
@@ -1464,7 +1469,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         if (!latestRecoveryEnabled.value || !playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
         if (reconnectJob?.isActive == true) return
         if (reconnectAttempts >= 3) {
-            if (!latestAlternate.value()) playbackError = "Yayın kurtarılamadı. Kaynağı kontrol edin."
+            if (latestAlternate.value()) return
+            if (needsPortalResolution && !portalAutoRefreshed && archiveSelection == null && !localTimeshiftEnabled) {
+                portalAutoRefreshed = true
+                portalResolutionAttempt += 1
+            } else playbackError = "Yayın kurtarılamadı. Kaynağı kontrol edin."
             return
         }
         reconnectAttempts += 1
@@ -2713,6 +2722,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     Icon(Icons.Rounded.ChevronRight, null, tint = HayTextMuted, modifier = Modifier.size(16.dp))
                                 }
                             }
+                        }
+                        if (needsPortalResolution) {
+                            ToolAction(Icons.Rounded.Refresh, "Portal yayınını yenile", "Yetkili sağlayıcıdan yeni yayın bağlantısı al") { portalAutoRefreshed = false; portalResolutionAttempt += 1 }
                         }
                         if (canLocalTimeshift || localTimeshiftEnabled) {
                             ToolAction(Icons.Rounded.History, if (localTimeshiftEnabled) "Yerel Timeshift durdur" else "Yerel Timeshift başlat", if (localTimeshiftEnabled && localTimeshiftUrl == null) "Tampon hazırlanıyor" else "Şifresiz HLS • En fazla 10 dakika / 128 MB") {
