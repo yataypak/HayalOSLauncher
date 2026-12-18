@@ -500,7 +500,8 @@ internal object IptvNexusCatalog {
             cachedEpgAt = now
             cachedEpgKey = cacheKey
         }
-        merged.ifEmpty { cachedPrograms }
+        // Başka bir kaynağın son başarılı EPG verisini bu kaynağa sızdırma.
+        merged
     }
 }
 
@@ -2881,6 +2882,14 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                             .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
                         loading = false
                     }
+                } else if ((item.id.startsWith("stremio:") || item.id.startsWith("stalker:") || item.id.startsWith("stalker-vod:") || item.id.startsWith("stalker-episode:")) && item.streamUrl.isBlank() && itemSource != null) {
+                    scope.launch {
+                        loading = true
+                        runCatching { IptvRepository.resolvePortalStream(itemSource, item) }
+                            .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
+                            .onFailure { error = it.message ?: "Portal yayını açılamadı." }
+                        loading = false
+                    }
                 } else if (item.streamUrl.isNotBlank()) {
                     playerEntry = item
                 }
@@ -2897,7 +2906,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                 onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
                 onSelect = { item ->
                     val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                    if (itemSource != null && item.kind == "series" && item.seriesId.isNotBlank() && itemSource.type in setOf("xtream", "stremio")) {
+                    if (itemSource != null && item.kind == "series" && item.seriesId.isNotBlank() && itemSource.type in setOf("xtream", "stremio", "stalker")) {
                         scope.launch {
                             loading = true
                             val episodeResult = runCatching {
@@ -2911,8 +2920,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                                         entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId && it.sourceId == item.sourceId } +
                                             episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
                                         val first = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
-                                        if (first.id.startsWith("stremio:") && first.streamUrl.isBlank()) {
-                                            runCatching { IptvRepository.resolveStremioStream(itemSource, first) }
+                                        if ((first.id.startsWith("stremio:") || first.id.startsWith("stalker-episode:")) && first.streamUrl.isBlank()) {
+                                            runCatching { IptvRepository.resolvePortalStream(itemSource, first) }
                                                 .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
                                                 .onFailure { error = it.message ?: "Bölüm yayını açılamadı." }
                                         } else playerEntry = first
@@ -2982,7 +2991,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         it.kind == "episode" && it.seriesId == item.seriesId && it.sourceId == item.sourceId
                     }
                     when (itemSource.type) {
-                        "stremio", "xtream" -> scope.launch {
+                        "stremio", "xtream", "stalker" -> scope.launch {
                             loading = true
                             error = ""
                             val episodeResult = runCatching {
@@ -3005,12 +3014,12 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
             },
             onPlay = { item ->
                 val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
+                if ((item.id.startsWith("stremio:") || item.id.startsWith("stalker:") || item.id.startsWith("stalker-vod:") || item.id.startsWith("stalker-episode:")) && item.streamUrl.isBlank() && itemSource != null) {
                     scope.launch {
                         loading = true
-                        runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
+                        runCatching { IptvRepository.resolvePortalStream(itemSource, item) }
                             .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                            .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
+                            .onFailure { error = it.message ?: "Portal yayını açılamadı." }
                         loading = false
                     }
                 } else if (item.streamUrl.isNotBlank()) playerEntry = item
