@@ -1500,6 +1500,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     keyCaptureAction = null
                     return@onPreviewKeyEvent true
                 }
+                val unlockKeyCode = remoteKeyMappings["lock_controls"]
+                if (playerControlsLocked &&
+                    pressedKeyCode !in setOf(android.view.KeyEvent.KEYCODE_MENU, android.view.KeyEvent.KEYCODE_BACK) &&
+                    !(event.type == KeyEventType.KeyDown && unlockKeyCode == pressedKeyCode)
+                ) return@onPreviewKeyEvent true
                 if (event.type == KeyEventType.KeyUp && pressedKeyCode in remoteLongOnlyKeys) {
                     when (pressedKeyCode) {
                         android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (player.isPlaying) player.pause() else player.play()
@@ -1584,12 +1589,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     }
                     Key.DirectionLeft -> {
                         if (controlsVisible) movePlayerFocus(FocusDirection.Left)
-                        else if (mediaMode == "live" || mediaMode == "radio") true
+                        else if ((mediaMode == "live" || mediaMode == "radio") && player.isCurrentMediaItemSeekable) {
+                            seekBy(-10_000L * repeatStep); true
+                        } else if (mediaMode == "live" || mediaMode == "radio") true
                         else { seekBy(-10_000L * repeatStep); true }
                     }
                     Key.DirectionRight -> {
                         if (controlsVisible) movePlayerFocus(FocusDirection.Right)
-                        else if (mediaMode == "live" || mediaMode == "radio") true
+                        else if ((mediaMode == "live" || mediaMode == "radio") && player.isCurrentMediaItemSeekable) {
+                            seekBy(10_000L * repeatStep); true
+                        } else if (mediaMode == "live" || mediaMode == "radio") true
                         else { seekBy(10_000L * repeatStep); true }
                     }
                     Key.Enter, Key.DirectionCenter -> {
