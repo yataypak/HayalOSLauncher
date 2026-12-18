@@ -230,9 +230,20 @@ internal class HayCastCaptureService : Service() {
         if (stopped) return
         stopped = true
         audioStop = true
-        runCatching { playbackAudioRecord?.stop() }
-        runCatching { playbackAudioThread?.join(1200) }
-        runCatching { playbackAudioRecord?.release() }
+        // AudioRecord.stop() should unblock a pending read before the WAV header is finalized.
+        // Give the writer time to close its stream; releasing AudioRecord while it is still
+        // being read can truncate the WAV or leave a background writer racing service teardown.
+        val audioRecord = playbackAudioRecord
+        val audioThread = playbackAudioThread
+        runCatching { audioRecord?.stop() }
+        if (audioThread != null && audioThread !== Thread.currentThread()) {
+            runCatching { audioThread.join(4000) }
+            if (audioThread.isAlive) {
+                audioThread.interrupt()
+                runCatching { audioThread.join(1000) }
+            }
+        }
+        runCatching { audioRecord?.release() }
         playbackAudioRecord = null
         playbackAudioThread = null
         runCatching { display?.release() }
