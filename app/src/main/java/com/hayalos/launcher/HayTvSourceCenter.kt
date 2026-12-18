@@ -316,12 +316,12 @@ internal fun HayTvSourceCenter(
                                 }
                                 Text(
                                     when (customFormat) {
-                                        "m3u" -> "M3U/M3U8: kanal listesi bağlantısı. M3U8, HLS yayınlarında da kullanılan liste uzantısıdır."
+                                        "m3u" -> "M3U/M3U8: kanal listesi bağlantısı veya #EXTM3U ile başlayan liste metni."
                                         "url" -> "Tekil yayın: oynatılabilir doğrudan HTTP(S) adresi."
-                                        "rtsp" -> "RTSP/RTSPS: IP kamera, uydu alıcısı veya RTSP sunucusunun doğrudan rtsp:// adresi."
+                                        "rtsp" -> "RTSP: Yetkili olduğun IP kamera, uydu alıcısı veya RTSP sunucusunun doğrudan rtsp:// adresi."
                                         "hls" -> "HLS: yayıncının verdiği .m3u8 akış adresini gir."
                                         "dash" -> "MPEG-DASH: yayıncının verdiği .mpd akış adresini gir."
-                                        "json" -> "JSON: name/title ve url/stream_url/link alanları bulunan katalog."
+                                        "json" -> "JSON: URL veya name/title ve url/stream_url/link alanları bulunan JSON içeriğini yapıştır."
                                         "txt" -> "TXT: her satıra bir URL veya Kanal Adı|URL yaz."
                                         "archive" -> "ZIP bağlantısı: içinde M3U/M3U8, JSON, TXT veya Enigma2 bouquet dosyası bulunan arşivin doğrudan indirme adresi."
                                         "stremio" -> "Stremio: eklentinin manifest.json adresini gir; katalog/akış desteği aranır."
@@ -343,7 +343,7 @@ internal fun HayTvSourceCenter(
                             } else {
                                 OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.fillMaxWidth().heightIn(min = if (isRepo) 88.dp else 56.dp).hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController),
                                     label = { Text(if (isRepo) "GitHub / GitLab raw URL veya dosya bağlantısı" else if (isXtream || isStalker || isEnigma2 || isTvHeadend) "Portal / Sunucu adresi" else "M3U / JSON / HLS URL") },
-                                    minLines = if (isRepo) 2 else 1, maxLines = if (isRepo) 4 else 1,
+                                    minLines = if (isRepo || section == "M3U / URL" && customFormat in setOf("m3u", "json", "txt")) 2 else 1, maxLines = if (isRepo || section == "M3U / URL" && customFormat in setOf("m3u", "json", "txt")) 6 else 1,
                                     colors = fieldColors)
                             }
                             if (isEnigma2 || isTvHeadend) {
@@ -403,8 +403,6 @@ internal fun HayTvSourceCenter(
                 else -> "m3u"
             }
             else -> when (customFormat) {
-                "hls", "dash" -> "url"
-                "txt" -> "m3u"
                 else -> customFormat
             }
         }
@@ -413,7 +411,7 @@ internal fun HayTvSourceCenter(
             icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
             title = { Text("Kaynak eklemeden önce", color = Color.White) },
             text = { Text("Bu kaynağın yayınlarını kullanma ve izleme hakkına sahip olduğunu onaylamalısın. Üçüncü taraf M3U/JSON dosyaları veya hesaplar telif ihlali içerebilir. HayalOS kaynak sağlayıcısı değildir; izinsiz yayınları doğrulayamaz. Yasal sorumluluk, kaynağı ekleyen ve kullanan kişiye aittir. Yalnızca yetkili olduğun kaynaklarla devam et.", color = Color(0xFFD5D0E3), fontSize = 12.sp) },
-            confirmButton = { TextButton(onClick = { customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, username.trim(), password, epg.trim()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
+            confirmButton = { TextButton(onClick = { customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, if (type in setOf("xtream", "stalker", "enigma2", "tvheadend")) username.trim() else "", if (type in setOf("xtream", "enigma2", "tvheadend")) password else "", epg.trim()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
             dismissButton = { TextButton(onClick = { customConsent = false }) { Text("Vazgeç", color = Color.White) } })
     }
 }
