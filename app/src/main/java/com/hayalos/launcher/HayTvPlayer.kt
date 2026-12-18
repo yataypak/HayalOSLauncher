@@ -326,6 +326,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var sourceListDialog by remember { mutableStateOf(false) }
     var searchDialog by remember { mutableStateOf(false) }
     var epgDialog by remember { mutableStateOf(false) }
+    var fullGuideDialog by remember { mutableStateOf(false) }
+    var fullGuideSearch by remember { mutableStateOf("") }
+    var guideDayOffset by remember { mutableIntStateOf(0) }
+    var guideSearch by remember { mutableStateOf("") }
     var settingsDialog by remember { mutableStateOf(false) }
     var quickMenuDialog by remember { mutableStateOf(false) }
     var backupDialog by remember { mutableStateOf(false) }
@@ -457,9 +461,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         if (!controlsVisible) { toolsDrawer = false; libraryDialog = false }
     }
     var browseChannelIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog, controlsHideSeconds) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog, controlsHideSeconds, playbackStatsDialog, fullGuideDialog) {
         if (controlsVisible && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog && !categoryDialog && !sourceCenterVisible && !sourceDialog &&
-            !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog) {
+            !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog && !playbackStatsDialog && !fullGuideDialog) {
             if (controlsHideSeconds > 0) {
                 delay(controlsHideSeconds * 1000L)
                 controlsVisible = false
@@ -661,6 +665,21 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val currentProgram = channelPrograms.firstOrNull { it.startMillis <= guideNow && it.endMillis > guideNow }
     val nextProgram = channelPrograms.firstOrNull { it.startMillis > guideNow }
     val guideProgramItems = channelPrograms.filter { it.endMillis > guideNow }.take(4)
+    val guideDayStart = remember(guideDayOffset, clock.substringBefore(":")) {
+        java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0); add(java.util.Calendar.DAY_OF_YEAR, guideDayOffset) }.timeInMillis
+    }
+    val guideDayEnd = remember(guideDayStart) { java.util.Calendar.getInstance().apply { timeInMillis = guideDayStart; add(java.util.Calendar.DAY_OF_YEAR, 1) }.timeInMillis }
+    val selectedDayPrograms = remember(channelPrograms, guideDayStart, guideDayEnd, guideSearch) {
+        channelPrograms.filter { it.startMillis < guideDayEnd && it.endMillis > guideDayStart && it.title.contains(guideSearch.trim(), true) }
+    }
+    val fullGuideEntries = remember(channels, guideSource, epgIndex, epgNameIndex, fullGuideSearch, guideDayStart, guideDayEnd, fullGuideDialog) {
+        if (!fullGuideDialog) emptyList() else channels.asSequence().filter { it.sourceId == guideSource?.id && it.kind == "live" && !hayIsRadioEntry(it) }
+            .map { entry ->
+                val exact = listOf(entry.epgId, entry.id).filter { it.isNotBlank() }.distinct().flatMap { epgIndex[it.trim().lowercase(Locale.ROOT)].orEmpty() }
+                val available = if (exact.isNotEmpty()) exact else epgNameIndex[entry.name.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)].orEmpty().flatMap { epgIndex[it].orEmpty() }
+                entry to available.filter { it.startMillis < guideDayEnd && it.endMillis > guideDayStart && (entry.name.contains(fullGuideSearch.trim(), true) || it.title.contains(fullGuideSearch.trim(), true)) }.sortedBy { it.startMillis }
+            }.filter { it.second.isNotEmpty() }.toList()
+    }
 
     val categoryItems = remember(mediaMode, channels, selectedSeries, favorites) {
         val counts = linkedMapOf<String, Int>()
@@ -1044,6 +1063,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     fun handlePlayerBack() {
         when {
+            fullGuideDialog -> fullGuideDialog = false
             playbackStatsDialog -> playbackStatsDialog = false
             categoryDialog -> categoryDialog = false
             epgDialog -> epgDialog = false
@@ -2691,6 +2711,28 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 dismissButton = { TextButton(onClick = { deleteSourceId = "" }) { Text("Vazgeç") } }
             )
         }
+        if (fullGuideDialog) AlertDialog(
+            onDismissRequest = { fullGuideDialog = false }, title = { Text("Tüm kanal programları") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { guideDayOffset = (guideDayOffset - 1).coerceAtLeast(-7) }) { Text("‹") }
+                    Text(SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(guideDayStart)), modifier = Modifier.weight(1f))
+                    TextButton(onClick = { guideDayOffset = (guideDayOffset + 1).coerceAtMost(7) }) { Text("›") }
+                }
+                OutlinedTextField(value = fullGuideSearch, onValueChange = { fullGuideSearch = it }, label = { Text("Kanal / program ara") }, singleLine = true, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController))
+                if (fullGuideEntries.isEmpty()) Text("Bu tarihte eşleşen program yok.")
+                LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    items(fullGuideEntries) { (entry, schedule) ->
+                        Column(Modifier.fillMaxWidth()) {
+                            TextButton(onClick = { fullGuideDialog = false; epgDialog = true; openEntry(entry) }) { Text(entry.name, fontWeight = FontWeight.Bold) }
+                            schedule.forEach { program ->
+                                Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis)) + "  " + program.title, color = HayTextMuted, fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp, bottom = 3.dp))
+                            }
+                        }
+                    }
+                }
+            } }, confirmButton = { TextButton(onClick = { fullGuideDialog = false }) { Text("Kapat") } }
+        )
         if (playbackStatsDialog) AlertDialog(onDismissRequest = { playbackStatsDialog = false }, title = { Text("Yayın istatistikleri") }, text = { Text(playbackStats, modifier = Modifier.verticalScroll(rememberScrollState())) }, confirmButton = { TextButton(onClick = { playbackStatsDialog = false }) { Text("Kapat") } })
         if (categoryDialog) AlertDialog(
             onDismissRequest = { categoryDialog = false }, title = { Text("Kategoriler") },
@@ -2741,6 +2783,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             "${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentProgram.startMillis))} – ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentProgram.endMillis))}",
                             color = HayTextMuted, fontSize = 10.sp
                         )
+                        val progress = ((guideNow - currentProgram.startMillis).toDouble() / (currentProgram.endMillis - currentProgram.startMillis).coerceAtLeast(1L)).toFloat().coerceIn(0f, 1f)
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp), color = HayPurpleBright)
                     } else {
                         Text("Şu anda yayın bilgisi yok.", color = HayTextMuted, fontSize = 11.sp)
                     }
@@ -2764,20 +2808,29 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Spacer(Modifier.height(8.dp))
                     Text("PROGRAM AKIŞI", color = HayTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                     Spacer(Modifier.height(7.dp))
-                    val upcomingPrograms = channelPrograms.filter { it.endMillis > guideNow || currentChannel?.let { entry -> hayTvArchiveUrl(entry, it, guideNow, guideSource) } != null }.takeLast(60)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { guideDayOffset = (guideDayOffset - 1).coerceAtLeast(-7) }, enabled = guideDayOffset > -7) { Text("‹") }
+                        Text(SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(guideDayStart)), color = Color.White, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        TextButton(onClick = { guideDayOffset = (guideDayOffset + 1).coerceAtMost(7) }, enabled = guideDayOffset < 7) { Text("›") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { guideDayOffset = 0; guideSearch = "" }) { Text("Bugün") }
+                        TextButton(onClick = { fullGuideDialog = true }) { Text("Tüm kanallar") }
+                    }
+                    OutlinedTextField(value = guideSearch, onValueChange = { guideSearch = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), singleLine = true, label = { Text("Program ara", fontSize = 10.sp) })
+                    val upcomingPrograms = selectedDayPrograms
                     if (upcomingPrograms.isEmpty()) {
                         Text(if (epgLoading) "Program rehberi yükleniyor…" else epgError.ifBlank { "Bu kanal için EPG programı bulunamadı." }, color = HayTextMuted, fontSize = 11.sp)
                         if (!epgLoading) TextButton(onClick = { guideSource?.let { epgCache.remove(it) }; epgRefreshSignal += 1 }) { Text("EPG'yi yenile") }
                     } else {
-                        Column(
+                        LazyColumn(
                             Modifier.weight(1f).fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color.Black.copy(alpha = .12f))
-                                .focusGroup()
-                                .verticalScroll(rememberScrollState()),
+                                .focusGroup(),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            upcomingPrograms.forEach { program ->
+                            items(upcomingPrograms) { program ->
                                 val archiveUrl = currentChannel?.let { hayTvArchiveUrl(it, program, guideNow, guideSource) }
                                 var programFocused by remember(program.channelId, program.startMillis) { mutableStateOf(false) }
                                 Row(
