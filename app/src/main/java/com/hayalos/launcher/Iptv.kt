@@ -218,7 +218,8 @@ internal data class IptvEntry(
     val sourceCommand: String = "",
     val catchupTemplate: String = "",
     val catchupDays: Int = 0,
-    val alternateUrls: List<String> = emptyList()
+    val alternateUrls: List<String> = emptyList(),
+    val archiveTimeZone: String = ""
 )
 
 /** Returns a usable station logo URL even when a playlist omits tvg-logo. */
@@ -802,7 +803,8 @@ internal object IptvVault {
                 cast = j.optString("cast"), director = j.optString("director"), genre = j.optString("genre"),
                 imdbId = j.optString("imdb"), epgId = j.optString("epg"), sourceId = source.id,
                 sourceCommand = j.optString("command"), catchupTemplate = j.optString("catchup"),
-                catchupDays = j.optInt("days"))
+                catchupDays = j.optInt("days"), archiveTimeZone = j.optString("archiveZone"),
+                alternateUrls = j.optJSONArray("alternates")?.let { urls -> (0 until urls.length()).map { urls.optString(it) }.filter { it.startsWith("https://", true) || it.startsWith("http://", true) }.take(5) }.orEmpty())
         }
     }.getOrDefault(emptyList())
 
@@ -817,7 +819,8 @@ internal object IptvVault {
                     .put("description", e.description).put("version", e.versionLabel).put("rating", e.imdbRating)
                     .put("year", e.releaseYear).put("date", e.releaseDate).put("cast", e.cast).put("director", e.director)
                     .put("genre", e.genre).put("imdb", e.imdbId).put("epg", e.epgId).put("command", e.sourceCommand)
-                    .put("catchup", e.catchupTemplate).put("days", e.catchupDays))
+                    .put("catchup", e.catchupTemplate).put("days", e.catchupDays).put("archiveZone", e.archiveTimeZone)
+                    .put("alternates", JSONArray(e.alternateUrls)))
             }
             val plain = array.toString()
             if (plain.length > 12 * 1024 * 1024) return@runCatching
@@ -1085,7 +1088,7 @@ internal object IptvPreferences {
 private const val IPTV_DEFAULT_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-private object IptvRepository {
+internal object IptvRepository {
     fun requestHeaders(source: IptvSource): Map<String, String> = buildMap {
         if (source.type in setOf("enigma2", "tvheadend") && source.username.isNotBlank()) {
             val credentials = Base64.encodeToString(
@@ -1150,7 +1153,7 @@ private object IptvRepository {
     suspend fun load(context: Context, source: IptvSource): List<IptvEntry> =
         withContext(Dispatchers.IO) {
             when (source.type) {
-                "url" -> {
+                "url", "hls", "dash" -> {
                     val address = source.address.trim()
                     require(address.startsWith("http://", true) || address.startsWith("https://", true)) {
                         "Yayın adresi http:// veya https:// ile başlamalı."
@@ -1198,7 +1201,17 @@ private object IptvRepository {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
                         ?: error("Seçilen liste dosyası açılamadı.")
-                    input.use { parseImportedBytes(it.readBytes(), source.address) }
+                    input.use { stream ->
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            val n = stream.read(buffer)
+                            if (n < 0) break
+                            require(output.size() + n <= 50 * 1024 * 1024) { "Liste dosyası 50 MB sınırını aşıyor." }
+                            output.write(buffer, 0, n)
+                        }
+                        parseImportedBytes(output.toByteArray(), source.address)
+                    }
                 }
                 "json" -> {
                     val value = source.address.trim()
@@ -1210,7 +1223,17 @@ private object IptvRepository {
                         parseJsonPlaylist(value)
                     }
                 }
-                else -> parsePlaylist(downloadText(normalizeRepositoryRawUrl(source.address), source), source.address)
+                else -> {
+                    val value = source.address.trim()
+                    if (value.startsWith("#EXTM3U", true) || value.startsWith("#EXTINF", true) || source.type == "txt" && value.contains('\n')) parsePlaylist(value)
+                    else {
+                        val normalizedUrl = normalizeRepositoryRawUrl(value)
+                        val body = downloadText(normalizedUrl, source)
+                        if (body.lineSequence().any { it.trimStart().startsWith("#EXT-X-", true) }) {
+                            listOf(IptvEntry(id = "hls-" + normalizedUrl.hashCode(), name = source.name, streamUrl = normalizedUrl, group = "Tekil yayınlar", kind = "live", versionLabel = "HLS"))
+                        } else parsePlaylist(body, normalizedUrl)
+                    }
+                }
             }
         }
 
@@ -2001,7 +2024,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                 is JSONObject -> {
                     val group = field(value, listOf("group-title", "group", "category", "category_name", "genre", "folder", "section", "country", "region")).ifBlank { inheritedGroup }
                     val name = field(value, listOf("name", "title", "channel_name", "stream_name", "label", "displayName"))
-                    val url = field(value, listOf("url", "stream_url", "streamUrl", "link", "file", "play_url", "playUrl", "src", "source"))
+                    val rawUrl = field(value, listOf("url", "stream_url", "streamUrl", "link", "file", "play_url", "playUrl", "src", "source"))
+                    val url = if (rawUrl.isBlank()) "" else runCatching { java.net.URI(baseAddress).resolve(rawUrl).toString() }.getOrDefault(rawUrl)
                     val logo = field(value, listOf("tvg-logo", "logo", "icon", "thumbnail", "poster", "cover", "image"))
                     val quality = field(value, listOf("quality", "resolution", "format"))
                     val channelId = field(value, listOf("channel", "channel_id", "tvg-id", "tvg_id", "epg_id"))
@@ -2014,7 +2038,12 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                             streamUrl = url, group = group, logo = resolvePlaylistLogo(baseAddress, logo), kind = kind,
                             description = field(value, listOf("description", "plot", "overview", "summary")),
                             versionLabel = quality,
-                            epgId = channelId
+                            epgId = channelId,
+                            catchupTemplate = field(value, listOf("catchup-source", "catchup_source")),
+                            catchupDays = field(value, listOf("catchup-days", "catchup_days")).toIntOrNull()?.coerceIn(0, 30) ?: 0,
+                            alternateUrls = listOf("alternate_urls", "backup_urls", "fallback_urls").flatMap { key ->
+                                value.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+                            }.filter { it.startsWith("http://", true) || it.startsWith("https://", true) }.filterNot { it == url }.distinct().take(5)
                         ))
                     }
                     val keys = value.keys()
@@ -2099,13 +2128,17 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     val typeHint = listOf("type", "tvg-type", "media-type", "content-type", "kind")
                         .mapNotNull { metadata[it] }.joinToString(" ")
                     val kind = classifyHomeMediaKind(typeHint, group, channelName, line)
-                    val extension = line.substringBefore('?').substringBefore('#')
+                    val stream = runCatching { java.net.URI(baseAddress).resolve(line).toString() }.getOrDefault(line)
+                    if (!stream.startsWith("http://", true) && !stream.startsWith("https://", true) && !stream.startsWith("rtsp://", true)) {
+                        info = ""; return@forEach
+                    }
+                    val extension = stream.substringBefore('?').substringBefore('#')
                         .substringAfterLast('.', "").takeIf { it.length <= 8 }.orEmpty()
                     result.add(
                         IptvEntry(
                             id = "m3u-" + result.size + "-" + line.hashCode(),
                             name = channelName.ifBlank { line.substringAfterLast('/') },
-                            streamUrl = line,
+                            streamUrl = stream,
                             group = group,
                             logo = resolvePlaylistLogo(baseAddress, logo),
                             kind = kind,
@@ -2227,7 +2260,9 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     group = item.optString("category_name", "Canlı TV"),
                     logo = item.optString("stream_icon"),
                     kind = "live",
-                    epgId = item.optString("epg_channel_id")
+                    epgId = item.optString("epg_channel_id"),
+                    catchupDays = if (item.optInt("tv_archive", 0) == 1) item.optInt("tv_archive_duration", 0).coerceIn(0, 30) else 0,
+                    archiveTimeZone = auth.optJSONObject("server_info")?.optString("timezone").orEmpty()
                 )
             )
         }
@@ -4635,9 +4670,17 @@ internal suspend fun loadHayTvEntries(context: Context, source: IptvSource, pref
 }
 
 /** Explicit M3U archive templates only: no invented endpoint or unavailable recordings. */
-internal fun hayTvArchiveUrl(entry: IptvEntry, program: IptvProgram, now: Long = System.currentTimeMillis()): String? {
+internal fun hayTvArchiveUrl(entry: IptvEntry, program: IptvProgram, now: Long = System.currentTimeMillis(), source: IptvSource? = null): String? {
     if (entry.catchupDays <= 0 || program.endMillis > now || program.endMillis <= program.startMillis ||
         now - program.startMillis > entry.catchupDays * 86_400_000L) return null
+    if (source?.type == "xtream" && entry.id.startsWith("live-")) {
+        val streamId = entry.id.removePrefix("live-")
+        if (streamId.isBlank() || !streamId.all(Char::isDigit)) return null
+        val zoneId = entry.archiveTimeZone.takeIf { it in java.util.TimeZone.getAvailableIDs() } ?: return null
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone(zoneId) }
+        val minutes = ((program.endMillis - program.startMillis + 59_999L) / 60_000L).coerceAtLeast(1L)
+        return source.address.trimEnd('/') + "/timeshift/" + Uri.encode(source.username) + "/" + Uri.encode(source.password) + "/" + minutes + "/" + format.format(java.util.Date(program.startMillis)) + "/" + streamId + ".ts"
+    }
     val template = entry.catchupTemplate
     if (!template.startsWith("https://", true) && !template.startsWith("http://", true)) return null
     if (!template.contains("{utc}") && !template.contains("{start}")) return null
