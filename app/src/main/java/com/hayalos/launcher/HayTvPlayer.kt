@@ -454,8 +454,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         if (!controlsVisible) { toolsDrawer = false; libraryDialog = false }
     }
     var browseChannelIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog) {
-        if (controlsVisible && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog &&
+    var isPlaying by remember { mutableStateOf(false) }
+    LaunchedEffect(controlsVisible, isPlaying, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog) {
+        if (controlsVisible && isPlaying && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog &&
             !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog) {
             delay(8500L)
             controlsVisible = false
@@ -465,7 +466,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var duration by remember { mutableLongStateOf(0L) }
     var radioNowPlaying by remember { mutableStateOf("") }
     var clock by remember { mutableStateOf("--:--") }
-    var isPlaying by remember { mutableStateOf(false) }
     var lastResumeSavedBucket by remember { mutableLongStateOf(-1L) }
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
 
@@ -1722,10 +1722,19 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     onTap = { if (!playerControlsLocked) controlsVisible = !controlsVisible },
                     onDoubleTap = { offset ->
                         val backward = offset.x < size.width / 2f
-                        if (mediaMode != "live" && mediaMode != "radio") seekBy(if (backward) -10_000L else 10_000L)
+                        if (mediaMode != "live" && mediaMode != "radio") {
+                            seekBy(if (backward) -10_000L else 10_000L)
+                        } else if (player.isCurrentMediaItemSeekable) {
+                            seekBy(if (backward) -10_000L else 10_000L)
+                        }
                         controlsVisible = true
                     },
-                    onLongPress = { controlsVisible = true; quickMenuDialog = true }
+                    onLongPress = {
+                        if (!playerControlsLocked) {
+                            controlsVisible = true
+                            quickMenuDialog = true
+                        }
+                    }
                 )
             }
     ) {
