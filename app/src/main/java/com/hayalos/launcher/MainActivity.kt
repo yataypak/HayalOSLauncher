@@ -594,7 +594,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         }
     }
     LaunchedEffect(incomingMediaSignal) {
-        if (incomingMediaSignal > 0 && incomingMediaUrl.startsWith("http", ignoreCase = true)) {
+        if (incomingMediaSignal > 0 && (incomingMediaUrl.startsWith("http://", ignoreCase = true) || incomingMediaUrl.startsWith("https://", ignoreCase = true) || incomingMediaUrl.startsWith("content://", ignoreCase = true))) {
             pendingSharedMedia = incomingMediaUrl
             page = "haytv"
         }
