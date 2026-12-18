@@ -1145,10 +1145,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
         val sharedMimeType = if (item.sourceId == "external-share") {
             if (stream.startsWith("content://", true)) {
-                when (context.contentResolver.getType(android.net.Uri.parse(stream)).orEmpty().lowercase()) {
+                val contentMime = context.contentResolver.getType(android.net.Uri.parse(stream))
+                    .orEmpty().substringBefore(';').trim().lowercase(Locale.ROOT)
+                when (contentMime) {
                     "application/vnd.apple.mpegurl", "application/x-mpegurl" -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
                     "application/dash+xml" -> androidx.media3.common.MimeTypes.APPLICATION_MPD
-                    else -> null
+                    else -> contentMime.takeIf { it.startsWith("audio/") || it.startsWith("video/") }
                 }
             } else {
                 val lowerStream = stream.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
