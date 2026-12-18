@@ -28,6 +28,9 @@ android {
             storePassword = System.getenv("HAYALOS_STORE_PASSWORD")!!
             keyAlias = System.getenv("HAYALOS_KEY_ALIAS")!!
             keyPassword = System.getenv("HAYALOS_KEY_PASSWORD")!!
+            // Keep the legacy JAR signature as well as the modern signing block for older TV firmware.
+            enableV1Signing = true
+            enableV2Signing = true
         }
     }
     buildTypes {
