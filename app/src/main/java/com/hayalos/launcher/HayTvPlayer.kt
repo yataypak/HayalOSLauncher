@@ -835,7 +835,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
 
     fun seekBy(delta: Long) {
-        if (duration > 0L && (mediaMode != "live" || player.isCurrentMediaItemSeekable)) {
+        if (duration > 0L && player.isCurrentMediaItemSeekable) {
             player.seekTo((player.currentPosition + delta).coerceIn(0L, duration))
         }
     }
@@ -865,6 +865,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         when {
             toolsDrawer -> toolsDrawer = false
             libraryDialog -> libraryDialog = false
+            controlsVisible -> controlsVisible = false
             selectedSeries != null -> {
                 selectedSeries = null
                 channels = allEntries.filter { it.kind == "series" }
@@ -873,7 +874,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 player.pause()
                 controlsVisible = true
             }
-            controlsVisible -> controlsVisible = false
             else -> {
                 // Sayfadan tamamen çıkarken yayın arka planda yaşamaya devam etmesin.
                 exitPlayerPlayback()
@@ -1226,7 +1226,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 }
                 val repeatStep = 1 + (event.nativeKeyEvent.repeatCount / 3).coerceIn(0, 6)
                 when (event.nativeKeyEvent.keyCode) {
-                    android.view.KeyEvent.KEYCODE_MENU,
+                    android.view.KeyEvent.KEYCODE_MENU -> {
+                        controlsVisible = true
+                        quickMenuDialog = true
+                        return@onKeyEvent true
+                    }
                     android.view.KeyEvent.KEYCODE_INFO -> {
                         controlsVisible = true
                         toolsDrawer = !toolsDrawer
@@ -1243,10 +1247,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     }
                 }
                 when (event.key) {
-                    Key.DirectionLeft, Key.DirectionUp -> {
+                    Key.DirectionLeft -> {
+                        if (controlsVisible) false else { seekBy(-10_000L); true }
+                    }
+                    Key.DirectionRight -> {
+                        if (controlsVisible) false else { seekBy(10_000L); true }
+                    }
+                    Key.DirectionUp -> {
                         if (controlsVisible) false else { stepChannel(-repeatStep); true }
                     }
-                    Key.DirectionRight, Key.DirectionDown -> {
+                    Key.DirectionDown -> {
                         if (controlsVisible) false else { stepChannel(repeatStep); true }
                     }
                     Key.Enter, Key.DirectionCenter -> {
@@ -1264,12 +1274,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Key.MediaFastForward -> { if (mediaMode != "live" && mediaMode != "radio") seekBy(30_000L); true }
                     Key.MediaRewind -> { if (mediaMode != "live" && mediaMode != "radio") seekBy(-30_000L); true }
                     Key.Back, Key.Escape -> {
-                        when {
-                            toolsDrawer -> toolsDrawer = false
-                            libraryDialog -> libraryDialog = false
-                            controlsVisible -> controlsVisible = false
-                            else -> handlePlayerBack()
-                        }
+                        handlePlayerBack()
                         true
                     }
                     else -> false
