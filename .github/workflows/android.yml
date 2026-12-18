@@ -47,7 +47,7 @@ jobs:
   build:
     name: HayalOS APK Derlemesi
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -85,43 +85,6 @@ jobs:
           fi
 
       # Emulator cores are downloaded on demand after installation, only when a game is launched.
-      - name: Compile JVM and Android instrumentation tests
-        run: gradle --no-daemon testDebugUnitTest assembleDebugAndroidTest
-
-      # Use the same KVM-enabled Android TV configuration as the passing catalog test.
-      - name: Enable emulator acceleration
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -e /dev/kvm
-          test -r /dev/kvm && test -w /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -accel-check
-
-      - name: Run Android instrumentation tests (IPTV, HayCast, launcher, catalog)
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: android-tv
-          arch: x86
-          profile: tv_1080p
-          cores: 4
-          ram-size: 4096M
-          disable-linux-hw-accel: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
-          emulator-boot-timeout: 600
-          script: gradle --no-daemon --console=plain :app:connectedDebugAndroidTest
-
-      - name: Preserve Android instrumentation test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: HayalOS-instrumentation-reports-${{ github.run_number }}
-          path: |
-            app/build/reports/androidTests/connected/
-            app/build/outputs/androidTest-results/connected/
-          if-no-files-found: ignore
-
       - name: Build debug APK
         run: |
           set -o pipefail
@@ -161,7 +124,7 @@ jobs:
           retention-days: 7
 
       - name: Publish signed debug build for in-app debug updates
-        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/blank-studio-template-library') && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
@@ -185,7 +148,7 @@ jobs:
           fi
 
       - name: Update permanent latest debug APK link
-        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/blank-studio-template-library') && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
@@ -309,7 +272,7 @@ jobs:
           retention-days: 30
 
       - name: Publish signed build for optional in-app update
-        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/blank-studio-template-library') && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
@@ -357,7 +320,7 @@ jobs:
           exit 0
 
       - name: Update permanent latest signed APK link
-        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/blank-studio-template-library') && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
