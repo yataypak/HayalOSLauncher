@@ -62,6 +62,10 @@ internal object HayCastRelayClient {
             .build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (socket !== webSocket) {
+                    webSocket.close(1000, "Superseded relay connection")
+                    return
+                }
                 connected = true
                 statusText = "Cloudflare TV bağlantısı kuruldu; eşleştirme kodu hazırlanıyor."
                 try {
@@ -78,9 +82,11 @@ internal object HayCastRelayClient {
                 }
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
+                if (socket !== webSocket) return
                 handleMessage(text)
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (socket !== webSocket) return
                 connected = false
                 pairingUrl = ""
                 statusText = response?.let { "Cloudflare bağlantı hatası: HTTP ${it.code}" } ?: (t.message ?: "Cloudflare bağlantısı kesildi.")
@@ -90,6 +96,7 @@ internal object HayCastRelayClient {
                 }
             }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                if (socket !== webSocket) return
                 connected = false
                 pairingUrl = ""
                 statusText = "Cloudflare bağlantısı kapandı: $reason"
