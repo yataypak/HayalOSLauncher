@@ -126,6 +126,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import coil.compose.AsyncImage
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.Semaphore
@@ -1489,7 +1490,7 @@ internal object IptvRepository {
             val catalogName: String,
             val genre: String? = null,
             val skip: Int = 0,
-            val maxItems: Int = 100
+            val paged: Boolean = false
         )
 
         fun stringArray(array: JSONArray?): List<String> =
@@ -1497,7 +1498,7 @@ internal object IptvRepository {
                 .map { array.optString(it).trim() }.filter { it.isNotBlank() }
 
         val requests = mutableListOf<CatalogRequest>()
-        for (index in 0 until minOf(catalogs.length(), 12)) {
+        for (index in 0 until catalogs.length()) {
             val catalog = catalogs.optJSONObject(index) ?: continue
             val type = catalog.optString("type").ifBlank { "movie" }
             val catalogId = catalog.optString("id")
@@ -1530,16 +1531,7 @@ internal object IptvRepository {
             val catalogName = catalog.optString("name").ifBlank { addonName }
 
             if (required.isEmpty()) {
-                val basePages = if (supportsSkip) 3 else 1
-                for (page in 0 until basePages) {
-                    requests += CatalogRequest(
-                        type = type,
-                        catalogId = catalogId,
-                        catalogName = catalogName,
-                        skip = page * 100,
-                        maxItems = 100
-                    )
-                }
+                requests += CatalogRequest(type = type, catalogId = catalogId, catalogName = catalogName, paged = supportsSkip)
             }
 
             if (supportsGenre) {
@@ -1553,9 +1545,7 @@ internal object IptvRepository {
                     }
                 }
                 val genreOptions = (optionsFromCatalog + optionsFromExtra).distinct()
-                val selectedOptions = if (required.contains("genre") &&
-                    genreOptions.all { it.matches(Regex("[0-9]{4}")) }
-                ) genreOptions.take(6) else genreOptions.take(24)
+                val selectedOptions = genreOptions
 
                 selectedOptions.forEach { genre ->
                     requests += CatalogRequest(
@@ -1563,11 +1553,10 @@ internal object IptvRepository {
                         catalogId = catalogId,
                         catalogName = catalogName,
                         genre = genre,
-                        maxItems = 20
+                        paged = supportsSkip
                     )
                 }
             }
-            if (requests.size >= 80) break
         }
 
         if (requests.isEmpty()) {
@@ -1589,24 +1578,28 @@ internal object IptvRepository {
         // Katalog çağrıları sınırlı paralellikle yapılır; TV ana ekranının tek tek 40
         // HTTP isteğini seri şekilde beklemesi engellenir.
         val semaphore = Semaphore(4)
-        val responses = requests.map { request ->
-            async(Dispatchers.IO) {
-                semaphore.withPermit {
-                    runCatching { jsonRequest(requestUrl(request), source) }
-                        .getOrNull()?.let { request to it }
-                }
-            }
-        }.awaitAll().filterNotNull()
-
         val result = ArrayList<IptvEntry>()
-        for ((request, response) in responses) {
-            val metas = response.optJSONArray("metas") ?: continue
-            for (metaIndex in 0 until minOf(metas.length(), request.maxItems)) {
+        val seenCatalogIds = HashSet<String>()
+        // A provider declaring skip is traversed until it returns an empty/repeated page.
+        // No fixed item or page count is applied. Surface network failure rather than report a partial import as complete.
+        for (base in requests) {
+            var skip = 0
+            val seenPages = HashSet<List<String>>()
+            while (true) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val request = base.copy(skip = skip)
+                val response = semaphore.withPermit { withContext(Dispatchers.IO) { jsonRequest(requestUrl(request), source) } }
+                val metas = response.optJSONArray("metas") ?: error("Katalog geçerli metas listesi döndürmedi.")
+                if (metas.length() == 0) break
+                val pageIds = (0 until metas.length()).map { metas.optJSONObject(it)?.optString("id").orEmpty() }
+                if (!seenPages.add(pageIds)) break
+                for (metaIndex in 0 until metas.length()) {
                 val meta = metas.optJSONObject(metaIndex) ?: continue
                 val id = meta.optString("id")
                 val title = meta.optString("name")
                 if (id.isBlank() || title.isBlank()) continue
                 val contentType = meta.optString("type").ifBlank { request.type }
+                if (!seenCatalogIds.add("$contentType:$id")) continue
                 val kind = when (contentType) {
                     "series" -> "series"
                     "tv" -> "live"
@@ -1633,6 +1626,9 @@ internal object IptvRepository {
                     seriesId = id,
                     epgId = contentType
                 ))
+            }
+                if (!base.paged) break
+                skip = Math.addExact(skip, metas.length())
             }
         }
         if (result.isEmpty()) error("Stremio manifest okundu ancak desteklenen film, dizi veya TV kataloğu bulunamadı.")
