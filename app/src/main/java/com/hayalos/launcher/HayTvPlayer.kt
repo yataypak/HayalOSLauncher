@@ -1024,7 +1024,29 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         // Harici uygulamadan paylaşılan video varsa IPTV kataloglarını bekletme;
         // doğrudan paylaşılan bağlantıyı aç ve kullanıcı isterse kaynaklara sonra döner.
         if (initialStreamUrl.isBlank() && loadableSources.isNotEmpty()) {
-            loading = true
+            // Cache-first: render the last encrypted catalog immediately; network refresh below
+            // continues independently while the already-known channels remain usable.
+            val cachedSourceResults = loadableSources.mapNotNull { source ->
+                IptvVault.loadCatalogCache(context, source.id).takeIf { it.isNotEmpty() }
+                    ?.let { source to it.map { entry -> entry.copy(sourceId = source.id) } }
+            }
+            if (cachedSourceResults.isNotEmpty()) {
+                allEntries = cachedSourceResults.flatMap { it.second }
+                    .distinctBy { it.sourceId + "|" + it.id }
+                val cachedActiveSource = cachedSourceResults.firstOrNull { it.first.id == preferredSource?.id }
+                    ?: cachedSourceResults.first()
+                activeSourceId = cachedActiveSource.first.id
+                val cachedRequested = pendingHomeOpen?.takeIf { it.first == cachedActiveSource.first.id }?.second
+                    ?.let { id -> allEntries.firstOrNull { it.sourceId == cachedActiveSource.first.id && it.id == id } }
+                if (cachedRequested != null) openEntry(cachedRequested)
+                else setMediaMode(when {
+                    allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
+                    allEntries.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
+                    allEntries.any { it.kind == "movie" } -> "movie"
+                    else -> "series"
+                })
+                loading = false
+            } else loading = true
             val sourceResults = coroutineScope {
                 loadableSources.map { source ->
                     async(Dispatchers.IO) {
@@ -1039,7 +1061,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             }
             val successfulSources = sourceResults.filter { it.second.isSuccess }.map { it.first }
             sourceResults.forEach { (source, result) ->
-                result.getOrNull()?.let { IptvHomeContentRepository.save(context, source, it) }
+                result.getOrNull()?.let {
+                    IptvHomeContentRepository.save(context, source, it)
+                    IptvVault.saveCatalogCache(context, source.id, it)
+                }
             }
             val failures = sourceResults.filter { it.second.isFailure }.map { (source, result) ->
                 source.name + ": " + (result.exceptionOrNull()?.message ?: "Yüklenemedi.")
@@ -1671,6 +1696,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                         controlsWereVisible = controlsVisible
                     },
                     onDrag = { change, amount ->
+                        if (playerControlsLocked) return@detectDragGestures
                         val belongsToChannelRail = channelRailVertical && controlsWereVisible &&
                             dragStartX >= size.width * .76f
                         if (!belongsToChannelRail) {
@@ -1680,6 +1706,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                         }
                     },
                     onDragEnd = {
+                        if (playerControlsLocked) return@detectDragGestures
                         val threshold = 45f
                         // Sağdaki açık kanal listesindeki dikey hareketleri ana oynatıcı
                         // yakalamaz; kaydırma listeye bırakılır.
@@ -1727,13 +1754,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 detectTapGestures(
                     onTap = { if (!playerControlsLocked) controlsVisible = !controlsVisible },
                     onDoubleTap = { offset ->
-                        val backward = offset.x < size.width / 2f
-                        if (mediaMode != "live" && mediaMode != "radio") {
-                            seekBy(if (backward) -10_000L else 10_000L)
-                        } else if (player.isCurrentMediaItemSeekable) {
-                            seekBy(if (backward) -10_000L else 10_000L)
+                        if (!playerControlsLocked) {
+                            val backward = offset.x < size.width / 2f
+                            if (mediaMode != "live" && mediaMode != "radio") {
+                                seekBy(if (backward) -10_000L else 10_000L)
+                            } else if (player.isCurrentMediaItemSeekable) {
+                                seekBy(if (backward) -10_000L else 10_000L)
+                            }
+                            controlsVisible = true
                         }
-                        controlsVisible = true
                     },
                     onLongPress = {
                         if (!playerControlsLocked) {
