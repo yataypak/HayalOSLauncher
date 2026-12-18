@@ -1197,7 +1197,7 @@ internal object IptvPreferences {
 private const val IPTV_DEFAULT_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-private object IptvRepository {
+internal object IptvRepository {
     fun requestHeaders(source: IptvSource): Map<String, String> = buildMap {
         if (source.type in setOf("enigma2", "tvheadend") && source.username.isNotBlank()) {
             val credentials = Base64.encodeToString(
@@ -1783,7 +1783,11 @@ private object IptvRepository {
 
     suspend fun loadEpg(source: IptvSource): List<IptvProgram> = withContext(Dispatchers.IO) {
         if (source.epgUrl.isBlank()) return@withContext emptyList()
-        val xml = downloadText(source.epgUrl, source)
+        parseXmlTvPrograms(downloadText(source.epgUrl, source), source.id)
+    }
+
+    /** XMLTV parser is shared by live loading and dedicated EPG instrumentation tests. */
+    internal fun parseXmlTvPrograms(xml: String, sourceId: String): List<IptvProgram> {
         val parser = android.util.Xml.newPullParser()
         parser.setInput(StringReader(xml))
         val result = ArrayList<IptvProgram>()
@@ -1794,7 +1798,7 @@ private object IptvRepository {
         var event = parser.eventType
         while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
             when (event) {
-                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name.lowercase()) {
+                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name.lowercase(Locale.ROOT)) {
                     "programme" -> {
                         channel = parser.getAttributeValue(null, "channel").orEmpty()
                         start = parser.getAttributeValue(null, "start").orEmpty()
@@ -1807,14 +1811,14 @@ private object IptvRepository {
                     val startMs = parseXmlTvDate(start)
                     val endMs = parseXmlTvDate(stop)
                     if (channel.isNotBlank() && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
-                        result.add(IptvProgram(channel, title, startMs, endMs, source.id))
+                        result.add(IptvProgram(channel, title, startMs, endMs, sourceId))
                     }
                     channel = ""
                 }
             }
             event = parser.next()
         }
-        result
+        return result
     }
 
     private fun parseXmlTvDate(value: String): Long? = runCatching {
@@ -2004,6 +2008,10 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         }
         return parsed
     }
+
+    /** Stable parser entry point used by the dedicated IPTV instrumentation tests. */
+    internal fun parsePlaylistForTest(text: String, baseAddress: String = ""): List<IptvEntry> =
+        parsePlaylist(text, baseAddress)
 
 
     /** Plain TXT playlists: one URL per line, or name|URL / name,URL rows. */
@@ -4856,7 +4864,9 @@ private fun IptvPlayerScreen(
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
 internal suspend fun loadHayTvEntries(context: Context, source: IptvSource): List<IptvEntry> {
     val entries = IptvRepository.load(context, source)
-    return HayTvLogoCatalog.enrich(context, entries)
+    val enriched = HayTvLogoCatalog.enrich(context, entries)
+    if (enriched.isNotEmpty()) IptvVault.saveCatalogCache(context, source.id, enriched)
+    return enriched
 }
 
 /**
