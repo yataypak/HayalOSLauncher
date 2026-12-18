@@ -447,8 +447,10 @@ internal fun LiveTvCinemaPlayerModern(
         revealControls()
     }
     fun seekBy(deltaMillis: Long) {
-        if (isLiveContent || mediaDuration <= 0L) return
-        player.seekTo((player.currentPosition + deltaMillis).coerceIn(0L, mediaDuration))
+        if (mediaDuration <= 0L || (isLiveContent && !player.isCurrentMediaItemSeekable)) return
+        val target = if (isLiveContent) (player.currentPosition + deltaMillis).coerceAtLeast(0L)
+            else (player.currentPosition + deltaMillis).coerceIn(0L, mediaDuration)
+        player.seekTo(target)
         revealControls()
     }
     fun retryPlayback() {
@@ -579,8 +581,8 @@ internal fun LiveTvCinemaPlayerModern(
                     detectTapGestures(
                         onLongPress = { if (!controlsLocked) openSettingsPanel() },
                         onDoubleTap = { point -> if (!controlsLocked) {
-                            if (isLiveContent) openChannelPanel()
-                            else if (point.x < size.width / 2f) seekBy(-10_000L) else seekBy(10_000L)
+                            if (point.x < size.width / 2f) seekBy(-10_000L) else seekBy(10_000L)
+                            revealControls()
                         } }
                     )
                 }
@@ -626,9 +628,14 @@ internal fun LiveTvCinemaPlayerModern(
                         },
                         onDragEnd = {
                             if (controlsLocked) return@detectHorizontalDragGestures
-                            if (totalDrag > 90f) changeChannel(-1)
-                            else if (totalDrag < -90f) changeChannel(1)
-                            else revealControls()
+                            if (kotlin.math.abs(totalDrag) > 90f) {
+                                if (isLiveContent) changeChannel(if (totalDrag > 0f) -1 else 1)
+                                else {
+                                    val fraction = (kotlin.math.abs(totalDrag) / size.width.coerceAtLeast(1)).coerceIn(.03f, .35f)
+                                    val jump = (mediaDuration * fraction).toLong().coerceAtLeast(10_000L)
+                                    seekBy(if (totalDrag > 0f) -jump else jump)
+                                }
+                            } else revealControls()
                         }
                     )
                 }
@@ -722,7 +729,11 @@ internal fun LiveTvCinemaPlayerModern(
             onInfo = { if (isLiveContent && !isRadioContent) openEpgPanel() else revealControls() },
             onPip = { enterPlayerPip() },
             controlsLocked = controlsLocked,
-            onToggleLock = { controlsLocked = !controlsLocked }
+            onToggleLock = {
+                controlsLocked = !controlsLocked
+                if (!controlsLocked) activityToken++
+                else { channelPanelVisible = false; settingsPanelVisible = false; epgPanelVisible = false }
+            }
         )
 
         AnimatedVisibility(
