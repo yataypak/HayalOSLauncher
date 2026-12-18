@@ -230,8 +230,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             .setUserAgent("HayalOS/4.4.0 (Android TV)")
             .setAllowCrossProtocolRedirects(true)
     }
+    var bufferProfile by remember { mutableStateOf(IptvPreferences.bufferProfile(context)) }
+    val initialBufferProfile = remember { bufferProfile }
+    var autoRecover by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
     val player = remember(context) {
+        val buffer = when (initialBufferProfile) {
+            "fast" -> intArrayOf(2_000, 12_000, 500, 1_000)
+            "stable" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
+            else -> intArrayOf(15_000, 50_000, 1_500, 3_000)
+        }
         ExoPlayer.Builder(context)
+            .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(buffer[0], buffer[1], buffer[2], buffer[3]).build())
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpDataSourceFactory)))
             .build()
     }
@@ -430,10 +440,23 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
 
     val currentChannel = channels.getOrNull(channelIndex)
+    val entryPlaybackKey = currentChannel?.let { "${it.sourceId}|${it.id}" }.orEmpty()
+    var archiveSelection by remember(entryPlaybackKey) { mutableStateOf<Pair<String, String>?>(null) }
+    var alternateIndex by remember(entryPlaybackKey, currentChannel?.streamUrl) { mutableIntStateOf(0) }
+    val playbackUrls = listOfNotNull(currentChannel?.streamUrl?.takeIf { it.isNotBlank() }) +
+        currentChannel?.alternateUrls.orEmpty()
+    val activePlaybackUrl = archiveSelection?.first ?: playbackUrls.getOrNull(alternateIndex).orEmpty()
+    val latestAlternate = rememberUpdatedState<() -> Boolean> {
+        if (archiveSelection == null && alternateIndex + 1 < playbackUrls.size) {
+            alternateIndex += 1
+            true
+        } else false
+    }
     LaunchedEffect(currentChannel?.sourceId, currentChannel?.id) { radioNowPlaying = "" }
     fun openTrackPicker(type: Int, title: String) {
         val choices = buildList {
             add(HayTvTrackChoice(-1, -1, "Otomatik"))
+            if (type == C.TRACK_TYPE_TEXT) add(HayTvTrackChoice(-2, -1, "Altyazıyı kapat"))
             player.currentTracks.groups.forEachIndexed { groupIndex, group ->
                 if (group.type == type) {
                     for (trackIndex in 0 until group.length) {
@@ -458,6 +481,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         if (choices.size <= 1) {
             playbackError = if (type == C.TRACK_TYPE_AUDIO)
                 "Bu yayında henüz seçilebilir başka ses parçası bulunamadı."
+            else if (type == C.TRACK_TYPE_TEXT) "Bu yayında seçilebilir altyazı bulunamadı."
             else "Bu yayında çözünürlük seçenekleri henüz yüklenmedi veya yayın tek kalite sunuyor."
             return
         }
@@ -473,8 +497,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }.take(12)
     }
     fun isEntryLocked(entry: IptvEntry): Boolean = (entry.sourceId + "|" + entry.id) in lockedChannelKeys
-    val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.let { "${it.sourceId}|${it.id}|${it.streamUrl}" })
-    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, currentChannel?.streamUrl) {
+    val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.let { "${it.sourceId}|${it.id}|$activePlaybackUrl" })
+    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, activePlaybackUrl) {
         reconnectJob?.cancel()
         reconnectJob = null
         reconnectAttempts = 0
@@ -496,7 +520,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 epgLoading = true
                 try {
                     val loaded = withContext(Dispatchers.IO) { loadHayTvEpg(source) }
-                        .filter { it.endMillis > System.currentTimeMillis() - 24 * 60 * 60_000L && it.endMillis > it.startMillis }
+                        .filter { it.endMillis > System.currentTimeMillis() - 7 * 24 * 60 * 60_000L && it.endMillis > it.startMillis }
                         .distinctBy { Triple(it.channelId, it.startMillis, it.endMillis) }
                     if (loaded.isNotEmpty()) {
                         epgCache.remove(source)
@@ -865,8 +889,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
 
     fun seekBy(delta: Long) {
-        if (duration > 0L && player.isCurrentMediaItemSeekable) {
-            player.seekTo((player.currentPosition + delta).coerceIn(0L, duration))
+        val length = player.duration
+        if (length > 0L && player.isCurrentMediaItemSeekable) {
+            player.seekTo((player.currentPosition + delta).coerceIn(0L, length))
+        } else if (mediaMode == "live") {
+            playbackError = "Bu yayın geri/ileri sarmayı desteklemiyor."
         }
     }
 
@@ -938,7 +965,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 loadableSources.map { source ->
                     async(Dispatchers.IO) {
                         source to runCatching {
-                            val entries = loadHayTvEntries(context, source)
+                            val entries = loadHayTvEntries(context, source, preferCache = true)
                                 .map { it.copy(sourceId = source.id) }
                             require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
                             entries
@@ -1021,12 +1048,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             controlsVisible = true
         }
     }
-    LaunchedEffect(currentChannel?.id, currentChannel?.streamUrl, currentChannel?.sourceId) {
-        val item = currentChannel ?: return@LaunchedEffect
+    LaunchedEffect(currentChannel?.id, activePlaybackUrl, currentChannel?.sourceId) {
+        val item = currentChannel ?: run { player.stop(); player.clearMediaItems(); return@LaunchedEffect }
         reconnectAttempts = 0
-        val stream = item.streamUrl
+        val stream = activePlaybackUrl
         if (stream.isBlank()) {
-            player.pause()
+            player.stop()
+            player.clearMediaItems()
             return@LaunchedEffect
         }
         playbackError = ""
@@ -1070,9 +1098,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val mediaItem = MediaItem.Builder().setUri(stream).apply {
             sharedMimeType?.let { setMimeType(it) }
         }.build()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO).clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
+            .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
+            .build()
         player.setMediaItem(mediaItem)
         player.prepare()
-        if (item.kind != "live") {
+        if (item.kind != "live" && archiveSelection == null) {
             val resumeAt = prefs.getLong("resume_${item.sourceId}_${item.id}", 0L)
             if (resumeAt > 15_000L) player.seekTo(resumeAt)
         }
@@ -1357,29 +1391,59 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
     DisposableEffect(Unit) { onDispose { HayTvPhoneRemote.stop() } }
 
+    val latestRecoveryEnabled = rememberUpdatedState(autoRecover)
+    fun recoverPlayback() {
+        val itemKey = currentChannelIdForRetry.value ?: return
+        if (!latestRecoveryEnabled.value || !playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        if (reconnectJob?.isActive == true) return
+        if (reconnectAttempts >= 3) {
+            if (!latestAlternate.value()) playbackError = "Yayın kurtarılamadı. Kaynağı kontrol edin."
+            return
+        }
+        reconnectAttempts += 1
+        val attempt = reconnectAttempts
+        val resumePosition = player.currentPosition.coerceAtLeast(0L)
+        playbackError = "Yeniden bağlanılıyor ($attempt/3)…"
+        reconnectJob = scope.launch {
+            delay(attempt * 1500L)
+            if (currentChannelIdForRetry.value == itemKey && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                if (player.isCurrentMediaItemLive) player.seekToDefaultPosition()
+                else if (player.isCurrentMediaItemSeekable) player.seekTo(resumePosition)
+                player.prepare()
+                player.playWhenReady = true
+            }
+            reconnectJob = null
+        }
+    }
+    val latestRecovery = rememberUpdatedState<() -> Unit> { recoverPlayback() }
+    LaunchedEffect(player, activePlaybackUrl) {
+        var bufferingSince = 0L
+        var readySince = 0L
+        while (true) {
+            delay(1000L)
+            val now = android.os.SystemClock.elapsedRealtime()
+            val active = playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && player.playWhenReady
+            if (active && player.playbackState == Player.STATE_BUFFERING) {
+                readySince = 0L
+                if (bufferingSince == 0L) bufferingSince = now
+                if (now - bufferingSince >= 25_000L) {
+                    latestRecovery.value()
+                    bufferingSince = now
+                }
+            } else {
+                bufferingSince = 0L
+                if (active && player.isPlaying) {
+                    if (readySince == 0L) readySince = now
+                    if (now - readySince >= 30_000L) reconnectAttempts = 0
+                } else readySince = 0L
+            }
+        }
+    }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                val itemKey = currentChannelIdForRetry.value
-                val resumePosition = player.currentPosition.coerceAtLeast(0L)
-                if (IptvPreferences.autoReconnect(context) && reconnectAttempts < 3 && itemKey != null) {
-                    reconnectAttempts += 1
-                    val attempt = reconnectAttempts
-                    playbackError = "Yayın bağlantısı koptu. Yeniden bağlanılıyor ($attempt/3)…"
-                    reconnectJob?.cancel()
-                    reconnectJob = scope.launch {
-                        delay(attempt * 1_500L)
-                        // Kanal veya yayın adresi değiştiyse eski bağlantı denemesini uygulama.
-                        if (currentChannelIdForRetry.value == itemKey) {
-                            if (player.isCurrentMediaItemSeekable) player.seekTo(resumePosition)
-                            player.prepare()
-                            player.playWhenReady = true
-                        }
-                        reconnectJob = null
-                    }
-                } else {
-                    playbackError = error.message ?: "Yayın oynatılamadı. Kaynak adresini kontrol edin."
-                }
+                playbackError = "Yayın oynatılamadı. Kaynak adresini kontrol edin."
+                latestRecovery.value()
             }
             override fun onMetadata(metadata: Metadata) {
                 for (index in 0 until metadata.length()) {
@@ -1393,7 +1457,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
-                    reconnectAttempts = 0
                     playbackError = ""
                 }
                 if (playbackState == Player.STATE_ENDED) onEpisodeEnded.value.invoke()
@@ -2046,7 +2109,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     },
                     onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
                     onAspect = ::cycleAspectMode,
-                    onSubtitles = { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() } },
+                    onSubtitles = { openTrackPicker(C.TRACK_TYPE_TEXT, "Altyazı") },
                     onAudio = { openTrackPicker(C.TRACK_TYPE_AUDIO, "Ses dili") },
                     onSpeed = {
                         playbackSpeed = when (playbackSpeed) {
@@ -2092,8 +2155,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     onMultiView = { },
                     onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
                     onAspect = { aspect = (aspect + 1) % 3 },
-                    onSubtitles = { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show() } },
-                    onAudio = { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() } },
+                    onSubtitles = { openTrackPicker(C.TRACK_TYPE_TEXT, "Altyazı") },
+                    onAudio = { openTrackPicker(C.TRACK_TYPE_AUDIO, "Ses dili") },
                     onSpeed = {
                         playbackSpeed = when (playbackSpeed) {
                             .5f -> .75f; .75f -> 1f; 1f -> 1.25f; 1.25f -> 1.5f
@@ -2101,10 +2164,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         }
                         player.setPlaybackSpeed(playbackSpeed)
                     },
-                    onQuality = {
-                        runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).setShowDisableOption(false).build().show() }
-                            .onFailure { playbackError = "Bu yayında ayrı görüntü kalitesi seçeneği bulunmuyor." }
-                    },
+                    onQuality = { openTrackPicker(C.TRACK_TYPE_VIDEO, "Görüntü kalitesi") },
                     onInfo = { infoDialog = true },
                     locked = playerControlsLocked,
                     onLock = { playerControlsLocked = !playerControlsLocked },
@@ -2464,7 +2524,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     Spacer(Modifier.height(8.dp))
                     Text("PROGRAM AKIŞI", color = HayTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                     Spacer(Modifier.height(7.dp))
-                    val upcomingPrograms = channelPrograms.filter { it.endMillis > guideNow }.take(60)
+                    val upcomingPrograms = channelPrograms.filter { it.endMillis > guideNow || currentChannel?.let { entry -> hayTvArchiveUrl(entry, it, guideNow) } != null }.takeLast(60)
                     if (upcomingPrograms.isEmpty()) {
                         Text(if (epgLoading) "Program rehberi yükleniyor…" else epgError.ifBlank { "Bu kanal için EPG programı bulunamadı." }, color = HayTextMuted, fontSize = 11.sp)
                         if (!epgLoading) TextButton(onClick = { guideSource?.let { epgCache.remove(it) }; epgRefreshSignal += 1 }) { Text("EPG'yi yenile") }
@@ -2478,6 +2538,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             upcomingPrograms.forEach { program ->
+                                val archiveUrl = currentChannel?.let { hayTvArchiveUrl(it, program, guideNow) }
                                 var programFocused by remember(program.channelId, program.startMillis) { mutableStateOf(false) }
                                 Row(
                                     Modifier.fillMaxWidth()
@@ -2495,7 +2556,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                             RoundedCornerShape(9.dp)
                                         )
                                         .onFocusChanged { programFocused = it.isFocused }
-                                        .focusable()
+                                        .then(if (archiveUrl != null) Modifier.clickable { archiveSelection = archiveUrl to program.title; epgDialog = false; controlsVisible = false } else Modifier.focusable())
                                         .padding(horizontal = 10.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -2512,7 +2573,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     )
                                     Spacer(Modifier.width(9.dp))
                                     Text(
-                                        program.title,
+                                        program.title + if (archiveUrl != null) " • Arşiv" else "",
                                         color = if (program == currentProgram) Color.White else HayTextMuted,
                                         fontSize = 11.sp, fontWeight = if (program == currentProgram) FontWeight.SemiBold else FontWeight.Normal,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -2565,6 +2626,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     Icon(Icons.Rounded.ChevronRight, null, tint = HayTextMuted, modifier = Modifier.size(16.dp))
                                 }
                             }
+                        }
+                        if (archiveSelection != null || player.isCurrentMediaItemLive && player.isCurrentMediaItemSeekable) {
+                            ToolAction(Icons.Rounded.LiveTv, "Canlı yayına dön", "Arşivden veya canlı yayın tamponundan çık") {
+                                if (archiveSelection != null) archiveSelection = null else player.seekToDefaultPosition()
+                            }
+                        }
+                        if (archiveSelection == null && alternateIndex + 1 < playbackUrls.size) {
+                            ToolAction(Icons.Rounded.PlayArrow, "Alternatif yayın", "Sağlayıcının sunduğu diğer akış") { latestAlternate.value() }
                         }
                         ToolAction(Icons.Rounded.PlaylistAdd, "Kaynaklar ve ekle", "Kayıtlı kaynaklar, hazır kataloglar ve yeni bağlantı") { sourceCenterError = ""; sourceCenterVisible = true }
                         ToolAction(Icons.Rounded.Search, "Ara", "Kanal, film ve dizi") { searchDialog = true }
@@ -2726,14 +2795,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     trackChoices.forEach { choice ->
                         TextButton(
                             onClick = {
-                                if (choice.groupIndex < 0) {
+                                if (choice.groupIndex == -2) {
+                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
+                                } else if (choice.groupIndex < 0) {
                                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                         .setTrackTypeDisabled(trackDialogType, false)
                                         .clearOverridesOfType(trackDialogType)
                                         .build()
                                 } else {
                                     val group = player.currentTracks.groups.getOrNull(choice.groupIndex)
-                                    if (group != null) {
+                                    if (group != null && group.type == trackDialogType && choice.trackIndex in 0 until group.length && group.isTrackSupported(choice.trackIndex)) {
                                         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                             .setTrackTypeDisabled(trackDialogType, false)
                                             .clearOverridesOfType(trackDialogType)
@@ -2948,6 +3019,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
                 Text("Akıllı yön tuşları", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Text("Oynatmada ↑ / ↓ önceki veya sonraki içerik, ← / → desteklenen yayında 10 saniye sarma. OK menüyü açar. Menüde yön tuşları odaklar arasında gezinir. TV/Radyo modunda sayı tuşları liste sırasına göre kanal seçer. Kırmızı: son kanal, yeşil: EPG, sarı: arama, mavi: geçmiş.", color = HayTextMuted, fontSize = 11.sp)
+                Text("Oynatma tamponu", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                listOf("fast" to "Hızlı", "balanced" to "Dengeli", "stable" to "Kararlı").forEach { (key, label) ->
+                    TextButton(onClick = { bufferProfile = key; IptvPreferences.setBufferProfile(context, key) }) {
+                        Text((if (bufferProfile == key) "✓ " else "") + label)
+                    }
+                }
+                if (bufferProfile != initialBufferProfile) Text("Yeni tampon profili oynatıcı yeniden açıldığında uygulanır.", color = HayTextMuted, fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Otomatik yayın kurtarma", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = autoRecover, onCheckedChange = { autoRecover = it; IptvPreferences.setAutoReconnect(context, it) })
+                }
                 Text("Kumanda profili", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 listOf("tv" to "Android TV", "box" to "TV Box", "universal" to "Evrensel", "gamepad" to "Gamepad").forEach { (profile, label) ->
                     TextButton(onClick = { changeRemoteProfile(profile) }) {
