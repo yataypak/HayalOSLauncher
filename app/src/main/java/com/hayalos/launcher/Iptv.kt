@@ -459,7 +459,11 @@ internal object IptvNexusCatalog {
                                 .mapNotNull { displayName -> byName[normalizeChannelName(displayName)] }
                                 .firstOrNull { it.size == 1 }?.firstOrNull()
                         } else {
-                            byId[programmeChannel.trim().lowercase(Locale.ROOT)]?.firstOrNull()
+                            val idMatches = byId[programmeChannel.trim().lowercase(Locale.ROOT)].orEmpty()
+                            if (idMatches.size == 1) idMatches.first()
+                            else names[programmeChannel].orEmpty().asSequence()
+                                .mapNotNull { displayName -> byName[normalizeChannelName(displayName)] }
+                                .firstNotNullOfOrNull { candidates -> candidates.firstOrNull { it in idMatches } }
                         }
                         if (matched != null && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
                             result.add(IptvProgram(matched.epgId.ifBlank { matched.id }, title, startMs, endMs, sourceId))
