@@ -934,7 +934,7 @@ private fun HayCastHomeQrButton(
             contentAlignment = Alignment.Center
         ) {
             if (qrBitmap != null) {
-                Image(qrBitmap, contentDescription = "HayCast QR bağlantısı", modifier = Modifier.size(size - 2.dp))
+                Image(qrBitmap, contentDescription = "HayCast QR bağlantısı", modifier = Modifier.size((size - 8.dp).coerceAtLeast(14.dp)))
             } else {
                 Text("QR", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
             }
