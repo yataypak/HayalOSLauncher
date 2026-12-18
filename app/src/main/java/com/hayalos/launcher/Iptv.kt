@@ -943,6 +943,61 @@ internal object IptvVault {
             .edit().putString(DATA, seal(array.toString())).apply()
     }
 
+    /** Stream catalog cache is encrypted with the same Android Keystore key as source credentials. */
+    fun saveCatalogCache(context: Context, sourceId: String, entries: List<IptvEntry>) {
+        if (sourceId.isBlank() || entries.isEmpty()) return
+        runCatching {
+            val items = JSONArray()
+            entries.take(5000).forEach { entry ->
+                items.put(JSONObject()
+                    .put("id", entry.id).put("name", entry.name).put("streamUrl", entry.streamUrl)
+                    .put("group", entry.group).put("logo", entry.logo).put("kind", entry.kind)
+                    .put("seriesId", entry.seriesId).put("description", entry.description)
+                    .put("versionLabel", entry.versionLabel).put("imdbRating", entry.imdbRating)
+                    .put("releaseYear", entry.releaseYear).put("releaseDate", entry.releaseDate)
+                    .put("cast", entry.cast).put("director", entry.director).put("genre", entry.genre)
+                    .put("imdbId", entry.imdbId).put("epgId", entry.epgId)
+                    .put("sourceCommand", entry.sourceCommand))
+            }
+            val payload = JSONObject().put("savedAt", System.currentTimeMillis()).put("items", items)
+            val key = "catalog_cache_" + sourceId.hashCode()
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(key, seal(payload.toString())).apply()
+        }
+    }
+
+    /** Returns the last known catalog immediately; stale entries remain usable while refresh runs. */
+    fun loadCatalogCache(context: Context, sourceId: String): List<IptvEntry> = runCatching {
+        if (sourceId.isBlank()) return emptyList()
+        val key = "catalog_cache_" + sourceId.hashCode()
+        val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null)
+            ?: return emptyList()
+        val payload = JSONObject(open(encrypted))
+        val savedAt = payload.optLong("savedAt", 0L)
+        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > 30L * 24L * 60L * 60L * 1000L) return emptyList()
+        val items = payload.optJSONArray("items") ?: return emptyList()
+        buildList {
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val id = item.optString("id")
+                val name = item.optString("name")
+                val url = item.optString("streamUrl")
+                if (id.isBlank() || name.isBlank() || url.isBlank()) continue
+                add(IptvEntry(
+                    id = id, name = name, streamUrl = url, group = item.optString("group"),
+                    logo = item.optString("logo"), kind = item.optString("kind", "live"),
+                    seriesId = item.optString("seriesId"), description = item.optString("description"),
+                    versionLabel = item.optString("versionLabel"), imdbRating = item.optString("imdbRating"),
+                    releaseYear = item.optString("releaseYear"), releaseDate = item.optString("releaseDate"),
+                    cast = item.optString("cast"), director = item.optString("director"),
+                    genre = item.optString("genre"), imdbId = item.optString("imdbId"),
+                    epgId = item.optString("epgId"), sourceId = sourceId,
+                    sourceCommand = item.optString("sourceCommand")
+                ))
+            }
+        }
+    }.getOrDefault(emptyList())
+
     /**
      * Portable, password-protected backup. Unlike Android Keystore ciphertext, this
      * envelope can be restored on another device. Source credentials are encrypted
