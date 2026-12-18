@@ -116,7 +116,8 @@ internal fun LiveTvCinemaPlayerModern(
     onFavorite: (String, String) -> Unit,
     onSelect: (IptvEntry) -> Unit,
     onBack: () -> Unit,
-    onRefreshSource: () -> Unit
+    onRefreshSource: () -> Unit,
+    sourceNames: Map<String, String> = emptyMap()
 ) {
     val context = LocalContext.current
     val playerLifecycleOwner = LocalLifecycleOwner.current
@@ -246,6 +247,8 @@ internal fun LiveTvCinemaPlayerModern(
 
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var controlsLocked by rememberSaveable { mutableStateOf(false) }
+    var multiViewVisible by rememberSaveable { mutableStateOf(false) }
+    var resumeAfterMultiView by remember { mutableStateOf(false) }
     var channelPanelVisible by rememberSaveable { mutableStateOf(false) }
     var settingsPanelVisible by rememberSaveable { mutableStateOf(false) }
     var epgPanelVisible by rememberSaveable { mutableStateOf(false) }
@@ -387,8 +390,8 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
 
-    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, epgPanelVisible, activityToken, playing, controlsTimeoutSeconds) {
-        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && !epgPanelVisible && playing && controlsTimeoutSeconds > 0) {
+    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, epgPanelVisible, multiViewVisible, activityToken, playing, controlsTimeoutSeconds) {
+        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && !epgPanelVisible && !multiViewVisible && playing && controlsTimeoutSeconds > 0) {
             delay(controlsTimeoutSeconds * 1000L)
             controlsVisible = false
         }
@@ -469,6 +472,11 @@ internal fun LiveTvCinemaPlayerModern(
     BackHandler {
         when {
             settingsPanelVisible -> settingsPanelVisible = false
+            multiViewVisible -> {
+                multiViewVisible = false
+                if (resumeAfterMultiView) player.play()
+                resumeAfterMultiView = false
+            }
             epgPanelVisible -> epgPanelVisible = false
             channelPanelVisible -> channelPanelVisible = false
             controlsVisible -> controlsVisible = false
@@ -532,7 +540,21 @@ internal fun LiveTvCinemaPlayerModern(
                     }
                     // OK/Enter on a focused button must reach that button.
                     Key.DirectionCenter, Key.Enter -> {
-                        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
+                        if (multiViewVisible) {
+            HayTvMultiViewDialog(
+                entries = entries,
+                favoriteEntries = entries.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+                initialEntry = entry,
+                sourceNames = sourceNames,
+                onClose = {
+                    multiViewVisible = false
+                    if (resumeAfterMultiView) player.play()
+                    resumeAfterMultiView = false
+                }
+            )
+        }
+
+        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible && !multiViewVisible) {
                             revealControls()
                             true
                         } else false
@@ -732,7 +754,12 @@ internal fun LiveTvCinemaPlayerModern(
             onToggleLock = {
                 controlsLocked = !controlsLocked
                 if (!controlsLocked) activityToken++
-                else { channelPanelVisible = false; settingsPanelVisible = false; epgPanelVisible = false }
+                else { channelPanelVisible = false; settingsPanelVisible = false; epgPanelVisible = false; multiViewVisible = false }
+            },
+            onMultiView = {
+                resumeAfterMultiView = playing
+                player.pause()
+                multiViewVisible = true
             }
         )
 
@@ -1131,7 +1158,8 @@ private fun HayalOSReferencePlayerChrome(
     onInfo: () -> Unit,
     onPip: () -> Unit,
     controlsLocked: Boolean,
-    onToggleLock: () -> Unit
+    onToggleLock: () -> Unit,
+    onMultiView: () -> Unit
 ) {
     var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var volume by rememberSaveable { mutableFloatStateOf(.70f) }
@@ -1309,6 +1337,7 @@ private fun HayalOSReferencePlayerChrome(
                         ModernPlayerIconButton(Icons.Rounded.Info, "EPG", accent, d(34f), onClick = onInfo, enabled = !controlsLocked)
                         ModernPlayerIconButton(Icons.Rounded.List, "Kütüphane", accent, d(34f), onClick = onLibrary, enabled = !controlsLocked)
                         ModernPlayerIconButton(Icons.Rounded.Tv, "Mini oynatıcı", accent, d(34f), onClick = onPip, enabled = !controlsLocked)
+                        ModernPlayerIconButton(Icons.Rounded.GridView, "Çoklu ekran", accent, d(34f), onClick = onMultiView, enabled = !controlsLocked)
                         ModernPlayerIconButton(if (controlsLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock, "Kontrol kilidi", accent, d(34f), controlsLocked, onToggleLock)
                     }
                 }
