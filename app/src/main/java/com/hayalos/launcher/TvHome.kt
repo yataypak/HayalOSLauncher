@@ -670,20 +670,31 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             }
         }
     }
+    val topButtonKeys = listOf("weather", "prayer", "clock", "qr")
+    val topButtonWidths = if (ultraCompact) mapOf("weather" to 27.dp, "prayer" to 100.dp, "clock" to 42.dp, "qr" to 27.dp)
+        else if (narrow) mapOf("weather" to 94.dp, "prayer" to 120.dp, "clock" to 58.dp, "qr" to 30.dp)
+        else if (compact) mapOf("weather" to 112.dp, "prayer" to 164.dp, "clock" to 82.dp, "qr" to 34.dp)
+        else mapOf("weather" to 122.dp, "prayer" to 200.dp, "clock" to 96.dp, "qr" to 34.dp)
+    val visibleTopButtons = topButtonKeys.filter { TopMenuButtonPrefs.visible(context, it) }
+    val freedWidth = (topButtonKeys.sumOf { topButtonWidths.getValue(it).value.toDouble() } -
+        visibleTopButtons.sumOf { topButtonWidths.getValue(it).value.toDouble() }).toFloat().dp
+    val equalExpansion = if (visibleTopButtons.isEmpty()) 0.dp else freedWidth / visibleTopButtons.size
+    fun topButtonWidth(key: String) = topButtonWidths.getValue(key) + equalExpansion
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 2.dp else 4.dp)) {
-        CompactFiveDayWeatherStrip(
+        if (TopMenuButtonPrefs.visible(context, "weather")) CompactFiveDayWeatherStrip(
             ui,
-            width = when { ultraCompact -> 27.dp; narrow -> 94.dp; compact -> 112.dp; else -> 122.dp },
+            width = topButtonWidth("weather"),
             onClick = { showWeatherForecast = true },
             onLongClick = { topButtonConfigKey = "weather" }
         )
+        if (TopMenuButtonPrefs.visible(context, "prayer")) {
         val prayerAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.prayer")
         val prayerAppearance = TopIconAppearancePrefs.get(context, "prayer")
         val prayerAdvancedShape = TopIconAppearancePrefs.shape(context, "prayer")
         val prayerNames = prayerTimesToday.filter { it.name != "Güneş" }
         val imsakTime = prayerNames.firstOrNull { it.name.equals("İmsak", true) }?.millis
         FocusBox(
-            Modifier.width((if (ultraCompact) 100.dp else if (narrow) 120.dp else if (compact) 164.dp else 200.dp) * (0.85f + prayerAdvanced.width * 0.075f))
+            Modifier.width(topButtonWidth("prayer") * (0.85f + prayerAdvanced.width * 0.075f))
                 .height((if (ultraCompact) 48.dp else if (narrow) 54.dp else 58.dp) * (0.85f + prayerAdvanced.height * 0.075f))
                 .then(themeElementMotion(prayerAdvanced)),
             prayerAdvancedShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
@@ -749,7 +760,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     val adhanAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.adhan")
                     val alertNow = prayerAlert != null || adhanPlaying
                     val pulseAlpha = if (alertNow) adhanPulse else 1f
-                    FocusBox(
+                    if (TopMenuButtonPrefs.visible(context, "adhan")) FocusBox(
                         Modifier.weight(.18f).height(if (ultraCompact) 15.dp else 18.dp).then(themeElementMotion(adhanAdvanced)),
                         RoundedCornerShape(5.dp),
                         selected = adhanPlaying || adhanEnabled,
@@ -831,8 +842,9 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 )
             }
         }
+        }
         val clockAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.clock")
-        FocusBox(Modifier.width(clockWidth * (0.85f + clockAdvanced.width * 0.075f))
+        if (TopMenuButtonPrefs.visible(context, "clock")) FocusBox(Modifier.width(topButtonWidth("clock") * (0.85f + clockAdvanced.width * 0.075f))
             .height((if (ultraCompact && ClockAppearancePrefs.style.intValue in 10..39) 36.dp else if (ultraCompact) 23.dp else 38.dp) * (0.85f + clockAdvanced.height * 0.075f)).then(themeElementMotion(clockAdvanced)), TopIconAppearancePrefs.shape(context, "clock"), showFocusBorder = !glassTheme, bareSurface = glassTheme,
             onLongClick = { topButtonConfigKey = "clock" }, onClick = { }) { focused ->
             Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "clock"))
@@ -849,7 +861,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 )
             }
         }
-        HayCastHomeQrButton(ui, if (ultraCompact) 23.dp else if (narrow) 26.dp else 30.dp,
+        if (TopMenuButtonPrefs.visible(context, "qr")) HayCastHomeQrButton(
+            ui, topButtonWidth("qr"), if (ultraCompact) 23.dp else if (narrow) 26.dp else 30.dp,
             notificationCount = HayalNotificationListener.items.distinctBy { it.key }.size,
             onOpenNotifications = { showNotifications = true }) { url ->
             hayCastPanelUrl = url
@@ -861,6 +874,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
 @Composable
 private fun HayCastHomeQrButton(
     ui: UiCtx,
+    tileWidth: androidx.compose.ui.unit.Dp,
     size: androidx.compose.ui.unit.Dp,
     notificationCount: Int = 0,
     onOpenNotifications: () -> Unit = {},
@@ -888,7 +902,7 @@ private fun HayCastHomeQrButton(
         }.getOrNull()
     }
     FocusBox(
-        Modifier.size(size + 4.dp),
+        Modifier.width(tileWidth).height(38.dp),
         RoundedCornerShape(9.dp),
         onClick = {
             runCatching {
