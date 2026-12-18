@@ -1237,7 +1237,7 @@ private fun HayalOSReferencePlayerChrome(
                             }
                             Row(Modifier.width(d(160f).coerceAtLeast(100.dp)).fillMaxHeight().clip(RoundedCornerShape(d(20f)))
                                 .background(if (selected) Brush.horizontalGradient(listOf(Color(0xFF11B7E8), Color(0xFF3476D8))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)))
-                                .clickable { onMode(mode.uppercase(java.util.Locale("tr"))) }.focusable(),
+                                .clickable(enabled = !controlsLocked) { onMode(mode.uppercase(java.util.Locale("tr"))) }.focusable(enabled = !controlsLocked),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                                 val icon = when (mode) {
                                     "TV" -> Icons.Rounded.LiveTv
@@ -1262,7 +1262,7 @@ private fun HayalOSReferencePlayerChrome(
                             Column(Modifier.width(d(90f).coerceAtLeast(72.dp)).fillMaxHeight().clip(RoundedCornerShape(d(16f)))
                                 .background(if (selected) Color(0xCC29204D) else Color(0xB8171D2B))
                                 .border(if (selected) d(3f) else d(1f), if (selected) Color(0xFF438EFF) else Color.White.copy(.10f), RoundedCornerShape(d(16f)))
-                                .clickable { onSelect(channel) }.focusable().padding(horizontal = d(7f), vertical = d(7f)),
+                                .clickable(enabled = !controlsLocked) { onSelect(channel) }.focusable(enabled = !controlsLocked).padding(horizontal = d(7f), vertical = d(7f)),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.size(d(36f).coerceAtLeast(28.dp)).padding(d(2f)))
                                 else Icon(Icons.Rounded.LiveTv, null, tint = if (selected) Color(0xFF58B8FF) else Color.White, modifier = Modifier.size(d(32f).coerceAtLeast(24.dp)))
@@ -1286,11 +1286,13 @@ private fun HayalOSReferencePlayerChrome(
                         Column(Modifier.width(d(120f)), verticalArrangement = Arrangement.spacedBy(d(3f))) {
                             Text("SES", color = Color.White.copy(.65f), fontSize = sp(8f), fontWeight = FontWeight.Bold)
                             Box(Modifier.fillMaxWidth().height(d(6f)).clip(CircleShape).background(Color.White.copy(.22f))
-                                .pointerInput(volume) { detectTapGestures { point -> volume = (point.x / size.width).coerceIn(0f, 1f); onVolume(volume) } }
-                                .pointerInput(volume) {
+                                .pointerInput(volume, controlsLocked) { detectTapGestures { point -> if (!controlsLocked) { volume = (point.x / size.width).coerceIn(0f, 1f); onVolume(volume) } } }
+                                .pointerInput(volume, controlsLocked) {
                                     detectDragGestures { change, _ ->
-                                        volume = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                        onVolume(volume)
+                                        if (!controlsLocked) {
+                                            volume = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                            onVolume(volume)
+                                        }
                                         change.consume()
                                     }
                                 }) {
