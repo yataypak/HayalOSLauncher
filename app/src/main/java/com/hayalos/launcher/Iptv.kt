@@ -1209,7 +1209,7 @@ internal object IptvRepository {
                 "stalker" -> loadStalkerCatalog(source)
                 "enigma2" -> loadEnigma2(source)
                 "tvheadend" -> loadTvHeadend(source)
-                "archive" -> parseImportedBytes(readResponseBytes(normalizeRepositoryRawUrl(source.address), source), source.address)
+                "archive" -> importRemoteCatalog(context, source, normalizeRepositoryRawUrl(source.address))
                 "file" -> {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
@@ -1219,9 +1219,7 @@ internal object IptvRepository {
                 "json" -> {
                     val value = source.address.trim()
                     if (value.startsWith("http://", true) || value.startsWith("https://", true)) {
-                        val downloaded = downloadText(normalizeRepositoryRawUrl(value), source).removePrefix("\uFEFF").trim()
-                        if (downloaded.startsWith("{") || downloaded.startsWith("[")) parseJsonPlaylist(downloaded, source.address)
-                        else parsePlaylist(downloaded, source.address)
+                        importRemoteCatalog(context, source, normalizeRepositoryRawUrl(value))
                     } else {
                         parseJsonPlaylist(value)
                     }
@@ -1231,10 +1229,7 @@ internal object IptvRepository {
                     if (value.startsWith("#EXTM3U", true) || value.startsWith("#EXTINF", true) || source.type == "txt" && value.contains('\n')) parsePlaylist(value)
                     else {
                         val normalizedUrl = normalizeRepositoryRawUrl(value)
-                        val body = downloadText(normalizedUrl, source)
-                        if (body.lineSequence().any { it.trimStart().startsWith("#EXT-X-", true) }) {
-                            listOf(IptvEntry(id = "hls-" + normalizedUrl.hashCode(), name = source.name, streamUrl = normalizedUrl, group = "Tekil yayınlar", kind = "live", versionLabel = "HLS"))
-                        } else parsePlaylist(body, normalizedUrl)
+                        importRemoteCatalog(context, source, normalizedUrl)
                     }
                 }
             }
@@ -1782,6 +1777,52 @@ internal object IptvRepository {
             return out.toString("UTF-8")
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun importRemoteCatalog(context: Context, source: IptvSource, address: String): List<IptvEntry> {
+        require(address.startsWith("http://", true) || address.startsWith("https://", true)) { "Geçerli bir liste URL'si girin." }
+        val connection = URL(address).openConnection() as HttpURLConnection
+        val timeout = source.timeoutSeconds.coerceIn(5, 60) * 1000
+        connection.connectTimeout = timeout
+        connection.readTimeout = timeout
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", source.userAgent.ifBlank { IPTV_DEFAULT_USER_AGENT })
+        requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        val temp = java.io.File.createTempFile("haytv-import-", ".list", context.cacheDir)
+        try {
+            val status = connection.responseCode
+            require(status in 200..299) { "Liste sunucusu HTTP $status yanıtı verdi." }
+            val finalAddress = connection.url.toString()
+            require(finalAddress.startsWith("http://", true) || finalAddress.startsWith("https://", true))
+            connection.inputStream.use { input ->
+                temp.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        require(total <= 512L * 1024 * 1024) { "İndirilen liste 512 MB sınırını aşıyor. Listeyi birden fazla dosyaya ayırın." }
+                        output.write(buffer, 0, n)
+                    }
+                }
+            }
+            // A media manifest is one stream, not a catalog of segment URLs.
+            val prefix = temp.inputStream().use { input ->
+                val data = ByteArray(64 * 1024)
+                val n = input.read(data).coerceAtLeast(0)
+                String(data, 0, n, Charsets.UTF_8)
+            }
+            if (prefix.trimStart().removePrefix("\uFEFF").startsWith("#EXTM3U", true) &&
+                prefix.lineSequence().any { it.trimStart().startsWith("#EXT-X-", true) }) {
+                return listOf(IptvEntry(id = "hls-" + address.hashCode(), name = source.name, streamUrl = finalAddress,
+                    group = "Tekil yayınlar", kind = "live", versionLabel = "HLS"))
+            }
+            return temp.inputStream().use { parseImportedStream(it, finalAddress) }
+        } finally {
+            connection.disconnect()
+            temp.delete()
         }
     }
 
