@@ -2387,12 +2387,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         }.getOrDefault(logo)
     }
 
-        private fun parseJsonPlaylist(text: String, baseAddress: String = ""): List<IptvEntry> {
-        val root: Any = try {
-            if (text.trimStart().startsWith("[")) JSONArray(text) else JSONObject(text)
-        } catch (_: Exception) { error("JSON biçimi geçersiz veya eksik.") }
+    private fun parseJsonPlaylist(text: String, baseAddress: String = ""): List<IptvEntry> {
         val result = ArrayList<IptvEntry>()
-        val visited = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any, Boolean>())
         fun field(obj: JSONObject, keys: List<String>): String {
             for (key in keys) {
                 val value = obj.opt(key)
@@ -2403,7 +2399,6 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         }
         fun walk(value: Any, inheritedGroup: String = "", depth: Int = 0) {
             if (depth > 128) error("JSON iç içe yapı sınırını aşıyor.")
-            if (!visited.add(value)) return
             when (value) {
                 is JSONArray -> for (i in 0 until value.length()) {
                     val child = value.opt(i) ?: continue
@@ -2446,7 +2441,53 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                 }
             }
         }
-        walk(root)
+        // Flat JSON catalogs are read one element at a time, not as a second
+        // entire in-memory JSONArray. Nested object metadata retains its old semantics.
+        fun readNode(reader: android.util.JsonReader, depth: Int): Any {
+            require(depth <= 128) { "JSON iç içe yapı sınırını aşıyor." }
+            return when (reader.peek()) {
+                android.util.JsonToken.BEGIN_OBJECT -> {
+                    val obj = JSONObject()
+                    reader.beginObject()
+                    while (reader.hasNext()) {
+                        val key = reader.nextName()
+                        obj.put(key, readNode(reader, depth + 1))
+                    }
+                    reader.endObject()
+                    obj
+                }
+                android.util.JsonToken.BEGIN_ARRAY -> {
+                    val array = JSONArray()
+                    reader.beginArray()
+                    while (reader.hasNext()) array.put(readNode(reader, depth + 1))
+                    reader.endArray()
+                    array
+                }
+                android.util.JsonToken.STRING, android.util.JsonToken.NUMBER -> reader.nextString()
+                android.util.JsonToken.BOOLEAN -> reader.nextBoolean()
+                android.util.JsonToken.NULL -> { reader.nextNull(); JSONObject.NULL }
+                else -> error("JSON değeri geçersiz.")
+            }
+        }
+        try {
+            android.util.JsonReader(java.io.StringReader(text)).use { reader ->
+                if (reader.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                    reader.beginArray()
+                    while (reader.hasNext()) {
+                        val item = readNode(reader, 1)
+                        if (item is JSONObject || item is JSONArray) walk(item, depth = 1)
+                    }
+                    reader.endArray()
+                } else {
+                    val root = readNode(reader, 0)
+                    require(root is JSONObject) { "JSON kökü nesne veya liste olmalıdır." }
+                    walk(root)
+                }
+                require(reader.peek() == android.util.JsonToken.END_DOCUMENT) { "JSON sonunda fazladan veri var." }
+            }
+        } catch (e: Exception) {
+            throw IllegalArgumentException("JSON biçimi geçersiz veya eksik: " + (e.message ?: "okuma hatası"), e)
+        }
         if (result.isEmpty()) error("JSON okundu ancak yayın URL'si bulunamadı. name/title ve url/stream_url/link alanları aranır.")
         return normalizeSeriesEpisodes(result)
     }
@@ -2471,7 +2512,7 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             grouped.getOrPut(key) { mutableListOf() }.add(ParsedEpisode(entry, title, season, episode))
         }
         val convertedIds = grouped.values.flatten().map { it.entry.id }.toMutableSet()
-        val output = entries.filterNot { it.id in convertedIds }.toMutableList()
+        val output = entries.filterNot { it.id in convertedIds || (it.kind == "series" && it.streamUrl.isNotBlank()) }.toMutableList()
         grouped.forEach { (key, episodes) ->
             val first = episodes.first().entry
             val seriesId = "playlist-series-" + key.hashCode()

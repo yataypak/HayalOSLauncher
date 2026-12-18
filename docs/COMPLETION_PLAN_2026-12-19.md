@@ -39,3 +39,7 @@ Başlangıç: 19.12.2026, main `145c9d61d0c2e50637e4fe05f8f296954dfdd0b4`. Son k
 
 ## HayCast sözdizimi engeli
 - PWA 36 derlemesinde tüm JavaScript'in yüklenmesini engelleyen dosya indirme URL'sindeki hatalı düzenli ifade düzeltildi. APK ve PWA kopyaları eşit. Tam betik sözdizimi kontrolü geçti; gerçek cihaz doğrulaması açık.
+
+## IPTV JSON iyileştirmesi
+- Düz JSON listeleri JsonReader ile tek öğe düzeyinde ayrıştırılır; iç içe katalog ve mevcut alan çözümleme davranışı korunur. Eksik JSON reddedilir. Dizi ebeveyni ile tek bölüm çift kaydı giderilir.
+- 100.001 sentetik yayın, kesik JSON ve numarasız dizi bölümü testleri eklendi. Tam ağ akışı ve SQLite/Paging geçişi değildir; sonuç listesi halen RAM kullanır, nesne köklü JSON bütün ağaç olarak okunur. Test koşusu bekleniyor.

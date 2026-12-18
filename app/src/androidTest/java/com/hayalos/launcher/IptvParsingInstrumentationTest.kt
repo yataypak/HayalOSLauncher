@@ -159,6 +159,41 @@ class IptvParsingInstrumentationTest {
     }
 
     @Test
+    fun parsesLargeFlatJsonCatalogWithoutDroppingEntries() {
+        val json = buildString {
+            append('[')
+            repeat(100_001) { i ->
+                if (i > 0) append(',')
+                append("{\"name\":\"Kanal ")
+                append(i)
+                append("\",\"type\":\"live\",\"url\":\"https://stream.example/live/")
+                append(i)
+                append(".m3u8\"}")
+            }
+            append(']')
+        }
+        val entries = IptvRepository.parsePlaylistForTest(json)
+        assertEquals(100_001, entries.size)
+        assertEquals("Kanal 100000", entries.last().name)
+        assertEquals("https://stream.example/live/100000.m3u8", entries.last().streamUrl)
+    }
+
+    @Test
+    fun rejectsTruncatedJsonWithoutReturningPartialCatalog() {
+        val broken = "[{\"name\":\"Kanal\",\"url\":\"https://stream.example/live/1.m3u8\"},"
+        assertTrue(runCatching { IptvRepository.parsePlaylistForTest(broken) }.isFailure)
+    }
+
+    @Test
+    fun seriesWithUnnumberedEpisodeHasOneParentAndOnePlayableEpisode() {
+        val json = """[{"name":"Örnek Dizi","kind":"series","url":"https://stream.example/series/sample.mp4"}]"""
+        val entries = IptvRepository.parsePlaylistForTest(json)
+        assertEquals(2, entries.size)
+        assertEquals(1, entries.count { it.kind == "series" && it.streamUrl.isBlank() })
+        assertEquals(1, entries.count { it.kind == "episode" && it.streamUrl.isNotBlank() })
+    }
+
+    @Test
     fun sourceCatalogCacheRoundTripsEncryptedStreamMetadata() {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val sourceId = "instrumentation-cache-${System.nanoTime()}"
