@@ -264,6 +264,7 @@ internal fun HayTvPlayerPage(
     val topSourceFocusRequester = remember { FocusRequester() }
     val epgCloseFocusRequester = remember { FocusRequester() }
     var remoteNavigationPulse by remember { mutableIntStateOf(0) }
+    val consumedPlaybackKeys = remember { mutableSetOf<Int>() }
     val channelEntryFocusRequester = remember { FocusRequester() }
     val toolsFirstFocusRequester = remember { FocusRequester() }
     val libraryFirstFocusRequester = remember { FocusRequester() }
@@ -1161,12 +1162,11 @@ internal fun HayTvPlayerPage(
     fun stepChannel(delta: Int) {
         val navigationItems = if (mediaMode == "series" && selectedSeries != null) channels else shownChannels
         if (navigationItems.isEmpty()) return
-        val currentPosition = navigationItems.indexOfFirst { it.id == currentChannel?.id && it.sourceId == currentChannel?.sourceId }
-        val nextPosition = if (currentPosition < 0) {
-            if (delta < 0) navigationItems.lastIndex else 0
-        } else Math.floorMod(currentPosition + delta, navigationItems.size)
+        val active = channels.getOrNull(channelIndex) ?: currentChannel
+        val currentPosition = navigationItems.indexOfFirst { it.id == active?.id && it.sourceId == active?.sourceId }
+        val nextPosition = hayTvNextChannelIndex(currentPosition, delta, navigationItems.size)
         val item = navigationItems[nextPosition]
-        if (item.id != currentChannel?.id || item.sourceId != currentChannel?.sourceId) openEntry(item)
+        if (item.id != active?.id || item.sourceId != active?.sourceId) openEntry(item)
         // Playback navigation must not force the overlay/menu open.
     }
 
@@ -2113,6 +2113,12 @@ internal fun HayTvPlayerPage(
             .focusRequester(playerRootFocusRequester)
             .onPreviewKeyEvent { event ->
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
+                // A press which opened controls belongs to playback until its matching release.
+                // Holding OK must not immediately activate a newly focused control.
+                if (event.type == KeyEventType.KeyUp && consumedPlaybackKeys.remove(pressedKeyCode)) return@onPreviewKeyEvent true
+                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount > 0 &&
+                    pressedKeyCode in consumedPlaybackKeys && controlsVisible) return@onPreviewKeyEvent true
+                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) consumedPlaybackKeys.remove(pressedKeyCode)
                 if (event.type == KeyEventType.KeyDown && controlsVisible) remoteNavigationPulse++
                 if (event.type == KeyEventType.KeyUp && pressedKeyCode == capturedRemoteKeyCode) {
                     capturedRemoteKeyCode = -1; HayTvRemoteActionBus.capturingKey = false
@@ -2138,6 +2144,7 @@ internal fun HayTvPlayerPage(
                     remoteActiveKeys.clear()
                     remoteHandledLong.clear()
                     if (event.type == KeyEventType.KeyDown && (event.key == Key.Back || event.key == Key.Escape || event.key == Key.Enter || event.key == Key.DirectionCenter || pressedKeyCode == android.view.KeyEvent.KEYCODE_MENU)) {
+                        consumedPlaybackKeys.add(pressedKeyCode)
                         controlsVisible = true
                     }
                     return@onPreviewKeyEvent true
@@ -2150,6 +2157,7 @@ internal fun HayTvPlayerPage(
                     android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)) {
                     if (controlsVisible || sourceCenterVisible || epgDialog || toolsDrawer || libraryDialog) return@onPreviewKeyEvent false
                     if (event.type == KeyEventType.KeyDown) {
+                        consumedPlaybackKeys.add(pressedKeyCode)
                         val action = when (pressedKeyCode) {
                             android.view.KeyEvent.KEYCODE_DPAD_UP -> "up"
                             android.view.KeyEvent.KEYCODE_DPAD_DOWN -> "down"
