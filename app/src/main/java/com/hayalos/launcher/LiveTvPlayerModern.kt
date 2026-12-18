@@ -921,6 +921,7 @@ private fun HayalOSReferencePlayerChrome(
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val availableWidth = maxWidth
         val scale = minOf(maxWidth / 1536.dp, maxHeight / 864.dp).coerceIn(.22f, 1f)
         fun d(value: Float) = (value * scale).dp
         fun sp(value: Float) = (value * scale).coerceAtLeast(9f).sp
@@ -1000,7 +1001,7 @@ private fun HayalOSReferencePlayerChrome(
                 // Alt mod seçimi, kanal logoları ve tek parça kontrol paneli
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = d(16f), vertical = d(16f)),
                     verticalArrangement = Arrangement.spacedBy(d(8f))) {
-                    Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = maxWidth - d(24f)).fillMaxWidth(.78f).height(d(49f).coerceAtLeast(38.dp))
+                    Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = availableWidth - d(24f)).fillMaxWidth(.78f).height(d(49f).coerceAtLeast(38.dp))
                         .clip(RoundedCornerShape(d(24f))).background(Color(0xD90B111D))
                         .border(d(1f), Color.White.copy(.22f), RoundedCornerShape(d(24f))).padding(d(2f))) {
                         listOf("TV", "Dizi", "Film", "Radyo").forEach { mode ->
