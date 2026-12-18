@@ -502,9 +502,12 @@ internal fun LiveTvCinemaPlayerModern(
             },
             modifier = Modifier.fillMaxSize()
                 .pointerInput(entry.id) {
-                    detectTapGestures(onDoubleTap = { point ->
-                        if (point.x < size.width / 2f) seekBy(-10_000L) else seekBy(10_000L)
-                    })
+                    detectTapGestures(
+                        onLongPress = { openSettingsPanel() },
+                        onDoubleTap = { point ->
+                            if (point.x < size.width / 2f) seekBy(-10_000L) else seekBy(10_000L)
+                        }
+                    )
                 }
                 .pointerInput(entry.id) {
                     var dragDistance = 0f
