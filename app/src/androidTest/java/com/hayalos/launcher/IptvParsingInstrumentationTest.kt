@@ -1,0 +1,112 @@
+package com.hayalos.launcher
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class IptvParsingInstrumentationTest {
+
+    @Test
+    fun parsesM3uMetadataAndResolvesRelativeStreamUrls() {
+        val playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="channel.one" tvg-logo="https://img.example/logo.png" group-title="Haber",Kanal Bir
+            streams/channel-one.m3u8
+        """.trimIndent()
+
+        val entries = IptvRepository.parsePlaylistForTest(
+            playlist,
+            "https://iptv.example/lists/turkey/main.m3u"
+        )
+
+        assertEquals(1, entries.size)
+        assertEquals("Kanal Bir", entries.single().name)
+        assertEquals("channel.one", entries.single().epgId)
+        assertEquals("https://iptv.example/lists/turkey/streams/channel-one.m3u8", entries.single().streamUrl)
+        assertEquals("https://img.example/logo.png", entries.single().logo)
+    }
+
+    @Test
+    fun identifiesVodHlsManifestAsSingleMovieItem() {
+        val manifest = """
+            #EXTM3U
+            #EXT-X-VERSION:3
+            #EXT-X-TARGETDURATION:8
+            #EXT-X-PLAYLIST-TYPE:VOD
+            #EXTINF:8,
+            segment-001.ts
+            #EXT-X-ENDLIST
+        """.trimIndent()
+
+        val entries = IptvRepository.parsePlaylistForTest(
+            manifest,
+            "https://media.example/movie/index.m3u8"
+        )
+
+        assertEquals(1, entries.size)
+        assertEquals("movie", entries.single().kind)
+        assertEquals("https://media.example/movie/index.m3u8", entries.single().streamUrl)
+    }
+
+    @Test
+    fun rejectsAnHlsManifestWithoutDirectHttpAddress() {
+        val manifest = """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:8
+            #EXTINF:8,
+            segment.ts
+        """.trimIndent()
+
+        val failure = runCatching {
+            IptvRepository.parsePlaylistForTest(manifest)
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+    }
+
+    @Test
+    fun parsesXmltvProgramsWithSourceIdentityAndValidTimes() {
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tv>
+              <channel id="channel.one"><display-name>Kanal Bir</display-name></channel>
+              <programme start="20261218090000 +0000" stop="20261218100000 +0000" channel="channel.one">
+                <title>Sabah Haberleri</title>
+              </programme>
+              <programme start="20261218100000 +0000" stop="20261218093000 +0000" channel="channel.one">
+                <title>Geçersiz Süre</title>
+              </programme>
+            </tv>
+        """.trimIndent()
+
+        val programs = IptvRepository.parseXmlTvPrograms(xml, "source-test")
+
+        assertEquals(1, programs.size)
+        assertEquals("Sabah Haberleri", programs.single().title)
+        assertEquals("channel.one", programs.single().channelId)
+        assertEquals("source-test", programs.single().sourceId)
+        assertTrue(programs.single().endMillis > programs.single().startMillis)
+    }
+
+    @Test
+    fun ignoresXmltvProgramWithoutTitleOrChannel() {
+        val xml = """
+            <tv>
+              <programme start="20261218090000 +0000" stop="20261218100000 +0000" channel="">
+                <title>Kanalsız</title>
+              </programme>
+              <programme start="20261218090000 +0000" stop="20261218100000 +0000" channel="channel.two">
+              </programme>
+            </tv>
+        """.trimIndent()
+
+        val programs = IptvRepository.parseXmlTvPrograms(xml, "source-test")
+
+        assertFalse(programs.any { it.title == "Kanalsız" })
+        assertTrue(programs.isEmpty())
+    }
+}
