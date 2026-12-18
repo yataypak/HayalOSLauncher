@@ -1453,7 +1453,11 @@ internal object IptvRepository {
         while (true) {
             val response = stalkerRequest(source, token, params + ("p" to page.toString()))
             val data = stalkerData(response)
-            if (data.length() == 0) break
+            if (data.length() == 0) {
+                val total = response.optLong("total_items", response.optJSONObject("data")?.optLong("total_items", -1L) ?: -1L)
+                require(total < 0 || consumed >= total) { "Portal katalog sayfaları tamamlanmadan boş yanıt verdi." }
+                break
+            }
             val key = (0 until data.length()).map { i ->
                 val item = data.optJSONObject(i)
                 item?.optString("id").orEmpty() + "|" + item?.optString("cmd").orEmpty() + "|" + item?.optString("name").orEmpty()
@@ -1513,14 +1517,15 @@ internal object IptvRepository {
                 streamUrl = "",
                 group = item.optString("tv_genre_title").ifBlank { item.optString("genre_title", "Canlı TV") },
                 logo = item.optString("logo").ifBlank { item.optString("screenshot_uri") },
-                kind = "live", epgId = item.optString("xmltv_id"), description = "", sourceCommand = cmd
+                kind = "live", epgId = item.optString("xmltv_id").ifBlank { id }, description = "", sourceCommand = cmd,
+                catchupTemplate = item.optString("catchup_source").ifBlank { item.optString("catchup-source") },
+                catchupDays = item.optInt("catchup_days", item.optInt("tv_archive_duration", 0)).coerceIn(0,30)
             ))
         }
 
         // VOD categories are optional: some portals expose one default category only.
-        val categoryResponse = runCatching {
-            stalkerRequest(source, token, mapOf("type" to "vod", "action" to "get_categories"))
-        }.getOrNull()
+        for (catalogType in listOf("vod", "series")) {
+        val categoryResponse = portalOptional(source, token, mapOf("type" to catalogType, "action" to "get_categories"))
         val categories = categoryResponse?.let { stalkerData(it) } ?: JSONArray()
         val categoryPairs = buildList {
             for (i in 0 until categories.length()) {
@@ -1529,13 +1534,14 @@ internal object IptvRepository {
                 if (id.isNotBlank()) add(id to category.optString("title").ifBlank { category.optString("name", "Filmler") })
             }
         }
-        val vodCategories = if (categoryPairs.isEmpty()) listOf("0" to "Filmler") else categoryPairs
+        val vodCategories = if (categoryPairs.isEmpty()) listOf("0" to if (catalogType == "series") "Diziler" else "Filmler") else categoryPairs
         for ((categoryId, categoryName) in vodCategories) {
-            for (item in portalPages(source, token, mapOf("type" to "vod", "action" to "get_ordered_list", "category" to categoryId, "sortby" to "added"))) {
+            try {
+            for (item in portalPages(source, token, mapOf("type" to catalogType, "action" to "get_ordered_list", "category" to categoryId, "sortby" to "added"))) {
                 val id = item.optString("id").ifBlank { item.optString("movie_id") }
                 val cmd = item.optString("cmd").ifBlank { item.optString("url") }
                 if (id.isBlank()) continue
-                val isSeries = item.optString("is_series") == "1" || item.optString("type").equals("series", true) || item.optString("item_type").equals("series", true)
+                val isSeries = catalogType == "series" || item.optString("is_series") == "1" || item.optString("type").equals("series", true) || item.optString("item_type").equals("series", true)
                 if (!isSeries && cmd.isBlank()) continue
                 val info = item.optJSONObject("info") ?: item
                 result.add(IptvEntry(
@@ -1551,6 +1557,10 @@ internal object IptvRepository {
                     director = info.optString("director"), genre = info.optString("genre"), imdbId = info.optString("imdb_id")
                 ))
             }
+            } catch (e: PortalHttpError) {
+                if (categoryResponse != null || e.status !in setOf(400,404,405,501)) throw e
+            }
+        }
         }
         val unique = result.distinctBy { it.id }
         if (unique.isEmpty()) error("Stalker portal kanal veya VOD kataloğu döndürmedi. MAC yetkisini ve portalın MAG API desteğini kontrol et.")
@@ -1807,7 +1817,29 @@ internal object IptvRepository {
                 source.address.trimEnd('/') + "/xmltv.php?username=" + Uri.encode(source.username) + "&password=" + Uri.encode(source.password)
             } else ""
         }
-        if (address.isBlank()) return@withContext emptyList()
+        if (address.isBlank()) {
+            if (source.type != "stalker") return@withContext emptyList()
+            val token = stalkerHandshake(source)
+            val response = portalOptional(source, token, mapOf("type" to "itv", "action" to "get_epg_info", "period" to "24")) ?: return@withContext emptyList()
+            val result = ArrayList<IptvProgram>()
+            val guide = response.optJSONObject("data") ?: response
+            val keys = guide.keys()
+            while (keys.hasNext()) {
+                val channel = keys.next()
+                val items = guide.optJSONArray(channel) ?: continue
+                for (i in 0 until items.length()) {
+                    val item = items.optJSONObject(i) ?: continue
+                    val title = item.optString("name").ifBlank { item.optString("title") }
+                    fun time(vararg fields: String): Long? = fields.firstNotNullOfOrNull { field ->
+                        item.optString(field).toLongOrNull()?.takeIf { it > 0L }?.let { if (it < 100_000_000_000L) it * 1000L else it }
+                    }
+                    val start = time("start_timestamp", "start_ts", "start") ?: continue
+                    val end = time("stop_timestamp", "end_timestamp", "stop_ts", "end", "stop") ?: continue
+                    if (title.isNotBlank() && end > start) result.add(IptvProgram(channel, title, start, end, source.id))
+                }
+            }
+            return@withContext result
+        }
         val bytes = readResponseBytes(address, source)
         val xml = if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
             java.util.zip.GZIPInputStream(bytes.inputStream()).use { input ->
