@@ -215,6 +215,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val playerActivity = context as? Activity
     val originalScreenBrightness = remember(context) { playerActivity?.window?.attributes?.screenBrightness ?: -1f }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val playerFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     val playerRootFocusRequester = remember { FocusRequester() }
     val channelEntryFocusRequester = remember { FocusRequester() }
@@ -302,6 +303,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var remoteLongMs by remember { mutableStateOf(prefs.getInt("remote_long_ms", 550).coerceIn(350, 1200)) }
     var remoteDoubleMs by remember { mutableStateOf(prefs.getInt("remote_double_ms", 300).coerceIn(200, 600)) }
     var remoteAutoDetect by remember { mutableStateOf(prefs.getBoolean("remote_auto_detect", false)) }
+    var remoteJoystickEnabled by remember { mutableStateOf(prefs.getBoolean("remote_joystick_enabled", true)) }
+    var remoteJoystickThreshold by remember { mutableStateOf(prefs.getFloat("remote_joystick_threshold", .60f).coerceIn(.40f, .85f)) }
     var remoteBackupStatus by remember { mutableStateOf("") }
     var remoteResetConfirm by remember { mutableStateOf(false) }
     var remoteTestMode by remember { mutableStateOf(false) }
@@ -875,6 +878,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     fun handlePlayerBack() {
         when {
+            epgDialog -> epgDialog = false
             toolsDrawer -> toolsDrawer = false
             libraryDialog -> libraryDialog = false
             controlsVisible -> controlsVisible = false
@@ -1282,6 +1286,59 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         return true
     }
     val latestRemoteAction = rememberUpdatedState<(String) -> Unit> { action -> dispatchRemoteAction(action) }
+    val latestJoystickAction = rememberUpdatedState<(String) -> Boolean> { direction ->
+        if (!remoteJoystickEnabled || settingsDialog || sourceCenterVisible || sourceListDialog || sourceDialog ||
+            searchDialog || quickMenuDialog || pinDialog || pinSetupDialog || multiViewDialog || epgDialog) false
+        else if (playerControlsLocked) true
+        else {
+            if (remoteAutoDetect) changeRemoteProfile("gamepad")
+            if (controlsVisible) {
+                val focusDirection = when (direction) {
+                    "up" -> androidx.compose.ui.focus.FocusDirection.Up
+                    "down" -> androidx.compose.ui.focus.FocusDirection.Down
+                    "left" -> androidx.compose.ui.focus.FocusDirection.Left
+                    else -> androidx.compose.ui.focus.FocusDirection.Right
+                }
+                playerFocusManager.moveFocus(focusDirection)
+            } else dispatchRemoteAction(direction)
+            true
+        }
+    }
+    val joystickEnabledState = rememberUpdatedState(remoteJoystickEnabled)
+    val joystickThresholdState = rememberUpdatedState(remoteJoystickThreshold)
+    DisposableEffect(context) {
+        val activity = context as? MainActivity
+        var latched = false
+        var lastDeviceId = -1
+        val handler: (android.view.MotionEvent) -> Boolean = handler@{ event ->
+            if (!joystickEnabledState.value) {
+                latched = false
+                return@handler false
+            }
+            if (lastDeviceId != event.deviceId) {
+                lastDeviceId = event.deviceId
+                latched = false
+            }
+            // Ignore HAT axes: many controllers already expose those as D-pad key events.
+            val x = event.getAxisValue(android.view.MotionEvent.AXIS_X)
+            val y = event.getAxisValue(android.view.MotionEvent.AXIS_Y)
+            val magnitude = maxOf(kotlin.math.abs(x), kotlin.math.abs(y))
+            val threshold = joystickThresholdState.value
+            if (magnitude <= threshold * .55f) latched = false
+            if (magnitude < threshold || latched) return@handler false
+            latched = true
+            val direction = if (kotlin.math.abs(x) >= kotlin.math.abs(y)) {
+                if (x < 0f) "left" else "right"
+            } else {
+                if (y < 0f) "up" else "down"
+            }
+            latestJoystickAction.value(direction)
+        }
+        activity?.hayTvJoystickHandler = handler
+        onDispose {
+            if (activity != null && activity.hayTvJoystickHandler === handler) activity.hayTvJoystickHandler = null
+        }
+    }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action -> latestRemoteAction.value(action) }
     }
@@ -1378,7 +1435,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black)
             .focusRequester(playerRootFocusRequester)
-            .focusable()
             .onKeyEvent { event ->
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
                 if (remoteAutoDetect && !controlsVisible && event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
@@ -1540,6 +1596,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     else -> false
                 }
             }
+            .focusable()
             .pointerInput(channelIndex, shownChannels, mediaMode, duration, controlsVisible, channelRailVertical, playerControlsLocked) {
                 if (playerControlsLocked) return@pointerInput
                 var dragX = 0f
@@ -2834,12 +2891,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 remoteLongMs = 550
                 remoteDoubleMs = 300
                 remoteAutoDetect = false
+                remoteJoystickEnabled = true
+                remoteJoystickThreshold = .60f
                 keyCaptureAction = null
                 val editor = prefs.edit()
                 listOf("tv", "box", "universal", "gamepad").forEach { editor.remove("remote_profile_$it") }
                 editor.putString("remote_active_profile", "tv").remove("remote_key_mappings")
                     .putInt("remote_long_ms", 550).putInt("remote_double_ms", 300)
-                    .putBoolean("remote_auto_detect", false).apply()
+                    .putBoolean("remote_auto_detect", false)
+                    .putBoolean("remote_joystick_enabled", true).putFloat("remote_joystick_threshold", .60f).apply()
                 remoteResetConfirm = false
                 remoteBackupStatus = "Kumanda ayarları sıfırlandı."
             }) { Text("Sıfırla") } },
@@ -2906,6 +2966,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         prefs.edit().putBoolean("remote_auto_detect", it).apply()
                     })
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Analog joystick", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = remoteJoystickEnabled, onCheckedChange = {
+                        remoteJoystickEnabled = it
+                        prefs.edit().putBoolean("remote_joystick_enabled", it).apply()
+                    })
+                }
+                Text("Joystick eşiği: ${(remoteJoystickThreshold * 100).toInt()}%", color = Color.White)
+                Slider(value = remoteJoystickThreshold, onValueChange = {
+                    remoteJoystickThreshold = it
+                    prefs.edit().putFloat("remote_joystick_threshold", it).apply()
+                }, valueRange = 0.40f..0.85f, steps = 8)
                 TextButton(onClick = { remoteExport.launch("HayTv-kumanda-profilleri.json") }) { Text("Profilleri dışa aktar") }
                 TextButton(onClick = { remoteImport.launch(arrayOf("application/json", "text/plain")) }) { Text("Profilleri içe aktar") }
                 TextButton(onClick = { remoteResetConfirm = true }) { Text("Kumanda ayarlarını sıfırla") }
