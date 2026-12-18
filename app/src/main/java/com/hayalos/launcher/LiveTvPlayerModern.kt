@@ -173,8 +173,10 @@ internal fun LiveTvCinemaPlayerModern(
     val isLiveContent = entry.kind == "live"
     val isRadioContent = isLiveContent && modernIsRadioEntry(entry)
     var favoriteMode by rememberSaveable { mutableStateOf("") }
-    val channels = remember(entries, entry.kind, entry.seriesId, isRadioContent, favoriteMode, favorites) {
-        when (favoriteMode) {
+    var hideAdult by rememberSaveable { mutableStateOf(IptvPreferences.hideAdult(context)) }
+    var sortAz by rememberSaveable { mutableStateOf(IptvPreferences.sortAz(context)) }
+    val channels = remember(entries, entry.kind, entry.seriesId, isRadioContent, favoriteMode, favorites, hideAdult, sortAz) {
+        val selectedChannels = when (favoriteMode) {
             "tv" -> entries.filter { item ->
                 item.kind == "live" && !modernIsRadioEntry(item) &&
                     (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stalker:", true)) &&
@@ -198,6 +200,11 @@ internal fun LiveTvCinemaPlayerModern(
                 }
             }
         }
+        val safeChannels = if (hideAdult) selectedChannels.filterNot { item ->
+            Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)")
+                .containsMatchIn(item.name + " " + item.group)
+        } else selectedChannels
+        if (sortAz) safeChannels.sortedBy { it.name.lowercase() } else safeChannels
     }
     val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
     val isFavorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
@@ -225,8 +232,6 @@ internal fun LiveTvCinemaPlayerModern(
     var autoPlay by rememberSaveable { mutableStateOf(IptvPreferences.autoPlay(context)) }
     var autoNext by rememberSaveable { mutableStateOf(IptvPreferences.autoNext(context)) }
     var showZapInfo by rememberSaveable { mutableStateOf(IptvPreferences.zapInfo(context)) }
-    var hideAdult by rememberSaveable { mutableStateOf(IptvPreferences.hideAdult(context)) }
-    var sortAz by rememberSaveable { mutableStateOf(IptvPreferences.sortAz(context)) }
     var refreshMinutes by rememberSaveable { mutableIntStateOf(IptvPreferences.refreshMinutes(context)) }
     var playbackSpeed by rememberSaveable { mutableFloatStateOf(1f) }
     var currentPosition by remember(entry.id) { mutableLongStateOf(0L) }
