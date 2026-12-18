@@ -2474,7 +2474,7 @@ internal fun HayTvPlayerPage(
                 modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(.72f)).padding(8.dp))
         }
         if (startupRemaining > 0 && controlsVisible) Text("Kaynaklar yükleniyor: $startupRemaining", color = HayTextMuted, fontSize = 10.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = topBarHeight * 1.8f))
-        if (controlsVisible) {
+        if (controlsVisible && !epgDialog && !toolsDrawer && !libraryDialog && !sourceCenterVisible) {
         // Üst sol HayalOS markası; ortadaki EPG şeridiyle çakışmayan sabit başlık.
         Row(
             Modifier.align(Alignment.TopStart)
@@ -3257,8 +3257,8 @@ internal fun HayTvPlayerPage(
                     Modifier.align(Alignment.CenterEnd)
                         .padding(end = if (wide) 22.dp else 10.dp, top = topBarHeight + 12.dp, bottom = bottomBarHeight + 12.dp)
                         .fillMaxHeight(.82f)
-                        .width(if (wide) 340.dp else 270.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .width(if (wide) playerMaxWidth * .40f else minOf(playerMaxWidth * .92f, 270.dp))
+                        .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp))
                         .background(Color(0xD9161722))
                         .border(1.dp, Color.White.copy(.20f), RoundedCornerShape(22.dp))
                         .padding(horizontal = 17.dp, vertical = 15.dp)
@@ -3268,9 +3268,7 @@ internal fun HayTvPlayerPage(
                             Text("YAYIN AKIŞI", color = Color.White, fontSize = if (wide) 15.sp else 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                             Text(currentChannel?.name ?: "Kanal seçilmedi", color = HayPurpleBright, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton(onClick = { epgDialog = false }, modifier = Modifier.focusRequester(epgCloseFocusRequester)) {
-                            Icon(Icons.Rounded.Close, "EPG'yi kapat", tint = Color.White)
-                        }
+                        PlayerTopAction(Icons.Rounded.Close, "Kapat", wide, Modifier.focusRequester(epgCloseFocusRequester)) { epgDialog = false }
                     }
                     Divider(color = Color.White.copy(.16f))
                     Spacer(Modifier.height(10.dp))

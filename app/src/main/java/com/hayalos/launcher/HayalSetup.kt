@@ -93,12 +93,40 @@ private fun setupSystem(ctx: Context, action: String, packageUri: Boolean = fals
     }.onFailure { Toast.makeText(ctx, "Bu cihazda ilgili sistem ekranı açılamadı. Android ayarlarından yönetebilirsin.", Toast.LENGTH_LONG).show() }
 }
 
+/** Layout and palette preview; no media requests or permission side effects. */
+@Composable
+private fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
+    Box(modifier.clip(RoundedCornerShape(9.dp))) {
+        UnifiedHomeBackdrop(theme)
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val p = homePalette(theme)
+            fun tile(x: Float, y: Float, width: Float, height: Float, color: Color) {
+                drawRoundRect(color, Offset(x*w,y*h), androidx.compose.ui.geometry.Size(width*w,height*h),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(h*.018f))
+            }
+            tile(.025f,.035f,.95f,.12f,homePanel(theme))
+            repeat(10) { i -> tile(.04f+i*.092f,.07f,.064f,.048f,p[i].copy(alpha=.85f)) }
+            tile(.025f,.18f,.31f,.28f,theme.hues.b)
+            repeat(6) { i -> tile(.35f+(i%3)*.21f,.18f+(i/3)*.145f,.198f,.13f,homePanel(theme)) }
+            repeat(3) { row ->
+                val y = .49f+row*.13f
+                tile(.025f,y,.045f,.115f,p[row])
+                repeat(10) { i -> tile(.08f+i*.089f,y,.083f,.028f,p[i]) }
+                repeat(6) { i -> tile(.08f+i*.148f,y+.037f,.137f,.078f,homePanel(theme)) }
+            }
+            repeat(10) { i -> tile(.025f+i*.095f,.90f,.089f,.075f,p[i]) }
+        }
+    }
+}
+
 @Composable
 private fun SetupThemePicker(ui: UiCtx) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(3.dp)) {
         itemsIndexed(Themes) { index, theme ->
             val selected = ui.cfg.theme.intValue == index
-            FocusBox(Modifier.width(150.dp).height(112.dp), RoundedCornerShape(16.dp), selected = selected,
+            FocusBox(Modifier.width(222.dp).height(164.dp), RoundedCornerShape(16.dp), selected = selected,
                 onClick = { ui.cfg.setInt("theme", ui.cfg.theme, index) }) { focused ->
                 Column(
                     Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
@@ -107,14 +135,10 @@ private fun SetupThemePicker(ui: UiCtx) {
                         .padding(12.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(theme.hues.a, theme.hues.b, theme.hues.c).forEach { tone ->
-                            Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(tone))
-                        }
-                    }
+                    SetupHomePreview(theme, Modifier.fillMaxWidth().height(96.dp))
                     Column {
-                        Text(theme.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(if (selected) "SEÇİLİ" else theme.tagline, color = Color.White.copy(alpha = .78f), fontSize = 10.sp, maxLines = 2)
+                        Text(theme.title, color = homeInk(theme), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(if (selected) "SEÇİLİ" else theme.tagline, color = homeMuted(theme), fontSize = 10.sp, maxLines = 2)
                     }
                 }
             }

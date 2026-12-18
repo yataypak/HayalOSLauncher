@@ -3288,6 +3288,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
         }
 
+        sections.shelfOrder().forEach { shelfKey ->
+            androidx.compose.runtime.key(shelfKey) {
+                when (shelfKey) {
+                    "favorite_tv" -> { 
         if (sections.visible("favorite_tv") && favoriteTvItems.isNotEmpty()) {
             MosaicContentShelf("FAVORİ TV", favoriteTvItems, compact, accent, categoryType = "live", shelfId = "favorite_tv",
                 onEntryClick = { item ->
@@ -3301,6 +3305,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
             MosaicShelfDivider()
         }
+
+                    }
+                    "favorite_radio" -> { 
         if (sections.visible("favorite_radio") && favoriteRadioItems.isNotEmpty()) {
             MosaicContentShelf("FAVORİ RADYO", favoriteRadioItems, compact, accent, categoryType = "live", shelfId = "favorite_radio",
                 onEntryClick = { item ->
@@ -3314,12 +3321,21 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             }
             MosaicShelfDivider()
         }
+
+                    }
+                    "movies" -> { 
         if (sections.visible("movies")) { MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
         MosaicShelfDivider() }
+
+                    }
+                    "series" -> { 
         if (sections.visible("series")) { MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series",
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
         MosaicShelfDivider() }
+
+                    }
+                    "channels" -> { 
         if (sections.visible("channels")) MosaicContentShelf("KANALLAR", liveItems, compact, accent, categoryType = "live",
             onEntryClick = { item ->
                 if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
@@ -3327,6 +3343,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     ui.go("haytv")
                 } else if (item.intentUri.isNotBlank()) openHomeMediaEntry(item) else ui.go("haytv")
             }) { ui.go("haytv") }
+
+                    }
+                    "radio" -> { 
         if (sections.visible("radio")) {
             MosaicShelfDivider()
             MosaicContentShelf("RADYOLAR", radioItems, compact, accent, categoryType = "live", shelfId = "radio",
@@ -3335,7 +3354,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
                     ui.go("haytv")
                 }) { radioItems.firstOrNull()?.let { IptvHomeContentRepository.requestOpen(context, it.sourceId, it.sourceItemId) }; ui.go("haytv") }
         }
+
+                    }
+                    "widgets" -> { 
         if (sections.visible("widgets")) ThemeExtraWidgets(ui, homeTheme, compact)
+                    }
+                }
+            }
+        }
     }
 }
 

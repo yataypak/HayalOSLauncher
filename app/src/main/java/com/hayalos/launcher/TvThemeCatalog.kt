@@ -132,11 +132,29 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
         prefs.edit().putBoolean("$themeId.$key", visible).apply()
         revision.intValue++
     }
+    fun shelfOrder(): List<String> {
+        revision.intValue
+        val saved = prefs.getString("$themeId.shelfOrder", null).orEmpty().split(",")
+        return (saved.filter { it in shelfKeys } + shelfKeys).distinct()
+    }
+    fun moveShelf(key: String, delta: Int) {
+        val order = shelfOrder().toMutableList()
+        val from = order.indexOf(key)
+        if (from < 0) return
+        val to = (from + delta).coerceIn(0, order.lastIndex)
+        if (from == to) return
+        order.add(to, order.removeAt(from))
+        prefs.edit().putString("$themeId.shelfOrder", order.joinToString(",")).apply()
+        revision.intValue++
+    }
     fun reset() {
         val editor = prefs.edit()
         prefs.all.keys.filter { it.startsWith("$themeId.") }.forEach { editor.remove(it) }
         editor.apply()
         revision.intValue++
     }
-    companion object { private val revision = androidx.compose.runtime.mutableIntStateOf(0) }
+    companion object {
+        private val revision = androidx.compose.runtime.mutableIntStateOf(0)
+        val shelfKeys = listOf("favorite_tv", "favorite_radio", "movies", "series", "channels", "radio", "widgets")
+    }
 }

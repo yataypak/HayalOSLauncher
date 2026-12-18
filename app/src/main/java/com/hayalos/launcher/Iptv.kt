@@ -996,31 +996,22 @@ internal object IptvVault {
             .edit().putString(DATA, seal(array.toString())).apply()
     }
 
-    /** Stream catalog cache is encrypted with the same Android Keystore key as source credentials. */
+    /** Compatibility entry points use the unlimited, encrypted atomic chunk store. */
     fun saveCatalogCache(context: Context, sourceId: String, entries: List<IptvEntry>) {
-        if (sourceId.isBlank() || entries.isEmpty()) return
-        runCatching {
-            val items = JSONArray()
-            entries.take(5000).forEach { entry ->
-                items.put(JSONObject()
-                    .put("id", entry.id).put("name", entry.name).put("streamUrl", entry.streamUrl)
-                    .put("group", entry.group).put("logo", entry.logo).put("kind", entry.kind)
-                    .put("seriesId", entry.seriesId).put("description", entry.description)
-                    .put("versionLabel", entry.versionLabel).put("imdbRating", entry.imdbRating)
-                    .put("releaseYear", entry.releaseYear).put("releaseDate", entry.releaseDate)
-                    .put("cast", entry.cast).put("director", entry.director).put("genre", entry.genre)
-                    .put("imdbId", entry.imdbId).put("epgId", entry.epgId)
-                    .put("sourceCommand", entry.sourceCommand))
-            }
-            val payload = JSONObject().put("savedAt", System.currentTimeMillis()).put("items", items)
-            val key = "catalog_cache_" + sourceId.hashCode()
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putString(key, seal(payload.toString())).apply()
+        load(context).firstOrNull { it.id == sourceId }?.let { saveCatalog(context, it, entries) }
+    }
+
+    fun loadCatalogCache(context: Context, sourceId: String): List<IptvEntry> {
+        val source = load(context).firstOrNull { it.id == sourceId }
+        if (source != null) {
+            val cached = readCatalog(context, source, 30L * 24L * 60L * 60L * 1000L)
+            if (cached.isNotEmpty()) return cached
         }
+        return loadLegacyCatalogCache(context, sourceId)
     }
 
     /** Returns the last known catalog immediately; stale entries remain usable while refresh runs. */
-    fun loadCatalogCache(context: Context, sourceId: String): List<IptvEntry> = runCatching {
+    private fun loadLegacyCatalogCache(context: Context, sourceId: String): List<IptvEntry> = runCatching {
         if (sourceId.isBlank()) return emptyList()
         val key = "catalog_cache_" + sourceId.hashCode()
         val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null)

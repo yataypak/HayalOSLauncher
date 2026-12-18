@@ -50,6 +50,22 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                         }
                     }
                 }
+                Text("RAF SIRALAMASI", color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                val labels = mapOf("favorite_tv" to "Favori TV", "favorite_radio" to "Favori Radyo", "movies" to "Filmler",
+                    "series" to "Diziler", "channels" to "Kanallar", "radio" to "Radyolar", "widgets" to "Widget rafı")
+                sections.shelfOrder().forEachIndexed { index, key ->
+                    androidx.compose.runtime.key(key) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("${index + 1}. ${labels[key] ?: key}", color = homeInk(theme), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            FocusBox(Modifier.width(44.dp).height(32.dp), RoundedCornerShape(8.dp), onClick = { sections.moveShelf(key, -1) }) { focused ->
+                                Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .30f else .08f)), contentAlignment = Alignment.Center) { Text("↑", color = homeInk(theme), fontSize = 18.sp) }
+                            }
+                            FocusBox(Modifier.width(44.dp).height(32.dp), RoundedCornerShape(8.dp), onClick = { sections.moveShelf(key, 1) }) { focused ->
+                                Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .30f else .08f)), contentAlignment = Alignment.Center) { Text("↓", color = homeInk(theme), fontSize = 18.sp) }
+                            }
+                        }
+                    }
+                }
                 Text("ÜST MENÜ ÖĞELERİ", color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 listOf("home" to "Ana", "tv" to "Canlı TV", "store" to "HayStore", "games" to "Oyun", "search" to "Arama",
                     "weather" to "Hava durumu", "prayer" to "Namaz", "adhan" to "Ezan", "clock" to "Saat ve tarih", "qr" to "HayCast").forEach { (key, label) ->
