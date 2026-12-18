@@ -945,20 +945,20 @@ private fun HayalOSReferencePlayerChrome(
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .94f)))))
 
                 // Üst marka, EPG ve canlı saat
-                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = d(34f), vertical = d(17f)).height(d(70f)),
+                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = d(34f), vertical = d(17f)).height(d(70f).coerceAtLeast(44.dp)),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.width(d(215f)), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFF9B45FF), modifier = Modifier.size(d(52f)))
+                    Row(Modifier.width(d(215f).coerceAtLeast(78.dp)), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFF9B45FF), modifier = Modifier.size(d(52f).coerceAtLeast(28.dp)))
                         Spacer(Modifier.width(d(7f)))
                         Column {
                             Text("HAYALOS", color = Color.White, fontSize = sp(25f), fontWeight = FontWeight.Black)
                             Text("TV • FİLM • DİZİ", color = Color.White.copy(.82f), fontSize = sp(11f), letterSpacing = sp(1f))
                         }
                     }
-                    Row(Modifier.weight(1f).height(d(68f)).clip(RoundedCornerShape(d(20f)))
+                    Row(Modifier.weight(1f).height(d(68f).coerceAtLeast(42.dp)).clip(RoundedCornerShape(d(20f)))
                         .background(Color(0xB80B101B)).border(d(1f), Color.White.copy(.18f), RoundedCornerShape(d(20f)))
                         .padding(horizontal = d(12f), vertical = d(7f)), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(d(52f)).clip(RoundedCornerShape(d(10f)))
+                        Box(Modifier.size(d(52f).coerceAtLeast(28.dp)).clip(RoundedCornerShape(d(10f)))
                             .background(Color.White.copy(.08f)).border(d(1f), Color(0xFFFFB72B), RoundedCornerShape(d(10f))),
                             contentAlignment = Alignment.Center) {
                             if (entry.logo.isNotBlank()) AsyncImage(entry.logo, entry.name,
@@ -966,7 +966,7 @@ private fun HayalOSReferencePlayerChrome(
                             else Icon(Icons.Rounded.LiveTv, null, tint = Color(0xFFFFC247), modifier = Modifier.size(d(27f)))
                         }
                         Spacer(Modifier.width(d(12f)))
-                        Column(Modifier.width(d(118f))) {
+                        Column(Modifier.width(d(118f).coerceAtLeast(54.dp))) {
                             Text(sourceName.take(14), color = Color.White, fontSize = sp(14f), fontWeight = FontWeight.Bold, maxLines = 1)
                             Text("YAYIN AKIŞI", color = Color.White.copy(.66f), fontSize = sp(9f))
                         }
@@ -988,8 +988,8 @@ private fun HayalOSReferencePlayerChrome(
                             }
                         }
                     }
-                    Spacer(Modifier.width(d(18f)))
-                    Column(Modifier.width(d(245f)), horizontalAlignment = Alignment.End) {
+                    Spacer(Modifier.width(d(18f).coerceAtLeast(4.dp)))
+                    Column(Modifier.width(d(245f).coerceAtLeast(82.dp)), horizontalAlignment = Alignment.End) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(8f))) {
                             Box(Modifier.size(d(10f)).clip(CircleShape).background(Color(0xFFFF4058)))
                             Text(if (isLiveContent) "CANLI" else "OYNATILIYOR", color = Color(0xFFFF6575), fontSize = sp(17f), fontWeight = FontWeight.Black)
@@ -1002,7 +1002,7 @@ private fun HayalOSReferencePlayerChrome(
                 // Alt mod seçimi, kanal logoları ve tek parça kontrol paneli
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = d(16f), vertical = d(16f)),
                     verticalArrangement = Arrangement.spacedBy(d(8f))) {
-                    Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = maxWidth - d(24f)).fillMaxWidth(.78f).height(d(49f))
+                    Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = maxWidth - d(24f)).fillMaxWidth(.78f).height(d(49f).coerceAtLeast(38.dp))
                         .clip(RoundedCornerShape(d(24f))).background(Color(0xD90B111D))
                         .border(d(1f), Color.White.copy(.22f), RoundedCornerShape(d(24f))).padding(d(2f))) {
                         listOf("TV", "Dizi", "Film", "Radyo").forEach { mode ->
@@ -1017,35 +1017,35 @@ private fun HayalOSReferencePlayerChrome(
                                 .clickable { onMode(mode.uppercase(java.util.Locale("tr"))) }.focusable(),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                                 val icon = when (mode) { "TV" -> Icons.Rounded.LiveTv; "Dizi" -> Icons.Rounded.Movie; "Film" -> Icons.Rounded.LocalMovies; else -> Icons.Rounded.Radio }
-                                Icon(icon, null, tint = Color.White, modifier = Modifier.size(d(22f)))
-                                Spacer(Modifier.width(d(10f)))
+                                Icon(icon, null, tint = Color.White, modifier = Modifier.size(d(22f).coerceAtLeast(18.dp)))
+                                Spacer(Modifier.width(d(10f).coerceAtLeast(4.dp)))
                                 Text(mode, color = Color.White, fontSize = sp(16f), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
 
-                    Row(Modifier.fillMaxWidth().height(d(78f)).clip(RoundedCornerShape(d(24f)))
+                    Row(Modifier.fillMaxWidth().height(d(78f).coerceAtLeast(70.dp)).clip(RoundedCornerShape(d(24f)))
                         .background(Color(0xB80B111D)).border(d(1f), Color.White.copy(.20f), RoundedCornerShape(d(24f)))
                         .padding(d(10f)).horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(d(10f)), verticalAlignment = Alignment.CenterVertically) {
                         channels.take(18).forEach { channel ->
                             val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
-                            Column(Modifier.width(d(90f)).fillMaxHeight().clip(RoundedCornerShape(d(16f)))
+                            Column(Modifier.width(d(90f).coerceAtLeast(72.dp)).fillMaxHeight().clip(RoundedCornerShape(d(16f)))
                                 .background(if (selected) Color(0xCC29204D) else Color(0xB8171D2B))
                                 .border(if (selected) d(3f) else d(1f), if (selected) Color(0xFF438EFF) else Color.White.copy(.10f), RoundedCornerShape(d(16f)))
                                 .clickable { onSelect(channel) }.focusable().padding(horizontal = d(7f), vertical = d(7f)),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.size(d(36f)).padding(d(2f)))
-                                else Icon(Icons.Rounded.LiveTv, null, tint = if (selected) Color(0xFF58B8FF) else Color.White, modifier = Modifier.size(d(32f)))
+                                if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.size(d(36f).coerceAtLeast(28.dp)).padding(d(2f)))
+                                else Icon(Icons.Rounded.LiveTv, null, tint = if (selected) Color(0xFF58B8FF) else Color.White, modifier = Modifier.size(d(32f).coerceAtLeast(24.dp)))
                                 Spacer(Modifier.height(d(3f)))
                                 Text(channel.name, color = Color.White, fontSize = sp(11f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
 
-                    Row(Modifier.fillMaxWidth().height(d(70f)).clip(RoundedCornerShape(d(22f)))
+                    Row(Modifier.fillMaxWidth().height(d(70f).coerceAtLeast(58.dp)).clip(RoundedCornerShape(d(22f)))
                         .background(Color(0xE6090D17)).border(d(1f), Color.White.copy(.20f), RoundedCornerShape(d(22f)))
-                        .padding(horizontal = d(16f), vertical = d(7f)), verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = d(16f), vertical = d(7f)).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(d(7f))) {
                         ModernPlayerIconButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", accent, d(38f), true, onTogglePlayback)
                         ModernPlayerIconButton(Icons.Rounded.SkipPrevious, "Önceki", accent, d(34f), onClick = onPrevious)
@@ -1094,11 +1094,12 @@ private fun ModernPlayerIconButton(
     emphasized: Boolean = false,
     onClick: () -> Unit
 ) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size * .32f))
+    val actualSize = size.coerceAtLeast(28.dp)
+    Box(Modifier.size(actualSize).clip(RoundedCornerShape(actualSize * .32f))
         .background(if (emphasized) accent.copy(.24f) else Color.White.copy(.045f))
-        .border(1.dp, if (emphasized) accent.copy(.75f) else Color.White.copy(.10f), RoundedCornerShape(size * .32f))
+        .border(1.dp, if (emphasized) accent.copy(.75f) else Color.White.copy(.10f), RoundedCornerShape(actualSize * .32f))
         .clickable(onClick = onClick).focusable(), contentAlignment = Alignment.Center) {
-        Icon(icon, description, tint = Color.White, modifier = Modifier.size(size * .52f))
+        Icon(icon, description, tint = Color.White, modifier = Modifier.size(actualSize * .52f))
     }
 }
 
