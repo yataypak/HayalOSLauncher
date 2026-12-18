@@ -2242,7 +2242,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth().height(if (shortLandscape) 22.dp else 34.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                        Text(tabs.getOrNull(tab - 1) ?: "Ayarlar", color = Ink.text,
+                        Text(visibleTabs.firstOrNull { it.first == tab }?.second ?: "Ayarlar", color = Ink.text,
                             fontSize = if (shortLandscape) 12.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         if (!shortLandscape) Text("${filteredRows.size} ayar seçeneği", color = Ink.muted, fontSize = 9.sp)
                     }
