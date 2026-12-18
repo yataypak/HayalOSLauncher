@@ -47,7 +47,7 @@ jobs:
   build:
     name: HayalOS APK Derlemesi
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,14 +88,39 @@ jobs:
       - name: Compile JVM and Android instrumentation tests
         run: gradle --no-daemon testDebugUnitTest assembleDebugAndroidTest
 
-      - name: Run IPTV parsing and EPG instrumentation tests
+      # Use the same KVM-enabled Android TV configuration as the passing catalog test.
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+
+      - name: Run Android instrumentation tests (IPTV, HayCast, launcher, catalog)
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          script: gradle --no-daemon connectedDebugAndroidTest
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          cores: 4
+          ram-size: 4096M
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          emulator-boot-timeout: 600
+          script: gradle --no-daemon --console=plain :app:connectedDebugAndroidTest
+
+      - name: Preserve Android instrumentation test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-instrumentation-reports-${{ github.run_number }}
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: ignore
 
       - name: Build debug APK
         run: |
@@ -116,7 +141,11 @@ jobs:
       - name: Report compiler errors
         if: failure()
         run: |
-          grep -E '^e: |error:|FAILED|What went wrong' -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::${l}"; done
+          if [ -f build.log ]; then
+            grep -E '^e: |error:|FAILED|What went wrong' -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::${l}"; done
+          else
+            echo 'APK derlemesi başlamadan önceki adım başarısız oldu; ilgili adımın logunu inceleyin.'
+          fi
 
       - name: Name debug APK as HayalOS
         run: |
