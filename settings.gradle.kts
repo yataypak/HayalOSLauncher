@@ -25,3 +25,5 @@ dependencyResolutionManagement {
 rootProject.name = "HayalOS"
 include(":app")
 include(":updater")
+
+include(":speechcomponent", ":gamecomponent")
