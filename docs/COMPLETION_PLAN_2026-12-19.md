@@ -30,3 +30,9 @@ Başlangıç: 19.12.2026, main `145c9d61d0c2e50637e4fe05f8f296954dfdd0b4`. Son k
 - 6417 derleme hatası: TvHome içindeki Compose DSL kapsamı nedeniyle maxWidth okunamıyordu; dış kapsamda yerel canvasWidth olarak alındı.
 - Kurulumun özel erişimler adımına ekran üstünde gösterme, sistem ayarlarını değiştirme ve uygulama kullanım erişimi durumları ve ayrı Android ayar bağlantıları eklendi. İzinler otomatik verilmez.
 - Yeni kaynak için derleme ve cihaz testi açık.
+
+## HayCast kumanda düzeltmeleri (19.12.2026)
+- Telefon komutları ana uygulama üzerinden tek hedefe yönlendirilir; Player aynı akışı ikinci kez dinlemez. D-pad ve OK normal Player odak yolunu kullanır; açık Android diyalogları için erişilebilirlik hizmeti gerekir.
+- Sayısal tuşlar metin göndermek yerine Player kanal numarası / yerel tuş olarak işlenir. Kaynak merkezi doğrudan açılır, modal geri kapatma genişletilir.
+- PWA ve APK içindeki kumanda eşit tutuldu: seri, sınırlı komut kuyruğu, hata ve kabul durumu, okunabilir tuşlar ve görünür odak. PWA önbellek sürümü yükseltildi.
+- Fiziksel cihaz, izin, tüm komutların gerçek icrası ve PWA dağıtımı henüz doğrulanmadı. Kalan 141 maddelik plan açık.

@@ -39,6 +39,10 @@ internal data class HayCastPairedDevice(val id: String, val deviceName: String, 
 internal object HayTvPhoneRemote {
     private val mutableCommands = MutableSharedFlow<String>(extraBufferCapacity = 32)
     val commands = mutableCommands.asSharedFlow()
+    private val mutablePlayerCommands = MutableSharedFlow<String>(extraBufferCapacity = 32)
+    val playerCommands = mutablePlayerCommands.asSharedFlow()
+    internal fun forwardPlayerCommand(action: String): Boolean =
+        mutablePlayerCommands.subscriptionCount.value > 0 && mutablePlayerCommands.tryEmit(action)
     private val mutableAppLaunchRequests = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val appLaunchRequests = mutableAppLaunchRequests.asSharedFlow()
     private val mutableCastRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -82,7 +86,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var relayStatusText: String = "İnternet rölesi başlatılmadı."
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
-    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null, @field:Volatile var processing: Boolean = false)
+    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null, @field:Volatile var processing: Boolean = false, var lastRemoteCommandAt: Long = -1000L)
     private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
     @Volatile private var lastCommandAt: Long = 0L
     @Volatile private var nowPlayingTitle: String = ""
@@ -640,8 +644,8 @@ internal object HayTvPhoneRemote {
                     }
                     path == "/command" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session)) {
-                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
-                        } else if (!allowCommand()) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"TV eşleştirmesi veya izin geçersiz.\"}")
+                        } else if (!allowRemoteCommand(session)) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı komut gönderildi.\"}")
                         } else {
                             try {
@@ -650,7 +654,7 @@ internal object HayTvPhoneRemote {
                                 val body = files["postData"].orEmpty()
                                 val action = JSONObject(body).optString("action")
                                 val requiredScope = requiredScopeForAction(action)
-                                if (action !in ALLOWED_ACTIONS) {
+                                if (!isAllowedRemoteAction(action)) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
                                 } else if (!isAuthorized(session, requiredScope)) {
                                     newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Bu kumanda izni TV'de verilmedi.\"}")
@@ -658,7 +662,7 @@ internal object HayTvPhoneRemote {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV erişilebilirlik servisi bağlı değil.\"}")
                                 } else if (action == "power" && !mutablePowerRequests.tryEmit(Unit)) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false}")
-                                } else if (action != "power" && !mutableCommands.tryEmit(action)) {
+                                } else if (action != "power" && (mutableCommands.subscriptionCount.value == 0 || !mutableCommands.tryEmit(action))) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV komut kuyruğu şu anda meşgul.\"}")
                                 } else {
                                     newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true}")
@@ -883,7 +887,18 @@ internal object HayTvPhoneRemote {
     }
 
     @Synchronized
-    private fun allowCommand(): Boolean {
+    private fun allowRemoteCommand(session: NanoHTTPD.IHTTPSession): Boolean {
+        val device = browserDeviceSession(session) ?: return false
+        return synchronized(device) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - device.lastRemoteCommandAt < 45L) false else {
+                device.lastRemoteCommandAt = now
+                true
+            }
+        }
+    }
+
+    @Synchronized private fun allowCommand(): Boolean {
         val now = System.currentTimeMillis()
         if (now - lastCommandAt < 55L) return false
         lastCommandAt = now
@@ -915,6 +930,11 @@ internal object HayTvPhoneRemote {
         val device = browserDeviceSession(session) ?: return false
         return device.approved && isTokenValid(session) && (requiredScope == null || requiredScope in device.scopes)
     }
+
+    internal fun isAllowedRemoteAction(action: String): Boolean = action in ALLOWED_ACTIONS ||
+        (action.length == 7 && action.startsWith("digit_") && action.last() in '0'..'9')
+
+    internal fun isPlayerRemoteAction(action: String): Boolean = action in PLAYER_ACTIONS
 
     internal fun requiredScopeForAction(action: String): String = when {
         action in PLAYER_ACTIONS -> SCOPE_PLAYER

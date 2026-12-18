@@ -264,6 +264,7 @@ internal fun HayTvPlayerPage(
     val topSourceFocusRequester = remember { FocusRequester() }
     val epgCloseFocusRequester = remember { FocusRequester() }
     var remoteNavigationPulse by remember { mutableIntStateOf(0) }
+    var remoteChannelDigits by remember { mutableStateOf("") }
     val consumedPlaybackKeys = remember { mutableSetOf<Int>() }
     val channelEntryFocusRequester = remember { FocusRequester() }
     val toolsFirstFocusRequester = remember { FocusRequester() }
@@ -1170,6 +1171,16 @@ internal fun HayTvPlayerPage(
         // Playback navigation must not force the overlay/menu open.
     }
 
+    LaunchedEffect(remoteChannelDigits, shownChannels) {
+        if (remoteChannelDigits.isNotEmpty()) {
+            delay(850)
+            val number = remoteChannelDigits.toIntOrNull()
+            remoteChannelDigits = ""
+            if (number != null && number in 1..shownChannels.size) openEntry(shownChannels[number - 1])
+            else android.widget.Toast.makeText(context, "Kanal numarası bu listede yok.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun stepChannelPage(delta: Int) {
         val navigationItems = if (mediaMode == "series" && selectedSeries != null) channels else shownChannels
         if (navigationItems.isEmpty()) return
@@ -1216,6 +1227,15 @@ internal fun HayTvPlayerPage(
             recordingsDialog -> recordingsDialog = false
             fullGuideDialog -> fullGuideDialog = false
             playbackStatsDialog -> playbackStatsDialog = false
+            pinDialog -> { pinDialog = false; pendingLockedEntry = null; pendingUnlockKey = "" }
+            pinSetupDialog -> { pinSetupDialog = false; pendingLockedEntry = null }
+            settingsDialog -> settingsDialog = false
+            quickMenuDialog -> quickMenuDialog = false
+            multiViewDialog -> multiViewDialog = false
+            backupDialog -> backupDialog = false
+            captionDialog -> captionDialog = false
+            historyDialog -> historyDialog = false
+            infoDialog -> infoDialog = false
             categoryDialog -> categoryDialog = false
             sourceCenterVisible -> sourceCenterVisible = false
             sourceListDialog -> sourceListDialog = false
@@ -1797,7 +1817,7 @@ internal fun HayTvPlayerPage(
                     }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
                 } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor."
             }
-            "sources" -> sourceListDialog = true
+            "sources" -> { controlsVisible = true; sourceCenterError = ""; toolsDrawer = false; libraryDialog = false; sourceCenterVisible = true }
             "settings" -> settingsDialog = true
             "quick_settings" -> { controlsVisible = true; quickMenuDialog = true }
             else -> return false
@@ -1858,8 +1878,33 @@ internal fun HayTvPlayerPage(
             if (activity != null && activity.hayTvJoystickHandler === handler) activity.hayTvJoystickHandler = null
         }
     }
+    val latestPhoneCommand = rememberUpdatedState<(String) -> Unit> { action ->
+        val modal = sourceCenterVisible || sourceListDialog || sourceDialog || searchDialog || settingsDialog || quickMenuDialog ||
+            pinDialog || pinSetupDialog || multiViewDialog || fullGuideDialog || recordingsDialog || infoDialog || historyDialog || categoryDialog || backupDialog || captionDialog || playbackStatsDialog
+        val keyCode = when (action) {
+            "up" -> android.view.KeyEvent.KEYCODE_DPAD_UP
+            "down" -> android.view.KeyEvent.KEYCODE_DPAD_DOWN
+            "left" -> android.view.KeyEvent.KEYCODE_DPAD_LEFT
+            "right" -> android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+            "ok", "select", "a" -> android.view.KeyEvent.KEYCODE_DPAD_CENTER
+            else -> null
+        }
+        val service = com.hayalos.launcher.service.HayalRemoteAccessibilityService.Companion
+        when {
+            action == "back" || action == "b" -> handlePlayerBack()
+            action.startsWith("digit_") && !modal && !playerControlsLocked -> {
+                remoteChannelDigits = (remoteChannelDigits + action.last()).takeLast(6)
+                android.widget.Toast.makeText(context, "Kanal: $remoteChannelDigits", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            keyCode != null && modal && service.connected -> context.sendBroadcast(android.content.Intent(service.ACTION_REMOTE_KEY).setPackage(context.packageName).putExtra(service.EXTRA_REMOTE_KEY, action))
+            keyCode != null && modal -> android.widget.Toast.makeText(context, "Açık pencereyi uzaktan yönetmek için HayalOS erişilebilirlik hizmetini etkinleştir.", android.widget.Toast.LENGTH_SHORT).show()
+            keyCode != null -> dispatchPhoneRemoteKey(context, keyCode)
+            action == "x" || action == "y" -> dispatchPhoneRemoteKey(context, if (action == "x") android.view.KeyEvent.KEYCODE_BUTTON_X else android.view.KeyEvent.KEYCODE_BUTTON_Y)
+            else -> { remoteNavigationPulse++; if (!dispatchRemoteAction(action)) android.widget.Toast.makeText(context, "Bu komut Player tarafından desteklenmiyor.", android.widget.Toast.LENGTH_SHORT).show() }
+        }
+    }
     LaunchedEffect(Unit) {
-        HayTvPhoneRemote.commands.collect { action -> latestRemoteAction.value(action) }
+        HayTvPhoneRemote.playerCommands.collect { action -> latestPhoneCommand.value(action) }
     }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.contentRequests.collect { key ->

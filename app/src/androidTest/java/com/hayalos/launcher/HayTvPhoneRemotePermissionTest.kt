@@ -39,6 +39,18 @@ class HayTvPhoneRemotePermissionTest {
     }
 
     @Test
+    fun numericKeysAndUnknownCommandsAreValidated() {
+        for (digit in 0..9) {
+            assertTrue(HayTvPhoneRemote.isAllowedRemoteAction("digit_$digit"))
+            assertEquals("remote", HayTvPhoneRemote.requiredScopeForAction("digit_$digit"))
+        }
+        assertTrue(!HayTvPhoneRemote.isAllowedRemoteAction("digit_10"))
+        assertTrue(!HayTvPhoneRemote.isAllowedRemoteAction("unknown"))
+        assertTrue(HayTvPhoneRemote.isPlayerRemoteAction("sources"))
+        assertTrue(!HayTvPhoneRemote.isPlayerRemoteAction("up"))
+    }
+
+    @Test
     fun expiresUnapprovedPairingSessionsAfterTwoMinutes() {
         val createdAt = 10_000L
         assertTrue(HayTvPhoneRemote.isPendingSessionExpired(createdAt, createdAt + 120_000L))

@@ -191,7 +191,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun dispatchPhoneRemoteKey(context: Context, keyCode: Int) {
+internal fun dispatchPhoneRemoteKey(context: Context, keyCode: Int) {
     var current: Context? = context
     while (current != null) {
         if (current is android.app.Activity) {
@@ -511,6 +511,18 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             }
         }
     }
+    var pendingHayCastAction by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(page, pendingHayCastAction) {
+        val pending = pendingHayCastAction ?: return@LaunchedEffect
+        if (page == "haytv") {
+            repeat(20) {
+                if (HayTvPhoneRemote.forwardPlayerCommand(pending)) { pendingHayCastAction = null; return@LaunchedEffect }
+                delay(75)
+            }
+            pendingHayCastAction = null
+            Toast.makeText(ctx, "HayTv henüz hazır değil. Komutu yeniden gönder.", Toast.LENGTH_SHORT).show()
+        }
+    }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
             val externalNavigation = action in setOf("up", "down", "left", "right", "ok", "select", "a", "back", "b") &&
@@ -537,10 +549,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 } else {
                     Toast.makeText(ctx, "Cihaz ana ekranı için HayalOS Erişilebilirlik hizmetini TV ayarlarından etkinleştir.", Toast.LENGTH_LONG).show()
                 }
-            } else if (page != "haytv") {
+            } else if (page == "haytv") {
+                if (action != "open_haytv" && !HayTvPhoneRemote.forwardPlayerCommand(action)) pendingHayCastAction = action
+            } else {
                 when (action) {
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
-                    "open_haytv", "color_red", "sources", "epg" -> { page = "haytv"; sheet = null; renaming = null; quick = false }
+                    "open_haytv", "color_red" -> { page = "haytv"; sheet = null; renaming = null; quick = false }
+                    "sources", "epg", "tools", "library" -> { pendingHayCastAction = action; page = "haytv"; sheet = null; renaming = null; quick = false }
                     "exit" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "color_green" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
                     "color_yellow" -> { page = "search"; quick = false }
@@ -559,6 +574,25 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "vol_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
                     "vol_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
                     "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
+                    "x", "y" -> dispatchPhoneRemoteKey(ctx, if (action == "x") android.view.KeyEvent.KEYCODE_BUTTON_X else android.view.KeyEvent.KEYCODE_BUTTON_Y)
+                    "play_pause", "stop", "seek_back", "seek_forward", "prev", "next", "item_prev", "item_next" -> {
+                        val code = when (action) {
+                            "play_pause" -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                            "stop" -> android.view.KeyEvent.KEYCODE_MEDIA_STOP
+                            "seek_back" -> android.view.KeyEvent.KEYCODE_MEDIA_REWIND
+                            "seek_forward" -> android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+                            "prev", "item_prev" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                            else -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
+                        }
+                        val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+                        audio?.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+                        audio?.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+                    }
+                    else -> when {
+                        action.startsWith("digit_") -> action.lastOrNull()?.digitToIntOrNull()?.let { dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_0 + it) }
+                        HayTvPhoneRemote.isPlayerRemoteAction(action) -> { pendingHayCastAction = action; page = "haytv"; sheet = null; renaming = null; quick = false }
+                        else -> Toast.makeText(ctx, "Bu komut bu ekranda desteklenmiyor.", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }
