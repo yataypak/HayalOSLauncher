@@ -222,6 +222,12 @@ internal fun LiveTvCinemaPlayerModern(
     var aspectMode by rememberSaveable { mutableIntStateOf(if (IptvPreferences.fillScreen(context)) 2 else 0) }
     var controlsTimeoutSeconds by rememberSaveable { mutableIntStateOf(IptvPreferences.controlsTimeoutSeconds(context)) }
     var autoReconnect by rememberSaveable { mutableStateOf(IptvPreferences.autoReconnect(context)) }
+    var autoPlay by rememberSaveable { mutableStateOf(IptvPreferences.autoPlay(context)) }
+    var autoNext by rememberSaveable { mutableStateOf(IptvPreferences.autoNext(context)) }
+    var showZapInfo by rememberSaveable { mutableStateOf(IptvPreferences.zapInfo(context)) }
+    var hideAdult by rememberSaveable { mutableStateOf(IptvPreferences.hideAdult(context)) }
+    var sortAz by rememberSaveable { mutableStateOf(IptvPreferences.sortAz(context)) }
+    var refreshMinutes by rememberSaveable { mutableIntStateOf(IptvPreferences.refreshMinutes(context)) }
     var playbackSpeed by rememberSaveable { mutableFloatStateOf(1f) }
     var currentPosition by remember(entry.id) { mutableLongStateOf(0L) }
     var mediaDuration by remember(entry.id) { mutableLongStateOf(0L) }
@@ -812,10 +818,11 @@ internal fun LiveTvCinemaPlayerModern(
         AnimatedVisibility(
             visible = settingsPanelVisible,
             enter = fadeIn(), exit = fadeOut(),
-            modifier = Modifier.align(Alignment.CenterEnd).padding(vertical = 18.dp, horizontal = 18.dp)
+            modifier = Modifier.fillMaxSize().padding(if (isLiveContent) 10.dp else 16.dp)
         ) {
             Column(
-                Modifier.widthIn(min = 280.dp, max = 360.dp).fillMaxHeight(.92f)
+                Modifier.fillMaxWidth(.96f).widthIn(max = 620.dp).fillMaxHeight(.96f)
+                    .align(Alignment.CenterEnd)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xF20B1422))
                     .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(18.dp))
@@ -875,6 +882,43 @@ internal fun LiveTvCinemaPlayerModern(
                             controlsTimeoutSeconds = seconds
                             IptvPreferences.setControlsTimeoutSeconds(context, seconds)
                             activityToken++
+                        }
+                    }
+                }
+                Text("KANAL / İÇERİK DAVRANIŞI", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                ModernPlayerAction(if (autoPlay) "OTOMATİK OYNATMA: AÇIK" else "OTOMATİK OYNATMA: KAPALI",
+                    Icons.Rounded.PlayArrow, accent, Modifier.fillMaxWidth(), emphasized = autoPlay) {
+                    autoPlay = !autoPlay
+                    IptvPreferences.setAutoPlay(context, autoPlay)
+                }
+                ModernPlayerAction(if (autoNext) "SONRAKİ İÇERİĞE GEÇ: AÇIK" else "SONRAKİ İÇERİĞE GEÇ: KAPALI",
+                    Icons.Rounded.SkipNext, accent, Modifier.fillMaxWidth(), emphasized = autoNext) {
+                    autoNext = !autoNext
+                    IptvPreferences.setAutoNext(context, autoNext)
+                }
+                ModernPlayerAction(if (showZapInfo) "KANAL GEÇİŞ BİLGİSİ: AÇIK" else "KANAL GEÇİŞ BİLGİSİ: KAPALI",
+                    Icons.Rounded.Info, accent, Modifier.fillMaxWidth(), emphasized = showZapInfo) {
+                    showZapInfo = !showZapInfo
+                    IptvPreferences.setZapInfo(context, showZapInfo)
+                }
+                ModernPlayerAction(if (hideAdult) "YETİŞKİN İÇERİĞİ GİZLE: AÇIK" else "YETİŞKİN İÇERİĞİ GİZLE: KAPALI",
+                    Icons.Rounded.VisibilityOff, accent, Modifier.fillMaxWidth(), emphasized = hideAdult) {
+                    hideAdult = !hideAdult
+                    IptvPreferences.setHideAdult(context, hideAdult)
+                }
+                ModernPlayerAction(if (sortAz) "KANALLARI A-Z SIRALA" else "KAYNAK SIRASINI KORU",
+                    Icons.Rounded.SortByAlpha, accent, Modifier.fillMaxWidth(), emphasized = sortAz) {
+                    sortAz = !sortAz
+                    IptvPreferences.setSortAz(context, sortAz)
+                }
+                Text("OTOMATİK KAYNAK YENİLEME", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(0, 15, 30, 60, 120).forEach { minutes ->
+                        ModernPlayerAction(if (minutes == 0) "KAPALI" else "$minutes dk",
+                            Icons.Rounded.Refresh, accent, emphasized = refreshMinutes == minutes) {
+                            refreshMinutes = minutes
+                            IptvPreferences.setRefreshMinutes(context, minutes)
                         }
                     }
                 }
