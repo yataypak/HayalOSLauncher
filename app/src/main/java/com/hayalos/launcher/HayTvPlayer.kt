@@ -359,6 +359,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var lockedChannelKeys by remember { mutableStateOf(prefs.getStringSet("locked_channels", emptySet()).orEmpty().toSet()) }
     var recentEntryKeys by remember { mutableStateOf(prefs.getString("recent_entries_ordered", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     var sourceType by remember { mutableStateOf("m3u") }
+    var sourcePortalProfile by remember { mutableStateOf(HayTvPortalProfile()) }
+    var portalTestReport by remember { mutableStateOf<String?>(null) }
+    fun testPortal(source: IptvSource) {
+        scope.launch {
+            portalTestReport = "Portal bağlantısı kontrol ediliyor…"
+            portalTestReport = try { withContext(Dispatchers.IO) { IptvRepository.portalDiagnostics(source) } }
+            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { "Portal bağlantısı başarısız. Adresi, yetkili MAC/cihaz bilgilerini ve ağ bağlantısını kontrol edin." }
+        }
+    }
     var sourceUrl by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { prefs.edit().remove("source_url").apply() }
     var sourceUsername by remember { mutableStateOf("") }
@@ -722,7 +732,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
     }
 
-    fun importSourceFromCenter(name: String, address: String, type: String, username: String, password: String, epg: String) {
+    fun importSourceFromCenter(name: String, address: String, type: String, username: String, password: String, epg: String, profile: HayTvPortalProfile) {
         scope.launch {
             sourceCenterLoading = true
             sourceCenterError = ""
@@ -758,7 +768,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 address = address.trim(),
                 username = username,
                 password = password,
-                epgUrl = epg
+                epgUrl = epg, portalModel = profile.model, portalSerial = profile.serial,
+                portalDeviceId = profile.deviceId, portalTimeZone = profile.zone
             )
             runCatching {
                 require(source.address.isNotBlank()) { "Kaynak adresi boş olamaz." }
@@ -2285,6 +2296,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             editingSourceId = item.id
                             sourceName = item.name
                             sourceType = item.type
+                            sourcePortalProfile = HayTvPortalProfile(item.portalModel, item.portalSerial, item.portalDeviceId, item.portalTimeZone)
                             sourceUrl = item.address
                             sourceUsername = item.username
                             sourcePassword = item.password
@@ -2339,6 +2351,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             HayTvSourceCenter(
                 onClose = { sourceCenterVisible = false },
                 onImport = ::importSourceFromCenter,
+                onPortalTest = ::testPortal,
                 onPickFile = {
                     sourceUrl = ""
                     choosePlaylistFile.launch(arrayOf("application/*", "text/*", "application/zip"))
@@ -2377,6 +2390,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     editingSourceId = item.id
                     sourceName = item.name
                     sourceType = item.type
+                            sourcePortalProfile = HayTvPortalProfile(item.portalModel, item.portalSerial, item.portalDeviceId, item.portalTimeZone)
                     sourceUrl = item.address
                     sourceUsername = item.username
                     sourcePassword = item.password
@@ -2386,6 +2400,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 },
                 onDeleteSource = { item -> deleteSourceId = item.id }
             )
+        }
+        portalTestReport?.let { report ->
+            AlertDialog(onDismissRequest = { portalTestReport = null }, title = { Text("Portal bağlantı teşhisi") }, text = { Text(report) }, confirmButton = { TextButton(onClick = { portalTestReport = null }) { Text("Kapat") } })
         }
         if (sourceDialog) AlertDialog(
             onDismissRequest = { sourceDialog = false }, containerColor = Color(0xFF171522),
@@ -2435,6 +2452,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         OutlinedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text(if (sourceType == "stalker") "Yetkili MAC adresi" else "Kullanıcı adı") }, singleLine = true)
                         OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Şifre") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                     }
+                    if (sourceType == "stalker") {
+                        HayTvPortalProfileFields(sourcePortalProfile, { sourcePortalProfile = it }, isTelevisionDevice, keyboardController)
+                        TextButton(onClick = { testPortal(IptvSource(id = editingSourceId.ifBlank { "portal-test" }, name = sourceName, type = "stalker", address = sourceUrl.trim(), username = sourceUsername.trim(), epgUrl = epgAddress.trim(), portalModel = sourcePortalProfile.model, portalSerial = sourcePortalProfile.serial, portalDeviceId = sourcePortalProfile.deviceId, portalTimeZone = sourcePortalProfile.zone)) }, enabled = !loading && sourceUrl.isNotBlank() && sourceUsername.isNotBlank()) { Text("Portal bağlantısını test et") }
+                    }
                     OutlinedTextField(value = epgAddress, onValueChange = { epgAddress = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
                     if (loading) CircularProgressIndicator(color = HayPurple)
                     if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A), fontSize = 12.sp)
@@ -2463,7 +2484,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 userAgent = sources.firstOrNull { it.id == editingSourceId }?.userAgent.orEmpty(),
                                 referer = sources.firstOrNull { it.id == editingSourceId }?.referer.orEmpty(),
                                 customHeaders = sources.firstOrNull { it.id == editingSourceId }?.customHeaders.orEmpty(),
-                                timeoutSeconds = sources.firstOrNull { it.id == editingSourceId }?.timeoutSeconds ?: 20
+                                timeoutSeconds = sources.firstOrNull { it.id == editingSourceId }?.timeoutSeconds ?: 20,
+                                portalModel = sourcePortalProfile.model, portalSerial = sourcePortalProfile.serial,
+                                portalDeviceId = sourcePortalProfile.deviceId, portalTimeZone = sourcePortalProfile.zone
                             )
                             runCatching {
                                 require(source.type != "xtream" || (source.username.isNotBlank() && source.password.isNotBlank())) { "Xtream kullanıcı adı ve şifresi gerekli." }
