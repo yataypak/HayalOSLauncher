@@ -446,9 +446,34 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var alternateIndex by remember(entryPlaybackKey, currentChannel?.streamUrl) { mutableIntStateOf(0) }
     val playbackUrls = listOfNotNull(currentChannel?.streamUrl?.takeIf { it.isNotBlank() }) +
         currentChannel?.alternateUrls.orEmpty()
-    val activePlaybackUrl = archiveSelection?.first ?: playbackUrls.getOrNull(alternateIndex).orEmpty()
+    var localTimeshiftEnabled by remember(entryPlaybackKey) { mutableStateOf(false) }
+    var localTimeshiftUrl by remember(entryPlaybackKey) { mutableStateOf<String?>(null) }
+    val providerPlaybackUrl = playbackUrls.getOrNull(alternateIndex).orEmpty()
+    val activePlaybackUrl = localTimeshiftUrl ?: archiveSelection?.first ?: providerPlaybackUrl
+    val localTimeshiftSource = sources.firstOrNull { it.id == currentChannel?.sourceId }
+    val canLocalTimeshift = currentChannel?.kind == "live" && currentChannel?.let(::hayIsRadioEntry) != true && archiveSelection == null &&
+        (localTimeshiftSource?.type == "hls" || currentChannel?.versionLabel.equals("HLS", true) || providerPlaybackUrl.substringBefore('?').endsWith(".m3u8", true))
+    LaunchedEffect(localTimeshiftEnabled, entryPlaybackKey, providerPlaybackUrl, archiveSelection) {
+        if (!localTimeshiftEnabled || !canLocalTimeshift) { localTimeshiftUrl = null; return@LaunchedEffect }
+        try {
+            HayTvLocalTimeshift(context, providerPlaybackUrl, localTimeshiftSource).record { url -> localTimeshiftUrl = url }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (e: Exception) {
+            localTimeshiftUrl = null
+            localTimeshiftEnabled = false
+            android.widget.Toast.makeText(context, "Yerel Timeshift başlatılamadı veya durdu: " + (e.message?.takeIf { !it.contains("://") } ?: "Yayın hatası"), android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    val latestLocalTimeshiftFailure = rememberUpdatedState<() -> Boolean> {
+        if (localTimeshiftUrl != null) {
+            localTimeshiftUrl = null
+            localTimeshiftEnabled = false
+            true
+        } else false
+    }
     val latestAlternate = rememberUpdatedState<() -> Boolean> {
-        if (archiveSelection == null && alternateIndex + 1 < playbackUrls.size) {
+        if (archiveSelection == null && !localTimeshiftEnabled && alternateIndex + 1 < playbackUrls.size) {
             alternateIndex += 1
             true
         } else false
@@ -1082,7 +1107,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         )
         httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
         val sharedMimeType = when {
-            source?.type == "hls" || item.versionLabel.equals("HLS", true) -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
+            localTimeshiftUrl != null || archiveSelection == null && (source?.type == "hls" || item.versionLabel.equals("HLS", true)) -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
             source?.type == "dash" -> androidx.media3.common.MimeTypes.APPLICATION_MPD
             item.sourceId == "external-share" -> {
             if (stream.startsWith("content://", true)) {
@@ -1450,7 +1475,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = "Yayın oynatılamadı. Kaynak adresini kontrol edin."
-                latestRecovery.value()
+                if (!latestLocalTimeshiftFailure.value()) latestRecovery.value()
             }
             override fun onMetadata(metadata: Metadata) {
                 for (index in 0 until metadata.length()) {
@@ -2569,7 +2594,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                             RoundedCornerShape(9.dp)
                                         )
                                         .onFocusChanged { programFocused = it.isFocused }
-                                        .then(if (archiveUrl != null) Modifier.clickable { archiveSelection = archiveUrl to program.title; epgDialog = false; controlsVisible = false } else Modifier.focusable())
+                                        .then(if (archiveUrl != null) Modifier.clickable { localTimeshiftEnabled = false; localTimeshiftUrl = null; archiveSelection = archiveUrl to program.title; epgDialog = false; controlsVisible = false } else Modifier.focusable())
                                         .padding(horizontal = 10.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -2640,12 +2665,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 }
                             }
                         }
+                        if (canLocalTimeshift || localTimeshiftEnabled) {
+                            ToolAction(Icons.Rounded.History, if (localTimeshiftEnabled) "Yerel Timeshift durdur" else "Yerel Timeshift başlat", if (localTimeshiftEnabled && localTimeshiftUrl == null) "Tampon hazırlanıyor" else "Şifresiz HLS • En fazla 10 dakika / 128 MB") {
+                                if (localTimeshiftEnabled) { localTimeshiftUrl = null; localTimeshiftEnabled = false } else localTimeshiftEnabled = true
+                            }
+                        }
                         if (archiveSelection != null || player.isCurrentMediaItemLive && player.isCurrentMediaItemSeekable) {
                             ToolAction(Icons.Rounded.LiveTv, "Canlı yayına dön", "Arşivden veya canlı yayın tamponundan çık") {
                                 if (archiveSelection != null) archiveSelection = null else player.seekToDefaultPosition()
                             }
                         }
-                        if (archiveSelection == null && alternateIndex + 1 < playbackUrls.size) {
+                        if (archiveSelection == null && !localTimeshiftEnabled && alternateIndex + 1 < playbackUrls.size) {
                             ToolAction(Icons.Rounded.PlayArrow, "Alternatif yayın", "Sağlayıcının sunduğu diğer akış") { latestAlternate.value() }
                         }
                         ToolAction(Icons.Rounded.PlaylistAdd, "Kaynaklar ve ekle", "Kayıtlı kaynaklar, hazır kataloglar ve yeni bağlantı") { sourceCenterError = ""; sourceCenterVisible = true }
