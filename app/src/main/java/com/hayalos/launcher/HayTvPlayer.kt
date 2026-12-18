@@ -3466,8 +3466,8 @@ private fun PlayerTransportButton(
     wide: Boolean,
     largeSize: androidx.compose.ui.unit.Dp,
     compactSize: androidx.compose.ui.unit.Dp,
-    onClick: () -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     val size = if (wide) largeSize else compactSize
