@@ -39,6 +39,13 @@ Bu oturum kullanıcının açık talebiyle HayTv/Canlı TV'ye ayrıldı; diğer 
 - Sıradaki açık işler: önce yeni main derlemesinin hatalarını gider, PR derlemesi ve cihaz testi; sonra oynatılabilir katalog için şifreli veritabanı/Paging, kalıcı kimlik ve favori göçü, akış tabanlı JSON, hızlı arama, ithalat sayacı/iptal/geri alma. Ardından oynatma/odak regresyonları, EPG zaman çizelgesi ve kayıt, kaynak protokolleri, codec/ses/altyazı/istatistikler, film/dizi ve cihaz kapasitesine göre çoklu ekran. Yeni kontroller gerçek işlevlere bağlanmalı.
 - Ana ekran, temalar ve mevcut HayTv görünümü değiştirilmemeli. Yeni geniş refaktörleri ayrı dalda test et; doğrulanmadan kapatılmış sayma.
 
+## HayTv — son devam kaydı (18.12.2026)
+
+- Son başarılı main build: [50358229256](https://github.com/yataypak/HayalOSLauncher/actions/runs/50358229256), commit `606494368bce8073919266b3e6e052dddbda9606`. EPG, altyazı, istatistikler derlendi; cihaz testi açık.
+- SQLite PR #23 dalı main ile birleştirme çakışması giderildi: `948eb54b865b3e00b729cbb32ba5fa3d77de4383`. [APK derlemesi](https://github.com/yataypak/HayalOSLauncher/actions/runs/50360236126) ve [100.001 kayıt emülatör testi](https://github.com/yataypak/HayalOSLauncher/actions/runs/50360236292) devam ediyor. PR henüz birleştirilmedi; oynatılabilir katalog tam SQLite/Paging geçişi eksik.
+- Main üzerinde uyumlu şifresiz MPEG-TS HLS için kalıcı ön plan kaydı, Kayıtlarım, oynatma/silme, depolama sınırı ve ebeveyn kilidi eklendi. Son kod commit'i `39c03ba3aaed45b30e40b3225d043e69800b6f40`; [50360648997](https://github.com/yataypak/HayalOSLauncher/actions/runs/50360648997) derleme bekliyor. Gerçek cihaz doğrulaması yok.
+- Kalan: yeni derleme hatalarını düzelt, SQLite testlerini tamamla ve güncel main ile uyumlu halde birleştir; oynatılabilir katalog Paging, kalıcı kimlik/göç, akış JSON, kaynak bazlı arama; kayıt zamanlama/USB; kanal düzenleme ve profiller; ses/altyazı senkronizasyonu; ağ medya kaynakları; gelişmiş çoklu ekran, performans ve regresyon testleri. Mevcut görsel tasarımı koru.
+
 ## Modül bazında açık durum
 
 | Modül | Açık kalan işler |
