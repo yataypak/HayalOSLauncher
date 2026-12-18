@@ -1190,6 +1190,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
+                if (playerControlsLocked && !controlsVisible) {
+                    if (event.key == Key.Back || event.key == Key.Escape || event.key == Key.Enter || event.key == Key.DirectionCenter) {
+                        controlsVisible = true
+                    }
+                    return@onKeyEvent true
+                }
                 val captureAction = keyCaptureAction
                 if (captureAction != null) {
                     remoteKeyMappings = remoteKeyMappings.filterValues { it != pressedKeyCode } + (captureAction to pressedKeyCode)
@@ -1280,7 +1286,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     else -> false
                 }
             }
-            .pointerInput(channelIndex, shownChannels, mediaMode, duration, controlsVisible, channelRailVertical) {
+            .pointerInput(channelIndex, shownChannels, mediaMode, duration, controlsVisible, channelRailVertical, playerControlsLocked) {
+                if (playerControlsLocked) return@pointerInput
                 var dragX = 0f
                 var dragY = 0f
                 var dragStartX = 0f
@@ -1347,13 +1354,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             }
             .pointerInput(mediaMode, duration, playerControlsLocked) {
                 detectTapGestures(
-                    onTap = { if (!playerControlsLocked) controlsVisible = !controlsVisible },
+                    onTap = { if (playerControlsLocked) controlsVisible = true else controlsVisible = !controlsVisible },
                     onDoubleTap = { offset ->
+                        if (playerControlsLocked) return@detectTapGestures
                         val backward = offset.x < size.width / 2f
                         if (mediaMode != "live" && mediaMode != "radio") seekBy(if (backward) -10_000L else 10_000L)
                         controlsVisible = true
                     },
-                    onLongPress = { controlsVisible = true; quickMenuDialog = true }
+                    onLongPress = { controlsVisible = true; if (!playerControlsLocked) quickMenuDialog = true }
                 )
             }
     ) {
