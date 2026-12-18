@@ -200,7 +200,7 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
     val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
-    val isFavorite = isFavorite
+    val isFavorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
     val epgKey = entry.epgId.ifBlank { entry.name.trim() }
     val nowMillis = System.currentTimeMillis()
     val nowProgram = programs.firstOrNull {
@@ -1030,8 +1030,8 @@ private fun HayalOSReferencePlayerChrome(
                                 "Dizi" -> entry.kind == "episode" || entry.kind == "series"
                                 "Film" -> entry.kind == "movie"
                                 "Radyo" -> isRadioContent
-                                "Favori TV" -> isLiveContent && !isRadioContent && IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
-                                else -> isRadioContent && IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
+                                "Favori TV" -> isLiveContent && !isRadioContent && isFavorite
+                                else -> isRadioContent && isFavorite
                             }
                             Row(Modifier.width(d(160f).coerceAtLeast(100.dp)).fillMaxHeight().clip(RoundedCornerShape(d(20f)))
                                 .background(if (selected) Brush.horizontalGradient(listOf(Color(0xFF11B7E8), Color(0xFF3476D8))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)))
