@@ -700,11 +700,13 @@ object IptvHomeContentRepository {
     fun catalogCount(context: Context, sourceId: String? = null, kind: String? = null): Long =
         index(context).count(sourceId, kind)
 
+    @Synchronized
     internal fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
         if (entries.isEmpty()) return
         runCatching { index(context).replaceSource(source, entries.asSequence()) }
     }
 
+    @Synchronized
     fun removeSource(context: Context, sourceId: String) {
         runCatching { index(context).removeSource(sourceId) }
     }
