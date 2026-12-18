@@ -301,6 +301,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var categoryDialog by remember { mutableStateOf(false) }
     var sourceError by remember { mutableStateOf("") }
     var playbackError by remember { mutableStateOf("") }
+    var playbackStatsDialog by remember { mutableStateOf(false) }
+    var playbackStats by remember { mutableStateOf("") }
+    var playbackErrorCode by remember { mutableStateOf("") }
+    var seekSeconds by remember { mutableIntStateOf(prefs.getInt("seek_seconds", 10).coerceIn(5, 60)) }
     var trackDialogType by remember { mutableIntStateOf(C.TRACK_TYPE_UNKNOWN) }
     var trackDialogTitle by remember { mutableStateOf("") }
     var trackChoices by remember { mutableStateOf<List<HayTvTrackChoice>>(emptyList()) }
@@ -472,6 +476,27 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     val currentChannel = channels.getOrNull(channelIndex)
     val entryPlaybackKey = currentChannel?.let { "${it.sourceId}|${it.id}" }.orEmpty()
+    var externalSubtitle by remember(entryPlaybackKey) { mutableStateOf<Pair<android.net.Uri, String>?>(null) }
+    var subtitleResumePosition by remember(entryPlaybackKey) { mutableStateOf<Long?>(null) }
+    val latestSubtitleKey = rememberUpdatedState(entryPlaybackKey)
+    var subtitlePickKey by remember { mutableStateOf("") }
+    val externalSubtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && subtitlePickKey == latestSubtitleKey.value) {
+            val name = runCatching { context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } }.getOrNull().orEmpty()
+            val mime = when (name.substringAfterLast(".").lowercase(Locale.ROOT)) {
+                "srt" -> androidx.media3.common.MimeTypes.APPLICATION_SUBRIP
+                "ass", "ssa" -> androidx.media3.common.MimeTypes.TEXT_SSA
+                "vtt" -> androidx.media3.common.MimeTypes.TEXT_VTT
+                "ttml", "dfxp" -> androidx.media3.common.MimeTypes.APPLICATION_TTML
+                else -> context.contentResolver.getType(uri)?.takeIf { it in setOf(androidx.media3.common.MimeTypes.APPLICATION_SUBRIP, androidx.media3.common.MimeTypes.TEXT_SSA, androidx.media3.common.MimeTypes.TEXT_VTT, androidx.media3.common.MimeTypes.APPLICATION_TTML) }
+            }
+            if (mime == null) playbackError = "Desteklenen altyazılar: SRT, ASS, SSA, VTT, TTML."
+            else {
+                subtitleResumePosition = player.currentPosition.coerceAtLeast(0L)
+                externalSubtitle = uri to mime
+            }
+        }
+    }
     var archiveSelection by remember(entryPlaybackKey) { mutableStateOf<Pair<String, String>?>(null) }
     val selectedPortalSource = sources.firstOrNull { it.id == currentChannel?.sourceId }
     val needsPortalResolution = currentChannel != null && currentChannel.kind != "series" && selectedPortalSource?.type in setOf("stalker", "stremio")
@@ -1019,6 +1044,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     fun handlePlayerBack() {
         when {
+            playbackStatsDialog -> playbackStatsDialog = false
             categoryDialog -> categoryDialog = false
             epgDialog -> epgDialog = false
             toolsDrawer -> toolsDrawer = false
@@ -1168,7 +1194,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             controlsVisible = true
         }
     }
-    LaunchedEffect(currentChannel?.id, activePlaybackUrl, currentChannel?.sourceId, mayPlaySelectedEntry) {
+    LaunchedEffect(currentChannel?.id, activePlaybackUrl, currentChannel?.sourceId, mayPlaySelectedEntry, externalSubtitle) {
         val item = currentChannel ?: run { player.stop(); player.clearMediaItems(); return@LaunchedEffect }
         reconnectAttempts = 0
         val stream = activePlaybackUrl
@@ -1226,18 +1252,23 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
         val mediaItem = MediaItem.Builder().setUri(stream).apply {
             sharedMimeType?.let { setMimeType(it) }
+            externalSubtitle?.let { (uri, mime) ->
+                setSubtitleConfigurations(listOf(MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(mime).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()))
+            }
         }.build()
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_AUDIO).clearOverridesOfType(C.TRACK_TYPE_VIDEO)
             .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
             .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .build()
         player.setMediaItem(mediaItem)
         player.prepare()
         if (item.kind != "live" && archiveSelection == null) {
-            val resumeAt = prefs.getLong("resume_${item.sourceId}_${item.id}", 0L)
-            if (resumeAt > 15_000L) player.seekTo(resumeAt)
+            val resumeAt = subtitleResumePosition ?: prefs.getLong("resume_${item.sourceId}_${item.id}", 0L)
+            if (subtitleResumePosition != null || resumeAt > 15_000L) player.seekTo(resumeAt)
+            subtitleResumePosition = null
         }
         player.setPlaybackSpeed(playbackSpeed)
         player.playWhenReady = playbackRequested && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
@@ -1414,8 +1445,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         when (action) {
             "up" -> if (controlsVisible) moveBrowseChannel(-steps) else stepChannel(-steps)
             "down" -> if (controlsVisible) moveBrowseChannel(steps) else stepChannel(steps)
-            "left" -> if (controlsVisible) moveBrowseChannel(-steps) else seekBy(-10_000L)
-            "right" -> if (controlsVisible) moveBrowseChannel(steps) else seekBy(10_000L)
+            "left" -> if (controlsVisible) moveBrowseChannel(-steps) else seekBy(-seekSeconds * 1000L)
+            "right" -> if (controlsVisible) moveBrowseChannel(steps) else seekBy(seekSeconds * 1000L)
             "ok" -> {
                 if (!controlsVisible) {
                     controlsVisible = true
@@ -1447,8 +1478,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             "channel_next" -> stepChannel(steps)
             "vol_up", "volume_up" -> adjustVolume(.05f)
             "vol_down", "volume_down" -> adjustVolume(-.05f)
-            "seek_back" -> seekBy(-10_000L)
-            "seek_forward" -> seekBy(10_000L)
+            "seek_back" -> seekBy(-seekSeconds * 1000L)
+            "seek_forward" -> seekBy(seekSeconds * 1000L)
             "play_pause" -> togglePlayback()
             "mini_player" -> {
                 if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
@@ -1548,6 +1579,32 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             reconnectJob = null
         }
     }
+    LaunchedEffect(playbackStatsDialog, entryPlaybackKey) {
+        if (!playbackStatsDialog) return@LaunchedEffect
+        while (true) {
+            val video = player.videoFormat
+            val audio = player.audioFormat
+            val counters = player.videoDecoderCounters
+            counters?.ensureUpdated()
+            playbackStats = buildString {
+                append("Durum: ").append(when (player.playbackState) { Player.STATE_READY -> if (player.isPlaying) "Oynatılıyor" else "Hazır"; Player.STATE_BUFFERING -> "Tamponlanıyor"; Player.STATE_ENDED -> "Bitti"; else -> "Bekliyor" })
+                append("\nGörüntü: ").append(video?.let { "${it.width} × ${it.height}" } ?: "—")
+                append("\nVideo codec: ").append(video?.codecs ?: video?.sampleMimeType ?: "—")
+                append("\nKare hızı: ").append(video?.frameRate?.takeIf { it > 0 }?.let { String.format(Locale.US, "%.2f FPS", it) } ?: "—")
+                append("\nVideo bitrate: ").append(video?.bitrate?.takeIf { it > 0 }?.let { "${it / 1000} kbps" } ?: "—")
+                append("\nSes: ").append(audio?.codecs ?: audio?.sampleMimeType ?: "—")
+                append(" / ").append(audio?.channelCount?.takeIf { it > 0 } ?: "—").append(" kanal")
+                append("\nTampon: ").append(player.totalBufferedDuration.coerceAtLeast(0L) / 1000).append(" sn")
+                append("\nAtlanan kare: ").append(counters?.droppedBufferCount ?: 0)
+                append("\nCanlı yayın: ").append(if (player.isCurrentMediaItemLive) "Evet" else "Hayır")
+                append("\nSarılabilir: ").append(if (player.isCurrentMediaItemSeekable) "Evet" else "Hayır")
+                val offset = player.currentLiveOffset
+                if (offset != C.TIME_UNSET) append("\nCanlı yayın gecikmesi: ").append(offset / 1000).append(" sn")
+                if (playbackErrorCode.isNotBlank()) append("\nSon hata: ").append(playbackErrorCode)
+            }
+            delay(1000L)
+        }
+    }
     val latestRecovery = rememberUpdatedState<() -> Unit> { recoverPlayback() }
     val latestReadyItem = rememberUpdatedState(currentChannel)
     val latestRadioMode = rememberUpdatedState(mediaMode == "radio" || currentChannel?.let(::hayIsRadioEntry) == true)
@@ -1578,7 +1635,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                playbackError = "Yayın oynatılamadı. Kaynak adresini kontrol edin."
+                playbackErrorCode = error.errorCodeName
+                playbackError = when (error.errorCode) {
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Ağ bağlantısı kurulamadı. İnternet ve kaynağı kontrol edin."
+                    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "Yayın sunucusu isteği reddetti veya yayın bulunamadı."
+                    PlaybackException.ERROR_CODE_DECODING_FAILED, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> "Cihaz bu yayının görüntü veya ses kodlamasını çözemedi."
+                    else -> "Yayın oynatılamadı. Kaynak adresini kontrol edin."
+                }
                 if (!latestLocalTimeshiftFailure.value()) latestRecovery.value()
             }
             override fun onMetadata(metadata: Metadata) {
@@ -1660,6 +1723,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val latestTouchSeek = rememberUpdatedState<(Long) -> Unit> { seekBy(it) }
     val latestTouchVolume = rememberUpdatedState<(Float) -> Unit> { adjustVolume(it) }
     val latestTouchDuration = rememberUpdatedState(duration)
+    val latestSeekInterval = rememberUpdatedState(seekSeconds * 1000L)
 
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black)
@@ -1888,7 +1952,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     onTap = { if (playerControlsLocked) controlsVisible = true else controlsVisible = !controlsVisible },
                     onDoubleTap = { offset ->
                         if (!playerControlsLocked) {
-                            latestTouchSeek.value(if (offset.x < size.width / 2f) -10_000L else 10_000L)
+                            latestTouchSeek.value(if (offset.x < size.width / 2f) -latestSeekInterval.value else latestSeekInterval.value)
                             controlsVisible = true
                         }
                     },
@@ -2228,12 +2292,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 40.dp, 30.dp) { togglePlayback() }
             if (mediaMode != "live" && mediaMode != "radio") {
                 PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", wide, 34.dp, 26.dp) { stepChannel(-1) }
-                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri sar", wide, 34.dp, 26.dp) { seekBy(-10_000L) }
+                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri sar", wide, 34.dp, 26.dp) { seekBy(-seekSeconds * 1000L) }
             }
             if (mediaMode == "live" || mediaMode == "radio") {
                 PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki kanal", wide, 34.dp, 26.dp) { stepChannel(-1) }
-                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri", wide, 34.dp, 26.dp) { seekBy(-10_000L) }
-                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 34.dp, 26.dp) { seekBy(10_000L) }
+                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri", wide, 34.dp, 26.dp) { seekBy(-seekSeconds * 1000L) }
+                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 34.dp, 26.dp) { seekBy(seekSeconds * 1000L) }
                 PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki kanal", wide, 34.dp, 26.dp) { stepChannel(1) }
                 Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(.20f)))
                 PlayerMuteButton(muted, wide, ::toggleMute)
@@ -2286,7 +2350,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text(if (duration > 0L) "${timeLabel(position)} / ${timeLabel(duration)}" else "00:00 / --:--",
                     color = Color.White, fontSize = if (wide) 13.sp else 9.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.widthIn(min = if (wide) 95.dp else 48.dp), maxLines = 1)
-                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 34.dp, 26.dp) { seekBy(10_000L) }
+                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 34.dp, 26.dp) { seekBy(seekSeconds * 1000L) }
                 PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", wide, 34.dp, 26.dp) { stepChannel(1) }
                 Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(.20f)))
                 PlayerMuteButton(muted, wide, ::toggleMute)
@@ -2305,7 +2369,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     onLibrary = { controlsVisible = true; libraryDialog = true },
                     onMultiView = { },
                     onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
-                    onAspect = { aspect = (aspect + 1) % 3 },
+                    onAspect = ::cycleAspectMode,
                     onSubtitles = { openTrackPicker(C.TRACK_TYPE_TEXT, "Altyazı") },
                     onAudio = { openTrackPicker(C.TRACK_TYPE_AUDIO, "Ses dili") },
                     onSpeed = {
@@ -2627,6 +2691,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 dismissButton = { TextButton(onClick = { deleteSourceId = "" }) { Text("Vazgeç") } }
             )
         }
+        if (playbackStatsDialog) AlertDialog(onDismissRequest = { playbackStatsDialog = false }, title = { Text("Yayın istatistikleri") }, text = { Text(playbackStats, modifier = Modifier.verticalScroll(rememberScrollState())) }, confirmButton = { TextButton(onClick = { playbackStatsDialog = false }) { Text("Kapat") } })
         if (categoryDialog) AlertDialog(
             onDismissRequest = { categoryDialog = false }, title = { Text("Kategoriler") },
             text = { LazyColumn(Modifier.heightIn(max = 360.dp)) {
@@ -2820,6 +2885,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         }
                         ToolAction(Icons.Rounded.PlaylistAdd, "Kaynaklar ve ekle", "Kayıtlı kaynaklar, hazır kataloglar ve yeni bağlantı") { sourceCenterError = ""; sourceCenterVisible = true }
                         ToolAction(Icons.Rounded.Search, "Ara", "Kanal, film ve dizi") { searchDialog = true }
+                        ToolAction(Icons.Rounded.Info, "Yayın istatistikleri", "Codec, çözünürlük, FPS, tampon ve hata kodu") { playbackStatsDialog = true }
+                        if (currentChannel?.kind in setOf("movie", "episode")) {
+                            ToolAction(Icons.Rounded.Subtitles, "Harici altyazı ekle", "SRT, ASS, SSA, VTT, TTML") { subtitlePickKey = entryPlaybackKey; externalSubtitlePicker.launch(arrayOf("*/*")) }
+                            if (externalSubtitle != null) ToolAction(Icons.Rounded.Close, "Harici altyazıyı kaldır", "Mevcut konumu koru") { subtitleResumePosition = player.currentPosition.coerceAtLeast(0L); externalSubtitle = null }
+                        }
                         ToolAction(Icons.Rounded.List, "Kategoriler", "Tüm kaynak kategorileri") { categoryDialog = true }
                         ToolAction(Icons.Rounded.History, "İzleme geçmişi", "Son izlenen içerikler") { historyDialog = true }
                         ToolAction(Icons.Rounded.Settings, "Player ayarları", "Oynatma ve görünüm seçenekleri") { settingsDialog = true }
@@ -3214,6 +3284,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text("Oynatmada ↑ / ↓ önceki veya sonraki içerik, ← / → desteklenen yayında 10 saniye sarma. OK menüyü açar. Menüde yön tuşları odaklar arasında gezinir. TV/Radyo modunda sayı tuşları liste sırasına göre kanal seçer. Kırmızı: son kanal, yeşil: EPG, sarı: arama, mavi: geçmiş.", color = HayTextMuted, fontSize = 11.sp)
                 Text("Kontrolleri otomatik gizleme: " + if (controlsHideSeconds == 0) "Kapalı" else "$controlsHideSeconds sn", color = Color.White)
                 Slider(value = controlsHideSeconds.toFloat(), onValueChange = { controlsHideSeconds = it.toInt(); prefs.edit().putInt("controls_hide_seconds", controlsHideSeconds).apply() }, valueRange = 0f..60f, steps = 59)
+                Text("İleri / geri sarma: $seekSeconds saniye", color = Color.White)
+                Slider(value = seekSeconds.toFloat(), onValueChange = { seekSeconds = it.toInt(); prefs.edit().putInt("seek_seconds", seekSeconds).apply() }, valueRange = 5f..60f, steps = 10)
                 Text("Oynatma tamponu", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 listOf("fast" to "Hızlı", "balanced" to "Dengeli", "stable" to "Kararlı").forEach { (key, label) ->
                     TextButton(onClick = { bufferProfile = key; IptvPreferences.setBufferProfile(context, key) }) {
