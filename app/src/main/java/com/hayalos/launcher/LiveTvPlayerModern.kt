@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
@@ -736,6 +737,7 @@ internal fun LiveTvCinemaPlayerModern(
                         value = search,
                         onValueChange = { search = it },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions.Default.copy(showKeyboardOnFocus = false),
                         modifier = Modifier.focusRequester(channelSearchFocus).focusable(),
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
                         decorationBox = { inner ->
