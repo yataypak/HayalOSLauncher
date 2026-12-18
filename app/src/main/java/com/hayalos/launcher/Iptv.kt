@@ -487,7 +487,7 @@ internal object IptvNexusCatalog {
             if (source.address.contains("/by-country/tr.json", true)) "https://dearbulut.github.io/iptv/epg/tr.xml"
             else "https://dearbulut.github.io/iptv/epg/guide.xml"
         }
-        val cacheKey = source.address + "|" + epgAddress
+        val cacheKey = source.id + "|" + source.address + "|" + epgAddress
         if (cachedPrograms.isNotEmpty() && cachedEpgKey == cacheKey && now - cachedEpgAt < CACHE_MS) return@withContext cachedPrograms
         val entries = runCatching { load(source) }.getOrDefault(emptyList())
         val primary = runCatching {
@@ -495,7 +495,7 @@ internal object IptvNexusCatalog {
             parseGuide(xml, entries, source.id, matchByName = false)
         }.getOrDefault(emptyList())
         val fallback = runCatching {
-            val xml = IptvRepository.downloadText(EPG_FALLBACK_URL, source)
+            val xml = IptvRepository.downloadText(EPG_FALLBACK_URL)
             parseGuide(xml, entries, source.id, matchByName = true)
         }.getOrDefault(emptyList())
         val merged = (primary + fallback).distinctBy { it.channelId + "|" + it.startMillis + "|" + it.endMillis }
@@ -504,7 +504,7 @@ internal object IptvNexusCatalog {
             cachedEpgAt = now
             cachedEpgKey = cacheKey
         }
-        merged.ifEmpty { cachedPrograms }
+        merged.ifEmpty { if (cachedEpgKey == cacheKey) cachedPrograms else emptyList() }
     }
 }
 
@@ -1690,8 +1690,26 @@ internal object IptvRepository {
         }
 
     suspend fun loadEpg(source: IptvSource): List<IptvProgram> = withContext(Dispatchers.IO) {
-        if (source.epgUrl.isBlank()) return@withContext emptyList()
-        val xml = downloadText(source.epgUrl, source)
+        val address = source.epgUrl.ifBlank {
+            if (source.type == "xtream" && source.username.isNotBlank() && source.password.isNotBlank()) {
+                source.address.trimEnd('/') + "/xmltv.php?username=" + Uri.encode(source.username) + "&password=" + Uri.encode(source.password)
+            } else ""
+        }
+        if (address.isBlank()) return@withContext emptyList()
+        val bytes = readResponseBytes(address, source)
+        val xml = if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
+            java.util.zip.GZIPInputStream(bytes.inputStream()).use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    require(out.size() + n <= 50 * 1024 * 1024) { "Açılmış EPG 50 MB sınırını aşıyor." }
+                    out.write(buffer, 0, n)
+                }
+                out.toString("UTF-8")
+            }
+        } else bytes.toString(Charsets.UTF_8)
         val parser = android.util.Xml.newPullParser()
         parser.setInput(StringReader(xml))
         val result = ArrayList<IptvProgram>()
