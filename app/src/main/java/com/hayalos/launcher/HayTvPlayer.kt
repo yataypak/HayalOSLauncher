@@ -13,6 +13,11 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -623,6 +628,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     fun belongsToCategory(entry: IptvEntry, selected: String): Boolean {
         if (selected == "Tümü") return true
+        if (selected == "Favoriler") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
         if (selected == "Favori TV") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId) && !hayIsRadioEntry(entry)
         if (selected == "Favori Radyo") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId) && hayIsRadioEntry(entry)
         if (mediaMode == "live" || mediaMode == "radio") {
@@ -634,7 +640,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         return entry.group.contains(selected, true) || entry.genre.contains(selected, true)
     }
 
-    val visibleCategoryItems = categoryItems.filter { it.title == "Tümü" || it.filterKey !in hiddenCategories }
+    val visibleCategoryItems = remember(categoryItems, hiddenCategories) { categoryItems.filter { it.title == "Tümü" || it.filterKey !in hiddenCategories } }
     val filteredChannels = remember(channels, category, favorites, mediaMode, selectedSeries, favoriteOrderKeys) {
         val filtered = channels.filter { belongsToCategory(it, category) }
         if (category == "Favori TV" || category == "Favori Radyo") filtered.sortedWith(compareBy<IptvEntry> {
@@ -648,14 +654,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 it.genre.contains(searchText, true) || it.description.contains(searchText, true)
         }
     }
-    val selectedChannelPosition = shownChannels.indexOf(currentChannel).coerceAtLeast(0)
+    val selectedChannelPosition = remember(shownChannels, currentChannel?.id, currentChannel?.sourceId) {
+        shownChannels.indexOfFirst { it.id == currentChannel?.id && it.sourceId == currentChannel?.sourceId }.coerceAtLeast(0)
+    }
     LaunchedEffect(shownChannels, currentChannel?.id, currentChannel?.sourceId) {
         browseChannelIndex = selectedChannelPosition
     }
     // Keep the complete channel sequence available to D-pad focus traversal.
     // The old fixed 6/8-item window caused focus to wrap back to the first items.
-    val firstVisibleChannel = 0
     val visibleChannels = shownChannels
+    val channelRailState = rememberLazyListState()
 
     var selectedRadioSource by remember { mutableStateOf<String?>(null) }
     var radioReloadSignal by remember { mutableIntStateOf(0) }
@@ -1529,6 +1537,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
     LaunchedEffect(controlsVisible, browseChannelIndex, shownChannels.size, channelRailVertical, toolsDrawer, libraryDialog) {
         if (controlsVisible && !toolsDrawer && !libraryDialog && shownChannels.isNotEmpty()) {
+            val railIndex = browseChannelIndex.coerceIn(0, shownChannels.lastIndex) + if (channelRailVertical) 1 else 0
+            if (channelRailState.layoutInfo.visibleItemsInfo.none { it.index == railIndex }) {
+                channelRailState.scrollToItem(railIndex)
+            }
             kotlinx.coroutines.yield()
             runCatching { channelEntryFocusRequester.requestFocus() }
         }
@@ -1631,7 +1643,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 if (!controlsVisible && (mediaMode == "live" || mediaMode == "radio") &&
                     pressedKeyCode in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9) {
                     if (event.nativeKeyEvent.repeatCount == 0) {
-                        remoteChannelDigits = (remoteChannelDigits + (pressedKeyCode - android.view.KeyEvent.KEYCODE_0)).takeLast(5)
+                        remoteChannelDigits = (remoteChannelDigits + (pressedKeyCode - android.view.KeyEvent.KEYCODE_0)).takeLast(9)
                     }
                     return@onKeyEvent true
                 }
@@ -1996,8 +2008,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
         // Channel rail supports the original horizontal layout and an optional compact vertical list.
         if (channelRailVertical) {
-            Column(
-                Modifier.align(Alignment.CenterEnd)
+            LazyColumn(
+                modifier = Modifier.align(Alignment.CenterEnd)
                     .padding(end = horizontal, top = if (compactLandscape) topBarHeight + 58.dp else screenHeight * 0.19f, bottom = bottomBarHeight + 8.dp)
                     .width(if (wide) 154.dp else 112.dp)
                     .heightIn(max = screenHeight * if (compactLandscape) 0.42f else 0.62f)
@@ -2005,16 +2017,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xD9090C14))
                     .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(18.dp))
-                    .verticalScroll(rememberScrollState())
                     .padding(6.dp),
+                state = channelRailState,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(30.dp)) {
+                item { IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Rounded.KeyboardArrowUp, "Önceki kanal", tint = Color.White)
-                }
-                visibleChannels.forEachIndexed { visibleIndex, entry ->
-                    val absoluteIndex = firstVisibleChannel + visibleIndex
+                } }
+                itemsIndexed(visibleChannels) { absoluteIndex, entry ->
                     val selected = absoluteIndex == browseChannelIndex
                     var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
                     val itemBringIntoView = remember(entry.sourceId, entry.id) { BringIntoViewRequester() }
@@ -2050,26 +2061,25 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         if (selected) Icon(Icons.Rounded.PlayArrow, null, tint = HayPurpleBright, modifier = Modifier.size(15.dp))
                     }
                 }
-                IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(30.dp)) {
+                item { IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Rounded.KeyboardArrowDown, "Sonraki kanal", tint = Color.White)
-                }
+                } }
             }
         } else {
-            Row(
+            LazyRow(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + 4.dp)
                     .height(channelStripHeight)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xD90D1523), Color(0xC9080D16), Color(0xE6101724))))
                     .border(1.1.dp, Color.White.copy(.18f), RoundedCornerShape(18.dp))
-                    .horizontalScroll(rememberScrollState()).focusRestorer().focusGroup()
+                    .focusRestorer().focusGroup()
                       .padding(horizontal = 6.dp, vertical = 4.dp),
+                state = channelRailState,
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp)
             ) {
-                for (visibleIndex in visibleChannels.indices) {
-                    val entry = visibleChannels[visibleIndex]
-                    val absoluteIndex = firstVisibleChannel + visibleIndex
+                itemsIndexed(visibleChannels) { absoluteIndex, entry ->
                     val selected = absoluteIndex == browseChannelIndex
                     var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
                     val itemBringIntoView = remember(entry.sourceId, entry.id) { BringIntoViewRequester() }
@@ -2737,9 +2747,18 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         }
                         Divider(color = Color.White.copy(.12f))
                         Text("FİLM VE DİZİ KATALOGLARI", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        val catalogItems = allEntries.filter { it.kind == "movie" || it.kind == "series" }.distinctBy { it.sourceId + "|" + it.id }
+                        val catalogItems = remember(allEntries) { allEntries.filter { it.kind == "movie" || it.kind == "series" }.distinctBy { it.sourceId + "|" + it.id } }
                         if (catalogItems.isEmpty()) Text("Katalog içeriği bulunamadı. Kaynak ekleyin veya seçin.", color = HayTextMuted, fontSize = 11.sp)
-                        catalogItems.take(100).forEach { entry ->
+                        val catalogPageSize = 100
+                        var catalogPage by remember(catalogItems.size) { mutableIntStateOf(0) }
+                        val catalogPages = ((catalogItems.size.toLong() + catalogPageSize - 1) / catalogPageSize).toInt().coerceAtLeast(1)
+                        val safePage = catalogPage.coerceIn(0, catalogPages - 1)
+                        Text("${catalogItems.size} içerik • Sayfa ${safePage + 1}/$catalogPages", color = HayTextMuted, fontSize = 11.sp)
+                        Row {
+                            TextButton(onClick = { catalogPage = (safePage - 1).coerceAtLeast(0) }, enabled = safePage > 0) { Text("Önceki") }
+                            TextButton(onClick = { catalogPage = (safePage + 1).coerceAtMost(catalogPages - 1) }, enabled = safePage < catalogPages - 1) { Text("Sonraki") }
+                        }
+                        catalogItems.subList(safePage * catalogPageSize, minOf(catalogItems.size, (safePage + 1) * catalogPageSize)).forEach { entry ->
                             TextButton(onClick = { libraryDialog = false; openEntry(entry) }, modifier = Modifier.fillMaxWidth()) {
                                 Text((if (entry.kind == "series") "Dizi • " else "Film • ") + entry.name, color = Color.White, modifier = Modifier.fillMaxWidth(), maxLines = 1)
                             }
