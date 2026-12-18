@@ -1,0 +1,27 @@
+"""Check both remote distributions and the server-side action/permission contract."""
+from pathlib import Path
+import re
+
+base = Path("haycast-pwa")
+embedded = Path("app/src/main/assets/haycast")
+for name in ("index.html", "sw.js", "manifest.webmanifest", "icon.svg"):
+    assert (base / name).read_bytes() == (embedded / name).read_bytes(), f"HayCast copies differ: {name}"
+html = (base / "index.html").read_text(encoding="utf-8")
+server = Path("app/src/main/java/com/hayalos/launcher/HayTvPhoneRemote.kt").read_text(encoding="utf-8")
+def kotlin_set(name):
+    match = re.search(r"\b" + name + r"\s*=\s*setOf\(([^)]*)\)", server)
+    assert match, name
+    return set(re.findall(r'"([^"]+)"', match.group(1)))
+allowed = kotlin_set("ALLOWED_ACTIONS")
+buttons = set(re.findall(r'data-action="([a-z_]+)"', html))
+assert buttons <= allowed, f"Unrecognized button commands: {buttons - allowed}"
+scope = re.search(r"const playerCommandScopes=new Set\(\[([^\]]*)\]\)", html)
+assert scope
+assert set(re.findall(r"'([^']+)'", scope.group(1))) == kotlin_set("PLAYER_ACTIONS"), "Player scope mismatch"
+assert "command('digit_'+i)" in html
+assert 'action.startsWith("digit_")' in server
+assert "mutableCommands.subscriptionCount.value == 0" in server
+scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
+assert len(scripts) == 1
+Path("/tmp/haycast-inline.js").write_text(scripts[0], encoding="utf-8")
+print(f"Validated {len(buttons)} static controls, numeric keys, permission scopes and matching PWA copies.")

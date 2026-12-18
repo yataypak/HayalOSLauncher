@@ -107,8 +107,8 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                 }
                 val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
                 val current = runCatching {
-                    root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
-                        ?: root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                    root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                        ?: root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
                 }.getOrNull()
                 val next = runCatching {
                     (current ?: root).focusSearch(direction)
@@ -124,11 +124,24 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
             "ok", "select", "a" -> {
                 val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
                 val focused = runCatching {
-                    root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
-                        ?: root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                    root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                        ?: root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
                 }.getOrNull()
-                val clicked = focused?.let { runCatching { it.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false) } ?: false
-                if (!clicked) runCatching { root.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+                // Compose and Android TV often expose the focused label as a child of
+                // the real clickable control. Walk only its ancestors, never another item.
+                var target = focused
+                var clicked = false
+                repeat(8) {
+                    val node = target ?: return@repeat
+                    if (clicked) return@repeat
+                    clicked = runCatching { node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
+                    if (!clicked) {
+                        val parent = runCatching { node.parent }.getOrNull()
+                        if (node !== focused) runCatching { node.recycle() }
+                        target = parent
+                    }
+                }
+                if (target !== focused) runCatching { target?.recycle() }
                 runCatching { focused?.recycle() }
                 runCatching { root.recycle() }
             }

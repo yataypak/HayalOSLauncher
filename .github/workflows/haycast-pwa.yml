@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - main
-      - feat/blank-studio-template-library
     paths:
       - "haycast-pwa/**"
       - ".github/workflows/haycast-pwa.yml"
+      - "scripts/check_haycast_remote.py"
+      - "app/src/main/assets/haycast/**"
+      - "app/src/main/java/com/hayalos/launcher/HayTvPhoneRemote.kt"
   workflow_dispatch:
 
 permissions:
@@ -24,6 +26,14 @@ jobs:
     steps:
       - name: Kaynak kodunu al
         uses: actions/checkout@v4
+
+      - name: Kumanda sözleşmesini ve JavaScript sözdizimini doğrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check_haycast_remote.py
+          node --check /tmp/haycast-inline.js
+          node --check haycast-pwa/sw.js
 
       - name: PWA paketini hazırla
         shell: bash
@@ -48,7 +58,7 @@ jobs:
           retention-days: 30
 
       - name: GitHub Releases üzerinde sabit PWA indirme bağlantısını güncelle
-        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/blank-studio-template-library') }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
