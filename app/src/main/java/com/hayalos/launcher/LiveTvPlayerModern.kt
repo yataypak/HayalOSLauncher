@@ -211,7 +211,7 @@ internal fun LiveTvCinemaPlayerModern(
             }
         }
         val safeChannels = if (hideAdult) selectedChannels.filterNot { item ->
-            Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)")
+            Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b)")
                 .containsMatchIn(item.name + " " + item.group)
         } else selectedChannels
         if (sortAz) safeChannels.sortedBy { it.name.lowercase() } else safeChannels
@@ -575,6 +575,7 @@ internal fun LiveTvCinemaPlayerModern(
                 .pointerInput(entry.id) {
                     var dragDistance = 0f
                     var dragSide = 0f
+                    var volumeDragAccumulator = 0f
                     detectVerticalDragGestures(
                         onVerticalDrag = { change, dragAmount ->
                             if (dragDistance == 0f) dragSide = change.position.x
@@ -589,12 +590,17 @@ internal fun LiveTvCinemaPlayerModern(
                             } else {
                                 val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                                 val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                                val step = (dragAmount / size.height.coerceAtLeast(1) * maximum * 3f).toInt()
-                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (current - step).coerceIn(0, maximum), 0)
+                                volumeDragAccumulator += dragAmount
+                                val pixelsPerStep = (size.height.toFloat() / maximum).coerceAtLeast(1f)
+                                val steps = (volumeDragAccumulator / pixelsPerStep).toInt()
+                                if (steps != 0) {
+                                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (current - steps).coerceIn(0, maximum), 0)
+                                    volumeDragAccumulator -= steps * pixelsPerStep
+                                }
                             }
                             change.consume()
                         },
-                        onDragEnd = { dragDistance = 0f }
+                        onDragEnd = { dragDistance = 0f; volumeDragAccumulator = 0f }
                     )
                 }
                 .pointerInput(entry.id, channelIndex) {
@@ -644,6 +650,7 @@ internal fun LiveTvCinemaPlayerModern(
             nextProgram = nextProgram,
             isLiveContent = isLiveContent,
             isRadioContent = isRadioContent,
+            showZapInfo = showZapInfo,
             isFavorite = isFavorite,
             favoriteMode = favoriteMode,
             playing = playing,
@@ -1051,6 +1058,7 @@ private fun HayalOSReferencePlayerChrome(
     nextProgram: IptvProgram?,
     isLiveContent: Boolean,
     isRadioContent: Boolean,
+    showZapInfo: Boolean,
     isFavorite: Boolean,
     favoriteMode: String,
     playing: Boolean,
@@ -1089,8 +1097,9 @@ private fun HayalOSReferencePlayerChrome(
         val scale = minOf(maxWidth / 1536.dp, maxHeight / 864.dp).coerceIn(.22f, 1f)
         fun d(value: Float) = (value * scale).dp
         fun sp(value: Float) = (value * scale).coerceAtLeast(9f).sp
-        val schedule = remember(programs, epgKey, entry.sourceId, nowProgram) {
-            (listOfNotNull(nowProgram) + programs.filter { it.sourceId.equals(entry.sourceId, true) &&
+        val schedule = remember(programs, epgKey, entry.sourceId, nowProgram, showZapInfo, isLiveContent) {
+            if (isLiveContent && !showZapInfo) emptyList()
+            else (listOfNotNull(nowProgram) + programs.filter { it.sourceId.equals(entry.sourceId, true) &&
                 it.channelId.equals(epgKey, true) && it.startMillis > (nowProgram?.startMillis ?: 0L) }
                 .sortedBy { it.startMillis }).distinctBy { it.startMillis }.take(4)
         }
@@ -1144,7 +1153,7 @@ private fun HayalOSReferencePlayerChrome(
                                 if (index == 0) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(d(4f)).background(Color(0xFF397FD9)))
                             }
                         }
-                        if (schedule.isEmpty()) {
+                        if (schedule.isEmpty() && (!isLiveContent || showZapInfo)) {
                             Column(Modifier.weight(1f).padding(horizontal = d(10f)), verticalArrangement = Arrangement.Center) {
                                 Text("ŞİMDİ", color = Color(0xFFB65CFF), fontSize = sp(10f), fontWeight = FontWeight.Bold)
                                 Text(nowProgram?.title ?: "Yayın akışı bilgisi bekleniyor", color = Color.White, fontSize = sp(12f), maxLines = 1)
