@@ -467,6 +467,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     var showClockAppearance by remember { mutableStateOf(false) }
     var editingTopIcon by remember { mutableStateOf<String?>(null) }
     var advancedTopElement by remember { mutableStateOf<String?>(null) }
+    var topButtonConfigKey by remember { mutableStateOf<String?>(null) }
     var adhanPlaying by remember(context) { mutableStateOf(PrayerPrefs.adhanPlaying(context) || PrayerPrefs.testPlaying(context)) }
     var adhanEnabled by remember(context) { mutableStateOf(PrayerPrefs.enabled(context)) }
     val adhanPulse by rememberInfiniteTransition(label = "top-adhan-pulse").animateFloat(0.30f, 1f,
@@ -577,6 +578,14 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             }
         }
     }
+    topButtonConfigKey?.let { key ->
+        TopMenuButtonSettingsDialog(
+            context = context,
+            selectedKey = key,
+            onDismiss = { topButtonConfigKey = null },
+            onAppearance = { selected -> topButtonConfigKey = null; editingTopIcon = selected }
+        )
+    }
     if (showClockAppearance) ClockAppearanceDialog(ui) { showClockAppearance = false }
     if (showWeatherAppearance) WeatherAppearanceDialog { showWeatherAppearance = false }
     advancedTopElement?.let { key ->
@@ -666,7 +675,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
             ui,
             width = when { ultraCompact -> 27.dp; narrow -> 94.dp; compact -> 112.dp; else -> 122.dp },
             onClick = { showWeatherForecast = true },
-            onLongClick = { editingTopIcon = "weather" }
+            onLongClick = { topButtonConfigKey = "weather" }
         )
         val prayerAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.prayer")
         val prayerAppearance = TopIconAppearancePrefs.get(context, "prayer")
@@ -678,7 +687,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 .height((if (ultraCompact) 48.dp else if (narrow) 54.dp else 58.dp) * (0.85f + prayerAdvanced.height * 0.075f))
                 .then(themeElementMotion(prayerAdvanced)),
             prayerAdvancedShape, showFocusBorder = !glassTheme, bareSurface = glassTheme,
-            onLongClick = { editingTopIcon = "prayer" },
+            onLongClick = { topButtonConfigKey = "prayer" },
             onDoubleClick = { ui.go("prayer_settings") },
             onClick = {
                 val nextEnabled = !PrayerPrefs.enabled(context)
@@ -744,7 +753,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         Modifier.weight(.18f).height(if (ultraCompact) 15.dp else 18.dp).then(themeElementMotion(adhanAdvanced)),
                         RoundedCornerShape(5.dp),
                         selected = adhanPlaying || adhanEnabled,
-                        onLongClick = { editingTopIcon = "adhan" },
+                        onLongClick = { topButtonConfigKey = "adhan" },
                         showFocusBorder = !glassTheme,
                         bareSurface = glassTheme,
                         onClick = {
@@ -825,7 +834,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         val clockAdvanced = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, "top.clock")
         FocusBox(Modifier.width(clockWidth * (0.85f + clockAdvanced.width * 0.075f))
             .height((if (ultraCompact && ClockAppearancePrefs.style.intValue in 10..39) 36.dp else if (ultraCompact) 23.dp else 38.dp) * (0.85f + clockAdvanced.height * 0.075f)).then(themeElementMotion(clockAdvanced)), TopIconAppearancePrefs.shape(context, "clock"), showFocusBorder = !glassTheme, bareSurface = glassTheme,
-            onLongClick = { editingTopIcon = "clock" }, onClick = { }) { focused ->
+            onLongClick = { topButtonConfigKey = "clock" }, onClick = { }) { focused ->
             Box(Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, "clock"))
                 .then(if (glassTheme) Modifier else Modifier.background(Brush.linearGradient(listOf(if (focused) LocalTheme.current.hues.a.copy(alpha = .30f) else themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current))))),
                 contentAlignment = Alignment.Center
@@ -915,6 +924,61 @@ private fun HayCastHomeQrButton(
                     .padding(horizontal = 3.dp, vertical = 1.dp)
             ) {
                 Text(notificationCount.coerceAtMost(99).toString(), color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+}
+
+private object TopMenuButtonPrefs {
+    val keys = listOf("weather", "prayer", "adhan", "clock", "qr")
+    private const val PREFS = "hayalos_top_menu_buttons"
+    fun visible(context: android.content.Context, key: String): Boolean =
+        context.getSharedPreferences(PREFS, 0).getBoolean(key, true)
+    fun setVisible(context: android.content.Context, key: String, visible: Boolean) {
+        context.getSharedPreferences(PREFS, 0).edit().putBoolean(key, visible).apply()
+    }
+}
+
+@Composable
+private fun TopMenuButtonSettingsDialog(
+    context: android.content.Context,
+    selectedKey: String,
+    onDismiss: () -> Unit,
+    onAppearance: (String) -> Unit
+) {
+    val labels = mapOf("weather" to "Hava durumu", "prayer" to "Namaz", "adhan" to "Ezan sesi", "clock" to "Saat", "qr" to "HayCast QR")
+    var revision by remember { mutableIntStateOf(0) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxWidth(.88f).widthIn(max = 420.dp).clip(RoundedCornerShape(18.dp))
+                .background(Color(0xF51A2638)).border(1.dp, LocalTheme.current.hues.a.copy(alpha = .65f), RoundedCornerShape(18.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text("ÜST MENÜ DÜZENİ", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Text("Butonları göster veya kaldır. Kaldırılan alan diğer butonlara eşit olarak dağıtılır.", color = Color(0xFFB8C6D8), fontSize = 9.sp)
+            TopMenuButtonPrefs.keys.forEach { key ->
+                val visible = TopMenuButtonPrefs.visible(context, key)
+                FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(9.dp), selected = key == selectedKey,
+                    onClick = { TopMenuButtonPrefs.setVisible(context, key, !visible); revision++ }) { focused ->
+                    Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(labels[key] ?: key, color = if (focused) Color.White else Color(0xFFE0E8F2), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        Text(if (visible) "GÖRÜNÜYOR" else "EKLE", color = if (visible) Color(0xFF65DDA8) else LocalTheme.current.hues.a,
+                            fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(9.dp), onClick = { onAppearance(selectedKey) }) { focused ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("GÖRÜNÜM AYARLARI", color = if (focused) Color.White else LocalTheme.current.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(9.dp), onClick = onDismiss) { focused ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("KAPAT", color = if (focused) Color.White else Color(0xFFD1DCEB), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
