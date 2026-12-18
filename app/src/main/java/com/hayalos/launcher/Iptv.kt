@@ -784,18 +784,22 @@ internal object IptvVault {
         val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
             .digest(source.toString().toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
         val dir = java.io.File(context.noBackupFilesDir, "haytv_catalogs").apply { mkdirs() }
-        return android.util.AtomicFile(java.io.File(dir, "$fingerprint.cache"))
+        return android.util.AtomicFile(java.io.File(dir, "$fingerprint.v2.cache"))
     }
     @Synchronized
     fun readCatalog(context: Context, source: IptvSource, maxAgeMs: Long): List<IptvEntry> = runCatching {
         val file = catalogFile(context, source)
-        if (!file.baseFile.isFile || file.baseFile.length() > 32L * 1024 * 1024) return@runCatching emptyList()
+        if (!file.baseFile.isFile) return@runCatching emptyList()
         val age = System.currentTimeMillis() - file.baseFile.lastModified()
         if (age !in 0..maxAgeMs) return@runCatching emptyList()
-        val array = JSONArray(open(file.readFully().toString(Charsets.UTF_8)))
-        (0 until array.length()).mapNotNull { i ->
-            val j = array.optJSONObject(i) ?: return@mapNotNull null
-            if (j.optString("id").isBlank()) return@mapNotNull null
+        val result = ArrayList<IptvEntry>()
+        file.openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
+            lines.forEach { encrypted ->
+                if (encrypted.isNotBlank()) {
+                    val array = JSONArray(open(encrypted))
+                    (0 until array.length()).mapNotNullTo(result) { i ->
+            val j = array.optJSONObject(i) ?: return@mapNotNullTo null
+            if (j.optString("id").isBlank()) return@mapNotNullTo null
             IptvEntry(id = j.getString("id"), name = j.getString("name"), streamUrl = j.optString("url"),
                 group = j.optString("group"), logo = j.optString("logo"), kind = j.optString("kind", "live"),
                 seriesId = j.optString("series"), description = j.optString("description"), versionLabel = j.optString("version"),
@@ -805,15 +809,24 @@ internal object IptvVault {
                 sourceCommand = j.optString("command"), catchupTemplate = j.optString("catchup"),
                 catchupDays = j.optInt("days"), archiveTimeZone = j.optString("archiveZone"),
                 alternateUrls = j.optJSONArray("alternates")?.let { urls -> (0 until urls.length()).map { urls.optString(it) }.filter { it.startsWith("https://", true) || it.startsWith("http://", true) }.take(5) }.orEmpty())
+                    }
+                }
+            }
         }
+        result
     }.getOrDefault(emptyList())
 
     @Synchronized
     fun saveCatalog(context: Context, source: IptvSource, entries: List<IptvEntry>) {
         if (entries.isEmpty()) return
         runCatching {
-            val array = JSONArray()
-            entries.forEach { e ->
+            val file = catalogFile(context, source)
+            val stream = file.startWrite()
+            try {
+                val writer = stream.bufferedWriter(Charsets.UTF_8)
+                entries.asSequence().chunked(512).forEach { chunk ->
+                    val array = JSONArray()
+                    chunk.forEach { e ->
                 array.put(JSONObject().put("id", e.id).put("name", e.name).put("url", e.streamUrl)
                     .put("group", e.group).put("logo", e.logo).put("kind", e.kind).put("series", e.seriesId)
                     .put("description", e.description).put("version", e.versionLabel).put("rating", e.imdbRating)
@@ -822,13 +835,12 @@ internal object IptvVault {
                     .put("catchup", e.catchupTemplate).put("days", e.catchupDays).put("archiveZone", e.archiveTimeZone)
                     .put("alternates", JSONArray(e.alternateUrls)))
             }
-            val plain = array.toString()
-            if (plain.length > 12 * 1024 * 1024) return@runCatching
-            val file = catalogFile(context, source)
-            val bytes = seal(plain).toByteArray(Charsets.UTF_8)
-            val stream = file.startWrite()
-            try { stream.write(bytes); file.finishWrite(stream) }
-            catch (e: Exception) { file.failWrite(stream); throw e }
+                    writer.write(seal(array.toString()))
+                    writer.newLine()
+                }
+                writer.flush()
+                file.finishWrite(stream)
+            } catch (e: Exception) { file.failWrite(stream); throw e }
             file.baseFile.parentFile?.listFiles()?.filter { it.name.endsWith(".cache") }
                 ?.sortedByDescending { it.lastModified() }?.drop(12)?.forEach { it.delete() }
         }
