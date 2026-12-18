@@ -2232,6 +2232,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 )
             }
         }
+            }
         }
 
         if (sourceListDialog) AlertDialog(
