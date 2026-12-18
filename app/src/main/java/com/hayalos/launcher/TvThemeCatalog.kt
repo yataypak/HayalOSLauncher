@@ -120,3 +120,23 @@ fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
         }
     }
 }
+
+
+internal class UnifiedHomeSections(private val context: android.content.Context, private val themeId: String) {
+    private val prefs = context.getSharedPreferences("hayalos_unified_home", 0)
+    fun visible(key: String): Boolean {
+        revision.intValue
+        return prefs.getBoolean("$themeId.$key", true)
+    }
+    fun set(key: String, visible: Boolean) {
+        prefs.edit().putBoolean("$themeId.$key", visible).apply()
+        revision.intValue++
+    }
+    fun reset() {
+        val editor = prefs.edit()
+        prefs.all.keys.filter { it.startsWith("$themeId.") }.forEach { editor.remove(it) }
+        editor.apply()
+        revision.intValue++
+    }
+    companion object { private val revision = androidx.compose.runtime.mutableIntStateOf(0) }
+}

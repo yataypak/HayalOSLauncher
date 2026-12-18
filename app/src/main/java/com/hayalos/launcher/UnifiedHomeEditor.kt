@@ -1,0 +1,64 @@
+package com.hayalos.launcher
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+@Composable
+internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHomeSections, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(.90f).widthIn(max = 680.dp).heightIn(max = 520.dp)
+            .background(homePanel(theme), RoundedCornerShape(18.dp))
+            .border(1.dp, theme.border1, RoundedCornerShape(18.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("ANA EKRANI DÜZENLE", color = homeInk(theme), fontSize = 19.sp, fontWeight = FontWeight.Black)
+            Text("Seçili görünüm: ${theme.title} • Değişiklikler anında kaydedilir.", color = homeMuted(theme), fontSize = 12.sp)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf("top" to "Üst menü", "poster" to "Büyük poster", "continue" to "İzlemeye devam et", "movies" to "Filmler",
+                    "series" to "Diziler", "channels" to "Kanallar", "favorite_tv" to "Favori TV", "favorite_radio" to "Favori Radyo",
+                    "catalog_permission" to "İçerik erişimi hatırlatması", "dock" to "Dock").forEach { (key, label) ->
+                    val visible = sections.visible(key) && when(key) { "continue" -> ui.cfg.wContinue.value; "dock" -> ui.cfg.wDock.value; else -> true }
+                    FocusBox(Modifier.fillMaxWidth().height(35.dp), RoundedCornerShape(9.dp), onClick = {
+                        sections.set(key, !visible)
+                        if (key == "continue") ui.cfg.setBool("wContinue", ui.cfg.wContinue, !visible)
+                        if (key == "dock") ui.cfg.setBool("wDock", ui.cfg.wDock, !visible)
+                    }) { focused ->
+                        Row(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if(focused) .20f else .07f), RoundedCornerShape(9.dp)).padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, color = homeInk(theme), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Text(if (visible) "GÖRÜNÜR" else "EKLE", color = if(visible) theme.hues.c else homeMuted(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassButton("Varsayılan", Icons.Rounded.Refresh, Modifier.weight(1f)) {
+                    sections.reset()
+                    ui.cfg.setBool("wContinue", ui.cfg.wContinue, true)
+                    ui.cfg.setBool("wDock", ui.cfg.wDock, true)
+                }
+                GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.weight(1f)) { onDismiss(); ui.go("settings") }
+                GlassButton("Tamam", Icons.Rounded.CheckCircle, Modifier.weight(1f), onClick = onDismiss)
+            }
+        }
+    }
+}
