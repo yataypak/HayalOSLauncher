@@ -3009,49 +3009,17 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     BackHandler(enabled = playerEntry != null) { playerEntry = null }
 
     if (playerEntry != null) {
-        if (extractYouTubeVideoId(playerEntry!!.streamUrl) != null) {
-            IptvPlayerScreen(
-                entry = playerEntry!!,
-                entries = entries,
-                source = playerSource,
-                epgPrograms = epgPrograms,
-                favorites = favorites,
-                onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
-                onSelect = { item ->
-                    val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                    if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
-                        scope.launch {
-                            loading = true
-                            runCatching { IptvRepository.loadEpisodes(itemSource, item.seriesId) }
-                                .onSuccess { episodes ->
-                                    if (episodes.isEmpty()) error = "Bu dizi için kaynakta sezon veya bölüm bulunamadı."
-                                    else {
-                                        entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId } +
-                                            episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
-                                        playerEntry = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
-                                        activeGroup = "Tümü"
-                                    }
-                                }
-                                .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
-                            loading = false
-                        }
-                    } else if (item.streamUrl.isNotBlank()) playerEntry = item
-                },
-                onBack = { playerResolveGeneration++; playerEntry = null }
-            )
-        } else {
-            HayTvPlayerPage(
-                onBack = {
-                    playerResolveGeneration++
-                    playerEntry = null
-                    refreshInterval = IptvPreferences.refreshMinutes(context)
-                },
-                initialEntry = playerEntry,
-                initialCatalog = entries,
-                initialSources = sources,
-                initialPrograms = epgPrograms
-            )
-        }
+        HayTvPlayerPage(
+            onBack = {
+                playerResolveGeneration++
+                playerEntry = null
+                refreshInterval = IptvPreferences.refreshMinutes(context)
+            },
+            initialEntry = playerEntry,
+            initialCatalog = entries,
+            initialSources = sources,
+            initialPrograms = epgPrograms
+        )
         return
     }
 
@@ -3508,7 +3476,7 @@ private fun IptvEntryRow(
 }
 
 /** YouTube sayfa adreslerinden video kimliğini çıkarır; kanal/playlist sayfalarını tahmin etmez. */
-private fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
+internal fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
     val uri = Uri.parse(rawUrl.trim())
     val host = uri.host?.lowercase(Locale.ROOT) ?: return@runCatching null
     val isYouTubeHost = host == "youtu.be" ||
@@ -3526,12 +3494,14 @@ private fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
 }.getOrNull()
 
 @Composable
-private fun YouTubeStreamSurface(
+internal fun YouTubeStreamSurface(
     videoId: String,
     autoPlay: Boolean,
     onPlayerReady: (YouTubePlayer) -> Unit,
     onPlayerError: (String) -> Unit,
-    onTap: () -> Unit
+    onTap: () -> Unit,
+    onPlayingChanged: (Boolean) -> Unit = {},
+    onCurrentSecond: (Float) -> Unit = {}
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var playerView by remember { mutableStateOf<YouTubePlayerView?>(null) }
@@ -3559,6 +3529,14 @@ private fun YouTubeStreamSurface(
 
                     override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
                         onPlayerError(error.name)
+                    }
+
+                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
+                        onCurrentSecond(second)
+                    }
+
+                    override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+                        onPlayingChanged(state == PlayerConstants.PlayerState.PLAYING)
                     }
                 }, options)
                 setOnClickListener { onTap() }
