@@ -677,7 +677,7 @@ internal fun LiveTvCinemaPlayerModern(
                         // Önce kaynak kimliğini, ardından EPG kimliği/kanal adını eşleştir.
                         val channelKey = channel.epgId.ifBlank { channel.id }
                         val channelPrograms = programs.asSequence().filter { program ->
-                            (program.sourceId.isBlank() || channel.sourceId.isBlank() || program.sourceId.equals(channel.sourceId, true)) &&
+                            program.sourceId.equals(channel.sourceId, true) &&
                                 (program.channelId.equals(channelKey, true) || program.channelId.equals(channel.name.trim(), true))
                         }.sortedBy { it.startMillis }.toList()
                         val channelNow = channelPrograms.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
@@ -917,8 +917,12 @@ private fun HayalOSReferencePlayerChrome(
                     Row(Modifier.weight(1f).height(d(68f)).clip(RoundedCornerShape(d(20f)))
                         .background(Color(0xB80B101B)).border(d(1f), Color.White.copy(.18f), RoundedCornerShape(d(20f)))
                         .padding(horizontal = d(12f), vertical = d(7f)), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(d(52f)).clip(CircleShape).border(d(3f), Color(0xFFFFB72B), CircleShape), contentAlignment = Alignment.Center) {
-                            Text("24", color = Color(0xFFFFC247), fontSize = sp(21f), fontWeight = FontWeight.Black)
+                        Box(Modifier.size(d(52f)).clip(RoundedCornerShape(d(10f)))
+                            .background(Color.White.copy(.08f)).border(d(1f), Color(0xFFFFB72B), RoundedCornerShape(d(10f))),
+                            contentAlignment = Alignment.Center) {
+                            if (entry.logo.isNotBlank()) AsyncImage(entry.logo, entry.name,
+                                Modifier.fillMaxSize().padding(d(4f)))
+                            else Icon(Icons.Rounded.LiveTv, null, tint = Color(0xFFFFC247), modifier = Modifier.size(d(27f)))
                         }
                         Spacer(Modifier.width(d(12f)))
                         Column(Modifier.width(d(118f))) {
@@ -951,43 +955,6 @@ private fun HayalOSReferencePlayerChrome(
                             Text(clockText, color = Color.White, fontSize = sp(30f), fontWeight = FontWeight.Bold)
                         }
                         Text("OYNATMA AKTİF", color = Color.White.copy(.72f), fontSize = sp(11f), letterSpacing = sp(1f))
-                    }
-                }
-
-                // Referanstaki orta bilgi panosu
-                Row(Modifier.align(Alignment.Center).offset(y = d(55f)).width(d(736f)).height(d(82f))
-                    .clip(RoundedCornerShape(d(22f))).background(Color(0xD909111D))
-                    .border(d(1f), Color.White.copy(.22f), RoundedCornerShape(d(22f)))
-                    .padding(horizontal = d(18f), vertical = d(12f)), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Tv, null, tint = Color.White, modifier = Modifier.size(d(27f)))
-                    Spacer(Modifier.width(d(14f)))
-                    Text(entry.group.ifBlank { sourceName }, color = Color.White, fontSize = sp(18f), fontWeight = FontWeight.Bold, maxLines = 1)
-                    Box(Modifier.padding(horizontal = d(16f)).width(d(1f)).height(d(28f)).background(Color.White.copy(.38f)))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d(5f))) {
-                        Text(nowProgram?.title ?: entry.name, color = Color.White, fontSize = sp(17f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Box(Modifier.fillMaxWidth().height(d(7f)).clip(CircleShape).background(Color.White.copy(.22f))) {
-                            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape)
-                                .background(Brush.horizontalGradient(listOf(Color(0xFF9B45FF), Color(0xFF357FEA)))))
-                        }
-                    }
-                    Spacer(Modifier.width(d(18f)))
-                    Text(if (isLiveContent && nowProgram != null) "Kalan: " + remaining + " dk"
-                        else if (mediaDuration > 0L) formatModernPlayerTime((mediaDuration - currentPosition).coerceAtLeast(0L)) + " kaldı" else "OYNATMA AKTİF",
-                        color = Color.White, fontSize = sp(13f), maxLines = 1)
-                }
-
-                // Sağ kenardaki dikey Araçlar / Kütüphane
-                Column(Modifier.align(Alignment.CenterEnd).padding(end = d(26f)).offset(y = d(6f)), verticalArrangement = Arrangement.spacedBy(d(3f))) {
-                    listOf("ARAÇLAR" to Icons.Rounded.Tune, "KÜTÜPHANE" to Icons.Rounded.Folder).forEachIndexed { index, item ->
-                        Column(Modifier.width(d(62f)).height(d(148f)).clip(RoundedCornerShape(d(16f)))
-                            .background(Color(0xC90B111D)).border(d(1f), Color.White.copy(.20f), RoundedCornerShape(d(16f)))
-                            .clickable { if (index == 0) onTools() else onLibrary() }.focusable()
-                            .padding(vertical = d(13f)), horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(d(13f))) {
-                            Icon(item.second, null, tint = Color(0xFFB65CFF), modifier = Modifier.size(d(23f)))
-                            Text(item.first, color = Color.White, fontSize = sp(11f), fontWeight = FontWeight.Bold,
-                                modifier = Modifier.rotate(270f), maxLines = 1)
-                        }
                     }
                 }
 
