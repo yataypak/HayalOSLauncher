@@ -572,11 +572,13 @@ internal fun LiveTvExperience(
                                 items(visible,key={it.sourceId+"|"+it.id+"|"+it.kind+"|"+it.seriesId}) { item ->
                                     var channelFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
                                     val current = programs.firstOrNull { p ->
-                                        (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
+                                        p.sourceId.equals(item.sourceId, true) &&
+                                            (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
                                             nowMillis>=p.startMillis && nowMillis<p.endMillis
                                     }
                                     val next = programs.filter { p ->
-                                        (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
+                                        p.sourceId.equals(item.sourceId, true) &&
+                                            (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
                                             p.startMillis >= (current?.endMillis ?: nowMillis)
                                     }.minByOrNull { it.startMillis }
                                     Row(Modifier.fillMaxWidth().height(if(compact) 66.dp else 76.dp)
