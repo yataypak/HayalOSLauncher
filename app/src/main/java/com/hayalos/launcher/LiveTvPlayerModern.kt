@@ -200,7 +200,7 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
     val channelIndex = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
-    val isFavorite = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
+    val isFavorite = isFavorite
     val epgKey = entry.epgId.ifBlank { entry.name.trim() }
     val nowMillis = System.currentTimeMillis()
     val nowProgram = programs.firstOrNull {
