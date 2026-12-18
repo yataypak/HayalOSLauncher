@@ -180,7 +180,7 @@ internal fun LiveTvCinemaPlayerModern(
             }
         } else {
             entries.filter { item ->
-                (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stremio:") || item.id.startsWith("stalker-episode:")) &&
+                (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stremio:") || item.id.startsWith("stalker-vod:") || item.id.startsWith("stalker-series:") || item.id.startsWith("stalker-episode:")) &&
                     (item.kind == entry.kind ||
                         (entry.kind == "episode" && item.kind == "episode" && item.seriesId == entry.seriesId))
             }
@@ -568,7 +568,7 @@ internal fun LiveTvCinemaPlayerModern(
             onSelect = { onSelect(it); revealControls() },
             onMode = { mode ->
                 val target = when (mode) {
-                    "TV" -> entries.firstOrNull { it.kind == "live" && !modernIsRadioEntry(it) && (it.streamUrl.isNotBlank() || it.sourceCommand.isNotBlank()) }
+                    "TV" -> entries.firstOrNull { it.kind == "live" && !modernIsRadioEntry(it) && (it.streamUrl.isNotBlank() || it.sourceCommand.isNotBlank() || it.id.startsWith("stalker:", true)) }
                     "RADYO" -> entries.firstOrNull { it.kind == "live" && modernIsRadioEntry(it) && it.streamUrl.isNotBlank() }
                     "FİLM" -> entries.firstOrNull { it.kind == "movie" }
                     else -> entries.firstOrNull { it.kind == "episode" } ?: entries.firstOrNull { it.kind == "series" }
