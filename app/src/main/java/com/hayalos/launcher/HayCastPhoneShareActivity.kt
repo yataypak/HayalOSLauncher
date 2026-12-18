@@ -171,6 +171,7 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
 
     private fun showTrack(track: VideoTrack) { runOnUiThread { renderer?.let(track::addSink) } }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun onDestroy() {
         closed = true
         synchronized(ACTIVE_LOCK) { active = false; activePhoneHash = ""; relayEvents.resetReplayCache() }
