@@ -1119,7 +1119,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4.0 (Android TV)"
         )
         httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
+        val timeoutMs = (source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000
+        httpDataSourceFactory.setConnectTimeoutMs(timeoutMs).setReadTimeoutMs(timeoutMs)
         val sharedMimeType = when {
+            archiveSelection != null -> null
             localTimeshiftUrl != null || archiveSelection == null && (source?.type == "hls" || item.versionLabel.equals("HLS", true)) -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
             source?.type == "dash" -> androidx.media3.common.MimeTypes.APPLICATION_MPD
             item.sourceId == "external-share" -> {
@@ -1156,7 +1159,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             if (resumeAt > 15_000L) player.seekTo(resumeAt)
         }
         player.setPlaybackSpeed(playbackSpeed)
-        player.playWhenReady = true
+        player.playWhenReady = playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
     }
     LaunchedEffect(currentChannel?.id) {
         lastResumeSavedBucket = -1L
