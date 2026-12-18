@@ -962,9 +962,11 @@ private object TopNavButtonPrefs {
 @Composable
 private fun TopNavButtonSettingsDialog(
     context: android.content.Context,
+    selectedIcon: String,
     onDismiss: () -> Unit,
     onFrame: () -> Unit,
-    onHomeIcon: () -> Unit
+    onHomeIcon: () -> Unit,
+    onIcon: (String) -> Unit
 ) {
     val labels = mapOf("home" to "Ana sayfa", "tv" to "Canlı TV", "store" to "HayStore", "games" to "Oyun", "search" to "Ara")
     var revision by remember { mutableIntStateOf(0) }
@@ -986,6 +988,9 @@ private fun TopNavButtonSettingsDialog(
                             fontSize = 8.sp, fontWeight = FontWeight.Black)
                     }
                 }
+            }
+            FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), onClick = { onIcon(selectedIcon) }) {
+                Text("SEÇİLİ BUTONUN İKONUNU DÜZENLE", color = LocalTheme.current.hues.a, fontWeight = FontWeight.Bold, fontSize = 9.sp)
             }
             FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), onClick = onFrame) {
                 Text("MENÜ ÇERÇEVESİNİ DÜZENLE", color = LocalTheme.current.hues.a, fontWeight = FontWeight.Bold, fontSize = 9.sp)
@@ -4531,6 +4536,8 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     var showSearchAppearance by remember { mutableStateOf(false) }
     var showTopMenuAppearance by remember { mutableStateOf(false) }
     var showTopMenuActions by remember { mutableStateOf(false) }
+    var topNavSelectedIcon by remember { mutableStateOf("nav_ana") }
+    var editingTopNavIcon by remember { mutableStateOf<String?>(null) }
     var showHomeIconAppearance by remember { mutableStateOf(false) }
     var showBackgroundAppearance by remember { mutableStateOf(false) }
     var showDockContainerAppearance by remember { mutableStateOf(false) }
@@ -4624,11 +4631,11 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusRestorer().focusGroup(),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 if (TopNavButtonPrefs.visible(homeContext, "home")) HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f),
-                    onLongClick = { showTopMenuActions = true }) { ui.go("home") }
-                if (TopNavButtonPrefs.visible(homeContext, "tv")) HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { showTopMenuActions = true }) { ui.go("haytv") }
-                if (TopNavButtonPrefs.visible(homeContext, "store")) HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { showTopMenuActions = true }) { ui.go("store") }
-                if (TopNavButtonPrefs.visible(homeContext, "games")) HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { showTopMenuActions = true }) { ui.go("games") }
-                if (TopNavButtonPrefs.visible(homeContext, "search")) FocusBox(Modifier.weight(1f).height(if (ultraTiny) 30.dp else 38.dp), TopIconAppearancePrefs.shape(homeContext, "search"), showFocusBorder = !glassTheme, onLongClick = { showTopMenuActions = true }, onClick = { ui.go("search") }) { focused ->
+                    onLongClick = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }) { ui.go("home") }
+                if (TopNavButtonPrefs.visible(homeContext, "tv")) HayalTopNavItem("CANLI TV", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_canli_tv"; showTopMenuActions = true }) { ui.go("haytv") }
+                if (TopNavButtonPrefs.visible(homeContext, "store")) HayalTopNavItem("HayStore", Icons.Rounded.ShoppingBag, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haystore"; showTopMenuActions = true }) { ui.go("store") }
+                if (TopNavButtonPrefs.visible(homeContext, "games")) HayalTopNavItem("OYUN", Icons.Rounded.SportsEsports, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_oyun"; showTopMenuActions = true }) { ui.go("games") }
+                if (TopNavButtonPrefs.visible(homeContext, "search")) FocusBox(Modifier.weight(1f).height(if (ultraTiny) 30.dp else 38.dp), TopIconAppearancePrefs.shape(homeContext, "search"), showFocusBorder = !glassTheme, onLongClick = { topNavSelectedIcon = "search"; showTopMenuActions = true }, onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize()
                         .clip(TopIconAppearancePrefs.shape(homeContext, "search"))
                         .background(if (TopIconAppearancePrefs.ring(homeContext, "search") && theme.id == "midnight") HayalMainDockPalette[2].copy(alpha = if (focused) .38f else .16f) else Color.Transparent)
@@ -4648,10 +4655,18 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 if (showSearchAppearance) TopIconAppearanceDialog("search", "Arama", onDismiss = { showSearchAppearance = false })
                 if (showTopMenuActions) TopNavButtonSettingsDialog(
                     context = homeContext,
+                    selectedIcon = topNavSelectedIcon,
                     onDismiss = { showTopMenuActions = false },
                     onFrame = { showTopMenuActions = false; showTopMenuAppearance = true },
-                    onHomeIcon = { showTopMenuActions = false; showHomeIconAppearance = true }
+                    onHomeIcon = { showTopMenuActions = false; showHomeIconAppearance = true },
+                    onIcon = { key -> showTopMenuActions = false; if (key == "search") showSearchAppearance = true else if (key == "nav_ana") showHomeIconAppearance = true else editingTopNavIcon = key }
                 )
+                editingTopNavIcon?.let { key -> TopIconAppearanceDialog(key, when (key) {
+                    "nav_canli_tv" -> "Canlı TV"
+                    "nav_haystore" -> "HayStore"
+                    "nav_oyun" -> "Oyun"
+                    else -> key
+                }, onDismiss = { editingTopNavIcon = null }) }
                 if (showTopMenuAppearance) TopMenuFrameAppearanceDialog(
                     onDismiss = { showTopMenuAppearance = false },
                     onPickImage = { topMenuImagePicker.launch(arrayOf("image/*")) }
