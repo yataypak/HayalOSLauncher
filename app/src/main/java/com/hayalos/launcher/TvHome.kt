@@ -2,6 +2,7 @@
 package com.hayalos.launcher
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -490,11 +491,14 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val clockWidth = if (ClockAppearancePrefs.style.intValue in 10..39) maxOf(widths[3], 56.dp) else widths[3]
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
     if (showNotificationToast) Popup(alignment = Alignment.TopEnd, onDismissRequest = { showNotificationToast = false }) {
-        Column(Modifier.padding(top = 8.dp, end = 8.dp).widthIn(max = 270.dp).clip(RoundedCornerShape(13.dp))
+        Row(Modifier.padding(top = 8.dp, end = 8.dp).widthIn(max = 270.dp).clip(RoundedCornerShape(13.dp))
             .background(Color(0xD91A2638)).border(.8.dp, hues.a.copy(alpha = .72f), RoundedCornerShape(13.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(toastTitle, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(toastBody, color = Color(0xFFD1DCEB), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Notifications, null, tint = hues.a, modifier = Modifier.size(17.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(toastTitle, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(toastBody, color = Color(0xFFD1DCEB), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
     if (showProfilePanel) ProfileControlPanel(profileName, profileImage, hayCastPanelUrl,
@@ -864,7 +868,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         if (TopMenuButtonPrefs.visible(context, "qr")) HayCastHomeQrButton(
             ui, topButtonWidth("qr"), if (ultraCompact) 23.dp else if (narrow) 26.dp else 30.dp,
             notificationCount = HayalNotificationListener.items.distinctBy { it.key }.size,
-            onOpenNotifications = { showNotifications = true }) { url ->
+            onLongClick = { topButtonConfigKey = "qr" }, onOpenNotifications = { showNotifications = true }) { url ->
             hayCastPanelUrl = url
             showProfilePanel = true
         }
@@ -877,6 +881,7 @@ private fun HayCastHomeQrButton(
     tileWidth: androidx.compose.ui.unit.Dp,
     size: androidx.compose.ui.unit.Dp,
     notificationCount: Int = 0,
+    onLongClick: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenPanel: (String) -> Unit
 ) {
@@ -904,6 +909,7 @@ private fun HayCastHomeQrButton(
     FocusBox(
         Modifier.width(tileWidth).height(38.dp),
         RoundedCornerShape(9.dp),
+        onLongClick = onLongClick,
         onClick = {
             runCatching {
                 HayTvPhoneRemote.configureTransferStore(context.cacheDir)
