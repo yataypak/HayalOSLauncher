@@ -215,7 +215,10 @@ internal data class IptvEntry(
     val epgId: String = "",
     val sourceId: String = "",
     /** Stalker portal command is kept separate from user-facing plot/description. */
-    val sourceCommand: String = ""
+    val sourceCommand: String = "",
+    val catchupTemplate: String = "",
+    val catchupDays: Int = 0,
+    val alternateUrls: List<String> = emptyList()
 )
 
 /** Returns a usable station logo URL even when a playlist omits tvg-logo. */
@@ -773,6 +776,59 @@ internal object IptvVault {
         val iv = packed.copyOfRange(0, 12)
         cipher.init(Cipher.DECRYPT_MODE, key(), javax.crypto.spec.GCMParameterSpec(128, iv))
         return cipher.doFinal(packed.copyOfRange(12, packed.size)).toString(Charsets.UTF_8)
+    }
+
+    // Separate encrypted catalog cache; playback addresses may contain account credentials.
+    private fun catalogFile(context: Context, source: IptvSource): android.util.AtomicFile {
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(source.toString().toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
+        val dir = java.io.File(context.noBackupFilesDir, "haytv_catalogs").apply { mkdirs() }
+        return android.util.AtomicFile(java.io.File(dir, "$fingerprint.cache"))
+    }
+    @Synchronized
+    fun readCatalog(context: Context, source: IptvSource, maxAgeMs: Long): List<IptvEntry> = runCatching {
+        val file = catalogFile(context, source)
+        if (!file.baseFile.isFile || file.baseFile.length() > 32L * 1024 * 1024) return@runCatching emptyList()
+        val age = System.currentTimeMillis() - file.baseFile.lastModified()
+        if (age !in 0..maxAgeMs) return@runCatching emptyList()
+        val array = JSONArray(open(file.readFully().toString(Charsets.UTF_8)))
+        (0 until array.length()).mapNotNull { i ->
+            val j = array.optJSONObject(i) ?: return@mapNotNull null
+            if (j.optString("id").isBlank()) return@mapNotNull null
+            IptvEntry(id = j.getString("id"), name = j.getString("name"), streamUrl = j.optString("url"),
+                group = j.optString("group"), logo = j.optString("logo"), kind = j.optString("kind", "live"),
+                seriesId = j.optString("series"), description = j.optString("description"), versionLabel = j.optString("version"),
+                imdbRating = j.optString("rating"), releaseYear = j.optString("year"), releaseDate = j.optString("date"),
+                cast = j.optString("cast"), director = j.optString("director"), genre = j.optString("genre"),
+                imdbId = j.optString("imdb"), epgId = j.optString("epg"), sourceId = source.id,
+                sourceCommand = j.optString("command"), catchupTemplate = j.optString("catchup"),
+                catchupDays = j.optInt("days"))
+        }
+    }.getOrDefault(emptyList())
+
+    @Synchronized
+    fun saveCatalog(context: Context, source: IptvSource, entries: List<IptvEntry>) {
+        if (entries.isEmpty()) return
+        runCatching {
+            val array = JSONArray()
+            entries.forEach { e ->
+                array.put(JSONObject().put("id", e.id).put("name", e.name).put("url", e.streamUrl)
+                    .put("group", e.group).put("logo", e.logo).put("kind", e.kind).put("series", e.seriesId)
+                    .put("description", e.description).put("version", e.versionLabel).put("rating", e.imdbRating)
+                    .put("year", e.releaseYear).put("date", e.releaseDate).put("cast", e.cast).put("director", e.director)
+                    .put("genre", e.genre).put("imdb", e.imdbId).put("epg", e.epgId).put("command", e.sourceCommand)
+                    .put("catchup", e.catchupTemplate).put("days", e.catchupDays))
+            }
+            val plain = array.toString()
+            if (plain.length > 12 * 1024 * 1024) return@runCatching
+            val file = catalogFile(context, source)
+            val bytes = seal(plain).toByteArray(Charsets.UTF_8)
+            val stream = file.startWrite()
+            try { stream.write(bytes); file.finishWrite(stream) }
+            catch (e: Exception) { file.failWrite(stream); throw e }
+            file.baseFile.parentFile?.listFiles()?.filter { it.name.endsWith(".cache") }
+                ?.sortedByDescending { it.lastModified() }?.drop(12)?.forEach { it.delete() }
+        }
     }
 
     fun load(context: Context): List<IptvSource> = runCatching {
@@ -1576,7 +1632,10 @@ private object IptvRepository {
                     val stream = candidate.optString("url")
                     stream.startsWith("https://", true) || stream.startsWith("http://", true)
                 } ?: error("Eklenti bu içerik için doğrudan HTTP(S) yayını döndürmedi. Harici bağlantı veya P2P akışı otomatik oynatılamaz.")
-            entry.copy(streamUrl = selected.optString("url"), versionLabel = selected.optString("name"))
+            entry.copy(streamUrl = selected.optString("url"), versionLabel = selected.optString("name"),
+                alternateUrls = (0 until streams.length()).mapNotNull { streams.optJSONObject(it)?.optString("url") }
+                    .filter { it.startsWith("https://", true) || it.startsWith("http://", true) }.distinct()
+                    .filterNot { it == selected.optString("url") }.take(5))
         }
 
     suspend fun loadStremioEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
@@ -2051,6 +2110,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                             logo = resolvePlaylistLogo(baseAddress, logo),
                             kind = kind,
                             epgId = tvgId,
+                            catchupTemplate = attrRegex.findAll(info).firstOrNull { it.groupValues[1].equals("catchup-source", true) }?.groupValues?.get(2).orEmpty(),
+                            catchupDays = metadata["catchup-days"]?.toIntOrNull()?.coerceIn(0, 30) ?: 0,
                             versionLabel = extension.uppercase().ifBlank { "Akış" }
                         )
                     )
@@ -4560,9 +4621,558 @@ private fun IptvPlayerScreen(
 
 
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
-internal suspend fun loadHayTvEntries(context: Context, source: IptvSource): List<IptvEntry> {
+internal suspend fun loadHayTvEntries(context: Context, source: IptvSource, preferCache: Boolean = false): List<IptvEntry> {
+    if (preferCache && !source.address.startsWith("content://")) {
+        val cached = withContext(Dispatchers.IO) { IptvVault.readCatalog(context, source, 15 * 60_000L) }
+        if (cached.isNotEmpty()) return cached
+    }
     val entries = IptvRepository.load(context, source)
-    return HayTvLogoCatalog.enrich(context, entries)
+    val enriched = HayTvLogoCatalog.enrich(context, entries)
+    if (!source.address.startsWith("content://") && source.type != "stalker") {
+        withContext(Dispatchers.IO) { IptvVault.saveCatalog(context, source, enriched) }
+    }
+    return enriched
+}
+
+/** Explicit M3U archive templates only: no invented endpoint or unavailable recordings. */
+internal fun hayTvArchiveUrl(entry: IptvEntry, program: IptvProgram, now: Long = System.currentTimeMillis()): String? {
+    if (entry.catchupDays <= 0 || program.endMillis > now || program.endMillis <= program.startMillis ||
+        now - program.startMillis > entry.catchupDays * 86_400_000L) return null
+    val template = entry.catchupTemplate
+    if (!template.startsWith("https://", true) && !template.startsWith("http://", true)) return null
+    if (!template.contains("{utc}") && !template.contains("{start}") && !template.contains("${'
+
+/**
+ * Fills missing playlist logos from the public IPTV-ORG channel/logo catalog.
+ * The catalog is cached on disk for seven days; source logos always take precedence.
+ * Unknown/private channels keep the player's designed initials fallback rather than a broken image.
+ */
+private object HayTvLogoCatalog {
+    private const val CACHE_MAX_AGE = 7L * 24L * 60L * 60L * 1000L
+    private const val MAX_CATALOG_BYTES = 12 * 1024 * 1024
+    @Volatile private var logoByChannel: Map<String, String>? = null
+    @Volatile private var channelByName: Map<String, String>? = null
+
+    suspend fun enrich(context: Context, entries: List<IptvEntry>): List<IptvEntry> =
+        withContext(Dispatchers.IO) {
+            if (entries.none { it.kind == "live" && it.logo.isBlank() }) return@withContext entries
+            val index = runCatching { loadIndex(context) }.getOrNull()
+                ?: return@withContext entries
+            entries.map { entry ->
+                if (entry.kind != "live" || entry.logo.isNotBlank()) return@map entry
+                val epgId = entry.epgId.trim()
+                val channelId = epgId.substringBefore("@").takeIf { it.isNotBlank() && it in index.first }
+                    ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it] }
+                val feedKey = if (epgId.contains("@")) epgId else ""
+                val logo = (if (feedKey.isNotBlank()) index.first[feedKey] else null)
+                    ?: channelId?.let { index.first[it] }
+                    ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it]?.let(index.first::get) }
+                if (logo.isNullOrBlank()) entry else entry.copy(logo = logo)
+            }
+        }
+
+    private fun loadIndex(context: Context): Pair<Map<String, String>, Map<String, String>> {
+        logoByChannel?.let { logos -> channelByName?.let { names -> return logos to names } }
+        val channelsText = cachedCatalog(context, "channels.json", "https://iptv-org.github.io/api/channels.json")
+        val logosText = cachedCatalog(context, "logos.json", "https://iptv-org.github.io/api/logos.json")
+        val names = HashMap<String, String>()
+        val channels = JSONArray(channelsText)
+        for (i in 0 until channels.length()) {
+            val item = channels.optJSONObject(i) ?: continue
+            val id = item.optString("id").trim()
+            if (id.isBlank()) continue
+            nameKeys(item.optString("name")).forEach { names.putIfAbsent(it, id) }
+            val aliases = item.optJSONArray("alt_names") ?: JSONArray()
+            for (j in 0 until aliases.length()) nameKeys(aliases.optString(j)).forEach { names.putIfAbsent(it, id) }
+        }
+        data class Candidate(val url: String, val inUse: Boolean, val format: String, val area: Int)
+        val candidates = HashMap<String, MutableList<Candidate>>()
+        val logos = JSONArray(logosText)
+        for (i in 0 until logos.length()) {
+            val item = logos.optJSONObject(i) ?: continue
+            val channel = item.optString("channel").trim()
+            val url = item.optString("url").trim()
+            val format = item.optString("format").uppercase(Locale.ROOT)
+            if (channel.isBlank() || !url.startsWith("https://", true)) continue
+            if (format !in setOf("PNG", "JPEG", "JPG", "WEBP", "GIF", "AVIF", "APNG")) continue
+            val feed = item.optString("feed").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+            val key = if (feed.isBlank()) channel else "$channel@$feed"
+            candidates.getOrPut(key) { mutableListOf() }.add(
+                Candidate(url, item.optBoolean("in_use", false), format,
+                    kotlin.math.abs(512 - item.optInt("width", 512)) + kotlin.math.abs(512 - item.optInt("height", 512)))
+            )
+        }
+        val selected = candidates.mapValues { (_, list) ->
+            list.sortedWith(compareByDescending<Candidate> { it.inUse }
+                .thenBy { if (it.format == "PNG" || it.format == "WEBP") 0 else 1 }
+                .thenBy { it.area }).first().url
+        }
+        logoByChannel = selected
+        channelByName = names
+        return selected to names
+    }
+
+    private fun cachedCatalog(context: Context, fileName: String, address: String): String {
+        val directory = File(context.cacheDir, "haytv-logo-catalog").apply { mkdirs() }
+        val file = File(directory, fileName)
+        if (file.isFile && System.currentTimeMillis() - file.lastModified() <= CACHE_MAX_AGE) {
+            return file.readText(Charsets.UTF_8)
+        }
+        return try {
+            val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "HayalOS-HayTv/1")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val responseCode = connection.responseCode
+                require(responseCode == HttpURLConnection.HTTP_OK) {
+                    "Kanal logo kataloğu alınamadı (HTTP $responseCode)."
+                }
+                val bytes = connection.inputStream.use { it.readBytes() }
+                require(bytes.size in 2..MAX_CATALOG_BYTES) { "Kanal logo kataloğu boyutu geçersiz." }
+                file.writeBytes(bytes)
+                bytes.toString(Charsets.UTF_8)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (error: Exception) {
+            if (file.isFile && file.length() in 2..MAX_CATALOG_BYTES.toLong()) file.readText(Charsets.UTF_8)
+            else throw error
+        }
+    }
+
+    private fun nameKeys(value: String): List<String> {
+        val normalized = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "")
+        if (normalized.isBlank()) return emptyList()
+        val trimmed = normalized.replace(Regex("(uhd|fhd|hd|4k)$"), "")
+        return listOf(normalized, trimmed).distinct()
+    }
+}
+
+
+/** HayTv Player için XMLTV program rehberi yükleyicisi. */
+internal suspend fun loadHayTvEpg(source: IptvSource): List<IptvProgram> =
+    if (source.type == "nexus") IptvNexusCatalog.loadEpg(source) else IptvRepository.loadEpg(source)
+
+/** HayTv Player için Xtream sezon/bölüm kataloğu. */
+internal suspend fun loadHayTvEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+    IptvRepository.loadEpisodes(source, series.seriesId)
+
+/** HayTv Player için Stremio dizi bölüm kataloğu. */
+internal suspend fun loadHayTvStremioEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+    IptvRepository.loadStremioEpisodes(source, series)
+
+/** HayTv Player için Stremio film/bölüm akış çözümleyicisi. */
+internal suspend fun resolveHayTvStream(source: IptvSource, entry: IptvEntry): IptvEntry =
+    IptvRepository.resolvePortalStream(source, entry)
+}{start}")) return null
+    val start = (program.startMillis / 1000).toString()
+    val end = (program.endMillis / 1000).toString()
+    val duration = ((program.endMillis - program.startMillis) / 1000).toString()
+    val url = template.replace("${'
+
+/**
+ * Fills missing playlist logos from the public IPTV-ORG channel/logo catalog.
+ * The catalog is cached on disk for seven days; source logos always take precedence.
+ * Unknown/private channels keep the player's designed initials fallback rather than a broken image.
+ */
+private object HayTvLogoCatalog {
+    private const val CACHE_MAX_AGE = 7L * 24L * 60L * 60L * 1000L
+    private const val MAX_CATALOG_BYTES = 12 * 1024 * 1024
+    @Volatile private var logoByChannel: Map<String, String>? = null
+    @Volatile private var channelByName: Map<String, String>? = null
+
+    suspend fun enrich(context: Context, entries: List<IptvEntry>): List<IptvEntry> =
+        withContext(Dispatchers.IO) {
+            if (entries.none { it.kind == "live" && it.logo.isBlank() }) return@withContext entries
+            val index = runCatching { loadIndex(context) }.getOrNull()
+                ?: return@withContext entries
+            entries.map { entry ->
+                if (entry.kind != "live" || entry.logo.isNotBlank()) return@map entry
+                val epgId = entry.epgId.trim()
+                val channelId = epgId.substringBefore("@").takeIf { it.isNotBlank() && it in index.first }
+                    ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it] }
+                val feedKey = if (epgId.contains("@")) epgId else ""
+                val logo = (if (feedKey.isNotBlank()) index.first[feedKey] else null)
+                    ?: channelId?.let { index.first[it] }
+                    ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it]?.let(index.first::get) }
+                if (logo.isNullOrBlank()) entry else entry.copy(logo = logo)
+            }
+        }
+
+    private fun loadIndex(context: Context): Pair<Map<String, String>, Map<String, String>> {
+        logoByChannel?.let { logos -> channelByName?.let { names -> return logos to names } }
+        val channelsText = cachedCatalog(context, "channels.json", "https://iptv-org.github.io/api/channels.json")
+        val logosText = cachedCatalog(context, "logos.json", "https://iptv-org.github.io/api/logos.json")
+        val names = HashMap<String, String>()
+        val channels = JSONArray(channelsText)
+        for (i in 0 until channels.length()) {
+            val item = channels.optJSONObject(i) ?: continue
+            val id = item.optString("id").trim()
+            if (id.isBlank()) continue
+            nameKeys(item.optString("name")).forEach { names.putIfAbsent(it, id) }
+            val aliases = item.optJSONArray("alt_names") ?: JSONArray()
+            for (j in 0 until aliases.length()) nameKeys(aliases.optString(j)).forEach { names.putIfAbsent(it, id) }
+        }
+        data class Candidate(val url: String, val inUse: Boolean, val format: String, val area: Int)
+        val candidates = HashMap<String, MutableList<Candidate>>()
+        val logos = JSONArray(logosText)
+        for (i in 0 until logos.length()) {
+            val item = logos.optJSONObject(i) ?: continue
+            val channel = item.optString("channel").trim()
+            val url = item.optString("url").trim()
+            val format = item.optString("format").uppercase(Locale.ROOT)
+            if (channel.isBlank() || !url.startsWith("https://", true)) continue
+            if (format !in setOf("PNG", "JPEG", "JPG", "WEBP", "GIF", "AVIF", "APNG")) continue
+            val feed = item.optString("feed").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+            val key = if (feed.isBlank()) channel else "$channel@$feed"
+            candidates.getOrPut(key) { mutableListOf() }.add(
+                Candidate(url, item.optBoolean("in_use", false), format,
+                    kotlin.math.abs(512 - item.optInt("width", 512)) + kotlin.math.abs(512 - item.optInt("height", 512)))
+            )
+        }
+        val selected = candidates.mapValues { (_, list) ->
+            list.sortedWith(compareByDescending<Candidate> { it.inUse }
+                .thenBy { if (it.format == "PNG" || it.format == "WEBP") 0 else 1 }
+                .thenBy { it.area }).first().url
+        }
+        logoByChannel = selected
+        channelByName = names
+        return selected to names
+    }
+
+    private fun cachedCatalog(context: Context, fileName: String, address: String): String {
+        val directory = File(context.cacheDir, "haytv-logo-catalog").apply { mkdirs() }
+        val file = File(directory, fileName)
+        if (file.isFile && System.currentTimeMillis() - file.lastModified() <= CACHE_MAX_AGE) {
+            return file.readText(Charsets.UTF_8)
+        }
+        return try {
+            val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "HayalOS-HayTv/1")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val responseCode = connection.responseCode
+                require(responseCode == HttpURLConnection.HTTP_OK) {
+                    "Kanal logo kataloğu alınamadı (HTTP $responseCode)."
+                }
+                val bytes = connection.inputStream.use { it.readBytes() }
+                require(bytes.size in 2..MAX_CATALOG_BYTES) { "Kanal logo kataloğu boyutu geçersiz." }
+                file.writeBytes(bytes)
+                bytes.toString(Charsets.UTF_8)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (error: Exception) {
+            if (file.isFile && file.length() in 2..MAX_CATALOG_BYTES.toLong()) file.readText(Charsets.UTF_8)
+            else throw error
+        }
+    }
+
+    private fun nameKeys(value: String): List<String> {
+        val normalized = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "")
+        if (normalized.isBlank()) return emptyList()
+        val trimmed = normalized.replace(Regex("(uhd|fhd|hd|4k)$"), "")
+        return listOf(normalized, trimmed).distinct()
+    }
+}
+
+
+/** HayTv Player için XMLTV program rehberi yükleyicisi. */
+internal suspend fun loadHayTvEpg(source: IptvSource): List<IptvProgram> =
+    if (source.type == "nexus") IptvNexusCatalog.loadEpg(source) else IptvRepository.loadEpg(source)
+
+/** HayTv Player için Xtream sezon/bölüm kataloğu. */
+internal suspend fun loadHayTvEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+    IptvRepository.loadEpisodes(source, series.seriesId)
+
+/** HayTv Player için Stremio dizi bölüm kataloğu. */
+internal suspend fun loadHayTvStremioEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+    IptvRepository.loadStremioEpisodes(source, series)
+
+/** HayTv Player için Stremio film/bölüm akış çözümleyicisi. */
+internal suspend fun resolveHayTvStream(source: IptvSource, entry: IptvEntry): IptvEntry =
+    IptvRepository.resolvePortalStream(source, entry)
+}{start}", start).replace("${'
+
+/**
+ * Fills missing playlist logos from the public IPTV-ORG channel/logo catalog.
+ * The catalog is cached on disk for seven days; source logos always take precedence.
+ * Unknown/private channels keep the player's designed initials fallback rather than a broken image.
+ */
+private object HayTvLogoCatalog {
+    private const val CACHE_MAX_AGE = 7L * 24L * 60L * 60L * 1000L
+    private const val MAX_CATALOG_BYTES = 12 * 1024 * 1024
+    @Volatile private var logoByChannel: Map<String, String>? = null
+    @Volatile private var channelByName: Map<String, String>? = null
+
+    suspend fun enrich(context: Context, entries: List<IptvEntry>): List<IptvEntry> =
+        withContext(Dispatchers.IO) {
+            if (entries.none { it.kind == "live" && it.logo.isBlank() }) return@withContext entries
+            val index = runCatching { loadIndex(context) }.getOrNull()
+                ?: return@withContext entries
+            entries.map { entry ->
+                if (entry.kind != "live" || entry.logo.isNotBlank()) return@map entry
+                val epgId = entry.epgId.trim()
+                val channelId = epgId.substringBefore("@").takeIf { it.isNotBlank() && it in index.first }
+                    ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it] }
+                val feedKey = if (epgId.contains("@")) epgId else ""
+                val logo = (if (feedKey.isNotBlank()) index.first[feedKey] else null)
+                    ?: channelId?.let { index.first[it] }
+                    ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it]?.let(index.first::get) }
+                if (logo.isNullOrBlank()) entry else entry.copy(logo = logo)
+            }
+        }
+
+    private fun loadIndex(context: Context): Pair<Map<String, String>, Map<String, String>> {
+        logoByChannel?.let { logos -> channelByName?.let { names -> return logos to names } }
+        val channelsText = cachedCatalog(context, "channels.json", "https://iptv-org.github.io/api/channels.json")
+        val logosText = cachedCatalog(context, "logos.json", "https://iptv-org.github.io/api/logos.json")
+        val names = HashMap<String, String>()
+        val channels = JSONArray(channelsText)
+        for (i in 0 until channels.length()) {
+            val item = channels.optJSONObject(i) ?: continue
+            val id = item.optString("id").trim()
+            if (id.isBlank()) continue
+            nameKeys(item.optString("name")).forEach { names.putIfAbsent(it, id) }
+            val aliases = item.optJSONArray("alt_names") ?: JSONArray()
+            for (j in 0 until aliases.length()) nameKeys(aliases.optString(j)).forEach { names.putIfAbsent(it, id) }
+        }
+        data class Candidate(val url: String, val inUse: Boolean, val format: String, val area: Int)
+        val candidates = HashMap<String, MutableList<Candidate>>()
+        val logos = JSONArray(logosText)
+        for (i in 0 until logos.length()) {
+            val item = logos.optJSONObject(i) ?: continue
+            val channel = item.optString("channel").trim()
+            val url = item.optString("url").trim()
+            val format = item.optString("format").uppercase(Locale.ROOT)
+            if (channel.isBlank() || !url.startsWith("https://", true)) continue
+            if (format !in setOf("PNG", "JPEG", "JPG", "WEBP", "GIF", "AVIF", "APNG")) continue
+            val feed = item.optString("feed").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+            val key = if (feed.isBlank()) channel else "$channel@$feed"
+            candidates.getOrPut(key) { mutableListOf() }.add(
+                Candidate(url, item.optBoolean("in_use", false), format,
+                    kotlin.math.abs(512 - item.optInt("width", 512)) + kotlin.math.abs(512 - item.optInt("height", 512)))
+            )
+        }
+        val selected = candidates.mapValues { (_, list) ->
+            list.sortedWith(compareByDescending<Candidate> { it.inUse }
+                .thenBy { if (it.format == "PNG" || it.format == "WEBP") 0 else 1 }
+                .thenBy { it.area }).first().url
+        }
+        logoByChannel = selected
+        channelByName = names
+        return selected to names
+    }
+
+    private fun cachedCatalog(context: Context, fileName: String, address: String): String {
+        val directory = File(context.cacheDir, "haytv-logo-catalog").apply { mkdirs() }
+        val file = File(directory, fileName)
+        if (file.isFile && System.currentTimeMillis() - file.lastModified() <= CACHE_MAX_AGE) {
+            return file.readText(Charsets.UTF_8)
+        }
+        return try {
+            val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "HayalOS-HayTv/1")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val responseCode = connection.responseCode
+                require(responseCode == HttpURLConnection.HTTP_OK) {
+                    "Kanal logo kataloğu alınamadı (HTTP $responseCode)."
+                }
+                val bytes = connection.inputStream.use { it.readBytes() }
+                require(bytes.size in 2..MAX_CATALOG_BYTES) { "Kanal logo kataloğu boyutu geçersiz." }
+                file.writeBytes(bytes)
+                bytes.toString(Charsets.UTF_8)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (error: Exception) {
+            if (file.isFile && file.length() in 2..MAX_CATALOG_BYTES.toLong()) file.readText(Charsets.UTF_8)
+            else throw error
+        }
+    }
+
+    private fun nameKeys(value: String): List<String> {
+        val normalized = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "")
+        if (normalized.isBlank()) return emptyList()
+        val trimmed = normalized.replace(Regex("(uhd|fhd|hd|4k)$"), "")
+        return listOf(normalized, trimmed).distinct()
+    }
+}
+
+
+/** HayTv Player için XMLTV program rehberi yükleyicisi. */
+internal suspend fun loadHayTvEpg(source: IptvSource): List<IptvProgram> =
+    if (source.type == "nexus") IptvNexusCatalog.loadEpg(source) else IptvRepository.loadEpg(source)
+
+/** HayTv Player için Xtream sezon/bölüm kataloğu. */
+internal suspend fun loadHayTvEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+    IptvRepository.loadEpisodes(source, series.seriesId)
+
+/** HayTv Player için Stremio dizi bölüm kataloğu. */
+internal suspend fun loadHayTvStremioEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+    IptvRepository.loadStremioEpisodes(source, series)
+
+/** HayTv Player için Stremio film/bölüm akış çözümleyicisi. */
+internal suspend fun resolveHayTvStream(source: IptvSource, entry: IptvEntry): IptvEntry =
+    IptvRepository.resolvePortalStream(source, entry)
+}{end}", end).replace("${'
+
+/**
+ * Fills missing playlist logos from the public IPTV-ORG channel/logo catalog.
+ * The catalog is cached on disk for seven days; source logos always take precedence.
+ * Unknown/private channels keep the player's designed initials fallback rather than a broken image.
+ */
+private object HayTvLogoCatalog {
+    private const val CACHE_MAX_AGE = 7L * 24L * 60L * 60L * 1000L
+    private const val MAX_CATALOG_BYTES = 12 * 1024 * 1024
+    @Volatile private var logoByChannel: Map<String, String>? = null
+    @Volatile private var channelByName: Map<String, String>? = null
+
+    suspend fun enrich(context: Context, entries: List<IptvEntry>): List<IptvEntry> =
+        withContext(Dispatchers.IO) {
+            if (entries.none { it.kind == "live" && it.logo.isBlank() }) return@withContext entries
+            val index = runCatching { loadIndex(context) }.getOrNull()
+                ?: return@withContext entries
+            entries.map { entry ->
+                if (entry.kind != "live" || entry.logo.isNotBlank()) return@map entry
+                val epgId = entry.epgId.trim()
+                val channelId = epgId.substringBefore("@").takeIf { it.isNotBlank() && it in index.first }
+                    ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it] }
+                val feedKey = if (epgId.contains("@")) epgId else ""
+                val logo = (if (feedKey.isNotBlank()) index.first[feedKey] else null)
+                    ?: channelId?.let { index.first[it] }
+                    ?: nameKeys(entry.name).firstNotNullOfOrNull { index.second[it]?.let(index.first::get) }
+                if (logo.isNullOrBlank()) entry else entry.copy(logo = logo)
+            }
+        }
+
+    private fun loadIndex(context: Context): Pair<Map<String, String>, Map<String, String>> {
+        logoByChannel?.let { logos -> channelByName?.let { names -> return logos to names } }
+        val channelsText = cachedCatalog(context, "channels.json", "https://iptv-org.github.io/api/channels.json")
+        val logosText = cachedCatalog(context, "logos.json", "https://iptv-org.github.io/api/logos.json")
+        val names = HashMap<String, String>()
+        val channels = JSONArray(channelsText)
+        for (i in 0 until channels.length()) {
+            val item = channels.optJSONObject(i) ?: continue
+            val id = item.optString("id").trim()
+            if (id.isBlank()) continue
+            nameKeys(item.optString("name")).forEach { names.putIfAbsent(it, id) }
+            val aliases = item.optJSONArray("alt_names") ?: JSONArray()
+            for (j in 0 until aliases.length()) nameKeys(aliases.optString(j)).forEach { names.putIfAbsent(it, id) }
+        }
+        data class Candidate(val url: String, val inUse: Boolean, val format: String, val area: Int)
+        val candidates = HashMap<String, MutableList<Candidate>>()
+        val logos = JSONArray(logosText)
+        for (i in 0 until logos.length()) {
+            val item = logos.optJSONObject(i) ?: continue
+            val channel = item.optString("channel").trim()
+            val url = item.optString("url").trim()
+            val format = item.optString("format").uppercase(Locale.ROOT)
+            if (channel.isBlank() || !url.startsWith("https://", true)) continue
+            if (format !in setOf("PNG", "JPEG", "JPG", "WEBP", "GIF", "AVIF", "APNG")) continue
+            val feed = item.optString("feed").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+            val key = if (feed.isBlank()) channel else "$channel@$feed"
+            candidates.getOrPut(key) { mutableListOf() }.add(
+                Candidate(url, item.optBoolean("in_use", false), format,
+                    kotlin.math.abs(512 - item.optInt("width", 512)) + kotlin.math.abs(512 - item.optInt("height", 512)))
+            )
+        }
+        val selected = candidates.mapValues { (_, list) ->
+            list.sortedWith(compareByDescending<Candidate> { it.inUse }
+                .thenBy { if (it.format == "PNG" || it.format == "WEBP") 0 else 1 }
+                .thenBy { it.area }).first().url
+        }
+        logoByChannel = selected
+        channelByName = names
+        return selected to names
+    }
+
+    private fun cachedCatalog(context: Context, fileName: String, address: String): String {
+        val directory = File(context.cacheDir, "haytv-logo-catalog").apply { mkdirs() }
+        val file = File(directory, fileName)
+        if (file.isFile && System.currentTimeMillis() - file.lastModified() <= CACHE_MAX_AGE) {
+            return file.readText(Charsets.UTF_8)
+        }
+        return try {
+            val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "HayalOS-HayTv/1")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val responseCode = connection.responseCode
+                require(responseCode == HttpURLConnection.HTTP_OK) {
+                    "Kanal logo kataloğu alınamadı (HTTP $responseCode)."
+                }
+                val bytes = connection.inputStream.use { it.readBytes() }
+                require(bytes.size in 2..MAX_CATALOG_BYTES) { "Kanal logo kataloğu boyutu geçersiz." }
+                file.writeBytes(bytes)
+                bytes.toString(Charsets.UTF_8)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (error: Exception) {
+            if (file.isFile && file.length() in 2..MAX_CATALOG_BYTES.toLong()) file.readText(Charsets.UTF_8)
+            else throw error
+        }
+    }
+
+    private fun nameKeys(value: String): List<String> {
+        val normalized = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "")
+        if (normalized.isBlank()) return emptyList()
+        val trimmed = normalized.replace(Regex("(uhd|fhd|hd|4k)$"), "")
+        return listOf(normalized, trimmed).distinct()
+    }
+}
+
+
+/** HayTv Player için XMLTV program rehberi yükleyicisi. */
+internal suspend fun loadHayTvEpg(source: IptvSource): List<IptvProgram> =
+    if (source.type == "nexus") IptvNexusCatalog.loadEpg(source) else IptvRepository.loadEpg(source)
+
+/** HayTv Player için Xtream sezon/bölüm kataloğu. */
+internal suspend fun loadHayTvEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+    IptvRepository.loadEpisodes(source, series.seriesId)
+
+/** HayTv Player için Stremio dizi bölüm kataloğu. */
+internal suspend fun loadHayTvStremioEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
+    IptvRepository.loadStremioEpisodes(source, series)
+
+/** HayTv Player için Stremio film/bölüm akış çözümleyicisi. */
+internal suspend fun resolveHayTvStream(source: IptvSource, entry: IptvEntry): IptvEntry =
+    IptvRepository.resolvePortalStream(source, entry)
+}{duration}", duration)
+        .replace("{utc}", start).replace("{start}", start).replace("{end}", end).replace("{utcend}", end)
+        .replace("{duration}", duration)
+    if (url.contains('{') || url.contains('}')) return null
+    return url
 }
 
 /**
