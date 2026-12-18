@@ -89,6 +89,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { HayalDiagnostics.installCrashHandler(applicationContext) }
+        // Remove only the obsolete HayalOS DNS preference file. Android's own DNS setting belongs to the user.
+        runCatching { deleteSharedPreferences("hayalos_network_privacy") }
         // Bazı TV üretici yazılımlarında alarm/servis API'leri beklenmeyen istisna döndürebilir.
         // Bu yardımcı servislerin hatası launcher'ın açılışını durdurmamalı.
         runCatching { PrayerReminderScheduler.scheduleNext(this) }
@@ -667,7 +669,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             if (p == "recent") recentReturnPage = page
             if (isSettingsSubpage(p)) settingsSubpageReturnPage = page
             if (p == "permissions") permissionReturnPage = page
-            if (p == "setup") setupReturnPage = page
+            if (p == "setup" && page != "setup") {
+                setupReturnPage = page
+                pageStateHolder.removeState("setup")
+            }
             page = p
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },

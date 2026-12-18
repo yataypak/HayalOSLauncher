@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.hayalos.launcher.service.HayalNotificationListener
 import com.hayalos.launcher.service.HayalRemoteAccessibilityService
 import kotlinx.coroutines.delay
 import kotlin.math.cos
@@ -264,7 +263,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                             }
                             2 -> SetupThemePicker(ui)
                             3 -> {
-                                val home = runCatching { ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName }.getOrDefault(false)
+                                val home = remember(refresh) { runCatching { ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName }.getOrDefault(false) }
                                 SetupStatus("Varsayılan ana ekran", "Cihazının desteklediği Android ana ekran seçicisini aç.", if (home) "HayalOS seçili" else "İsteğe bağlı", Icons.Rounded.Home, chapter.color, if (home) "Ana ekran ayarları" else "HayalOS'u seç") { requestHayalOsHomeRole(ctx) }
                             }
                             4 -> {
