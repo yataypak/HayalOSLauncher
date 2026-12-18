@@ -2310,6 +2310,21 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             userInfo?.optString("status")?.equals("Disabled", true) == true
         ) error("Xtream hesabı etkin değil veya kullanıcı bilgileri hatalı.")
 
+        fun loadCategoryNames(action: String): Map<String, String> = runCatching {
+            val categories = arrayRequest(source, action)
+            buildMap {
+                for (index in 0 until categories.length()) {
+                    val category = categories.optJSONObject(index) ?: continue
+                    val id = category.optString("category_id").trim()
+                    val name = category.optString("category_name").trim()
+                    if (id.isNotBlank() && name.isNotBlank()) put(id, name)
+                }
+            }
+        }.getOrDefault(emptyMap())
+
+        val liveCategories = loadCategoryNames("get_live_categories")
+        val movieCategories = loadCategoryNames("get_vod_categories")
+        val seriesCategories = loadCategoryNames("get_series_categories")
         val live = arrayRequest(source, "get_live_streams")
         val movies = arrayRequest(source, "get_vod_streams")
         val series = arrayRequest(source, "get_series")
@@ -2327,7 +2342,9 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     streamUrl = source.address.trimEnd('/') + "/live/" +
                         Uri.encode(source.username) + "/" + Uri.encode(source.password) +
                         "/" + id + "." + extension,
-                    group = item.optString("category_name", "Canlı TV"),
+                    group = item.optString("category_name").ifBlank {
+                        liveCategories[item.optString("category_id")] ?: "Canlı TV"
+                    },
                     logo = item.optString("stream_icon"),
                     kind = "live",
                     epgId = item.optString("epg_channel_id")
@@ -2347,7 +2364,9 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     streamUrl = source.address.trimEnd('/') + "/movie/" +
                         Uri.encode(source.username) + "/" + Uri.encode(source.password) +
                         "/" + id + "." + extension,
-                    group = item.optString("category_name", "Filmler"),
+                    group = item.optString("category_name").ifBlank {
+                        movieCategories[item.optString("category_id")] ?: "Filmler"
+                    },
                     logo = item.optString("stream_icon"),
                     kind = "movie",
                     description = info.optString("plot").ifBlank { item.optString("plot") },
@@ -2378,7 +2397,9 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     id = "series-" + id,
                     name = item.optString("name", "Dizi " + id),
                     streamUrl = "",
-                    group = item.optString("category_name", "Diziler"),
+                    group = item.optString("category_name").ifBlank {
+                        seriesCategories[item.optString("category_id")] ?: "Diziler"
+                    },
                     logo = item.optString("cover"),
                     kind = "series",
                     seriesId = id,
