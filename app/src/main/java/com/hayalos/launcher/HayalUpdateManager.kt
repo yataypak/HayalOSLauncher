@@ -40,7 +40,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
-import java.util.jar.JarFile
 
 internal data class HayalUpdateRelease(
     val tag: String,
@@ -514,60 +513,39 @@ internal object HayalUpdateManager {
         val candidateVersion = if (Build.VERSION.SDK_INT >= 28) candidate.longVersionCode else candidate.versionCode.toLong()
         val installedVersion = if (Build.VERSION.SDK_INT >= 28) installed.longVersionCode else installed.versionCode.toLong()
         require(candidateVersion > installedVersion) { "İndirilen sürüm yüklü sürümden yeni değil." }
-        // Parse the APK signing block directly instead of relying on vendor PackageManager.
-        // Several Android TV / Mi Box ROMs return a valid PackageInfo but omit archive signatures.
-        val candidateSigners = apkSignerDigests(file).ifEmpty {
-            signerDigests(candidate).ifEmpty {
-                signerDigests(pm.getPackageArchiveInfo(file.absolutePath, legacyFlags) ?: candidate)
-            }
-        }
+        // Verify the signature scheme used by this Android version, independent of vendor archive metadata.
+        val candidateSigners = apkSignerDigests(file)
         val installedSigners = signerDigests(installed).ifEmpty {
             signerDigests(pm.getPackageInfo(context.packageName, legacyFlags))
         }
-        if (candidateSigners.isEmpty() || installedSigners.isEmpty() || candidateSigners != installedSigners) {
-            val installedFingerprint = installedSigners.sorted().joinToString(", ").ifBlank { "okunamadı" }
-            val candidateFingerprint = candidateSigners.sorted().joinToString(", ").ifBlank { "okunamadı" }
-            throw IllegalStateException(
-                "APK imzası kurulu HayalOS ile eşleşmiyor. " +
-                    "Kurulu imza SHA-256: $installedFingerprint. " +
-                    "İndirilen APK imza SHA-256: $candidateFingerprint. Kurulum engellendi."
-            )
+        require(candidateSigners.isNotEmpty() && installedSigners.isNotEmpty()) {
+            "APK imza sertifikası okunamadı. Kurulum güvenlik nedeniyle durduruldu."
+        }
+        require(candidateSigners == installedSigners) {
+            "APK imzası kurulu HayalOS ile eşleşmiyor. Kurulu imza: ${installedSigners.sorted().joinToString()}. " +
+                "İndirilen APK imza: ${candidateSigners.sorted().joinToString()}. Kurulum engellendi."
         }
     }
 
     private fun apkSignerDigests(file: File): Set<String> {
-        val result = ApkVerifier.Builder(file).build().verify()
+        val result = try {
+            ApkVerifier.Builder(file)
+                .setMinCheckedPlatformVersion(Build.VERSION.SDK_INT)
+                .setMaxCheckedPlatformVersion(Build.VERSION.SDK_INT)
+                .build().verify()
+        } catch (error: Exception) {
+            throw IllegalStateException("APK imza sertifikası okunamadı: ${error.message ?: error.javaClass.simpleName}", error)
+        } catch (error: LinkageError) {
+            throw IllegalStateException("APK imza doğrulayıcısı bu Android sürümünde çalışamadı.", error)
+        }
         require(result.isVerified) {
             "İndirilen APK imzası doğrulanamadı: " +
                 result.errors.take(3).joinToString("; ").ifBlank { "APK imza doğrulaması başarısız." }
         }
-        val blockSigners = result.signerCertificates.map { certificate ->
+        return result.signerCertificates.map { certificate ->
             MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         }.toSet()
-        if (blockSigners.isNotEmpty()) return blockSigners
-
-        // Some vendor Android TV PackageManager builds omit archive signing metadata.
-        // If apksig verifies the APK but exposes no certificate list, inspect the
-        // APK's v1/JAR signing records as an additional certificate source. Every
-        // signed entry is fully read before its certificates are trusted.
-        val jarSigners = linkedSetOf<String>()
-        JarFile(file, true).use { jar ->
-            val entries = jar.entries()
-            val buffer = ByteArray(16 * 1024)
-            while (entries.hasMoreElements()) {
-                val entry = entries.nextElement()
-                if (entry.isDirectory || entry.name.startsWith("META-INF/", ignoreCase = true)) continue
-                jar.getInputStream(entry).use { input ->
-                    while (input.read(buffer) != -1) { /* consume entry to trigger JAR signature verification */ }
-                }
-                entry.certificates?.forEach { certificate ->
-                    jarSigners += MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
-                        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
-                }
-            }
-        }
-        return jarSigners
     }
 
     @Suppress("DEPRECATION")
@@ -575,8 +553,7 @@ internal object HayalUpdateManager {
         val modern = if (Build.VERSION.SDK_INT >= 28) {
             val signingInfo = info.signingInfo
             if (signingInfo != null) {
-                if (signingInfo.hasMultipleSigners()) signingInfo.apkContentsSigners
-                else signingInfo.signingCertificateHistory
+                signingInfo.apkContentsSigners
             } else emptyArray()
         } else emptyArray()
         // Legacy signatures are intentionally used as a fallback for vendor PackageManager
@@ -664,6 +641,7 @@ internal data class ExternalApkDownloadStatus(val progress: Int, val state: Stri
             message.contains("http 403") || message.contains("http 429") -> "UPD-HTTP-RATE-LIMIT"
             message.contains("http 404") -> "UPD-HTTP-NOT-FOUND"
             message.contains("http") -> "UPD-HTTP-RESPONSE"
+            message.contains("imza sertifikası okunamadı") || message.contains("imza doğrulayıcısı") -> "UPD-SIGNATURE-READ"
             message.contains("imza") || message.contains("sign") -> "UPD-SIGNATURE"
             message.contains("sha-256") || message.contains("digest") -> "UPD-INTEGRITY"
             message.contains("depolama") || message.contains("storage") || message.contains("space") -> "UPD-STORAGE"
@@ -680,6 +658,7 @@ internal data class ExternalApkDownloadStatus(val progress: Int, val state: Stri
         "UPD-HTTP-NOT-FOUND" -> "HTTP 404: Yayın veya APK bağlantısı bulunamadı. Yayın varlıklarını kontrol et."
         "UPD-HTTP-RESPONSE" -> "Sunucu beklenmeyen HTTP yanıtı verdi. Bağlantıyı ve yayın adresini kontrol et."
         "UPD-INTEGRITY" -> "Dosya bütünlüğü doğrulanamadı. Güvenlik için kurulum durduruldu; dosya yeniden indirilmelidir."
+        "UPD-SIGNATURE-READ" -> "APK imza bilgisi okunamadı. Bu durum imzaların farklı olduğunu kanıtlamaz; kurulum güvenlik nedeniyle durduruldu."
         "UPD-SIGNATURE" -> "APK imzası kurulu HayalOS imzasıyla aynı değil. Bu dosya mevcut uygulamanın üzerine kurulamaz."
         "UPD-STORAGE" -> "Cihazda yeterli boş alan yok veya güncelleme önbelleğine yazılamıyor."
         "UPD-PERMISSION" -> "Android, HayalOS için bilinmeyen kaynaklardan uygulama yükleme izni istiyor."
