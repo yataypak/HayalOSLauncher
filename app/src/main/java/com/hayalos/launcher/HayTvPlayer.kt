@@ -465,6 +465,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             android.widget.Toast.makeText(context, "Yerel Timeshift başlatılamadı veya durdu: " + (e.message?.takeIf { !it.contains("://") } ?: "Yayın hatası"), android.widget.Toast.LENGTH_LONG).show()
         }
     }
+    DisposableEffect(playerLifecycleOwner, entryPlaybackKey) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) { localTimeshiftEnabled = false; localTimeshiftUrl = null }
+        }
+        playerLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { playerLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val latestLocalTimeshiftFailure = rememberUpdatedState<() -> Boolean> {
         if (localTimeshiftUrl != null) {
             localTimeshiftUrl = null
@@ -650,15 +657,19 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val firstVisibleChannel = 0
     val visibleChannels = shownChannels
 
-    fun setMediaMode(mode: String) {
+    var selectedRadioSource by remember { mutableStateOf<String?>(null) }
+    var radioReloadSignal by remember { mutableIntStateOf(0) }
+    fun setMediaMode(mode: String, sourceId: String? = null) {
+        if (mode == "radio") { selectedRadioSource = sourceId; radioReloadSignal += 1 }
         mediaMode = mode
         selectedSeries = null
         category = "Tümü"
+        val available = if (sourceId == null) allEntries else allEntries.filter { it.sourceId == sourceId }
         channels = when (mode) {
-            "live" -> allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) }
-            "radio" -> allEntries.filter { it.kind == "live" && hayIsRadioEntry(it) }
-            "movie" -> allEntries.filter { it.kind == "movie" }
-            else -> allEntries.filter { it.kind == "series" }
+            "live" -> available.filter { it.kind == "live" && !hayIsRadioEntry(it) }
+            "radio" -> available.filter { hayIsRadioEntry(it) }
+            "movie" -> available.filter { it.kind == "movie" }
+            else -> available.filter { it.kind == "series" }
         }
         channelIndex = 0
         if (mode == "live" && startWithFavorites) {
@@ -671,9 +682,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         controlsVisible = true
     }
 
-    LaunchedEffect(mediaMode, sources) {
+    LaunchedEffect(mediaMode, selectedRadioSource, radioReloadSignal) {
         if (mediaMode == "radio") {
             val radioSource = sources.firstOrNull { it.type == "radio-browser" } ?: HAYALOS_BUILTIN_IPTV_SOURCES.last()
+            if (selectedRadioSource != null && selectedRadioSource != radioSource.id) return@LaunchedEffect
+            if (channels.isNotEmpty() && selectedRadioSource == null) return@LaunchedEffect
             loading = true
             try {
                 val directory = runCatching { RadioBrowserCatalog.load() }
@@ -687,7 +700,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     allEntries = merged
                     activeSourceId = radioSource.id
                     sourceError = ""
-                    channels = merged.filter { it.sourceId == radioSource.id && it.kind == "live" && hayIsRadioEntry(it) }
+                    channels = merged.filter { (selectedRadioSource == null || it.sourceId == radioSource.id) && hayIsRadioEntry(it) }
                     if (channels.isNotEmpty()) {
                         val requestedRadioId = pendingHomeOpen?.takeIf { it.first == radioSource.id }?.second
                         channelIndex = channels.indexOfFirst { it.id == requestedRadioId }.takeIf { it >= 0 } ?: 0
@@ -712,7 +725,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 sourceCenterVisible = false
                 activeSourceId = builtIn.id
                 if (builtIn.type == "radio-browser") {
-                    setMediaMode("radio")
+                    setMediaMode("radio", builtIn.id)
                     sourceCenterLoading = false
                     return@launch
                 }
@@ -725,7 +738,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         allEntries = allEntries.filterNot { it.sourceId == builtIn.id } + builtInEntries
                     }
                 }
-                if (builtInEntries.isNotEmpty()) { setMediaMode("live"); sourceCenterVisible = false }
+                if (builtInEntries.isNotEmpty()) { setMediaMode("live", builtIn.id); sourceCenterVisible = false }
                 else { sourceCenterVisible = true; sourceCenterError = "Türkiye TV kataloğu şu anda alınamadı. Daha sonra yeniden deneyin." }
                 sourceCenterLoading = false
                 return@launch
@@ -761,7 +774,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     taggedEntries.any { it.kind == "movie" } -> "movie"
                     else -> "series"
                 }
-                setMediaMode(initialMode)
+                setMediaMode(initialMode, source.id)
                 sourceCenterVisible = false
             }.onFailure {
                 sourceCenterError = it.message ?: "Kaynak içe aktarılamadı."
@@ -1029,7 +1042,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 }
                 val radioSourceId = allSources.firstOrNull { it.type == "radio-browser" }?.id
                 if (pendingHomeOpen?.first == radioSourceId) {
-                    setMediaMode("radio")
+                    setMediaMode("radio", radioSourceId)
                     category = "Favori Radyo"
                 } else if (requestedEntry != null) openEntry(requestedEntry)
                 else if (startWithFavorites && initialMode == "live" && allEntries.any { it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId) }) {
@@ -1959,7 +1972,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             MediaModePill("FİLM", Icons.Rounded.Movie, allEntries.count { it.kind == "movie" }, mediaMode == "movie",
                 allEntries.any { it.kind == "movie" }, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("movie") }
             MediaModePill("RADYO", Icons.Rounded.Radio, allEntries.count { it.kind == "live" && hayIsRadioEntry(it) }, mediaMode == "radio",
-                allEntries.any { it.kind == "live" && hayIsRadioEntry(it) }, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("radio") }
+                sources.any { it.type == "radio-browser" } || allEntries.any { hayIsRadioEntry(it) }, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("radio") }
             MediaModePill("FAVORİ TV", Icons.Rounded.Star,
                 allEntries.count { it.kind == "live" && !hayIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
                 mediaMode == "live" && category == "Favori TV",
@@ -2232,7 +2245,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     require(loaded.any { it.kind in setOf("live", "movie", "series", "episode") }) {
                                         "Bu kaynakta TV, film veya dizi içeriği bulunamadı."
                                     }
-                                    allEntries = loaded
+                                    allEntries = allEntries.filterNot { it.sourceId == item.id } + loaded
                                     activeSourceId = item.id
                                     val initialMode = when {
                                         loaded.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
@@ -2240,7 +2253,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                         loaded.any { it.kind == "movie" } -> "movie"
                                         else -> "series"
                                     }
-                                    setMediaMode(initialMode)
+                                    setMediaMode(initialMode, item.id)
                                 }.onFailure { sourceError = it.message ?: "Kaynak açılamadı." }
                                 loading = false
                                 if (sourceError.isBlank()) sourceListDialog = false
@@ -2333,7 +2346,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             require(loaded.any { it.kind in setOf("live", "movie", "series", "episode") }) {
                                 "Bu kaynakta TV, film veya dizi içeriği bulunamadı."
                             }
-                            allEntries = loaded
+                            allEntries = allEntries.filterNot { it.sourceId == item.id } + loaded
                             activeSourceId = item.id
                             val initialMode = when {
                                 loaded.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
@@ -2341,7 +2354,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 loaded.any { it.kind == "movie" } -> "movie"
                                 else -> "series"
                             }
-                            setMediaMode(initialMode)
+                            setMediaMode(initialMode, item.id)
                             sourceCenterVisible = false
                         }.onFailure { sourceCenterError = it.message ?: "Kaynak açılamadı." }
                         sourceCenterLoading = false
@@ -2399,9 +2412,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                 "stremio" -> "Stremio manifest adresi"
                                 else -> "M3U liste adresi"
                             }) },
-                            minLines = if (sourceType == "json") 4 else 1,
-                            maxLines = if (sourceType == "json") 8 else 1,
-                            singleLine = sourceType != "json",
+                            minLines = if (sourceType in setOf("json", "m3u", "txt")) 3 else 1,
+                            maxLines = if (sourceType in setOf("json", "m3u", "txt")) 8 else 1,
+                            singleLine = sourceType !in setOf("json", "m3u", "txt"),
                             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = HayPurpleBright, unfocusedLabelColor = HayTextMuted, cursorColor = HayPurpleBright)
                         )
                     }
@@ -2457,7 +2470,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                     entries.any { it.kind == "movie" } -> "movie"
                                     else -> "series"
                                 }
-                                setMediaMode(initialMode)
+                                setMediaMode(initialMode, source.id)
                                 sourceDialog = false
                             }.onFailure { sourceError = it.message ?: "Kaynak içe aktarılamadı." }
                             loading = false
