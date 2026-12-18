@@ -3672,7 +3672,7 @@ private fun timeLabel(milliseconds: Long): String {
 }
  
 @Composable
-private fun HayTvMultiViewDialog(
+internal fun HayTvMultiViewDialog(
     entries: List<IptvEntry>,
     favoriteEntries: List<IptvEntry>,
     initialEntry: IptvEntry?,
