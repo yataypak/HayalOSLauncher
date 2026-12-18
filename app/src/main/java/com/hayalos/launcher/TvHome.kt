@@ -2926,15 +2926,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
         modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 9.dp)
     ) {
+        val heroSize = sections.sizeScale("poster")
+        val continueSize = sections.sizeScale("continue")
+        val mediaRowSize = maxOf(if (showHero) heroSize else 0f, if (showContinue) continueSize else 0f).coerceAtLeast(.8f)
         if (showHero || showContinue) Row(
-            Modifier.fillMaxWidth().height(if (compact) 126.dp else 154.dp),
+            Modifier.fillMaxWidth().height((if (compact) 126.dp else 154.dp) * mediaRowSize),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             val featured = featuredItems.getOrNull(
                 if (featuredItems.isEmpty()) 0 else featuredIndex.coerceIn(0, featuredItems.lastIndex)
             )
             if (showHero) FocusBox(
-                Modifier.weight(1f).fillMaxHeight()
+                Modifier.weight(heroSize).fillMaxHeight((heroSize / mediaRowSize).coerceIn(0f, 1f))
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && featuredItems.size > 1) {
                             when (event.key) {
@@ -3038,7 +3042,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 }
             }
 
-            if (showContinue) Column(Modifier.weight(1.94f).fillMaxHeight().clip(RoundedCornerShape(13.dp)).background(homePanel(homeTheme)).border(1.dp, homeCardOutline(homeTheme), RoundedCornerShape(13.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (showContinue) Column(Modifier.weight(1.94f * continueSize).fillMaxHeight((continueSize / mediaRowSize).coerceIn(0f, 1f)).clip(RoundedCornerShape(13.dp)).background(homePanel(homeTheme)).border(1.dp, homeCardOutline(homeTheme), RoundedCornerShape(13.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.PlayArrow, "İzlemeye devam et", tint = homeInk(homeTheme), modifier = Modifier.size(17.dp))
                     val headingBackgrounds = listOf(Color.Transparent, Color(0xFF17243A), Color(0xFF263B59), Color(0xFF7657FF), Color(0xFF0C756B), Color(0xFF9A5420), Color(0xFF8C2945), Color(0xFF101010))
@@ -3581,6 +3585,8 @@ private fun MosaicContentShelf(
     val palette = homePalette(homeTheme)
     val themeHues = LocalTheme.current.hues
     val shelfContext = androidx.compose.ui.platform.LocalContext.current
+    val sectionSize = remember(shelfContext, homeTheme.id) { UnifiedHomeSections(shelfContext, homeTheme.id) }
+        .sizeScale(when (shelfId) { "movie" -> "movies"; "live" -> "channels"; else -> shelfId })
     val mobilePreviewInput = !shelfContext.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     var touchPreviewItemId by remember(categoryType) { mutableStateOf<String?>(null) }
     var selectedMediaDetails by remember(categoryType) { mutableStateOf<MosaicMediaEntry?>(null) }
@@ -3647,8 +3653,8 @@ private fun MosaicContentShelf(
     val visibleCategories = 8
     val cardGap = listOf(2.dp, 5.dp, 9.dp, 13.dp, 18.dp)[shelfAppearance.cardGap]
     val referenceCardWidth = ((innerWidth - cardGap * (visibleCards - 1)) / visibleCards).coerceAtLeast(56.dp)
-    val shelfCardHeight = (if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight]
-    val shelfCategoryHeight = (if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight]
+    val shelfCardHeight = (if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight] * sectionSize
+    val shelfCategoryHeight = (if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight] * sectionSize
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
     val shelfIcon = when (shelfAppearance.titleIcon) {
         0 -> Icons.Rounded.Movie
@@ -4588,7 +4594,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         val glassTheme = false
         Column(Modifier.fillMaxSize().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (sections.visible("top")) Box(Modifier.fillMaxWidth(frameWidths[frameAppearance.widthScale])
-                .height((if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp) * frameHeights[frameAppearance.heightScale])
+                .height((if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp) * frameHeights[frameAppearance.heightScale] * sections.sizeScale("top"))
                 .align(Alignment.CenterHorizontally).clip(frameShape)
                 .then(if (frameAppearance.shadow) Modifier.shadow(10.dp, frameShape) else Modifier)
                 .background(if (frameAppearance.background) when (frameAppearance.gradientStyle) {
@@ -4667,7 +4673,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = sections.visible("dock") && c.wDock.value && !LocalHideDock.current
-                val dockHeight = (48 * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 4).dp
+                val dockHeight = (48 * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 4).dp * sections.sizeScale("dock")
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
                 MosaicMediaPanels(ui, compact, theme.hues.a,
                     (maxWidth - (if (ultraTiny) 8.dp else if (narrow) 16.dp else 28.dp) - (if (verticalDock) 66.dp else 0.dp)),
@@ -4677,7 +4683,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     ))
                 if (showDock && !verticalDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomStart)
-                        .fillMaxWidth(.86f).height(dockHeight)
+                        .fillMaxWidth((.86f * sections.sizeScale("dock")).coerceIn(.60f, .86f)).height(dockHeight)
                         .clip(dockContainerShape)
                         .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
                         .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape)

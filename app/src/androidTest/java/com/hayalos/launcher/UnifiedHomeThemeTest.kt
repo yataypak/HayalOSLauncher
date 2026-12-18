@@ -39,6 +39,28 @@ class UnifiedHomeThemeTest {
             assertEquals(original, sections.shelfOrder())
         } finally { sections.reset() }
     }
+    @Test fun sectionSizeIsIndependentBoundedAndResettable() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val first = UnifiedHomeSections(context, "test_size_one")
+        val other = UnifiedHomeSections(context, "test_size_two")
+        try {
+            first.reset(); other.reset()
+            assertEquals(100, first.sizePercent("poster"))
+            first.resize("poster", 10)
+            assertEquals(110, UnifiedHomeSections(context, "test_size_one").sizePercent("poster"))
+            assertEquals(100, first.sizePercent("continue"))
+            assertEquals(100, other.sizePercent("poster"))
+            first.resize("poster", 1000)
+            assertEquals(120, first.sizePercent("poster"))
+            first.resize("poster", -1000)
+            assertEquals(80, first.sizePercent("poster"))
+            first.set("poster", false)
+            assertEquals(80, first.sizePercent("poster"))
+            first.reset()
+            assertEquals(100, first.sizePercent("poster"))
+            assertTrue(first.visible("poster"))
+        } finally { first.reset(); other.reset() }
+    }
     @Test fun visibilityPersistsIndependentlyAndCanBeRestored() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dark = UnifiedHomeSections(context, "test_unified_dark")

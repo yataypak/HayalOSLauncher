@@ -50,6 +50,24 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                         }
                     }
                 }
+                Text("BÖLÜM BOYUTLARI", color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Her görünüm kendi boyut ayarını saklar. Varsayılan %100; %80–120 arası düzenlenebilir.", color = homeMuted(theme), fontSize = 11.sp)
+                listOf("top" to "Üst menü yüksekliği", "poster" to "Büyük afiş boyutu",
+                    "continue" to "İzlemeye devam et boyutu", "movies" to "Film rafı yüksekliği",
+                    "series" to "Dizi rafı yüksekliği", "channels" to "Kanal rafı yüksekliği",
+                    "favorite_tv" to "Favori TV rafı", "favorite_radio" to "Favori radyo rafı",
+                    "radio" to "Radyo rafı", "dock" to "Dock boyutu").forEach { (key, label) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(label, color = homeInk(theme), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        FocusBox(Modifier.width(40.dp).height(32.dp), RoundedCornerShape(8.dp), onClick = { sections.resize(key, -10) }) { focused ->
+                            Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .30f else .08f)), contentAlignment = Alignment.Center) { Text("−", color = homeInk(theme), fontSize = 18.sp) }
+                        }
+                        Text("%" + sections.sizePercent(key), color = homeInk(theme), fontSize = 12.sp, modifier = Modifier.width(46.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        FocusBox(Modifier.width(40.dp).height(32.dp), RoundedCornerShape(8.dp), onClick = { sections.resize(key, 10) }) { focused ->
+                            Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .30f else .08f)), contentAlignment = Alignment.Center) { Text("+", color = homeInk(theme), fontSize = 18.sp) }
+                        }
+                    }
+                }
                 Text("RAF SIRALAMASI", color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 val labels = mapOf("favorite_tv" to "Favori TV", "favorite_radio" to "Favori Radyo", "movies" to "Filmler",
                     "series" to "Diziler", "channels" to "Kanallar", "radio" to "Radyolar", "widgets" to "Widget rafı")

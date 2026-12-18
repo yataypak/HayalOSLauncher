@@ -181,6 +181,20 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
         prefs.edit().putBoolean("$themeId.$key", visible).apply()
         revision.intValue++
     }
+    /** Size is stored independently of visibility, and never overwrites artwork or colors. */
+    fun sizePercent(key: String): Int {
+        revision.intValue
+        if (key !in sizeKeys) return 100
+        return prefs.getInt("$themeId.size.$key", 100).coerceIn(80, 120)
+    }
+    fun resize(key: String, delta: Int) {
+        if (key !in sizeKeys) return
+        val next = (sizePercent(key) + delta.coerceIn(-40, 40)).coerceIn(80, 120)
+        if (next == sizePercent(key)) return
+        prefs.edit().putInt("$themeId.size.$key", next).apply()
+        revision.intValue++
+    }
+    fun sizeScale(key: String): Float = sizePercent(key) / 100f
     fun shelfOrder(): List<String> {
         revision.intValue
         val saved = prefs.getString("$themeId.shelfOrder", null).orEmpty().split(",")
@@ -205,5 +219,6 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     companion object {
         private val revision = androidx.compose.runtime.mutableIntStateOf(0)
         val shelfKeys = listOf("favorite_tv", "favorite_radio", "movies", "series", "channels", "radio", "widgets")
+        val sizeKeys = setOf("top", "poster", "continue", "dock", "favorite_tv", "favorite_radio", "movies", "series", "channels", "radio")
     }
 }
