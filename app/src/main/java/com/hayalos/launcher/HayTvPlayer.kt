@@ -1072,6 +1072,34 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
     var playerControlsLocked by remember { mutableStateOf(false) }
 
+    var remoteChannelDigits by remember { mutableStateOf("") }
+    var remoteChannelNotice by remember { mutableStateOf("") }
+    val latestNumberSelection = rememberUpdatedState<(String) -> Unit> { digits ->
+        val index = (digits.toIntOrNull() ?: 0) - 1
+        if (mediaMode == "live" || mediaMode == "radio") {
+            val entry = shownChannels.getOrNull(index)
+            if (entry != null) {
+                selectChannel(index)
+                remoteChannelNotice = "${index + 1}"
+            } else remoteChannelNotice = "Kanal bulunamadı: $digits"
+        }
+    }
+    LaunchedEffect(remoteChannelDigits, mediaMode) {
+        if (remoteChannelDigits.isNotEmpty()) {
+            val digits = remoteChannelDigits
+            delay(900L)
+            remoteChannelDigits = ""
+            latestNumberSelection.value(digits)
+        }
+    }
+    LaunchedEffect(remoteChannelNotice) {
+        if (remoteChannelNotice.isNotEmpty()) {
+            android.widget.Toast.makeText(context, remoteChannelNotice, android.widget.Toast.LENGTH_SHORT).show()
+            delay(1800L)
+            remoteChannelNotice = ""
+        }
+    }
+
     fun dispatchRemoteAction(action: String, steps: Int = 1): Boolean {
         if (playerControlsLocked && !controlsVisible) {
             if (action in setOf("ok", "controls", "back")) controlsVisible = true
@@ -1099,6 +1127,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             "menu" -> { controlsVisible = true; quickMenuDialog = true }
             "tools" -> { controlsVisible = true; toolsDrawer = !toolsDrawer; libraryDialog = false }
             "library" -> { controlsVisible = true; libraryDialog = !libraryDialog; toolsDrawer = false }
+            "last_channel" -> {
+                val currentKey = currentChannel?.let { it.sourceId + "|" + it.id }
+                val previous = recentEntryKeys.asSequence().filter { it != currentKey }
+                    .mapNotNull { key -> allEntries.firstOrNull { it.sourceId + "|" + it.id == key && it.kind == currentChannel?.kind } }
+                    .firstOrNull()
+                if (previous != null) openEntry(previous)
+            }
+            "epg" -> if (mediaMode == "live") { controlsVisible = true; epgDialog = !epgDialog }
+            "search" -> { controlsVisible = true; searchDialog = true }
+            "history" -> { controlsVisible = true; historyDialog = true }
             "channel_prev" -> stepChannel(-steps)
             "channel_next" -> stepChannel(steps)
             "vol_up", "volume_up" -> adjustVolume(.05f)
@@ -1238,7 +1276,30 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     return@onKeyEvent true
                 }
                 val repeatStep = 1 + (event.nativeKeyEvent.repeatCount / 3).coerceIn(0, 6)
+                if (!controlsVisible && (mediaMode == "live" || mediaMode == "radio") &&
+                    pressedKeyCode in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9) {
+                    if (event.nativeKeyEvent.repeatCount == 0) {
+                        remoteChannelDigits = (remoteChannelDigits + (pressedKeyCode - android.view.KeyEvent.KEYCODE_0)).takeLast(5)
+                    }
+                    return@onKeyEvent true
+                }
                 when (event.nativeKeyEvent.keyCode) {
+                    android.view.KeyEvent.KEYCODE_PROG_RED,
+                    android.view.KeyEvent.KEYCODE_PROG_GREEN,
+                    android.view.KeyEvent.KEYCODE_PROG_YELLOW,
+                    android.view.KeyEvent.KEYCODE_PROG_BLUE,
+                    android.view.KeyEvent.KEYCODE_LAST_CHANNEL,
+                    android.view.KeyEvent.KEYCODE_GUIDE -> {
+                        if (event.nativeKeyEvent.repeatCount == 0) {
+                            dispatchRemoteAction(when (pressedKeyCode) {
+                                android.view.KeyEvent.KEYCODE_PROG_RED, android.view.KeyEvent.KEYCODE_LAST_CHANNEL -> "last_channel"
+                                android.view.KeyEvent.KEYCODE_PROG_GREEN, android.view.KeyEvent.KEYCODE_GUIDE -> "epg"
+                                android.view.KeyEvent.KEYCODE_PROG_YELLOW -> "search"
+                                else -> "history"
+                            })
+                        }
+                        return@onKeyEvent true
+                    }
                     android.view.KeyEvent.KEYCODE_MENU -> {
                         controlsVisible = true
                         quickMenuDialog = true
@@ -2612,7 +2673,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text("Etkin kaynak: " + (sources.firstOrNull { it.id == activeSourceId }?.name ?: "Yok"), color = HayTextMuted)
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
                 Text("Akıllı yön tuşları", color = HayPurpleBright, fontWeight = FontWeight.Bold)
-                Text("Oynatma modunda ↑ / ← önceki, ↓ / → sonraki kanal veya içerik. OK menü modunu açar. Menü modunda yön tuşları odaklı liste ve ayarlar arasında gezinir; Geri oynatmaya döner. Film ve bölüm geçişinde ileri / geri sarma için kumandanın ayrı medya tuşları kullanılır.", color = HayTextMuted, fontSize = 11.sp)
+                Text("Oynatmada ↑ / ↓ önceki veya sonraki içerik, ← / → desteklenen yayında 10 saniye sarma. OK menüyü açar. Menüde yön tuşları odaklar arasında gezinir. TV/Radyo modunda sayı tuşları liste sırasına göre kanal seçer. Kırmızı: son kanal, yeşil: EPG, sarı: arama, mavi: geçmiş.", color = HayTextMuted, fontSize = 11.sp)
                 Text("Kumanda eşlemesi", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Text(
                     if (keyCaptureAction == null) "Bir işlev için 'Tuş ata' seçip kumandada kullanmak istediğin tuşa bas." else "Şimdi kumandada bir tuşa bas: " + when (keyCaptureAction) {
@@ -2627,6 +2688,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         "seek_back" -> "10 saniye geri sar"
                         "seek_forward" -> "10 saniye ileri sar"
                         "mini_player" -> "Mini oynatıcı"
+                        "last_channel" -> "Son izlenen kanal"
+                        "epg" -> "Program rehberi"
+                        "search" -> "Ara"
+                        "history" -> "İzleme geçmişi"
                         else -> "Geri"
                     },
                     color = if (keyCaptureAction == null) HayTextMuted else HayPurpleBright,
@@ -2644,6 +2709,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     "seek_back" to "10 saniye geri sar",
                     "seek_forward" to "10 saniye ileri sar",
                     "mini_player" to "Mini oynatıcı",
+                    "last_channel" to "Son izlenen kanal",
+                    "epg" to "Program rehberi",
+                    "search" to "Ara",
+                    "history" to "İzleme geçmişi",
                     "back" to "Geri"
                 ).forEach { (action, label) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
