@@ -491,7 +491,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val clockWidth = if (ClockAppearancePrefs.style.intValue in 10..39) maxOf(widths[3], 56.dp) else widths[3]
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
     if (showNotificationToast) Popup(alignment = Alignment.TopEnd, onDismissRequest = { showNotificationToast = false }) {
-        Row(Modifier.padding(top = 8.dp, end = 8.dp).widthIn(max = 270.dp).clip(RoundedCornerShape(13.dp))
+        Row(Modifier.padding(top = 56.dp, end = 8.dp).widthIn(max = 270.dp).clip(RoundedCornerShape(13.dp))
             .background(Color(0xD91A2638)).border(.8.dp, hues.a.copy(alpha = .72f), RoundedCornerShape(13.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Notifications, null, tint = hues.a, modifier = Modifier.size(17.dp))
