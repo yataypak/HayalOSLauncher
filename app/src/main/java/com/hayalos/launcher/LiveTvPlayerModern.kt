@@ -568,7 +568,8 @@ internal fun LiveTvCinemaPlayerModern(
                     detectTapGestures(
                         onLongPress = { openSettingsPanel() },
                         onDoubleTap = { point ->
-                            if (point.x < size.width / 2f) seekBy(-10_000L) else seekBy(10_000L)
+                            if (isLiveContent) openChannelPanel()
+                            else if (point.x < size.width / 2f) seekBy(-10_000L) else seekBy(10_000L)
                         }
                     )
                 }
@@ -644,7 +645,7 @@ internal fun LiveTvCinemaPlayerModern(
             visible = controlsVisible && !channelPanelVisible,
             entry = entry,
             channels = channels,
-            programs = programs,
+            programs = matchingPrograms,
             epgKey = epgKey,
             nowProgram = nowProgram,
             nextProgram = nextProgram,
@@ -997,6 +998,9 @@ internal fun LiveTvCinemaPlayerModern(
                         }
                     }
                 }
+                ModernPlayerAction("KAYNAĞI ŞİMDİ YENİLE", Icons.Rounded.Sync, accent, Modifier.fillMaxWidth()) {
+                    refreshSource()
+                }
                 Text("GÖRÜNTÜ", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf("SIĞDIR" to 0, "YAKINLAŞTIR" to 1, "TAM EKRAN" to 2).forEach { (label, mode) ->
@@ -1099,9 +1103,9 @@ private fun HayalOSReferencePlayerChrome(
         fun sp(value: Float) = (value * scale).coerceAtLeast(9f).sp
         val schedule = remember(programs, epgKey, entry.sourceId, nowProgram, showZapInfo, isLiveContent) {
             if (isLiveContent && !showZapInfo) emptyList()
-            else (listOfNotNull(nowProgram) + programs.filter { it.sourceId.equals(entry.sourceId, true) &&
-                it.channelId.equals(epgKey, true) && it.startMillis > (nowProgram?.startMillis ?: 0L) }
-                .sortedBy { it.startMillis }).distinctBy { it.startMillis }.take(4)
+            else (listOfNotNull(nowProgram) + programs.filter {
+                it.startMillis > (nowProgram?.startMillis ?: 0L)
+            }.sortedBy { it.startMillis }).distinctBy { it.startMillis }.take(4)
         }
         val clockText = java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(clock))
         val progress = if (isLiveContent && nowProgram != null && nowProgram.endMillis > nowProgram.startMillis)
