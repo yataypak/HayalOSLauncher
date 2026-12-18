@@ -540,21 +540,7 @@ internal fun LiveTvCinemaPlayerModern(
                     }
                     // OK/Enter on a focused button must reach that button.
                     Key.DirectionCenter, Key.Enter -> {
-                        if (multiViewVisible) {
-            HayTvMultiViewDialog(
-                entries = entries,
-                favoriteEntries = entries.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) },
-                initialEntry = entry,
-                sourceNames = sourceNames,
-                onClose = {
-                    multiViewVisible = false
-                    if (resumeAfterMultiView) player.play()
-                    resumeAfterMultiView = false
-                }
-            )
-        }
-
-        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible && !multiViewVisible) {
+                        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
                             revealControls()
                             true
                         } else false
@@ -1112,7 +1098,21 @@ internal fun LiveTvCinemaPlayerModern(
             }
         }
 
-        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
+        if (multiViewVisible) {
+            HayTvMultiViewDialog(
+                entries = entries,
+                favoriteEntries = entries.filter { IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+                initialEntry = entry,
+                sourceNames = sourceNames,
+                onClose = {
+                    multiViewVisible = false
+                    if (resumeAfterMultiView) player.play()
+                    resumeAfterMultiView = false
+                }
+            )
+        }
+
+        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible && !multiViewVisible) {
             Box(Modifier.align(Alignment.TopEnd).padding(18.dp).clip(CircleShape).background(Color.Black.copy(alpha = .25f))
                 .clickable { revealControls() }.padding(10.dp)) {
                 Icon(Icons.Rounded.TouchApp, null, tint = Color.White.copy(alpha = .65f), modifier = Modifier.size(18.dp))
