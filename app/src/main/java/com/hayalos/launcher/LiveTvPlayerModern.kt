@@ -205,8 +205,10 @@ internal fun LiveTvCinemaPlayerModern(
             } else {
                 entries.filter { item ->
                     (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stremio:") || item.id.startsWith("stalker-vod:") || item.id.startsWith("stalker-series:") || item.id.startsWith("stalker-episode:")) &&
-                        (item.kind == entry.kind ||
-                            (entry.kind == "episode" && item.kind == "episode" && item.seriesId == entry.seriesId))
+                        (if (entry.kind == "episode") {
+                            item.kind == "episode" && item.seriesId == entry.seriesId &&
+                                item.sourceId == entry.sourceId
+                        } else item.kind == entry.kind)
                 }
             }
         }
@@ -248,6 +250,7 @@ internal fun LiveTvCinemaPlayerModern(
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Tümü") }
     var muted by rememberSaveable { mutableStateOf(false) }
+    var lastAudibleVolume by rememberSaveable { mutableFloatStateOf(1f) }
     var aspectMode by rememberSaveable { mutableIntStateOf(if (IptvPreferences.fillScreen(context)) 2 else 0) }
     var controlsTimeoutSeconds by rememberSaveable { mutableIntStateOf(IptvPreferences.controlsTimeoutSeconds(context)) }
     var autoReconnect by rememberSaveable { mutableStateOf(IptvPreferences.autoReconnect(context)) }
@@ -683,8 +686,23 @@ internal fun LiveTvCinemaPlayerModern(
             onSeekBack = { seekBy(-10_000L) },
             onSeekForward = { seekBy(10_000L) },
             onAspect = { aspectMode = (aspectMode + 1) % 3; IptvPreferences.setFillScreen(context, aspectMode == 2); revealControls() },
-            onMute = { muted = !muted; player.volume = if (muted) 0f else 1f; revealControls() },
-            onVolume = { player.volume = it; revealControls() },
+            onMute = {
+                if (muted) {
+                    muted = false
+                    player.volume = lastAudibleVolume.coerceIn(0.05f, 1f)
+                } else {
+                    lastAudibleVolume = player.volume.coerceIn(0.05f, 1f)
+                    muted = true
+                    player.volume = 0f
+                }
+                revealControls()
+            },
+            onVolume = {
+                lastAudibleVolume = it.coerceIn(0f, 1f)
+                muted = lastAudibleVolume <= 0f
+                player.volume = lastAudibleVolume
+                revealControls()
+            },
             onAudio = { runCatching { TrackSelectionDialogBuilder(context, "Ses dili", player, C.TRACK_TYPE_AUDIO).build().show() }; revealControls() },
             onSubtitle = { runCatching { TrackSelectionDialogBuilder(context, "Altyazı", player, C.TRACK_TYPE_TEXT).build().show() }; revealControls() },
             onQuality = { runCatching { TrackSelectionDialogBuilder(context, "Görüntü kalitesi", player, C.TRACK_TYPE_VIDEO).build().show() }; revealControls() },
