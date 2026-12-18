@@ -31,13 +31,10 @@ on:
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
-# Keep PR validation isolated so it cannot cancel a release/push build.
-# Push builds retain one global publication lock for the moving latest aliases.
+# Main publication is serialized; branch and PR builds cannot cancel or queue ahead of it.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('hayalos-pr-{0}', github.event.pull_request.number) || 'hayalos-publish-global' }}
-  # PR doğrulaması yeni commit gelince iptal edilebilir; push yayınları ise APK/Release
-  # üretimi tamamlanmadan yeni commit tarafından iptal edilmemeli. Aynı push grubu sıraya alınır.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.event_name == 'pull_request' && format('hayalos-pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && 'hayalos-publish-main' || format('hayalos-build-{0}', github.ref)) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: write
