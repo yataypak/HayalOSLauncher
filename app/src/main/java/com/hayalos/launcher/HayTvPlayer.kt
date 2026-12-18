@@ -450,8 +450,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         if (!controlsVisible) { toolsDrawer = false; libraryDialog = false }
     }
     var browseChannelIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog) {
-        if (controlsVisible && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog &&
+    LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog) {
+        if (controlsVisible && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog && !categoryDialog && !sourceCenterVisible && !sourceDialog &&
             !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog) {
             delay(8500L)
             controlsVisible = false
@@ -633,41 +633,36 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val guideProgramItems = channelPrograms.filter { it.endMillis > guideNow }.take(4)
 
     val categoryItems = remember(mediaMode, channels, selectedSeries, favorites) {
-        if (mediaMode == "live" || mediaMode == "radio") {
-            val liveOrder = listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
-            val recognized = channels.filter { entry -> liveOrder.any { hayLiveCategoryMatches(entry, it) } }
-            val liveTitles = listOf("Tümü", "Favori TV", "Favori Radyo") +
-                liveOrder.filter { title -> channels.any { hayLiveCategoryMatches(it, title) } } +
-                listOfNotNull("Diğer".takeIf { recognized.size < channels.size })
-            (liveTitles + channels.map { it.group.trim() }.filter { it.isNotBlank() }).distinct().map { title ->
-                val count = when (title) {
-                    "Tümü" -> channels.size
-                    "Favori TV" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) && !hayIsRadioEntry(it) }
-                    "Favori Radyo" -> channels.count { IptvVault.isFavorite(favorites, it.id, it.sourceId) && hayIsRadioEntry(it) }
-                    "Diğer" -> channels.count { entry -> liveOrder.none { hayLiveCategoryMatches(entry, it) } }
-                    else -> channels.count { entry -> hayLiveCategoryMatches(entry, title) || entry.group.equals(title, true) }
-                }
-                HayCategory(title, hayCategoryIcon(title, mediaMode), count, hayCategoryAccent(title))
+        val counts = linkedMapOf<String, Int>()
+        fun count(key: String) { if (key.isNotBlank()) counts[key] = (counts[key] ?: 0) + 1 }
+        val liveOrder = listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
+        val liveMode = mediaMode == "live" || mediaMode == "radio"
+        counts["Tümü"] = channels.size
+        if (liveMode) { counts["Favori TV"] = 0; counts["Favori Radyo"] = 0 } else counts["Favoriler"] = 0
+        channels.forEach { entry ->
+            val keys = linkedSetOf<String>()
+            if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) {
+                keys.add(if (!liveMode) "Favoriler" else if (hayIsRadioEntry(entry)) "Favori Radyo" else "Favori TV")
             }
-        } else {
-            val dynamic = if (mediaMode == "series" && selectedSeries != null) {
-                channels.map { it.group.trim() }.filter { it.isNotBlank() }.distinct()
-                    .sortedBy { Regex("\\d+").find(it)?.value?.toIntOrNull() ?: Int.MAX_VALUE }
+            if (liveMode) {
+                val matched = liveOrder.filter { hayLiveCategoryMatches(entry, it) }
+                keys.addAll(matched)
+                if (matched.isEmpty()) keys.add("Diğer")
+                keys.add(entry.group.trim())
             } else {
-                channels.flatMap { entry -> (entry.genre.ifBlank { entry.group }).split(",", "|", ";") }
-                    .map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                keys.add(entry.group.trim())
+                if (selectedSeries == null) keys.addAll(entry.genre.split(",", "|", ";", "•").map { it.trim() })
             }
-            (listOf("Tümü", "Favoriler") + dynamic).distinct().map { rawTitle ->
-                val title = hayTranslateCategoryTitle(rawTitle)
-                HayCategory(title, hayCategoryIcon(title, mediaMode),
-                    channels.count { entry ->
-                        when (rawTitle) {
-                            "Tümü" -> true
-                            "Favoriler" -> IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
-                            else -> entry.group.contains(rawTitle, true) || entry.genre.contains(rawTitle, true)
-                        }
-                    }, hayCategoryAccent(title), rawTitle)
-            }
+            keys.remove("Tümü")
+            keys.forEach(::count)
+        }
+        val order = if (liveMode) (listOf("Tümü", "Favori TV", "Favori Radyo") + liveOrder.filter { it in counts } + counts.keys).distinct()
+            else if (selectedSeries != null) listOf("Tümü", "Favoriler") + counts.keys.filterNot { it in setOf("Tümü", "Favoriler") }
+                .sortedBy { Regex("\\d+").find(it)?.value?.toIntOrNull() ?: Int.MAX_VALUE }
+            else counts.keys.toList()
+        order.map { key ->
+            val title = if (key in setOf("Tümü", "Favoriler", "Favori TV", "Favori Radyo")) key else hayTranslateCategoryTitle(key)
+            HayCategory(title, hayCategoryIcon(title, mediaMode), counts[key] ?: 0, hayCategoryAccent(title), key)
         }
     }
 
@@ -688,10 +683,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val visibleCategoryItems = remember(categoryItems, hiddenCategories) { categoryItems.filter { it.title == "Tümü" || it.filterKey !in hiddenCategories } }
     val filteredChannels = remember(channels, category, favorites, mediaMode, selectedSeries, favoriteOrderKeys) {
         val filtered = channels.filter { belongsToCategory(it, category) }
-        if (category == "Favori TV" || category == "Favori Radyo") filtered.sortedWith(compareBy<IptvEntry> {
-            val key = it.sourceId + "|" + it.id
-            favoriteOrderKeys.indexOf(key).let { index -> if (index < 0) Int.MAX_VALUE else index }
-        }.thenBy { it.name.lowercase(Locale("tr", "TR")) }) else filtered
+        if (category in setOf("Favoriler", "Favori TV", "Favori Radyo")) {
+            val order = favoriteOrderKeys.withIndex().associate { it.value to it.index }
+            filtered.sortedWith(compareBy<IptvEntry> { order[it.sourceId + "|" + it.id] ?: Int.MAX_VALUE }.thenBy { it.name.lowercase(Locale("tr", "TR")) })
+        } else filtered
+    }
+    val modeCounts = remember(allEntries, favorites) {
+        val result = IntArray(6)
+        allEntries.forEach { item ->
+            when (item.kind) {
+                "live", "radio" -> if (hayIsRadioEntry(item)) { result[3]++; if (IptvVault.isFavorite(favorites, item.id, item.sourceId)) result[5]++ }
+                    else { result[0]++; if (IptvVault.isFavorite(favorites, item.id, item.sourceId)) result[4]++ }
+                "movie" -> result[2]++
+                "series", "episode" -> result[1]++
+            }
+        }
+        result
     }
     val shownChannels = remember(filteredChannels, searchText) {
         if (searchText.isBlank()) filteredChannels else filteredChannels.filter {
@@ -857,6 +864,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val source = sources.firstOrNull { it.id == entry.sourceId }
         if (activeSourceId != entry.sourceId) activeSourceId = entry.sourceId
         if (entry.kind == "series") {
+            val selectionGeneration = manualSelectionGeneration
             val seriesId = entry.seriesId.ifBlank {
                 entry.id.substringAfter("stremio:series:", "").ifBlank { entry.id }
             }
@@ -887,6 +895,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             )
                         )
                 }.onSuccess { episodes ->
+                    if (selectionGeneration != manualSelectionGeneration) return@onSuccess
                     if (episodes.isEmpty()) {
                         sourceError = "Bu dizi için sezon veya bölüm bulunamadı."
                         channels = emptyList()
@@ -898,7 +907,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         channels = episodes
                         channelIndex = 0
                     }
-                }.onFailure { sourceError = it.message ?: "Dizi bölümleri yüklenemedi." }
+                }.onFailure { if (selectionGeneration == manualSelectionGeneration) sourceError = "Dizi bölümleri yüklenemedi." }
                 loading = false
             }
             return
@@ -2035,11 +2044,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MediaModePill("TV", Icons.Rounded.LiveTv, allEntries.count { it.kind == "live" && !hayIsRadioEntry(it) }, mediaMode == "live",
-                allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) }, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("live") }
+            MediaModePill("TV", Icons.Rounded.LiveTv, modeCounts[0], mediaMode == "live",
+                modeCounts[0] > 0, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("live") }
             MediaModePill("DİZİ", Icons.Rounded.Theaters,
-                allEntries.count { it.kind == "series" || it.kind == "episode" }, mediaMode == "series",
-                allEntries.any { it.kind == "series" || it.kind == "episode" }, wide, 0.65f, Modifier.weight(1f)) {
+                modeCounts[1], mediaMode == "series",
+                modeCounts[1] > 0, wide, 0.65f, Modifier.weight(1f)) {
                 if (selectedSeries != null) {
                     channels = allEntries.filter { it.kind == "series" }
                     selectedSeries = null
@@ -2048,22 +2057,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     player.pause()
                 } else setMediaMode("series")
             }
-            MediaModePill("FİLM", Icons.Rounded.Movie, allEntries.count { it.kind == "movie" }, mediaMode == "movie",
-                allEntries.any { it.kind == "movie" }, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("movie") }
-            MediaModePill("RADYO", Icons.Rounded.Radio, allEntries.count { it.kind == "live" && hayIsRadioEntry(it) }, mediaMode == "radio",
-                sources.any { it.type == "radio-browser" } || allEntries.any { hayIsRadioEntry(it) }, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("radio") }
+            MediaModePill("FİLM", Icons.Rounded.Movie, modeCounts[2], mediaMode == "movie",
+                modeCounts[2] > 0, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("movie") }
+            MediaModePill("RADYO", Icons.Rounded.Radio, modeCounts[3], mediaMode == "radio",
+                sources.any { it.type == "radio-browser" } || modeCounts[3] > 0, wide, 0.65f, Modifier.weight(1f)) { setMediaMode("radio") }
             MediaModePill("FAVORİ TV", Icons.Rounded.Star,
-                allEntries.count { it.kind == "live" && !hayIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+                modeCounts[4],
                 mediaMode == "live" && category == "Favori TV",
-                allEntries.any { it.kind == "live" && !hayIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+                modeCounts[4] > 0,
                 wide, 0.65f, Modifier.weight(1f)) {
                 setMediaMode("live")
                 category = "Favori TV"
             }
             MediaModePill("FAVORİ RADYO", Icons.Rounded.Star,
-                allEntries.count { it.kind == "live" && hayIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+                modeCounts[5],
                 mediaMode == "radio" && category == "Favori Radyo",
-                allEntries.any { it.kind == "live" && hayIsRadioEntry(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+                modeCounts[5] > 0,
                 wide, 0.65f, Modifier.weight(1f)) {
                 setMediaMode("radio")
                 category = "Favori Radyo"
