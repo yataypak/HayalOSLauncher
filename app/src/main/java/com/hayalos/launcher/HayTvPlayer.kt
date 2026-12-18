@@ -2358,6 +2358,7 @@ internal fun HayTvPlayerPage(
         val channelLogoSize = (channelCardWidth * 0.49f).coerceIn(28.dp * uiScale, 48.dp * uiScale)
         val imageStream = currentChannel?.streamUrl?.let { hayIsImageStream(context, it) } == true
 
+        HayTvUiSection {
         // Live video is always the full-screen background, never a small embedded window.
         if (youtubeVideoId != null) {
             YouTubeStreamSurface(
@@ -2849,6 +2850,10 @@ internal fun HayTvPlayerPage(
         }
         }
 
+
+        }
+
+        HayTvUiSection {
         if (sourceListDialog) AlertDialog(
             onDismissRequest = { sourceListDialog = false }, containerColor = Color(0xFF171522),
             title = { Text("Kaynak seç", color = Color.White) },
@@ -3150,6 +3155,10 @@ internal fun HayTvPlayerPage(
                 dismissButton = { TextButton(onClick = { deleteSourceId = "" }) { Text("Vazgeç") } }
             )
         }
+
+        }
+
+        HayTvUiSection {
         if (recordingsDialog) AlertDialog(onDismissRequest = { recordingsDialog = false }, title = { Text("Kayıtlarım") }, text = {
             LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (recordings.isEmpty()) item { Text("Henüz tamamlanmış kayıt yok.") }
@@ -3334,6 +3343,10 @@ internal fun HayTvPlayerPage(
                 }
             }
         }
+
+        }
+
+        HayTvUiSection {
         if (controlsVisible && toolsDrawer) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)).clickable { toolsDrawer = false }.focusProperties { canFocus = false })
@@ -3567,6 +3580,10 @@ internal fun HayTvPlayerPage(
                 }
             }
         }
+
+        }
+
+        HayTvUiSection {
         receivedPreviewImage?.let { previewFile ->
             AlertDialog(
                 onDismissRequest = { receivedPreviewImage = null },
@@ -3849,6 +3866,10 @@ internal fun HayTvPlayerPage(
             }) { Text("Sıfırla") } },
             dismissButton = { TextButton(onClick = { remoteResetConfirm = false }) { Text("Vazgeç") } }
         )
+
+        }
+
+        HayTvUiSection {
         if (settingsDialog) Dialog(
             onDismissRequest = {
                 settingsDialog = false
@@ -4145,6 +4166,10 @@ internal fun HayTvPlayerPage(
                 }
             }
         }
+
+        }
+
+        HayTvUiSection {
         if (infoDialog) AlertDialog(
             onDismissRequest = { infoDialog = false }, containerColor = Color(0xFF171522),
             title = { Text(
@@ -4194,7 +4219,16 @@ internal fun HayTvPlayerPage(
                 }
             }
         )
+        }
+
+
     }
+}
+
+/** Separate composable bytecode boundaries keep the full player below JVM method-size limits. */
+@Composable
+private fun HayTvUiSection(content: @Composable () -> Unit) {
+    content()
 }
 
 @Composable
