@@ -520,22 +520,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             allEntries.firstOrNull { it.sourceId == sourceId && it.id == entryId }
         }.take(12)
     }
-    fun hasParentalPinConfigured(): Boolean {
-        if (IptvPreferences.hasParentalPin(context)) return true
-        val legacyPin = prefs.getString("parental_pin", "").orEmpty()
-        if (legacyPin.isBlank()) return false
-        IptvPreferences.setParentalPin(context, legacyPin)
-        prefs.edit().remove("parental_pin").apply()
-        return true
-    }
-    fun verifyParentalPin(input: String): Boolean {
-        if (IptvPreferences.hasParentalPin(context)) return IptvPreferences.verifyParentalPin(context, input)
-        val legacyPin = prefs.getString("parental_pin", "").orEmpty()
-        if (legacyPin.isBlank() || legacyPin != input) return false
-        IptvPreferences.setParentalPin(context, legacyPin)
-        prefs.edit().remove("parental_pin").apply()
-        return true
-    }
     fun isEntryLocked(entry: IptvEntry): Boolean = (entry.sourceId + "|" + entry.id) in lockedChannelKeys
     val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.let { "${it.sourceId}|${it.id}|${it.streamUrl}" })
     val currentChannelForTracks = rememberUpdatedState(currentChannel)
@@ -787,6 +771,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         }
     }
 
+    fun hasParentalPinConfigured(): Boolean {
+        if (IptvPreferences.hasParentalPin(context)) return true
+        val legacyPin = prefs.getString("parental_pin", "").orEmpty()
+        if (legacyPin.isBlank()) return false
+        IptvPreferences.setParentalPin(context, legacyPin)
+        prefs.edit().remove("parental_pin").apply()
+        return true
+    }
+    fun verifyParentalPin(input: String): Boolean {
+        if (IptvPreferences.hasParentalPin(context)) return IptvPreferences.verifyParentalPin(context, input)
+        val legacyPin = prefs.getString("parental_pin", "").orEmpty()
+        if (legacyPin.isBlank() || legacyPin != input) return false
+        IptvPreferences.setParentalPin(context, legacyPin)
+        prefs.edit().remove("parental_pin").apply()
+        return true
+    }
     fun openEntry(entry: IptvEntry) {
         val entryKey = entry.sourceId + "|" + entry.id
         if (entryKey in lockedChannelKeys && authorizedUnlockKey != entryKey) {
