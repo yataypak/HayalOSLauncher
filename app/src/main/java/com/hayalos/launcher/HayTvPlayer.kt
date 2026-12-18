@@ -776,13 +776,15 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             return
         }
 
-        val targetMode = when (entry.kind) {
-            "movie" -> "movie"
-            "episode" -> "series"
+        val targetMode = when {
+            entry.kind == "movie" -> "movie"
+            entry.kind == "episode" -> "series"
+            hayIsRadioEntry(entry) -> "radio"
             else -> "live"
         }
+        val keepCurrentList = mediaMode == targetMode && channels.any { it.id == entry.id && it.sourceId == entry.sourceId }
         mediaMode = targetMode
-        category = "Tümü"
+        if (!keepCurrentList) category = "Tümü"
         if (entry.kind == "episode") {
             if (selectedSeries == null) {
                 selectedSeries = allEntries.firstOrNull {
@@ -795,7 +797,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             if (episodeList.isNotEmpty()) channels = episodeList
         } else {
             selectedSeries = null
-            channels = if (targetMode == "movie") allEntries.filter { it.kind == "movie" } else allEntries.filter { it.kind == "live" }
+            if (!keepCurrentList) channels = when (targetMode) {
+                "movie" -> allEntries.filter { it.kind == "movie" }
+                "radio" -> allEntries.filter { hayIsRadioEntry(it) }
+                else -> allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) }
+            }
         }
 
         val index = channels.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
@@ -843,9 +849,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     fun stepChannel(delta: Int) {
         val navigationItems = if (mediaMode == "series" && selectedSeries != null) channels else shownChannels
         if (navigationItems.isEmpty()) return
-        val currentPosition = navigationItems.indexOf(currentChannel).let { if (it < 0) 0 else it }
-        val item = navigationItems[(currentPosition + delta).coerceIn(0, navigationItems.lastIndex)]
-        openEntry(item)
+        val currentPosition = navigationItems.indexOfFirst { it.id == currentChannel?.id && it.sourceId == currentChannel?.sourceId }
+        val nextPosition = if (currentPosition < 0) {
+            if (delta < 0) navigationItems.lastIndex else 0
+        } else (currentPosition + delta).coerceIn(0, navigationItems.lastIndex)
+        val item = navigationItems[nextPosition]
+        if (item.id != currentChannel?.id || item.sourceId != currentChannel?.sourceId) openEntry(item)
         // Playback navigation must not force the overlay/menu open.
     }
 
@@ -1432,6 +1441,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
     }
 
+    val latestTouchStep = rememberUpdatedState<(Int) -> Unit> { stepChannel(it) }
+    val latestTouchSeek = rememberUpdatedState<(Long) -> Unit> { seekBy(it) }
+    val latestTouchVolume = rememberUpdatedState<(Float) -> Unit> { adjustVolume(it) }
+    val latestTouchDuration = rememberUpdatedState(duration)
+
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black)
             .focusRequester(playerRootFocusRequester)
@@ -1597,58 +1611,48 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 }
             }
             .focusable()
-            .pointerInput(channelIndex, shownChannels, mediaMode, duration, controlsVisible, channelRailVertical, playerControlsLocked) {
-                if (playerControlsLocked) return@pointerInput
+            .pointerInput(mediaMode, controlsVisible, playerControlsLocked) {
+                // Menüler açıkken raf ve düğmeler kendi dokunma hareketlerini yönetir.
+                if (playerControlsLocked || controlsVisible) return@pointerInput
                 var dragX = 0f
                 var dragY = 0f
                 var dragStartX = 0f
-                var controlsWereVisible = controlsVisible
                 detectDragGestures(
                     onDragStart = { start ->
                         dragX = 0f
                         dragY = 0f
                         dragStartX = start.x
-                        controlsWereVisible = controlsVisible
                     },
                     onDrag = { change, amount ->
-                        val belongsToChannelRail = channelRailVertical && controlsWereVisible &&
-                            dragStartX >= size.width * .76f
-                        if (!belongsToChannelRail) {
-                            dragX += amount.x
-                            dragY += amount.y
-                            change.consume()
-                        }
+                        dragX += amount.x
+                        dragY += amount.y
+                        change.consume()
                     },
                     onDragEnd = {
-                        val threshold = 45f
-                        // Sağdaki açık kanal listesindeki dikey hareketleri ana oynatıcı
-                        // yakalamaz; kaydırma listeye bırakılır.
-                        val inChannelRail = channelRailVertical && controlsWereVisible &&
-                            dragStartX >= size.width * .76f
-                        if (inChannelRail && kotlin.math.abs(dragY) > kotlin.math.abs(dragX)) return@detectDragGestures
-                        if (kotlin.math.max(kotlin.math.abs(dragX), kotlin.math.abs(dragY)) <= threshold) return@detectDragGestures
+                        val threshold = 36.dp.toPx()
+                        if (maxOf(kotlin.math.abs(dragX), kotlin.math.abs(dragY)) <= threshold) return@detectDragGestures
                         if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY)) {
                             if (mediaMode == "live" || mediaMode == "radio") {
-                                val steps = (kotlin.math.abs(dragX) / 110f).toInt().coerceAtLeast(1)
-                                stepChannel(if (dragX > 0f) -steps else steps)
+                                latestTouchStep.value(if (dragX > 0f) -1 else 1)
                             } else {
                                 val ratio = (kotlin.math.abs(dragX) / size.width.coerceAtLeast(1)).coerceIn(.03f, .35f)
-                                val jump = if (duration > 0L) (duration * ratio).toLong() else 10_000L
-                                seekBy(if (dragX > 0f) -jump else jump)
+                                val videoDuration = latestTouchDuration.value
+                                val jump = if (videoDuration > 0L) (videoDuration * ratio).toLong() else 10_000L
+                                latestTouchSeek.value(if (dragX > 0f) jump else -jump)
                             }
-                        } else if (!controlsWereVisible) {
-                            val leftSide = dragStartX < size.width / 2f
-                            if (leftSide) {
-                                val activity = context as? Activity
-                                activity?.window?.let { window ->
-                                    val current = window.attributes.screenBrightness.takeIf { it >= 0f } ?: .5f
-                                    val updated = (current - dragY / size.height.coerceAtLeast(1) * .8f).coerceIn(.05f, 1f)
-                                    val attributes = window.attributes
-                                    attributes.screenBrightness = updated
-                                    window.attributes = attributes
+                        } else {
+                            val fraction = dragStartX / size.width.coerceAtLeast(1)
+                            when {
+                                fraction < .33f -> {
+                                    (context as? Activity)?.window?.let { window ->
+                                        val current = window.attributes.screenBrightness.takeIf { it >= 0f } ?: .5f
+                                        val attributes = window.attributes
+                                        attributes.screenBrightness = (current - dragY / size.height.coerceAtLeast(1) * .8f).coerceIn(.05f, 1f)
+                                        window.attributes = attributes
+                                    }
                                 }
-                            } else {
-                                adjustVolume(-dragY / size.height.coerceAtLeast(1) * 1.2f)
+                                fraction > .67f -> latestTouchVolume.value(-dragY / size.height.coerceAtLeast(1) * 1.2f)
+                                else -> latestTouchStep.value(if (dragY < 0f) 1 else -1)
                             }
                         }
                     }
@@ -1658,19 +1662,20 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
-                        // Mouse hover reveals controls; touch-down is left for tap/drag recognition.
-                        if (event.type == PointerEventType.Move) controlsVisible = true
+                        if (event.type == PointerEventType.Move && event.changes.any {
+                                it.type == androidx.compose.ui.input.pointer.PointerType.Mouse && !it.pressed
+                            }) controlsVisible = true
                     }
                 }
             }
-            .pointerInput(mediaMode, duration, playerControlsLocked) {
+            .pointerInput(playerControlsLocked) {
                 detectTapGestures(
                     onTap = { if (playerControlsLocked) controlsVisible = true else controlsVisible = !controlsVisible },
                     onDoubleTap = { offset ->
-                        if (playerControlsLocked) return@detectTapGestures
-                        val backward = offset.x < size.width / 2f
-                        if (mediaMode != "live" && mediaMode != "radio") seekBy(if (backward) -10_000L else 10_000L)
-                        controlsVisible = true
+                        if (!playerControlsLocked) {
+                            latestTouchSeek.value(if (offset.x < size.width / 2f) -10_000L else 10_000L)
+                            controlsVisible = true
+                        }
                     },
                     onLongPress = { controlsVisible = true; if (!playerControlsLocked) quickMenuDialog = true }
                 )
