@@ -237,7 +237,16 @@ object HayTvRemoteActionBus {
 }
 
 @Composable
-fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApps: (() -> Unit)? = null, onOpenHayCast: (() -> Unit)? = null) {
+fun HayTvPlayerPage(
+    onBack: () -> Unit,
+    initialStreamUrl: String = "",
+    onOpenApps: (() -> Unit)? = null,
+    onOpenHayCast: (() -> Unit)? = null,
+    initialEntry: IptvEntry? = null,
+    initialCatalog: List<IptvEntry>? = null,
+    initialSources: List<IptvSource>? = null,
+    initialPrograms: List<IptvProgram>? = null
+) {
     val context = LocalContext.current
     DisposableEffect(Unit) {
         onDispose { HayTvRemoteActionBus.capturingKey = false }
@@ -287,7 +296,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         }
     }
 
-    var allEntries by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
+    var allEntries by remember { mutableStateOf(initialCatalog.orEmpty()) }
     var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
     var channelIndex by remember { mutableIntStateOf(0) }
     var remotePendingEntry by remember { mutableStateOf<IptvEntry?>(null) }
@@ -301,9 +310,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     var startWithFavorites by remember { mutableStateOf(prefs.getBoolean("start_with_favorites", false)) }
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
     var radioScreenOff by remember { mutableStateOf(prefs.getBoolean("radio_screen_off", false)) }
-    var sources by remember { mutableStateOf(HAYALOS_BUILTIN_IPTV_SOURCES + IptvVault.load(context)) }
+    var sources by remember { mutableStateOf(initialSources ?: (HAYALOS_BUILTIN_IPTV_SOURCES + IptvVault.load(context))) }
     var activeSourceId by remember { mutableStateOf("") }
-    var programs by remember { mutableStateOf<List<IptvProgram>>(emptyList()) }
+    var programs by remember { mutableStateOf(initialPrograms.orEmpty()) }
     var loading by remember { mutableStateOf(false) }
     var sourceError by remember { mutableStateOf("") }
     var playbackError by remember { mutableStateOf("") }
@@ -1013,7 +1022,19 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             delay(500L)
         }
     }
-    LaunchedEffect(initialStreamUrl) {
+    LaunchedEffect(initialStreamUrl, initialEntry?.id, initialEntry?.sourceId, initialEntry?.streamUrl) {
+        if (initialEntry != null && initialCatalog != null && initialSources != null) {
+            sources = initialSources
+            allEntries = (initialCatalog + initialEntry).distinctBy { it.sourceId + "|" + it.id }
+            activeSourceId = initialEntry.sourceId
+            programs = initialPrograms.orEmpty()
+            sourceCenterVisible = false
+            sourceError = ""
+            playbackError = ""
+            openEntry(initialEntry)
+            loading = false
+            return@LaunchedEffect
+        }
         val savedSources = IptvVault.load(context)
         val allSources = (HAYALOS_BUILTIN_IPTV_SOURCES + savedSources).distinctBy { it.id }
         val loadableSources = allSources.filterNot { it.type == "radio-browser" }
