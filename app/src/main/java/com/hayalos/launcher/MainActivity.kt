@@ -71,6 +71,16 @@ internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
 )
 
 class MainActivity : ComponentActivity() {
+    // Only the active HayTv page registers this listener. Other launcher pages retain Android input handling.
+    internal var hayTvJoystickHandler: ((android.view.MotionEvent) -> Boolean)? = null
+
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_MOVE &&
+            (event.source and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK &&
+            hayTvJoystickHandler?.invoke(event) == true) return true
+        return super.dispatchGenericMotionEvent(event)
+    }
+
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
     private val incomingMediaSignal = mutableIntStateOf(0)

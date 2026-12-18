@@ -126,6 +126,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import coil.compose.AsyncImage
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.Semaphore
@@ -167,7 +168,11 @@ internal data class IptvSource(
     val userAgent: String = "",
     val referer: String = "",
     val customHeaders: String = "",
-    val timeoutSeconds: Int = 20
+    val timeoutSeconds: Int = 20,
+    val portalModel: String = "MAG250",
+    val portalSerial: String = "",
+    val portalDeviceId: String = "",
+    val portalTimeZone: String = "Europe/Istanbul"
 )
 
 /** HayalOS'un M3U kullanmayan yerleşik Türkiye TV ve radyo katalogları. */
@@ -215,7 +220,12 @@ internal data class IptvEntry(
     val epgId: String = "",
     val sourceId: String = "",
     /** Stalker portal command is kept separate from user-facing plot/description. */
-    val sourceCommand: String = ""
+    val sourceCommand: String = "",
+    val catchupTemplate: String = "",
+    val catchupDays: Int = 0,
+    val alternateUrls: List<String> = emptyList(),
+    val archiveTimeZone: String = "",
+    val portalEpisodeNumber: String = ""
 )
 
 /** Returns a usable station logo URL even when a playlist omits tvg-logo. */
@@ -508,7 +518,7 @@ internal object IptvNexusCatalog {
             parseGuide(xml, entries, source.id, matchByName = false)
         }.getOrDefault(emptyList())
         val fallback = runCatching {
-            val xml = IptvRepository.downloadText(EPG_FALLBACK_URL, source)
+            val xml = IptvRepository.downloadText(EPG_FALLBACK_URL)
             parseGuide(xml, entries, source.id, matchByName = true)
         }.getOrDefault(emptyList())
         val merged = (primary + fallback).distinctBy { it.sourceId + "|" + it.channelId + "|" + it.startMillis + "|" + it.endMillis }
@@ -785,6 +795,7 @@ object IptvHomeContentRepository {
         }
     }.getOrDefault(emptyList())
 
+    @Synchronized
     internal fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
         runCatching {
             val merged = read(context).filterNot { it.sourceId == source.id }.toMutableList()
@@ -832,6 +843,7 @@ object IptvHomeContentRepository {
         }
     }
 
+    @Synchronized
     fun removeSource(context: Context, sourceId: String) {
         runCatching {
             val json = JSONArray()
@@ -896,6 +908,73 @@ internal object IptvVault {
         return cipher.doFinal(packed.copyOfRange(12, packed.size)).toString(Charsets.UTF_8)
     }
 
+    // Separate encrypted catalog cache; playback addresses may contain account credentials.
+    private fun catalogFile(context: Context, source: IptvSource): android.util.AtomicFile {
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(source.toString().toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
+        val dir = java.io.File(context.noBackupFilesDir, "haytv_catalogs").apply { mkdirs() }
+        return android.util.AtomicFile(java.io.File(dir, "$fingerprint.v2.cache"))
+    }
+    @Synchronized
+    fun readCatalog(context: Context, source: IptvSource, maxAgeMs: Long): List<IptvEntry> = runCatching {
+        val file = catalogFile(context, source)
+        if (!file.baseFile.isFile) return@runCatching emptyList()
+        val age = System.currentTimeMillis() - file.baseFile.lastModified()
+        if (age !in 0..maxAgeMs) return@runCatching emptyList()
+        val result = ArrayList<IptvEntry>()
+        file.openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
+            lines.forEach { encrypted ->
+                if (encrypted.isNotBlank()) {
+                    val array = JSONArray(open(encrypted))
+                    (0 until array.length()).mapNotNullTo(result) { i ->
+            val j = array.optJSONObject(i) ?: return@mapNotNullTo null
+            if (j.optString("id").isBlank()) return@mapNotNullTo null
+            IptvEntry(id = j.getString("id"), name = j.getString("name"), streamUrl = j.optString("url"),
+                group = j.optString("group"), logo = j.optString("logo"), kind = j.optString("kind", "live"),
+                seriesId = j.optString("series"), description = j.optString("description"), versionLabel = j.optString("version"),
+                imdbRating = j.optString("rating"), releaseYear = j.optString("year"), releaseDate = j.optString("date"),
+                cast = j.optString("cast"), director = j.optString("director"), genre = j.optString("genre"),
+                imdbId = j.optString("imdb"), epgId = j.optString("epg"), sourceId = source.id,
+                sourceCommand = j.optString("command"), catchupTemplate = j.optString("catchup"),
+                catchupDays = j.optInt("days"), archiveTimeZone = j.optString("archiveZone"), portalEpisodeNumber = j.optString("portalEpisode"),
+                alternateUrls = j.optJSONArray("alternates")?.let { urls -> (0 until urls.length()).map { urls.optString(it) }.filter { it.startsWith("https://", true) || it.startsWith("http://", true) }.take(5) }.orEmpty())
+                    }
+                }
+            }
+        }
+        result
+    }.getOrDefault(emptyList())
+
+    @Synchronized
+    fun saveCatalog(context: Context, source: IptvSource, entries: List<IptvEntry>) {
+        if (entries.isEmpty()) return
+        runCatching {
+            val file = catalogFile(context, source)
+            val stream = file.startWrite()
+            try {
+                val writer = stream.bufferedWriter(Charsets.UTF_8)
+                entries.asSequence().chunked(512).forEach { chunk ->
+                    val array = JSONArray()
+                    chunk.forEach { e ->
+                array.put(JSONObject().put("id", e.id).put("name", e.name).put("url", e.streamUrl)
+                    .put("group", e.group).put("logo", e.logo).put("kind", e.kind).put("series", e.seriesId)
+                    .put("description", e.description).put("version", e.versionLabel).put("rating", e.imdbRating)
+                    .put("year", e.releaseYear).put("date", e.releaseDate).put("cast", e.cast).put("director", e.director)
+                    .put("genre", e.genre).put("imdb", e.imdbId).put("epg", e.epgId).put("command", e.sourceCommand)
+                    .put("catchup", e.catchupTemplate).put("days", e.catchupDays).put("archiveZone", e.archiveTimeZone).put("portalEpisode", e.portalEpisodeNumber)
+                    .put("alternates", JSONArray(e.alternateUrls)))
+            }
+                    writer.write(seal(array.toString()))
+                    writer.newLine()
+                }
+                writer.flush()
+                file.finishWrite(stream)
+            } catch (e: Exception) { file.failWrite(stream); throw e }
+            file.baseFile.parentFile?.listFiles()?.filter { it.name.endsWith(".cache") }
+                ?.sortedByDescending { it.lastModified() }?.drop(12)?.forEach { it.delete() }
+        }
+    }
+
     fun load(context: Context): List<IptvSource> = runCatching {
         val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(DATA, null) ?: return emptyList()
@@ -915,7 +994,9 @@ internal object IptvVault {
                         userAgent = item.optString("userAgent"),
                         referer = item.optString("referer"),
                         customHeaders = item.optString("customHeaders"),
-                        timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60)
+                        timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60),
+                        portalModel = item.optString("portalModel", "MAG250"), portalSerial = item.optString("portalSerial"),
+                        portalDeviceId = item.optString("portalDeviceId"), portalTimeZone = item.optString("portalTimeZone", "Europe/Istanbul")
                     )
                 )
             }
@@ -945,6 +1026,8 @@ internal object IptvVault {
                     .put("referer", source.referer)
                     .put("customHeaders", source.customHeaders)
                     .put("timeoutSeconds", source.timeoutSeconds.coerceIn(5, 60))
+                    .put("portalModel", source.portalModel).put("portalSerial", source.portalSerial)
+                    .put("portalDeviceId", source.portalDeviceId).put("portalTimeZone", source.portalTimeZone)
             )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -1021,7 +1104,9 @@ internal object IptvVault {
                 .put("address", source.address).put("username", source.username)
                 .put("password", source.password).put("epgUrl", source.epgUrl)
                 .put("userAgent", source.userAgent).put("referer", source.referer)
-                .put("customHeaders", source.customHeaders).put("timeoutSeconds", source.timeoutSeconds))
+                .put("customHeaders", source.customHeaders).put("timeoutSeconds", source.timeoutSeconds)
+                .put("portalModel", source.portalModel).put("portalSerial", source.portalSerial)
+                .put("portalDeviceId", source.portalDeviceId).put("portalTimeZone", source.portalTimeZone))
         }
         val payload = JSONObject()
             .put("sources", sourceArray)
@@ -1071,7 +1156,7 @@ internal object IptvVault {
                 val item = array.optJSONObject(i) ?: continue
                 val type = item.optString("type")
                 val address = item.optString("address")
-                if (type !in setOf("m3u", "url", "xtream", "stremio", "stalker", "json", "file", "nexus", "radio-browser")) continue
+                if (type !in setOf("m3u", "url", "hls", "dash", "rtsp", "txt", "archive", "enigma2", "tvheadend", "xtream", "stremio", "stalker", "json", "file", "nexus", "radio-browser")) continue
                 if (address.isBlank() || (type == "file" && address.startsWith("content://"))) continue
                 add(IptvSource(
                     id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
@@ -1080,7 +1165,9 @@ internal object IptvVault {
                     password = item.optString("password"), epgUrl = item.optString("epgUrl"),
                     userAgent = item.optString("userAgent"), referer = item.optString("referer"),
                     customHeaders = item.optString("customHeaders"),
-                    timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60)
+                    timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60),
+                        portalModel = item.optString("portalModel", "MAG250"), portalSerial = item.optString("portalSerial"),
+                        portalDeviceId = item.optString("portalDeviceId"), portalTimeZone = item.optString("portalTimeZone", "Europe/Istanbul")
                 ))
             }
         }
@@ -1270,7 +1357,7 @@ internal object IptvRepository {
     suspend fun load(context: Context, source: IptvSource): List<IptvEntry> =
         withContext(Dispatchers.IO) {
             when (source.type) {
-                "url" -> {
+                "url", "hls", "dash" -> {
                     val address = source.address.trim()
                     require(address.startsWith("http://", true) || address.startsWith("https://", true)) {
                         "Yayın adresi http:// veya https:// ile başlamalı."
@@ -1315,24 +1402,29 @@ internal object IptvRepository {
                 "stalker" -> loadStalkerCatalog(source)
                 "enigma2" -> loadEnigma2(source)
                 "tvheadend" -> loadTvHeadend(source)
-                "archive" -> parseImportedBytes(readResponseBytes(normalizeRepositoryRawUrl(source.address), source), source.address)
+                "archive" -> importRemoteCatalog(context, source, normalizeRepositoryRawUrl(source.address))
                 "file" -> {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
                         ?: error("Seçilen liste dosyası açılamadı.")
-                    input.use { parseImportedBytes(it.readBytes(), source.address) }
+                    input.use { stream -> parseImportedStream(stream, source.address) }
                 }
                 "json" -> {
                     val value = source.address.trim()
                     if (value.startsWith("http://", true) || value.startsWith("https://", true)) {
-                        val downloaded = downloadText(normalizeRepositoryRawUrl(value), source).removePrefix("\uFEFF").trim()
-                        if (downloaded.startsWith("{") || downloaded.startsWith("[")) parseJsonPlaylist(downloaded, source.address)
-                        else parsePlaylist(downloaded, source.address)
+                        importRemoteCatalog(context, source, normalizeRepositoryRawUrl(value))
                     } else {
                         parseJsonPlaylist(value)
                     }
                 }
-                else -> parsePlaylist(downloadText(normalizeRepositoryRawUrl(source.address), source), source.address)
+                else -> {
+                    val value = source.address.trim()
+                    if (value.startsWith("#EXTM3U", true) || value.startsWith("#EXTINF", true) || source.type == "txt" && value.contains('\n')) parsePlaylist(value)
+                    else {
+                        val normalizedUrl = normalizeRepositoryRawUrl(value)
+                        importRemoteCatalog(context, source, normalizedUrl)
+                    }
+                }
             }
         }
 
@@ -1428,49 +1520,163 @@ internal object IptvRepository {
         return result.distinctBy { it.id }
     }
 
-    private fun stalkerPortalUrl(source: IptvSource, parameters: Map<String, String>): String {
+    private class PortalHttpError(val status: Int) : Exception("Portal HTTP $status yanıtı verdi.")
+    private class PortalSession(val endpoint: String, val token: String, val created: Long)
+    private val portalSessions = linkedMapOf<IptvSource, PortalSession>()
+    private fun portalEndpoints(source: IptvSource): List<String> {
         val base = source.address.trim().trimEnd('/')
-        require(base.startsWith("http://", true) || base.startsWith("https://", true)) { "Stalker portal adresi http:// veya https:// ile başlamalı." }
         val uri = Uri.parse(base)
-        require(!uri.host.isNullOrBlank()) { "Stalker portal adresi geçersiz." }
-        val endpoint = if (uri.path.orEmpty().endsWith(".php", true)) base else base + "/portal.php"
-        val query = parameters.entries.joinToString("&") { (key, value) -> Uri.encode(key) + "=" + Uri.encode(value) }
-        return endpoint + (if (endpoint.contains('?')) "&" else "?") + query
+        require(uri.scheme in listOf("http", "https") && !uri.host.isNullOrBlank() && uri.userInfo.isNullOrBlank() && uri.query == null && uri.fragment == null) {
+            "Portal adresi geçerli HTTP(S) sunucu veya PHP uç noktası olmalı."
+        }
+        if (uri.path.orEmpty().endsWith(".php", true)) return listOf(base)
+        val root = base.removeSuffix("/c")
+        return if (root.endsWith("/stalker_portal")) listOf(root + "/server/load.php", root + "/portal.php")
+        else listOf(root + "/portal.php", root + "/server/load.php", root + "/stalker_portal/server/load.php")
     }
 
-    private fun stalkerRequest(source: IptvSource, token: String, parameters: Map<String, String>): JSONObject {
+    private fun portalRaw(source: IptvSource, endpoint: String, token: String, parameters: Map<String, String>): JSONObject {
         val mac = source.username.trim().uppercase(Locale.ROOT)
-        require(Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$").matches(mac)) { "Stalker MAC adresi AA:BB:CC:DD:EE:FF biçiminde olmalı." }
-        val url = stalkerPortalUrl(source, parameters + mapOf("JsHttpRequest" to "1-xml"))
-        val connection = URL(url).openConnection() as HttpURLConnection
+        require(Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$").matches(mac)) { "Sağlayıcının yetkilendirdiği MAC adresini AA:BB:CC:DD:EE:FF biçiminde girin." }
+        val model = source.portalModel.takeIf { it in setOf("MAG250", "MAG254", "MAG256", "MAG322", "MAG324", "MAG420", "MAG424") } ?: "MAG250"
+        val zone = source.portalTimeZone.takeIf { it in java.util.TimeZone.getAvailableIDs() } ?: "Europe/Istanbul"
+        val query = (parameters + mapOf("JsHttpRequest" to "1-xml")).entries.joinToString("&") { (k,v) -> Uri.encode(k) + "=" + Uri.encode(v) }
+        val connection = URL(endpoint + "?" + query).openConnection() as HttpURLConnection
         val timeout = source.timeoutSeconds.coerceIn(5, 60) * 1000
         connection.connectTimeout = timeout
         connection.readTimeout = timeout
-        connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", source.userAgent.ifBlank { "Mozilla/5.0 (QtEmbedded; U; Linux; C) MAG250" })
-        connection.setRequestProperty("X-User-Agent", "Model: MAG250; Link: Ethernet")
-        connection.setRequestProperty("Cookie", "mac=$mac; stb_lang=en; timezone=Europe%2FIstanbul")
+        connection.instanceFollowRedirects = false
+        requestHeaders(source).forEach { (k,v) -> if (!k.equals("Cookie", true) && !k.equals("Authorization", true)) connection.setRequestProperty(k,v) }
+        connection.setRequestProperty("User-Agent", source.userAgent.ifBlank { "Mozilla/5.0 (QtEmbedded; U; Linux; C) $model" })
+        connection.setRequestProperty("X-User-Agent", "Model: $model; Link: Ethernet")
+        connection.setRequestProperty("Cookie", "mac=$mac; stb_lang=tr; timezone=" + Uri.encode(zone))
         if (token.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
-        requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
         try {
             val status = connection.responseCode
-            if (status !in 200..299) error("Stalker portal HTTP $status yanıtı verdi.")
-            val payload = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-            return payload.optJSONObject("js") ?: payload
+            if (status !in 200..299) throw PortalHttpError(status)
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val out = StringBuilder()
+                val buf = CharArray(8192)
+                while (true) {
+                    val n = reader.read(buf)
+                    if (n < 0) break
+                    require(out.length.toLong() + n <= 64L * 1024 * 1024) { "Portal yanıtı 64 MB sınırını aşıyor." }
+                    out.append(buf, 0, n)
+                }
+                out.toString()
+            }
+            val payload = JSONObject(body)
+            val js = payload.opt("js")
+            val data = when (js) {
+                is JSONObject -> js
+                is JSONArray -> JSONObject().put("data", js)
+                else -> payload
+            }
+            val message = data.optString("error").lowercase(Locale.ROOT)
+            if (message.contains("not authorized") || message.contains("unauthorized") || message.contains("invalid token") ||
+                data.optString("status").equals("not_valid", true)) throw PortalHttpError(401)
+            return data
         } finally { connection.disconnect() }
     }
 
-    private fun stalkerHandshake(source: IptvSource): String {
-        val response = stalkerRequest(source, "", mapOf("type" to "stb", "action" to "handshake"))
-        return response.optString("token").takeIf { it.isNotBlank() }
-            ?: error("Stalker portal oturum anahtarı döndürmedi. MAC yetkisini ve portal adresini kontrol et.")
+    @Synchronized
+    private fun portalSession(source: IptvSource, renew: Boolean = false): PortalSession {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!renew) portalSessions[source]?.takeIf { now - it.created < 10 * 60_000L }?.let { return it }
+        portalSessions.remove(source)
+        for (endpoint in portalEndpoints(source)) {
+            val response = try { portalRaw(source, endpoint, "", mapOf("type" to "stb", "action" to "handshake")) }
+            catch (e: PortalHttpError) { if (e.status in setOf(404,405)) continue else throw e }
+            catch (_: org.json.JSONException) { continue }
+            val token = response.optString("token")
+            require(token.isNotBlank() && token != "null") { "Portal oturum anahtarı döndürmedi. Sağlayıcı yetkisini kontrol edin." }
+            // Send only explicitly supplied, provider-authorized device identifiers.
+            if (source.portalSerial.isNotBlank() || source.portalDeviceId.isNotBlank()) {
+                val profile = buildMap {
+                    put("type", "stb"); put("action", "get_profile")
+                    put("stb_type", source.portalModel)
+                    source.portalSerial.takeIf { it.isNotBlank() }?.let { put("sn", it) }
+                    source.portalDeviceId.takeIf { it.isNotBlank() }?.let { put("device_id", it) }
+                }
+                portalRaw(source, endpoint, token, profile)
+            }
+            val session = PortalSession(endpoint, token, now)
+            portalSessions[source] = session
+            while (portalSessions.size > 8) portalSessions.remove(portalSessions.keys.first())
+            return session
+        }
+        error("Uyumlu portal uç noktası bulunamadı. Sağlayıcının verdiği tam adresi girin.")
+    }
+
+    private fun stalkerHandshake(source: IptvSource): String = portalSession(source).token
+
+    private fun stalkerRequest(source: IptvSource, token: String, parameters: Map<String, String>): JSONObject {
+        val active = portalSession(source)
+        return try { portalRaw(source, active.endpoint, active.token, parameters) }
+        catch (e: PortalHttpError) {
+            if (e.status != 401) throw e
+            val renewed = portalSession(source, renew = true)
+            portalRaw(source, renewed.endpoint, renewed.token, parameters)
+        }
     }
 
     private fun stalkerData(response: JSONObject): JSONArray =
-        response.optJSONArray("data")
+        response.optJSONArray("data") ?: response.optJSONArray("items")
             ?: response.optJSONObject("data")?.optJSONArray("data")
             ?: response.optJSONObject("data")?.optJSONArray("items")
             ?: JSONArray()
+
+    private fun portalPages(source: IptvSource, token: String, params: Map<String, String>): Sequence<JSONObject> = sequence {
+        var page = 1
+        var consumed = 0L
+        val pageKeys = HashSet<List<String>>()
+        while (true) {
+            val response = stalkerRequest(source, token, params + ("p" to page.toString()))
+            val data = stalkerData(response)
+            if (data.length() == 0) {
+                val total = response.optLong("total_items", response.optJSONObject("data")?.optLong("total_items", -1L) ?: -1L)
+                require(total < 0 || consumed >= total) { "Portal katalog sayfaları tamamlanmadan boş yanıt verdi." }
+                break
+            }
+            val key = (0 until data.length()).map { i ->
+                val item = data.optJSONObject(i)
+                item?.optString("id").orEmpty() + "|" + item?.optString("cmd").orEmpty() + "|" + item?.optString("name").orEmpty()
+            }
+            if (!pageKeys.add(key)) {
+                val expected = response.optLong("total_items", response.optJSONObject("data")?.optLong("total_items", -1L) ?: -1L)
+                require(expected < 0 || consumed >= expected) { "Portal sayfalama sırasında aynı sayfayı döndürdü; katalog eksik." }
+                break
+            }
+            for (i in 0 until data.length()) data.optJSONObject(i)?.let { yield(it) }
+            consumed += data.length()
+            val total = response.optLong("total_items", response.optJSONObject("data")?.optLong("total_items", -1L) ?: -1L)
+            if (total >= 0 && consumed >= total) break
+            page = Math.addExact(page, 1)
+        }
+    }
+
+    private fun portalOptional(source: IptvSource, token: String, params: Map<String, String>): JSONObject? =
+        try { stalkerRequest(source, token, params) }
+        catch (e: PortalHttpError) { if (e.status in setOf(400,404,405,501)) null else throw e }
+
+    fun portalDiagnostics(source: IptvSource): String {
+        val session = portalSession(source)
+        val info = portalOptional(source, session.token, mapOf("type" to "account_info", "action" to "get_main_info"))
+        val profile = portalOptional(source, session.token, mapOf("type" to "stb", "action" to "get_profile"))
+        val version = portalOptional(source, session.token, mapOf("type" to "stb", "action" to "get_version"))
+        fun value(obj: JSONObject?, vararg keys: String): String = keys.firstNotNullOfOrNull { key ->
+            obj?.optString(key)?.takeIf { it.isNotBlank() && it != "null" && !it.contains("://") }?.take(160)
+        }.orEmpty()
+        return buildString {
+            append("Portal oturumu başarılı.\nUç nokta: ").append(Uri.parse(session.endpoint).path)
+            append("\nProfil: ").append(source.portalModel)
+            value(version, "version", "ver").ifBlank { value(profile, "version", "ver") }.takeIf { it.isNotBlank() }?.let { append("\nSürüm: ").append(it) }
+            value(info, "status", "account_status").takeIf { it.isNotBlank() }?.let { append("\nHesap durumu: ").append(it) }
+            value(info, "end_date", "expire_date", "expiration", "expire_billing_date").ifBlank { value(profile, "expire_billing_date") }
+                .takeIf { it.isNotBlank() }?.let { append("\nAbonelik sonu: ").append(it) }
+            if (info == null) append("\nAbonelik bilgisi portal tarafından sunulmadı.")
+        }
+    }
 
     private fun loadStalkerCatalog(source: IptvSource): List<IptvEntry> {
         val token = stalkerHandshake(source)
@@ -1491,34 +1697,32 @@ internal object IptvRepository {
                 streamUrl = "",
                 group = item.optString("tv_genre_title").ifBlank { item.optString("genre_title", "Canlı TV") },
                 logo = item.optString("logo").ifBlank { item.optString("screenshot_uri") },
-                kind = "live", epgId = item.optString("xmltv_id"), description = "", sourceCommand = cmd
+                kind = "live", epgId = item.optString("xmltv_id").ifBlank { id }, description = "", sourceCommand = cmd,
+                catchupTemplate = item.optString("catchup_source").ifBlank { item.optString("catchup-source") },
+                catchupDays = item.optInt("catchup_days", item.optInt("tv_archive_duration", 0)).coerceIn(0,30)
             ))
         }
 
         // VOD categories are optional: some portals expose one default category only.
-        val categoryResponse = runCatching {
-            stalkerRequest(source, token, mapOf("type" to "vod", "action" to "get_categories"))
-        }.getOrNull()
+        for (catalogType in listOf("vod", "series")) {
+        val categoryResponse = portalOptional(source, token, mapOf("type" to catalogType, "action" to "get_categories"))
         val categories = categoryResponse?.let { stalkerData(it) } ?: JSONArray()
         val categoryPairs = buildList {
-            for (i in 0 until minOf(categories.length(), 80)) {
+            for (i in 0 until categories.length()) {
                 val category = categories.optJSONObject(i) ?: continue
                 val id = category.optString("id").ifBlank { category.optString("category_id") }
                 if (id.isNotBlank()) add(id to category.optString("title").ifBlank { category.optString("name", "Filmler") })
             }
         }
-        val vodCategories = if (categoryPairs.isEmpty()) listOf("0" to "Filmler") else categoryPairs
+        val vodCategories = if (categoryPairs.isEmpty()) listOf("0" to if (catalogType == "series") "Diziler" else "Filmler") else categoryPairs
         for ((categoryId, categoryName) in vodCategories) {
-            val response = runCatching {
-                stalkerRequest(source, token, mapOf("type" to "vod", "action" to "get_ordered_list", "category" to categoryId, "sortby" to "added"))
-            }.getOrNull() ?: continue
-            val items = stalkerData(response)
-            for (i in 0 until minOf(items.length(), 2500)) {
-                val item = items.optJSONObject(i) ?: continue
+            try {
+            for (item in portalPages(source, token, mapOf("type" to catalogType, "action" to "get_ordered_list", "category" to categoryId, "sortby" to "added"))) {
                 val id = item.optString("id").ifBlank { item.optString("movie_id") }
                 val cmd = item.optString("cmd").ifBlank { item.optString("url") }
-                if (id.isBlank() || cmd.isBlank()) continue
-                val isSeries = item.optString("is_series") == "1" || item.optString("type").equals("series", true) || item.optString("item_type").equals("series", true)
+                if (id.isBlank()) continue
+                val isSeries = catalogType == "series" || item.optString("is_series") == "1" || item.optString("type").equals("series", true) || item.optString("item_type").equals("series", true)
+                if (!isSeries && cmd.isBlank()) continue
                 val info = item.optJSONObject("info") ?: item
                 result.add(IptvEntry(
                     id = (if (isSeries) "stalker-series:" else "stalker-vod:") + id,
@@ -1533,6 +1737,10 @@ internal object IptvRepository {
                     director = info.optString("director"), genre = info.optString("genre"), imdbId = info.optString("imdb_id")
                 ))
             }
+            } catch (e: PortalHttpError) {
+                if (categoryResponse != null || e.status !in setOf(400,404,405,501)) throw e
+            }
+        }
         }
         val unique = result.distinctBy { it.id }
         if (unique.isEmpty()) error("Stalker portal kanal veya VOD kataloğu döndürmedi. MAC yetkisini ve portalın MAG API desteğini kontrol et.")
@@ -1551,7 +1759,7 @@ internal object IptvRepository {
             "type" to if (isLive) "itv" else "vod",
             "action" to "create_link",
             "cmd" to cmd,
-            "series" to if (isEpisode) "1" else "0",
+            "series" to if (isEpisode) entry.portalEpisodeNumber.ifBlank { "0" } else "0",
             "forced_storage" to "0",
             "disable_ad" to "0"
         ))
@@ -1586,7 +1794,7 @@ internal object IptvRepository {
             val catalogName: String,
             val genre: String? = null,
             val skip: Int = 0,
-            val maxItems: Int = 100
+            val paged: Boolean = false
         )
 
         fun stringArray(array: JSONArray?): List<String> =
@@ -1594,7 +1802,7 @@ internal object IptvRepository {
                 .map { array.optString(it).trim() }.filter { it.isNotBlank() }
 
         val requests = mutableListOf<CatalogRequest>()
-        for (index in 0 until minOf(catalogs.length(), 12)) {
+        for (index in 0 until catalogs.length()) {
             val catalog = catalogs.optJSONObject(index) ?: continue
             val type = catalog.optString("type").ifBlank { "movie" }
             val catalogId = catalog.optString("id")
@@ -1627,16 +1835,7 @@ internal object IptvRepository {
             val catalogName = catalog.optString("name").ifBlank { addonName }
 
             if (required.isEmpty()) {
-                val basePages = if (supportsSkip) 3 else 1
-                for (page in 0 until basePages) {
-                    requests += CatalogRequest(
-                        type = type,
-                        catalogId = catalogId,
-                        catalogName = catalogName,
-                        skip = page * 100,
-                        maxItems = 100
-                    )
-                }
+                requests += CatalogRequest(type = type, catalogId = catalogId, catalogName = catalogName, paged = supportsSkip)
             }
 
             if (supportsGenre) {
@@ -1650,9 +1849,7 @@ internal object IptvRepository {
                     }
                 }
                 val genreOptions = (optionsFromCatalog + optionsFromExtra).distinct()
-                val selectedOptions = if (required.contains("genre") &&
-                    genreOptions.all { it.matches(Regex("[0-9]{4}")) }
-                ) genreOptions.take(6) else genreOptions.take(24)
+                val selectedOptions = genreOptions
 
                 selectedOptions.forEach { genre ->
                     requests += CatalogRequest(
@@ -1660,11 +1857,10 @@ internal object IptvRepository {
                         catalogId = catalogId,
                         catalogName = catalogName,
                         genre = genre,
-                        maxItems = 20
+                        paged = supportsSkip
                     )
                 }
             }
-            if (requests.size >= 80) break
         }
 
         if (requests.isEmpty()) {
@@ -1686,24 +1882,28 @@ internal object IptvRepository {
         // Katalog çağrıları sınırlı paralellikle yapılır; TV ana ekranının tek tek 40
         // HTTP isteğini seri şekilde beklemesi engellenir.
         val semaphore = Semaphore(4)
-        val responses = requests.map { request ->
-            async(Dispatchers.IO) {
-                semaphore.withPermit {
-                    runCatching { jsonRequest(requestUrl(request), source) }
-                        .getOrNull()?.let { request to it }
-                }
-            }
-        }.awaitAll().filterNotNull()
-
         val result = ArrayList<IptvEntry>()
-        for ((request, response) in responses) {
-            val metas = response.optJSONArray("metas") ?: continue
-            for (metaIndex in 0 until minOf(metas.length(), request.maxItems)) {
+        val seenCatalogIds = HashSet<String>()
+        // A provider declaring skip is traversed until it returns an empty/repeated page.
+        // No fixed item or page count is applied. Surface network failure rather than report a partial import as complete.
+        for (base in requests) {
+            var skip = 0
+            val seenPages = HashSet<List<String>>()
+            while (true) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val request = base.copy(skip = skip)
+                val response = semaphore.withPermit { withContext(Dispatchers.IO) { jsonRequest(requestUrl(request), source) } }
+                val metas = response.optJSONArray("metas") ?: error("Katalog geçerli metas listesi döndürmedi.")
+                if (metas.length() == 0) break
+                val pageIds = (0 until metas.length()).map { metas.optJSONObject(it)?.optString("id").orEmpty() }
+                if (!seenPages.add(pageIds)) break
+                for (metaIndex in 0 until metas.length()) {
                 val meta = metas.optJSONObject(metaIndex) ?: continue
                 val id = meta.optString("id")
                 val title = meta.optString("name")
                 if (id.isBlank() || title.isBlank()) continue
                 val contentType = meta.optString("type").ifBlank { request.type }
+                if (!seenCatalogIds.add("$contentType:$id")) continue
                 val kind = when (contentType) {
                     "series" -> "series"
                     "tv" -> "live"
@@ -1735,9 +1935,12 @@ internal object IptvRepository {
                     epgId = contentType
                 ))
             }
+                if (!base.paged) break
+                skip = Math.addExact(skip, metas.length())
+            }
         }
         if (result.isEmpty()) error("Stremio manifest okundu ancak desteklenen film, dizi veya TV kataloğu bulunamadı.")
-        result.distinctBy { it.id }.take(2000)
+        result.distinctBy { it.id }
     }
 
     suspend fun resolvePortalStream(source: IptvSource, entry: IptvEntry): IptvEntry =
@@ -1758,7 +1961,10 @@ internal object IptvRepository {
                     val stream = candidate.optString("url")
                     stream.startsWith("https://", true) || stream.startsWith("http://", true)
                 } ?: error("Eklenti bu içerik için doğrudan HTTP(S) yayını döndürmedi. Harici bağlantı veya P2P akışı otomatik oynatılamaz.")
-            entry.copy(streamUrl = selected.optString("url"), versionLabel = selected.optString("name"))
+            entry.copy(streamUrl = selected.optString("url"), versionLabel = selected.optString("name"),
+                alternateUrls = (0 until streams.length()).mapNotNull { streams.optJSONObject(it)?.optString("url") }
+                    .filter { it.startsWith("https://", true) || it.startsWith("http://", true) }.distinct()
+                    .filterNot { it == selected.optString("url") }.take(5))
         }
 
     suspend fun loadStremioEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
@@ -1790,11 +1996,51 @@ internal object IptvRepository {
         }
 
     suspend fun loadEpg(source: IptvSource): List<IptvProgram> = withContext(Dispatchers.IO) {
-        if (source.epgUrl.isBlank()) return@withContext emptyList()
-        parseXmlTvPrograms(downloadText(source.epgUrl, source), source.id)
+        val address = source.epgUrl.ifBlank {
+            if (source.type == "xtream" && source.username.isNotBlank() && source.password.isNotBlank()) {
+                source.address.trimEnd('/') + "/xmltv.php?username=" + Uri.encode(source.username) + "&password=" + Uri.encode(source.password)
+            } else ""
+        }
+        if (address.isBlank()) {
+            if (source.type != "stalker") return@withContext emptyList()
+            val token = stalkerHandshake(source)
+            val response = portalOptional(source, token, mapOf("type" to "itv", "action" to "get_epg_info", "period" to "24")) ?: return@withContext emptyList()
+            val result = ArrayList<IptvProgram>()
+            val guide = response.optJSONObject("data") ?: response
+            val keys = guide.keys()
+            while (keys.hasNext()) {
+                val channel = keys.next()
+                val items = guide.optJSONArray(channel) ?: continue
+                for (i in 0 until items.length()) {
+                    val item = items.optJSONObject(i) ?: continue
+                    val title = item.optString("name").ifBlank { item.optString("title") }
+                    fun time(vararg fields: String): Long? = fields.firstNotNullOfOrNull { field ->
+                        item.optString(field).toLongOrNull()?.takeIf { it > 0L }?.let { if (it < 100_000_000_000L) it * 1000L else it }
+                    }
+                    val start = time("start_timestamp", "start_ts", "start") ?: continue
+                    val end = time("stop_timestamp", "end_timestamp", "stop_ts", "end", "stop") ?: continue
+                    if (title.isNotBlank() && end > start) result.add(IptvProgram(channel, title, start, end, source.id))
+                }
+            }
+            return@withContext result
+        }
+        val bytes = readResponseBytes(address, source)
+        val xml = if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
+            java.util.zip.GZIPInputStream(bytes.inputStream()).use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    require(out.size() + n <= 50 * 1024 * 1024) { "Açılmış EPG 50 MB sınırını aşıyor." }
+                    out.write(buffer, 0, n)
+                }
+                out.toString("UTF-8")
+            }
+        } else bytes.toString(Charsets.UTF_8)
+        parseXmlTvPrograms(xml, source.id)
     }
 
-    /** XMLTV parser is shared by live loading and dedicated EPG instrumentation tests. */
     internal fun parseXmlTvPrograms(xml: String, sourceId: String): List<IptvProgram> {
         val parser = android.util.Xml.newPullParser()
         parser.setInput(StringReader(xml))
@@ -1873,44 +2119,117 @@ internal object IptvRepository {
         }
     }
 
-    private fun parseImportedBytes(bytes: ByteArray, baseAddress: String = ""): List<IptvEntry> {
-        require(bytes.size <= 50 * 1024 * 1024) { "Liste dosyası 50 MB sınırını aşıyor." }
-        val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF").trim()
-        if (text.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) }) {
-            return parseEnigma2Bouquet(text)
+    private fun importRemoteCatalog(context: Context, source: IptvSource, address: String): List<IptvEntry> {
+        require(address.startsWith("http://", true) || address.startsWith("https://", true)) { "Geçerli bir liste URL'si girin." }
+        val connection = URL(address).openConnection() as HttpURLConnection
+        val timeout = source.timeoutSeconds.coerceIn(5, 60) * 1000
+        connection.connectTimeout = timeout
+        connection.readTimeout = timeout
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", source.userAgent.ifBlank { IPTV_DEFAULT_USER_AGENT })
+        requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        val temp = java.io.File.createTempFile("haytv-import-", ".list", context.cacheDir)
+        try {
+            val status = connection.responseCode
+            require(status in 200..299) { "Liste sunucusu HTTP $status yanıtı verdi." }
+            val finalAddress = connection.url.toString()
+            require(finalAddress.startsWith("http://", true) || finalAddress.startsWith("https://", true))
+            connection.inputStream.use { input ->
+                temp.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        require(total <= 512L * 1024 * 1024) { "İndirilen liste 512 MB sınırını aşıyor. Listeyi birden fazla dosyaya ayırın." }
+                        output.write(buffer, 0, n)
+                    }
+                }
+            }
+            // A media manifest is one stream, not a catalog of segment URLs.
+            val prefix = temp.inputStream().use { input ->
+                val data = ByteArray(64 * 1024)
+                val n = input.read(data).coerceAtLeast(0)
+                String(data, 0, n, Charsets.UTF_8)
+            }
+            if (prefix.trimStart().removePrefix("\uFEFF").startsWith("#EXTM3U", true) &&
+                prefix.lineSequence().any { it.trimStart().startsWith("#EXT-X-", true) }) {
+                return listOf(IptvEntry(id = "hls-" + address.hashCode(), name = source.name, streamUrl = finalAddress,
+                    group = "Tekil yayınlar", kind = "live", versionLabel = "HLS"))
+            }
+            return temp.inputStream().use { parseImportedStream(it, finalAddress) }
+        } finally {
+            connection.disconnect()
+            temp.delete()
         }
-        if (text.startsWith("PK")) {
-            java.util.zip.ZipInputStream(bytes.inputStream()).use { archive ->
+    }
+
+    private fun parseImportedBytes(bytes: ByteArray, baseAddress: String = ""): List<IptvEntry> =
+        parseImportedStream(bytes.inputStream(), baseAddress)
+
+    private fun parseImportedStream(input: java.io.InputStream, baseAddress: String = ""): List<IptvEntry> {
+        val stream = java.io.BufferedInputStream(input, 64 * 1024)
+        stream.mark(8)
+        val first = stream.read()
+        val second = stream.read()
+        stream.reset()
+        if (first == 0x50 && second == 0x4b) {
+            val result = ArrayList<IptvEntry>()
+            var totalExpanded = 0L
+            java.util.zip.ZipInputStream(stream).use { archive ->
                 var entry = archive.nextEntry
                 while (entry != null) {
-                    if (!entry.isDirectory && entry.name.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8", "json", "txt", "tv", "radio")) {
-                        val out = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = archive.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 50 * 1024 * 1024) { "ZIP içindeki liste 50 MB sınırını aşıyor." }
-                            out.write(buffer, 0, count)
+                    val name = entry.name
+                    val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                    if (!entry.isDirectory && extension in setOf("m3u", "m3u8", "json", "txt", "tv", "radio")) {
+                        val member = object : java.io.FilterInputStream(archive) {
+                            override fun close() {}
+                            override fun read(): Int {
+                                val n = super.read()
+                                if (n >= 0) { totalExpanded++; require(totalExpanded <= 512L * 1024 * 1024) { "ZIP açılmış veri sınırını aşıyor (512 MB)." } }
+                                return n
+                            }
+                            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                                val n = super.read(b, off, len)
+                                if (n > 0) { totalExpanded += n; require(totalExpanded <= 512L * 1024 * 1024) { "ZIP açılmış veri sınırını aşıyor (512 MB)." } }
+                                return n
+                            }
                         }
-                        val imported = out.toString("UTF-8").removePrefix("\uFEFF").trim()
-                        return when {
-                            entry.name.substringAfterLast('.', "").lowercase() in setOf("tv", "radio") ||
-                                imported.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) } -> parseEnigma2Bouquet(imported)
-                            entry.name.substringAfterLast('.', "").equals("json", true) ||
-                                imported.startsWith("{") || imported.startsWith("[") -> parseJsonPlaylist(imported, baseAddress)
-                            else -> parsePlaylist(imported, baseAddress)
-                        }
+                        val loaded = parseListReader(member.bufferedReader(Charsets.UTF_8), baseAddress)
+                        val prefix = "zip-" + result.size + "-" + name.hashCode() + "-"
+                        result.addAll(loaded.map { it.copy(id = prefix + it.id,
+                            seriesId = if (it.seriesId.isBlank()) "" else prefix + it.seriesId) })
                     }
                     archive.closeEntry()
                     entry = archive.nextEntry
                 }
             }
-            error("ZIP içinde desteklenen M3U veya JSON listesi bulunamadı.")
+            require(result.isNotEmpty()) { "ZIP içinde desteklenen içerik bulunamadı." }
+            return result
         }
-        return if (text.startsWith("{") || text.startsWith("[")) parseJsonPlaylist(text, baseAddress)
-        else parsePlaylist(text, baseAddress)
+        return parseListReader(stream.bufferedReader(Charsets.UTF_8), baseAddress)
+    }
+
+    private fun parseListReader(reader: java.io.BufferedReader, baseAddress: String): List<IptvEntry> {
+        var first = reader.readLine()
+        while (first != null && first.trim().removePrefix("\uFEFF").isBlank()) first = reader.readLine()
+        val head = first?.trim()?.removePrefix("\uFEFF") ?: error("Liste dosyası boş.")
+        val lines = sequenceOf(head) + reader.lineSequence()
+        if (head.startsWith("#EXTM3U", true) || head.startsWith("#EXTINF", true)) {
+            return parseM3uLines(lines, baseAddress)
+        }
+        val text = buildString {
+            lines.forEach { line ->
+                require(length.toLong() + line.length + 1 <= 256L * 1024 * 1024) { "Liste metni 256 MB sınırını aşıyor." }
+                append(line).append('\n')
+            }
+        }
+        return when {
+            text.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) } -> parseEnigma2Bouquet(text)
+            head.startsWith("{") || head.startsWith("[") -> parseJsonPlaylist(text, baseAddress)
+            else -> parsePlaylist(text, baseAddress)
+        }
     }
 
     /**
@@ -2128,7 +2447,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             return ""
         }
         fun walk(value: Any, inheritedGroup: String = "", depth: Int = 0) {
-            if (depth > 12 || result.size >= 100000 || !visited.add(value)) return
+            if (depth > 128) error("JSON iç içe yapı sınırını aşıyor.")
+            if (!visited.add(value)) return
             when (value) {
                 is JSONArray -> for (i in 0 until value.length()) {
                     val child = value.opt(i) ?: continue
@@ -2137,7 +2457,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                 is JSONObject -> {
                     val group = field(value, listOf("group-title", "group", "category", "category_name", "genre", "folder", "section", "country", "region")).ifBlank { inheritedGroup }
                     val name = field(value, listOf("name", "title", "channel_name", "stream_name", "label", "displayName"))
-                    val url = field(value, listOf("url", "stream_url", "streamUrl", "link", "file", "play_url", "playUrl", "src", "source"))
+                    val rawUrl = field(value, listOf("url", "stream_url", "streamUrl", "link", "file", "play_url", "playUrl", "src", "source"))
+                    val url = if (rawUrl.isBlank()) "" else runCatching { java.net.URI(baseAddress).resolve(rawUrl).toString() }.getOrDefault(rawUrl)
                     val logo = field(value, listOf("tvg-logo", "logo", "icon", "thumbnail", "poster", "cover", "image"))
                     val quality = field(value, listOf("quality", "resolution", "format"))
                     val channelId = field(value, listOf("channel", "channel_id", "tvg-id", "tvg_id", "epg_id"))
@@ -2150,7 +2471,12 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                             streamUrl = url, group = group, logo = resolvePlaylistLogo(baseAddress, logo), kind = kind,
                             description = field(value, listOf("description", "plot", "overview", "summary")),
                             versionLabel = quality,
-                            epgId = channelId
+                            epgId = channelId,
+                            catchupTemplate = field(value, listOf("catchup-source", "catchup_source")),
+                            catchupDays = field(value, listOf("catchup-days", "catchup_days")).toIntOrNull()?.coerceIn(0, 30) ?: 0,
+                            alternateUrls = listOf("alternate_urls", "backup_urls", "fallback_urls").flatMap { key ->
+                                value.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+                            }.filter { it.startsWith("http://", true) || it.startsWith("https://", true) }.filterNot { it == url }.distinct().take(5)
                         ))
                     }
                     val keys = value.keys()
@@ -2167,7 +2493,7 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         }
         walk(root)
         if (result.isEmpty()) error("JSON okundu ancak yayın URL'si bulunamadı. name/title ve url/stream_url/link alanları aranır.")
-        return normalizeSeriesEpisodes(result.distinctBy { it.streamUrl })
+        return normalizeSeriesEpisodes(result)
     }
 
     /** Playlist içindeki S01E02 ve 1x02 adlarını dizi, sezon ve bölüm yapısına dönüştürür. */
@@ -2215,7 +2541,9 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         return output
     }
 
-    private fun parseM3u(text: String, baseAddress: String = ""): List<IptvEntry> {
+    private fun parseM3u(text: String, baseAddress: String = ""): List<IptvEntry> = parseM3uLines(text.lineSequence(), baseAddress)
+
+    private fun parseM3uLines(lines: Sequence<String>, baseAddress: String = ""): List<IptvEntry> {
         val hlsManifest = text.lineSequence().any { line ->
             val marker = line.trim().uppercase(Locale.ROOT)
             marker.startsWith("#EXT-X-TARGETDURATION") ||
@@ -2248,7 +2576,7 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         var tvgId = ""
         var channelName = ""
         val attrRegex = Regex("""([\w-]+)\s*=\s*["']([^"']*)["']""")
-        text.lineSequence().forEach { raw ->
+        lines.forEach { raw ->
             val line = raw.trim().removePrefix("\uFEFF")
             when {
                 line.startsWith("#EXTINF", true) -> {
@@ -2287,6 +2615,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                             logo = resolvePlaylistLogo(baseAddress, logo),
                             kind = kind,
                             epgId = tvgId,
+                            catchupTemplate = attrRegex.findAll(info).firstOrNull { it.groupValues[1].equals("catchup-source", true) }?.groupValues?.get(2).orEmpty(),
+                            catchupDays = metadata["catchup-days"]?.toIntOrNull()?.coerceIn(0, 30) ?: 0,
                             versionLabel = extension.uppercase().ifBlank { "Akış" }
                         )
                     )
@@ -2419,7 +2749,9 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     },
                     logo = item.optString("stream_icon"),
                     kind = "live",
-                    epgId = item.optString("epg_channel_id")
+                    epgId = item.optString("epg_channel_id"),
+                    catchupDays = if (item.optInt("tv_archive", 0) == 1) item.optInt("tv_archive_duration", 0).coerceIn(0, 30) else 0,
+                    archiveTimeZone = auth.optJSONObject("server_info")?.optString("timezone").orEmpty()
                 )
             )
         }
@@ -2499,12 +2831,12 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             mapOf("type" to "series", "action" to "get_ordered_list", "category" to cleanId),
             mapOf("type" to "vod", "action" to "get_ordered_list", "category" to cleanId)
         )
-        val data = responses.asSequence().mapNotNull { parameters ->
-            runCatching { stalkerData(stalkerRequest(source, token, parameters)) }.getOrNull()
-        }.firstOrNull { it.length() > 0 } ?: JSONArray()
+        val data = responses.asSequence().map { parameters ->
+            try { portalPages(source, token, parameters).toList() }
+            catch (e: PortalHttpError) { if (e.status in setOf(400,404,405,501)) emptyList() else throw e }
+        }.firstOrNull { it.isNotEmpty() }.orEmpty()
         val result = ArrayList<IptvEntry>()
-        for (i in 0 until minOf(data.length(), 1500)) {
-            val item = data.optJSONObject(i) ?: continue
+        for ((i, item) in data.withIndex()) {
             val id = item.optString("id").ifBlank { item.optString("episode_id") }
             val cmd = item.optString("cmd").ifBlank { item.optString("url") }
             if (id.isBlank() || cmd.isBlank()) continue
@@ -2520,6 +2852,7 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                 seriesId = cleanId,
                 description = "",
                 sourceCommand = cmd,
+                portalEpisodeNumber = episode,
                 releaseYear = item.optString("year").take(4).filter(Char::isDigit)
             ))
         }
@@ -3566,11 +3899,45 @@ internal fun YouTubeStreamSurface(
 
 
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
-internal suspend fun loadHayTvEntries(context: Context, source: IptvSource): List<IptvEntry> {
+internal suspend fun loadHayTvEntries(context: Context, source: IptvSource, preferCache: Boolean = false): List<IptvEntry> {
+    if (preferCache && !source.address.startsWith("content://")) {
+        val cached = withContext(Dispatchers.IO) { IptvVault.readCatalog(context, source, 15 * 60_000L) }
+        if (cached.isNotEmpty()) return cached
+    }
     val entries = IptvRepository.load(context, source)
     val enriched = HayTvLogoCatalog.enrich(context, entries)
-    if (enriched.isNotEmpty()) IptvVault.saveCatalogCache(context, source.id, enriched)
+    if (!source.address.startsWith("content://") && source.type != "stalker") {
+        withContext(Dispatchers.IO) { IptvVault.saveCatalog(context, source, enriched) }
+    }
     return enriched
+}
+
+/** Explicit M3U archive templates only: no invented endpoint or unavailable recordings. */
+internal fun hayTvArchiveUrl(entry: IptvEntry, program: IptvProgram, now: Long = System.currentTimeMillis(), source: IptvSource? = null): String? {
+    if (entry.catchupDays <= 0 || program.endMillis > now || program.endMillis <= program.startMillis ||
+        now - program.startMillis > entry.catchupDays * 86_400_000L) return null
+    if (source?.type == "xtream" && entry.id.startsWith("live-")) {
+        val streamId = entry.id.removePrefix("live-")
+        if (streamId.isBlank() || !streamId.all(Char::isDigit)) return null
+        val zoneId = entry.archiveTimeZone.takeIf { it in java.util.TimeZone.getAvailableIDs() } ?: return null
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone(zoneId) }
+        val minutes = ((program.endMillis - program.startMillis + 59_999L) / 60_000L).coerceAtLeast(1L)
+        return source.address.trimEnd('/') + "/timeshift/" + Uri.encode(source.username) + "/" + Uri.encode(source.password) + "/" + minutes + "/" + format.format(java.util.Date(program.startMillis)) + "/" + streamId + ".ts"
+    }
+    val template = entry.catchupTemplate
+    if (!template.startsWith("https://", true) && !template.startsWith("http://", true)) return null
+    if (!template.contains("{utc}") && !template.contains("{start}")) return null
+    val start = (program.startMillis / 1000).toString()
+    val end = (program.endMillis / 1000).toString()
+    val duration = ((program.endMillis - program.startMillis) / 1000).toString()
+    val dollar = 36.toChar().toString()
+    val url = template.replace(dollar + "{start}", start).replace(dollar + "{end}", end)
+        .replace(dollar + "{duration}", duration).replace(dollar + "{utc}", start)
+        .replace(dollar + "{utcend}", end)
+        .replace("{utc}", start).replace("{start}", start).replace("{end}", end)
+        .replace("{utcend}", end).replace("{duration}", duration)
+    if (url.contains('{') || url.contains('}')) return null
+    return url
 }
 
 /**
