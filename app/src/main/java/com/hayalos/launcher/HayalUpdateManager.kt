@@ -345,52 +345,194 @@ internal object HayalUpdateManager {
         onProgress: (Int) -> Unit
     ): String = HayalUpdaterEngine.downloadAndInstall(context, release, onProgress)
 
+    private const val APK_BUFFER_BYTES = 256 * 1024
+    private const val PARALLEL_MIN_BYTES = 24L * 1024L * 1024L
+    private val apkDownloadHosts = setOf(
+        "github.com", "api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"
+    )
+
+    /** Validate every redirect before opening it, and request uncompressed APK bytes. */
+    private fun openApkConnection(rawUrl: String, range: String? = null): HttpURLConnection {
+        var url = URL(rawUrl)
+        repeat(8) {
+            require(url.protocol.equals("https", true) && url.userInfo == null &&
+                apkDownloadHosts.any { url.host.equals(it, true) } && (url.port == -1 || url.port == 443)) {
+                "APK indirme güvenli olmayan bir sunucuya yönlendirildi."
+            }
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 30000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "HayalOS-Updater/4")
+                setRequestProperty("Accept", if (url.host.equals("api.github.com", true))
+                    "application/octet-stream" else "application/vnd.android.package-archive")
+                setRequestProperty("Accept-Encoding", "identity")
+                if (range != null) setRequestProperty("Range", range)
+            }
+            try {
+                if (connection.responseCode !in setOf(301, 302, 303, 307, 308)) return connection
+                val location = connection.getHeaderField("Location")
+                    ?: throw java.io.IOException("APK yönlendirme adresi eksik.")
+                url = URL(url, location)
+            } catch (error: Exception) {
+                connection.disconnect()
+                throw error
+            }
+            connection.disconnect()
+        }
+        throw java.io.IOException("APK bağlantı yönlendirme sınırı aşıldı.")
+    }
+
+    internal fun matchesApkRange(header: String?, first: Long, last: Long, total: Long): Boolean =
+        header?.trim()?.equals("bytes $first-$last/$total", ignoreCase = true) == true
+
+    /**
+     * Two bounded range workers on large fresh downloads. Never resume a preallocated
+     * parallel file: only a completely verified file can replace the normal partial.
+     * Unsupported Range/CDN errors automatically fall back to the resumable stream.
+     */
+    private fun tryParallelApk(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit): Boolean {
+        if (release.apkSize < PARALLEL_MIN_BYTES || destination.length() > 0L ||
+            Runtime.getRuntime().availableProcessors() < 2) return false
+
+        val staging = File(destination.parentFile, destination.name + ".parallel")
+        if (staging.exists() && !staging.delete()) return false
+        val resolvedUrl = try {
+            val probe = openApkConnection(release.apkUrl, "bytes=0-0")
+            try {
+                if (probe.responseCode != HttpURLConnection.HTTP_PARTIAL ||
+                    !matchesApkRange(probe.getHeaderField("Content-Range"), 0, 0, release.apkSize)) return false
+                probe.url.toString()
+            } finally { probe.disconnect() }
+        } catch (_: Exception) { return false }
+
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(2)
+        val stopped = java.util.concurrent.atomic.AtomicBoolean(false)
+        val progressLock = Any()
+        var transferred = 0L
+        var lastProgress = -1
+        try {
+            java.io.RandomAccessFile(staging, "rw").use { it.setLength(release.apkSize) }
+            val split = release.apkSize / 2
+            val ranges = listOf(0L to split - 1, split to release.apkSize - 1)
+            val tasks = ranges.map { (first, last) ->
+                java.util.concurrent.Callable<Boolean> {
+                    var connection: HttpURLConnection? = null
+                    try {
+                        if (stopped.get()) return@Callable false
+                        val active = openApkConnection(resolvedUrl, "bytes=$first-$last")
+                        connection = active
+                        require(active.responseCode == HttpURLConnection.HTTP_PARTIAL &&
+                            matchesApkRange(active.getHeaderField("Content-Range"), first, last, release.apkSize)) {
+                            "Content-Range hatası: paralel APK aralığı geçersiz."
+                        }
+                        val length = last - first + 1
+                        require(active.contentLengthLong < 0L || active.contentLengthLong == length)
+                        java.io.RandomAccessFile(staging, "rw").use { output ->
+                            output.seek(first)
+                            active.inputStream.use { input ->
+                                val buffer = ByteArray(APK_BUFFER_BYTES)
+                                var remaining = length
+                                while (remaining > 0L) {
+                                    if (stopped.get() || Thread.currentThread().isInterrupted) return@Callable false
+                                    val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                                    if (count < 0) throw java.io.EOFException("APK aralığı eksik indirildi.")
+                                    if (count == 0) continue
+                                    output.write(buffer, 0, count)
+                                    remaining -= count
+                                    synchronized(progressLock) {
+                                        transferred += count
+                                        val progress = ((transferred * 80L) / release.apkSize).toInt().coerceIn(0, 80)
+                                        if (progress != lastProgress) {
+                                            lastProgress = progress
+                                            onProgress(progress)
+                                        }
+                                    }
+                                }
+                                require(input.read() == -1) { "APK aralığı beklenen boyutu aştı." }
+                            }
+                        }
+                        true
+                    } catch (_: Exception) {
+                        stopped.set(true)
+                        false
+                    } finally { connection?.disconnect() }
+                }
+            }
+            val results = executor.invokeAll(tasks)
+            if (!results.all { it.get() } || transferred != release.apkSize) return false
+            java.io.RandomAccessFile(staging, "rw").use { it.fd.sync() }
+            if (!sha256(staging).equals(release.sha256, ignoreCase = true)) return false
+            if (!staging.renameTo(destination)) return false
+            onProgress(80)
+            return true
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw error
+        } catch (_: Exception) {
+            return false
+        } finally {
+            stopped.set(true)
+            executor.shutdownNow()
+            // On ordinary failures invokeAll has already joined both writers.
+            // An interrupted transfer must not reuse its staging file as a valid APK.
+            staging.delete()
+        }
+    }
+
     internal fun downloadVerifiedApk(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit) {
         require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı." }
         destination.parentFile?.let { parent -> require(parent.exists() || parent.mkdirs()) { "Güncelleme klasörü oluşturulamadı." } }
-        var attempt = 0
+        if (tryParallelApk(release, destination, onProgress)) return
+        onProgress(((destination.length().coerceAtMost(release.apkSize) * 80L) / release.apkSize).toInt())
+        var networkRetries = 0
         var integrityRetries = 0
         var useAssetApi = false
+        val alternateAvailable = isTrustedAsset(release.assetApiUrl) && release.assetApiUrl != release.apkUrl
         while (true) {
             try {
+                if (destination.length() >= release.apkSize) {
+                    if (destination.length() == release.apkSize && sha256(destination).equals(release.sha256, true)) {
+                        onProgress(80)
+                        return
+                    }
+                    require(destination.delete()) { "Bozuk APK parçası silinemedi." }
+                }
                 val downloadRelease = if (useAssetApi) release.copy(apkUrl = release.assetApiUrl) else release
                 downloadToFile(downloadRelease, destination, onProgress)
                 return
             } catch (error: Exception) {
+                if (error is CancellationException || error is InterruptedException) throw error
                 val message = error.message.orEmpty()
                 when {
                     message.contains("sha-256", ignoreCase = true) ||
                         message.contains("bütünlük", ignoreCase = true) ||
                         message.contains("digest", ignoreCase = true) -> {
-                        // A resumed partial file can be damaged by vendor TV download/storage
-                        // stacks. Never keep appending to a file that failed its digest:
-                        // discard it and retry from byte zero. On the second retry, switch
-                        // to GitHub's immutable asset API URL when it is available.
-                        if (integrityRetries >= 2) throw error
-                        destination.delete()
-                        integrityRetries++
-                        if (integrityRetries == 2 && isTrustedAsset(release.assetApiUrl)) {
-                            useAssetApi = true
-                        }
-                        Thread.sleep(1200L)
+                        if (destination.exists()) require(destination.delete()) { "Bozuk APK parçası silinemedi." }
+                        if (integrityRetries++ >= 2) throw error
+                        if (alternateAvailable) useAssetApi = true
+                        onProgress(0)
                     }
-                    message.contains("HTTP 416") && destination.length() > 0L -> {
-                        destination.delete()
+                    (message.contains("HTTP 416") || message.contains("Content-Range")) && destination.length() > 0L -> {
+                        require(destination.delete()) { "Geçersiz APK parçası silinemedi." }
+                        onProgress(0)
                     }
-                    message.contains("HTTP 404") && !useAssetApi && isTrustedAsset(release.assetApiUrl) -> {
-                        // Browser-download CDN can briefly return 404 while the immutable
-                        // release asset is still available through GitHub's asset API.
-                        destination.delete()
+                    (message.contains("HTTP 404") || message.contains("HTTP 403")) &&
+                        !useAssetApi && alternateAvailable -> {
                         useAssetApi = true
-                        attempt = 0
-                        Thread.sleep(1500L)
+                        // Retain partial bytes; exact Content-Range and final SHA-256
+                        // will verify the resumed transfer against the same release.
                     }
-                    message.contains("HTTP 404") && attempt < 4 -> {
-                        destination.delete()
-                        Thread.sleep(2000L * (attempt + 1))
-                        attempt++
+                    (error is java.net.SocketTimeoutException || error is java.net.SocketException ||
+                        error is java.net.UnknownHostException || error is java.io.EOFException ||
+                        message.contains("APK eksik indirildi") ||
+                        Regex("HTTP (404|408|500|502|503|504)").containsMatchIn(message)) &&
+                        networkRetries < 3 -> {
+                        networkRetries++
+                        if (networkRetries >= 2 && alternateAvailable) useAssetApi = true
+                        Thread.sleep(500L * networkRetries)
                     }
                     else -> throw error
                 }
@@ -399,56 +541,30 @@ internal object HayalUpdateManager {
     }
 
     private fun downloadToFile(release: HayalUpdateRelease, destination: File, onProgress: (Int) -> Unit) {
-        var connection: HttpURLConnection? = null
+        val offset = if (destination.isFile) destination.length() else 0L
+        require(offset < release.apkSize) { "İndirme parçası beklenen dosya boyutuna ulaştı." }
+        val active = openApkConnection(release.apkUrl, if (offset > 0L) "bytes=$offset-" else null)
         try {
-            val offset = if (destination.isFile) destination.length() else 0L
-            require(offset < release.apkSize) { "İndirme parçası beklenen dosya boyutuna ulaştı; doğrulama yeniden denenmeli." }
-            val active = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20000
-                readTimeout = 90000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "HayalOS-Updater/3")
-                setRequestProperty(
-                    "Accept",
-                    if (release.apkUrl.startsWith("https://api.github.com/repos/yataypak/HayalOSLauncher/releases/assets/"))
-                        "application/octet-stream"
-                    else "application/vnd.android.package-archive"
-                )
-                setRequestProperty("Cache-Control", "no-cache")
-                if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
-            }
-            connection = active
             val response = active.responseCode
             val append = offset > 0L && response == HttpURLConnection.HTTP_PARTIAL
             require(response == HttpURLConnection.HTTP_OK || append) {
-                if (response == 416) "HTTP 416: Sunucu devam aralığını kabul etmedi; indirme baştan başlatılmalı."
-                else "APK sunucusu yanıt vermedi (HTTP $response)."
-            }
-            if (offset > 0L && response == HttpURLConnection.HTTP_OK) {
-                // Server ignored Range; restart safely instead of appending a second copy.
-                destination.delete()
+                "APK sunucusu yanıt vermedi (HTTP $response)."
             }
             if (append) {
-                val contentRange = active.getHeaderField("Content-Range").orEmpty()
-                require(contentRange.startsWith("bytes $offset-", true)) {
-                    "Content-Range hatası: sunucu beklenen bayttan devam etmedi."
+                require(matchesApkRange(active.getHeaderField("Content-Range"), offset, release.apkSize - 1, release.apkSize)) {
+                    "Content-Range hatası: sunucu beklenen APK aralığını göndermedi."
                 }
             }
-            val finalUri = Uri.parse(active.url.toString())
-            val allowedHosts = setOf("github.com", "api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
-            require(finalUri.scheme == "https" && allowedHosts.any { finalUri.host.equals(it, true) }) {
-                "APK indirme güvenli olmayan bir sunucuya yönlendirildi."
-            }
             val remoteLength = active.contentLengthLong
-            require(remoteLength <= 0L || remoteLength + (if (append) offset else 0L) == release.apkSize) {
+            require(remoteLength < 0L || remoteLength + (if (append) offset else 0L) == release.apkSize) {
                 "Sunucudaki APK boyutu yayın bilgisiyle eşleşmiyor."
             }
 
             val digest = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(APK_BUFFER_BYTES)
             var total = 0L
-            if (append && destination.isFile) {
+            if (append) {
                 FileInputStream(destination).use { input ->
-                    val buffer = ByteArray(64 * 1024)
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
@@ -457,17 +573,22 @@ internal object HayalUpdateManager {
                     }
                 }
             }
+            var lastProgress = -1
             FileOutputStream(destination, append).use { output ->
                 active.inputStream.use { input ->
-                    val buffer = ByteArray(64 * 1024)
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
+                        if (count == 0) continue
                         total += count
                         require(total <= release.apkSize) { "İndirilen dosya beklenen boyutu aştı." }
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
-                        onProgress(((total * 80L) / release.apkSize).toInt().coerceIn(0, 80))
+                        val progress = ((total * 80L) / release.apkSize).toInt().coerceIn(0, 80)
+                        if (progress != lastProgress) {
+                            lastProgress = progress
+                            onProgress(progress)
+                        }
                     }
                 }
                 output.fd.sync()
@@ -475,15 +596,13 @@ internal object HayalUpdateManager {
             require(total == release.apkSize) { "APK eksik indirildi. İndirme geçmişinden devam ettirebilirsin." }
             val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             require(actual.equals(release.sha256, ignoreCase = true)) { "APK SHA-256 doğrulaması başarısız. Kurulum engellendi." }
-        } finally {
-            connection?.disconnect()
-        }
+        } finally { active.disconnect() }
     }
 
     internal fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { input ->
-            val buffer = ByteArray(64 * 1024)
+            val buffer = ByteArray(APK_BUFFER_BYTES)
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
