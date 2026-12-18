@@ -92,6 +92,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.io.File
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 
 
 private val HayPurple = Color(0xFF8B35F5)
@@ -464,6 +465,10 @@ fun HayTvPlayerPage(
     }
     var browseChannelIndex by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
+    var youtubePlayer by remember { mutableStateOf<YouTubePlayer?>(null) }
+    var youtubeIsPlaying by remember { mutableStateOf(false) }
+    var youtubeCurrentSecond by remember { mutableFloatStateOf(0f) }
+    var youtubePlaybackError by remember { mutableStateOf("") }
     LaunchedEffect(controlsVisible, isPlaying, playerControlsLocked, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog) {
         if (controlsVisible && isPlaying && !playerControlsLocked && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog &&
             !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog) {
@@ -479,6 +484,16 @@ fun HayTvPlayerPage(
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
 
     val currentChannel = channels.getOrNull(channelIndex)
+    val youtubeVideoId = remember(currentChannel?.streamUrl) {
+        extractYouTubeVideoId(currentChannel?.streamUrl.orEmpty())
+    }
+    fun activePlayerIsPlaying(): Boolean = if (youtubeVideoId != null) youtubeIsPlaying else player.isPlaying
+    fun playActivePlayer() {
+        if (youtubeVideoId != null) { youtubePlayer?.play(); youtubeIsPlaying = true } else player.play()
+    }
+    fun pauseActivePlayer() {
+        if (youtubeVideoId != null) { youtubePlayer?.pause(); youtubeIsPlaying = false } else player.pause()
+    }
     LaunchedEffect(allEntries) {
         HayTvPhoneRemote.updateContentCatalog(context,
             allEntries.asSequence()
@@ -947,7 +962,9 @@ fun HayTvPlayerPage(
     }
 
     fun seekBy(delta: Long) {
-        if (duration > 0L && (mediaMode != "live" || player.isCurrentMediaItemSeekable)) {
+        if (youtubeVideoId != null) {
+            youtubePlayer?.seekTo((youtubeCurrentSecond + delta / 1000f).coerceAtLeast(0f))
+        } else if (duration > 0L && (mediaMode != "live" || player.isCurrentMediaItemSeekable)) {
             player.seekTo((player.currentPosition + delta).coerceIn(0L, duration))
         }
     }
@@ -974,10 +991,10 @@ fun HayTvPlayerPage(
                 "volume_up" -> adjustVolume(.05f)
                 "volume_down" -> adjustVolume(-.05f)
                 "mute" -> toggleMute()
-                "media_toggle" -> if (player.isPlaying) player.pause() else player.play()
-                "media_play" -> player.play()
-                "media_pause" -> player.pause()
-                "media_stop" -> { player.pause(); player.seekToDefaultPosition() }
+                "media_toggle" -> if (activePlayerIsPlaying()) pauseActivePlayer() else playActivePlayer()
+                "media_play" -> playActivePlayer()
+                "media_pause" -> pauseActivePlayer()
+                "media_stop" -> { pauseActivePlayer(); if (youtubeVideoId == null) player.seekToDefaultPosition() else youtubePlayer?.seekTo(0f) }
                 "media_rewind" -> seekBy(-30_000L)
                 "media_fast_forward" -> seekBy(30_000L)
                 "media_next" -> stepChannel(1)
@@ -1016,9 +1033,9 @@ fun HayTvPlayerPage(
         clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         while (true) {
             clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            position = player.currentPosition.coerceAtLeast(0L)
+            position = if (youtubeVideoId != null) (youtubeCurrentSecond * 1000f).toLong() else player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.takeIf { it > 0L } ?: 0L
-            isPlaying = player.isPlaying
+            isPlaying = activePlayerIsPlaying()
             delay(500L)
         }
     }
@@ -1183,8 +1200,19 @@ fun HayTvPlayerPage(
         val stream = item.streamUrl
         if (stream.isBlank()) {
             player.pause()
+            youtubePlayer = null
+            youtubeIsPlaying = false
             return@LaunchedEffect
         }
+        if (extractYouTubeVideoId(stream) != null) {
+            player.pause()
+            player.clearMediaItems()
+            youtubePlaybackError = ""
+            youtubeCurrentSecond = 0f
+            return@LaunchedEffect
+        }
+        youtubePlayer = null
+        youtubeIsPlaying = false
         if (hayIsImageStream(context, stream)) {
             player.pause()
             playbackError = ""
@@ -1314,7 +1342,7 @@ fun HayTvPlayerPage(
                 "menu", "start" -> { controlsVisible = true; quickMenuDialog = true }
                 "vol_up" -> adjustVolume(.05f)
                 "vol_down" -> adjustVolume(-.05f)
-                "play_pause" -> if (player.isPlaying) player.pause() else player.play()
+                "play_pause" -> if (activePlayerIsPlaying()) pauseActivePlayer() else playActivePlayer()
                 "prev" -> stepChannel(-1)
                 "next" -> stepChannel(1)
                 "channel_prev" -> if (mediaMode == "live" || mediaMode == "radio") stepChannel(-1)
@@ -1584,9 +1612,9 @@ fun HayTvPlayerPage(
                 ) return@onPreviewKeyEvent true
                 if (event.type == KeyEventType.KeyUp && pressedKeyCode in remoteLongOnlyKeys) {
                     when (pressedKeyCode) {
-                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (player.isPlaying) player.pause() else player.play()
-                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> player.play()
-                        android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_STOP -> player.pause()
+                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (activePlayerIsPlaying()) pauseActivePlayer() else playActivePlayer()
+                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> playActivePlayer()
+                        android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_STOP -> pauseActivePlayer()
                         android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> seekBy(-30_000L)
                         android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> seekBy(30_000L)
                         android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> stepChannel(1)
@@ -1687,9 +1715,9 @@ fun HayTvPlayerPage(
                     }
                     Key.MediaNext -> { stepChannel(1); true }
                     Key.MediaPrevious -> { stepChannel(-1); true }
-                    Key.MediaPlayPause -> { if (player.isPlaying) player.pause() else player.play(); true }
-                    Key.MediaPlay -> { player.play(); true }
-                    Key.MediaPause -> { player.pause(); true }
+                    Key.MediaPlayPause -> { if (activePlayerIsPlaying()) pauseActivePlayer() else playActivePlayer(); true }
+                    Key.MediaPlay -> { playActivePlayer(); true }
+                    Key.MediaPause -> { pauseActivePlayer(); true }
                     Key.MediaFastForward -> { if (mediaMode != "live" && mediaMode != "radio") seekBy(30_000L); true }
                     Key.MediaRewind -> { if (mediaMode != "live" && mediaMode != "radio") seekBy(-30_000L); true }
                     Key.Back, Key.Escape -> {
@@ -1813,6 +1841,26 @@ fun HayTvPlayerPage(
         val imageStream = currentChannel?.streamUrl?.let { hayIsImageStream(context, it) } == true
 
         // Live video is always the full-screen background, never a small embedded window.
+        if (youtubeVideoId != null) {
+            YouTubeStreamSurface(
+                videoId = youtubeVideoId,
+                autoPlay = IptvPreferences.autoPlay(context),
+                onPlayerReady = { active -> youtubePlayer = active },
+                onPlayerError = { message -> youtubePlaybackError = "YouTube oynatma hatası: $message" },
+                onTap = { controlsVisible = !controlsVisible },
+                onPlayingChanged = { playing -> youtubeIsPlaying = playing; isPlaying = playing },
+                onCurrentSecond = { second -> youtubeCurrentSecond = second; position = (second * 1000f).toLong() }
+            )
+            if (youtubePlaybackError.isNotBlank()) {
+                Text(
+                    youtubePlaybackError,
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(14.dp)
+                        .clip(RoundedCornerShape(9.dp)).background(Color(0xDD251C1C))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        } else {
         AndroidView(
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
@@ -1849,6 +1897,7 @@ fun HayTvPlayerPage(
                 if (imageStream || (radioScreenOff && currentChannel?.let { hayIsRadioEntry(it) } == true)) Modifier.alpha(0f) else Modifier
             )
         )
+        }
         if (imageStream) {
             AsyncImage(
                 model = currentChannel?.streamUrl,
@@ -2178,7 +2227,7 @@ fun HayTvPlayerPage(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (wide) 2.dp else 1.dp)
         ) {
-            PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 40.dp, 30.dp, enabled = !playerControlsLocked) { if (player.isPlaying) player.pause() else player.play() }
+            PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 40.dp, 30.dp, enabled = !playerControlsLocked) { if (activePlayerIsPlaying()) pauseActivePlayer() else playActivePlayer() }
             if (mediaMode != "live" && mediaMode != "radio") {
                 PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { stepChannel(-1) }
                 PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri sar", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(-10_000L) }
@@ -2207,7 +2256,7 @@ fun HayTvPlayerPage(
                     onMultiView = {
                         val liveEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() }
                         if (liveEntries.size >= 2) {
-                            resumeAfterMultiView = player.isPlaying
+                            resumeAfterMultiView = activePlayerIsPlaying()
                             player.pause()
                             multiViewDialog = true
                         } else playbackError = "Çoklu ekran için en az iki canlı kanal gerekli."
@@ -3130,7 +3179,7 @@ fun HayTvPlayerPage(
             sourceNames = sources.associate { it.id to it.name },
             onClose = {
                 multiViewDialog = false
-                if (resumeAfterMultiView) player.play()
+                if (resumeAfterMultiView) playActivePlayer()
                 resumeAfterMultiView = false
             }
         )
