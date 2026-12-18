@@ -390,8 +390,8 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
 
-    LaunchedEffect(controlsVisible, channelPanelVisible, settingsPanelVisible, epgPanelVisible, multiViewVisible, activityToken, playing, controlsTimeoutSeconds) {
-        if (controlsVisible && !channelPanelVisible && !settingsPanelVisible && !epgPanelVisible && !multiViewVisible && playing && controlsTimeoutSeconds > 0) {
+    LaunchedEffect(controlsVisible, controlsLocked, channelPanelVisible, settingsPanelVisible, epgPanelVisible, multiViewVisible, activityToken, playing, controlsTimeoutSeconds) {
+        if (controlsVisible && !controlsLocked && !channelPanelVisible && !settingsPanelVisible && !epgPanelVisible && !multiViewVisible && playing && controlsTimeoutSeconds > 0) {
             delay(controlsTimeoutSeconds * 1000L)
             controlsVisible = false
         }
