@@ -3203,10 +3203,19 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     }
 }
 
-private fun epgMatches(entry: IptvEntry, program: IptvProgram): Boolean =
-    (entry.sourceId.isBlank() || program.sourceId == entry.sourceId) &&
-        (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
-        else program.channelId.equals(entry.name.trim(), true))
+private fun normalizeEpgMatchKey(value: String): String =
+    java.text.Normalizer.normalize(value.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .replace(Regex("\\b(hd|sd|uhd|4k|tv)\\b"), "")
+        .filter { it.isLetterOrDigit() }
+
+private fun epgMatches(entry: IptvEntry, program: IptvProgram): Boolean {
+    if (entry.sourceId.isNotBlank() && !program.sourceId.equals(entry.sourceId, true)) return false
+    val candidates = listOf(entry.epgId, entry.id, entry.name).filter { it.isNotBlank() }
+    if (candidates.any { it.equals(program.channelId.trim(), true) }) return true
+    val normalized = candidates.map(::normalizeEpgMatchKey).filter { it.isNotBlank() }.toSet()
+    return normalizeEpgMatchKey(program.channelId) in normalized
+}
 
 private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>, dayOffset: Int = 0): String {
     if (entry.kind != "live" || programs.isEmpty()) return ""
