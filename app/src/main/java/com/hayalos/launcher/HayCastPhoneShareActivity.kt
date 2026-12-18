@@ -138,6 +138,8 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
     private fun handlePhoneOffer(connection: PeerConnection, offer: JSONObject) {
         if (closed || offerInProgress) return
         offerInProgress = true
+        remoteDescriptionReady = false
+        synchronized(pendingCandidates) { pendingCandidates.clear() }
         val description = SessionDescription(SessionDescription.Type.OFFER, offer.optString("sdp"))
         connection.setRemoteDescription(object : org.webrtc.SdpObserver {
             override fun onCreateSuccess(value: SessionDescription?) = Unit
