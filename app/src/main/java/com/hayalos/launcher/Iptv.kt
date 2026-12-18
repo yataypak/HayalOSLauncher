@@ -677,6 +677,7 @@ object IptvHomeContentRepository {
         }
     }.getOrDefault(emptyList())
 
+    @Synchronized
     internal fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
         runCatching {
             val merged = read(context).filterNot { it.sourceId == source.id }.toMutableList()
@@ -722,6 +723,7 @@ object IptvHomeContentRepository {
         }
     }
 
+    @Synchronized
     fun removeSource(context: Context, sourceId: String) {
         runCatching {
             val json = JSONArray()
