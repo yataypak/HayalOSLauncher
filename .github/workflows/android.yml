@@ -221,8 +221,11 @@ jobs:
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           test -x "$APKSIGNER"
-          CERT_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          # Exercise legacy v1 as well as modern signing schemes before publishing.
+          CERT_REPORT="$("$APKSIGNER" verify --min-sdk-version 23 --verbose --print-certs "$APK")"
           printf '%s\n' "$CERT_REPORT"
+          printf '%s\n' "$CERT_REPORT" | grep -F "Verified using v1 scheme (JAR signing): true"
+          printf '%s\n' "$CERT_REPORT" | grep -F "Verified using v2 scheme (APK Signature Scheme v2): true"
           EXPECTED_CERT_SHA256="ca85132dd80239f5bc03e1949e81728773d02ab827dedf1c19dfceb822ef6ba5"
           ACTUAL_CERT_SHA256="$(printf '%s\n' "$CERT_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF); exit}')"
           if [ -z "$ACTUAL_CERT_SHA256" ]; then
