@@ -29,6 +29,16 @@ Kullanıcı "HayalOS Launcher projesine kaldığımız yerden devam et" dediğin
 - [ ] Hazır, lisansı uygun Android/Android TV oyun projelerini kaynak kodlarıyla incele ve launcher içine doğrudan entegre edilebilecekleri seç.
 - [ ] Telefonla katılım ve çok oyunculu oda/koltuk sistemi için teknik uygulamayı tamamla.
 
+## HayTv — kullanıcı önceliği (18.12.2026)
+
+Bu oturum kullanıcının açık talebiyle HayTv/Canlı TV'ye ayrıldı; diğer modüllerin görevleri korunuyor.
+
+- Son doğrulanmış HayTv derlemesi: `4a07fb302a53377e82cef40c9fac436856d27d42`, Actions [50348004169](https://github.com/yataypak/HayalOSLauncher/actions/runs/50348004169), başarılı; cihaz testi yok.
+- Main üzerinde aşamalı kaynak açılışı, son içerik önceliği, EPG indeksleme, kategori erişimi, sayaç optimizasyonu, duraklatmaya duyarlı kurtarma, ses odağı ve panel gizleme ayarı işlendi. Son kod commit'i `95f2107d6563583ceedf2a65c9fbe1a1ed547c41`; birleşik derleme ve cihaz doğrulaması açık.
+- Büyük metadata katalog geçişi ayrı `haytv/catalog-index` dalında, taslak [PR #23](https://github.com/yataypak/HayalOSLauncher/pull/23). SQLite kaynak bazlı atomik güncelleme, toplam kayıt sayısı ve sayfalama, 100.001 kayıt Android testi eklendi; test henüz çalıştırılmadı. Oynatılabilir katalog ve parser hâlâ RAM tabanlı; metadata PR'ı tam Paging geçişi değildir.
+- Sıradaki açık işler: önce yeni main derlemesinin hatalarını gider, PR derlemesi ve cihaz testi; sonra oynatılabilir katalog için şifreli veritabanı/Paging, kalıcı kimlik ve favori göçü, akış tabanlı JSON, hızlı arama, ithalat sayacı/iptal/geri alma. Ardından oynatma/odak regresyonları, EPG zaman çizelgesi ve kayıt, kaynak protokolleri, codec/ses/altyazı/istatistikler, film/dizi ve cihaz kapasitesine göre çoklu ekran. Yeni kontroller gerçek işlevlere bağlanmalı.
+- Ana ekran, temalar ve mevcut HayTv görünümü değiştirilmemeli. Yeni geniş refaktörleri ayrı dalda test et; doğrulanmadan kapatılmış sayma.
+
 ## Modül bazında açık durum
 
 | Modül | Açık kalan işler |
