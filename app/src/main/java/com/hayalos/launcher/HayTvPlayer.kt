@@ -248,6 +248,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
                 .setBufferDurationsMs(buffer[0], buffer[1], buffer[2], buffer[3]).build())
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpDataSourceFactory)))
+            .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true)
             .build()
     }
     val playerLifecycleOwner = LocalLifecycleOwner.current
@@ -293,6 +295,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var epgError by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var startupRemaining by remember { mutableIntStateOf(0) }
+    var controlsHideSeconds by remember { mutableIntStateOf(prefs.getInt("controls_hide_seconds", 8).coerceIn(0, 60)) }
     var manualSelectionGeneration by remember { mutableIntStateOf(0) }
     var browseFocusSignal by remember { mutableIntStateOf(0) }
     var categoryDialog by remember { mutableStateOf(false) }
@@ -450,11 +453,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         if (!controlsVisible) { toolsDrawer = false; libraryDialog = false }
     }
     var browseChannelIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog, controlsHideSeconds) {
         if (controlsVisible && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog && !categoryDialog && !sourceCenterVisible && !sourceDialog &&
             !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog) {
-            delay(8500L)
-            controlsVisible = false
+            if (controlsHideSeconds > 0) {
+                delay(controlsHideSeconds * 1000L)
+                controlsVisible = false
+            }
         }
     }
     var position by remember { mutableLongStateOf(0L) }
@@ -1050,7 +1055,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         val loadableSources = allSources.filterNot { it.type == "radio-browser" }
         sources = allSources
         val requestedSourceId = pendingHomeOpen?.first
-        val lastKey = recentEntryKeys.firstOrNull()
+        val lastKey = prefs.getString("last_successful_entry", null) ?: recentEntryKeys.firstOrNull()
         val preferredSource = loadableSources.firstOrNull { it.id == requestedSourceId }
             ?: loadableSources.firstOrNull { it.id == lastKey?.substringBefore("|") }
             ?: loadableSources.firstOrNull { !it.id.startsWith("hayalos-builtin-") }
@@ -1082,7 +1087,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                             val result = try {
                                 val entries = loadHayTvEntries(context, source, preferCache = true).map { it.copy(sourceId = source.id) }
                                 require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
-                                IptvHomeContentRepository.save(context, source, entries)
                                 Result.success(entries)
                             } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                             catch (e: Exception) { Result.failure<List<IptvEntry>>(e) }
@@ -1098,7 +1102,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     if (entries == null) {
                         failures.add(source.name + ": Kaynak yüklenemedi.")
                     } else {
-                        if (allEntries.none { it.sourceId == source.id }) allEntries = allEntries + entries
+                        if (allEntries.none { it.sourceId == source.id }) {
+                            allEntries = allEntries + entries
+                            launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, source, entries) }
+                        }
                         if (!initialOpened && manualSelectionGeneration == initialGeneration &&
                             (source.id == preferredSource?.id || preferredSource == null || startupRemaining == 0)) {
                             val requested = pendingHomeOpen?.takeIf { it.first == source.id }?.second
@@ -1542,6 +1549,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         }
     }
     val latestRecovery = rememberUpdatedState<() -> Unit> { recoverPlayback() }
+    val latestReadyItem = rememberUpdatedState(currentChannel)
+    val latestRadioMode = rememberUpdatedState(mediaMode == "radio" || currentChannel?.let(::hayIsRadioEntry) == true)
+    val latestReadyPlaybackAllowed = rememberUpdatedState(mayPlaySelectedEntry)
     LaunchedEffect(player, activePlaybackUrl) {
         var bufferingSince = 0L
         var readySince = 0L
@@ -1575,7 +1585,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 for (index in 0 until metadata.length()) {
                     val icy = metadata.get(index) as? IcyInfo ?: continue
                     val title = icy.title?.trim().orEmpty()
-                    if (title.isNotBlank() && (mediaMode == "radio" || currentChannel?.let(::hayIsRadioEntry) == true)) {
+                    if (title.isNotBlank() && latestRadioMode.value) {
                         radioNowPlaying = title
                         break
                     }
@@ -1584,6 +1594,12 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
                     playbackError = ""
+                }
+                if (playbackState == Player.STATE_READY && player.playWhenReady && latestReadyPlaybackAllowed.value) {
+                    latestReadyItem.value?.takeIf { it.kind != "series" && it.sourceId != "external-share" }?.let { item ->
+                        val key = item.sourceId + "|" + item.id
+                        prefs.edit().putString("last_successful_entry", key).apply()
+                    }
                 }
                 if (playbackState == Player.STATE_ENDED) onEpisodeEnded.value.invoke()
             }
@@ -1942,6 +1958,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             0f to Color(0x30000000), .35f to Color.Transparent, .85f to Color.Transparent, 1f to Color(0x44000000)
         )))
 
+        if (controlsVisible && playbackError.isNotBlank() && !toolsDrawer && !libraryDialog && !sourceCenterVisible) {
+            Text(playbackError, color = Color(0xFFFFB4A9), fontSize = 11.sp,
+                modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(.72f)).padding(8.dp))
+        }
         if (startupRemaining > 0 && controlsVisible) Text("Kaynaklar yükleniyor: $startupRemaining", color = HayTextMuted, fontSize = 10.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = topBarHeight * 1.8f))
         if (controlsVisible) {
         // Üst sol HayalOS markası; ortadaki EPG şeridiyle çakışmayan sabit başlık.
@@ -3192,6 +3212,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
                 Text("Akıllı yön tuşları", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Text("Oynatmada ↑ / ↓ önceki veya sonraki içerik, ← / → desteklenen yayında 10 saniye sarma. OK menüyü açar. Menüde yön tuşları odaklar arasında gezinir. TV/Radyo modunda sayı tuşları liste sırasına göre kanal seçer. Kırmızı: son kanal, yeşil: EPG, sarı: arama, mavi: geçmiş.", color = HayTextMuted, fontSize = 11.sp)
+                Text("Kontrolleri otomatik gizleme: " + if (controlsHideSeconds == 0) "Kapalı" else "$controlsHideSeconds sn", color = Color.White)
+                Slider(value = controlsHideSeconds.toFloat(), onValueChange = { controlsHideSeconds = it.toInt(); prefs.edit().putInt("controls_hide_seconds", controlsHideSeconds).apply() }, valueRange = 0f..60f, steps = 59)
                 Text("Oynatma tamponu", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 listOf("fast" to "Hızlı", "balanced" to "Dengeli", "stable" to "Kararlı").forEach { (key, label) ->
                     TextButton(onClick = { bufferProfile = key; IptvPreferences.setBufferProfile(context, key) }) {
