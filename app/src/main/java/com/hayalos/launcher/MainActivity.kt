@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         // If a sender includes both a file and descriptive text with a URL, prefer the file.
-        val accepted = sharedWebUrl ?: acceptedContentUri?.toString() ?: textWebUrl ?: return
+        val accepted = acceptedContentUri?.toString() ?: sharedWebUrl ?: textWebUrl ?: return
         incomingMediaUrl.value = accepted
         incomingMediaSignal.intValue++
     }
