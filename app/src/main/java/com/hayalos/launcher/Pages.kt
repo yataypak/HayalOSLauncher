@@ -1611,8 +1611,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs.get(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "İçerik merkezi", "Oyunlar", "Kaldırılan kategori", "HayCast • Sistem Bağlantıları")
-    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.first !in setOf(11, 15, 17) }
+    // Kimlikler eski ayar kayıtlarıyla uyumlu tutulur; kaldırılan kategoriler listelenmez.
+    val visibleTabs = listOf(
+        1 to "Görünüm", 2 to "Ana ekran", 3 to "Widget'ler", 4 to "Uygulamalar",
+        5 to "Dock", 6 to "Akıllı sahneler", 7 to "Profiller ve güvenlik",
+        8 to "Kumanda", 9 to "Ses ve medya", 10 to "Bildirim ve izin merkezi",
+        12 to "Güncellemeler", 13 to "Yedekleme", 14 to "Sistem", 16 to "Oyunlar",
+        18 to "HayCast • Sistem Bağlantıları"
+    )
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
     val settingsGroups = HAYALOS_SETTINGS_GROUPS
     var mainGroup by rememberSaveable { mutableIntStateOf(0) }

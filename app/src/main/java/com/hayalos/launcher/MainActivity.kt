@@ -376,12 +376,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val permissionOnboardingPrefs = remember(ctx) {
         ctx.getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
     }
-    val firstRunPermissionCenter = remember {
+    val needsInitialSetup = remember {
         !permissionOnboardingPrefs.getBoolean("permission_setup_completed", false)
     }
-    var permissionReturnPage by remember { mutableStateOf(if (firstRunPermissionCenter) "home" else "settings") }
-    // Gezinme durumu
-    var page by remember { mutableStateOf(if (firstRunPermissionCenter) "permissions" else "home") }
+    var setupReturnPage by remember { mutableStateOf(if (needsInitialSetup) "home" else "settings") }
+    var permissionReturnPage by remember { mutableStateOf("settings") }
+    // İlk kurulum ve normal izin merkezi ayrı sayfalardır.
+    var page by remember { mutableStateOf(if (needsInitialSetup) "setup" else "home") }
     var pendingSharedMedia by remember { mutableStateOf("") }
     var pendingCastConfirmation by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
@@ -642,6 +643,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             page == "perf" -> page = perfReturnPage
             page == "recent" -> page = recentReturnPage
             page == "permissions" -> page = permissionReturnPage
+            page == "setup" -> page = setupReturnPage
             isSettingsSubpage(page) -> page = settingsSubpageReturnPage
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
@@ -665,6 +667,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             if (p == "recent") recentReturnPage = page
             if (isSettingsSubpage(p)) settingsSubpageReturnPage = page
             if (p == "permissions") permissionReturnPage = page
+            if (p == "setup") setupReturnPage = page
             page = p
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },
@@ -926,7 +929,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" },
                     onOpenHayCast = { page = "phone_edit" }
                 )
-                "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage }, firstRun = firstRunPermissionCenter)
+                "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage })
+                "setup" -> HayalSetupPage(ui, onFinish = { page = setupReturnPage }, onExit = { page = setupReturnPage })
                 "theme_install" -> ThemeInstallPage(ui) { page = "settings" }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "quran" -> QuranPage(ui) { page = "home" }
