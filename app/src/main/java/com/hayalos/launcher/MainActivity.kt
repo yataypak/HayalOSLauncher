@@ -137,22 +137,44 @@ class MainActivity : ComponentActivity() {
             Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
                 .findAll(sharedText).forEach { candidates += it.value.trimEnd('.', ',', ')', ']', '}', '!', '?') }
         }
-        val sharedUri = (if (android.os.Build.VERSION.SDK_INT >= 33) {
+        val extraStream = if (android.os.Build.VERSION.SDK_INT >= 33) {
             source.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
         } else {
             @Suppress("DEPRECATION")
             source.getParcelableExtra(Intent.EXTRA_STREAM) as? android.net.Uri
-        }) ?: source.data
+        }
+        val clipUri = runCatching {
+            source.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        }.getOrNull()
+        val sharedUri = extraStream ?: source.data ?: clipUri
         sharedUri?.toString()?.let(candidates::add)
-        val accepted = candidates.firstOrNull { candidate ->
+        val acceptedWebUrl = candidates.firstOrNull { candidate ->
             val uri = runCatching { android.net.Uri.parse(candidate) }.getOrNull()
             uri != null && uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()
-        } ?: sharedUri?.takeIf {
-            val mime = source.type.orEmpty().lowercase()
+        }
+        val acceptedContentUri = sharedUri?.takeIf { uri ->
             val hasReadGrant = source.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
-            it.scheme == "content" && hasReadGrant &&
-                (mime.startsWith("video/") || mime in setOf("application/vnd.apple.mpegurl", "application/x-mpegurl", "application/dash+xml"))
-        }?.toString() ?: return
+            val mime = (source.type ?: runCatching { contentResolver.getType(uri) }.getOrNull())
+                .orEmpty().substringBefore(';').trim().lowercase()
+            val isPlayableMime = mime.startsWith("video/") || mime.startsWith("audio/") ||
+                mime in setOf(
+                    "application/vnd.apple.mpegurl",
+                    "application/x-mpegurl",
+                    "application/dash+xml"
+                )
+            uri.scheme == "content" && hasReadGrant && isPlayableMime
+        }
+        if (acceptedContentUri != null &&
+            source.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0
+        ) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    acceptedContentUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
+        val accepted = acceptedWebUrl ?: acceptedContentUri?.toString() ?: return
         incomingMediaUrl.value = accepted
         incomingMediaSignal.intValue++
     }
