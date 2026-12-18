@@ -424,8 +424,8 @@ internal object IptvNexusCatalog {
         val parser = android.util.Xml.newPullParser()
         parser.setInput(StringReader(xml))
         val names = linkedMapOf<String, MutableList<String>>()
-        val byId = entries.associateBy { it.epgId.ifBlank { it.id } }
-        val byName = entries.associateBy { normalizeChannelName(it.name) }
+        val byId = entries.groupBy { it.epgId.ifBlank { it.id }.trim().lowercase(Locale.ROOT) }
+        val byName = entries.groupBy { normalizeChannelName(it.name) }
         val result = ArrayList<IptvProgram>()
         var channel = ""
         var programmeChannel = ""
@@ -455,8 +455,12 @@ internal object IptvNexusCatalog {
                         val startMs = parseXmlTvDateLocal(start)
                         val endMs = parseXmlTvDateLocal(stop)
                         val matched = if (matchByName) {
-                            names[programmeChannel].orEmpty().firstNotNullOfOrNull { byName[normalizeChannelName(it)] }
-                        } else byId[programmeChannel]
+                            names[programmeChannel].orEmpty().asSequence()
+                                .mapNotNull { displayName -> byName[normalizeChannelName(displayName)] }
+                                .firstOrNull { it.size == 1 }?.firstOrNull()
+                        } else {
+                            byId[programmeChannel.trim().lowercase(Locale.ROOT)]?.firstOrNull()
+                        }
                         if (matched != null && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
                             result.add(IptvProgram(matched.epgId.ifBlank { matched.id }, title, startMs, endMs, sourceId))
                         }
@@ -483,7 +487,8 @@ internal object IptvNexusCatalog {
             if (source.address.contains("/by-country/tr.json", true)) "https://dearbulut.github.io/iptv/epg/tr.xml"
             else "https://dearbulut.github.io/iptv/epg/guide.xml"
         }
-        val cacheKey = source.address + "|" + epgAddress
+        // Aynı URL'yi kullanan iki farklı kaynak birbirinin sourceId'li EPG önbelleğini paylaşmamalı.
+        val cacheKey = source.id + "|" + source.address + "|" + epgAddress
         if (cachedPrograms.isNotEmpty() && cachedEpgKey == cacheKey && now - cachedEpgAt < CACHE_MS) return@withContext cachedPrograms
         val entries = runCatching { load(source) }.getOrDefault(emptyList())
         val primary = runCatching {
@@ -494,7 +499,7 @@ internal object IptvNexusCatalog {
             val xml = IptvRepository.downloadText(EPG_FALLBACK_URL, source)
             parseGuide(xml, entries, source.id, matchByName = true)
         }.getOrDefault(emptyList())
-        val merged = (primary + fallback).distinctBy { it.channelId + "|" + it.startMillis + "|" + it.endMillis }
+        val merged = (primary + fallback).distinctBy { it.sourceId + "|" + it.channelId + "|" + it.startMillis + "|" + it.endMillis }
         if (merged.isNotEmpty()) {
             cachedPrograms = merged
             cachedEpgAt = now
@@ -2957,7 +2962,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         loading = false
                     }
                 },
-                onBack = { playerResolveGeneration++; playerEntry = null }
+                onBack = { playerResolveGeneration++; playerEntry = null },
+                onRefreshSource = { refresh() }
             )
         }
         return
