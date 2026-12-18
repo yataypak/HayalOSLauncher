@@ -36,3 +36,6 @@ Başlangıç: 19.12.2026, main `145c9d61d0c2e50637e4fe05f8f296954dfdd0b4`. Son k
 - Sayısal tuşlar metin göndermek yerine Player kanal numarası / yerel tuş olarak işlenir. Kaynak merkezi doğrudan açılır, modal geri kapatma genişletilir.
 - PWA ve APK içindeki kumanda eşit tutuldu: seri, sınırlı komut kuyruğu, hata ve kabul durumu, okunabilir tuşlar ve görünür odak. PWA önbellek sürümü yükseltildi.
 - Fiziksel cihaz, izin, tüm komutların gerçek icrası ve PWA dağıtımı henüz doğrulanmadı. Kalan 141 maddelik plan açık.
+
+## HayCast sözdizimi engeli
+- PWA 36 derlemesinde tüm JavaScript'in yüklenmesini engelleyen dosya indirme URL'sindeki hatalı düzenli ifade düzeltildi. APK ve PWA kopyaları eşit. Tam betik sözdizimi kontrolü geçti; gerçek cihaz doğrulaması açık.
