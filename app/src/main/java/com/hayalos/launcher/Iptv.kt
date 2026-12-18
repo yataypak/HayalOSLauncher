@@ -1219,7 +1219,6 @@ private object IptvRepository {
                         id = "url-" + address.hashCode(),
                         name = name,
                         streamUrl = address,
-                        group = "Tekil yayınlar",
                         kind = classifyHomeMediaKind("", "", name, address),
                         group = if (Uri.parse(address).lastPathSegment.orEmpty()
                             .substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("mp3", "aac", "ogg", "opus", "m4a"))
