@@ -302,6 +302,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var sourceError by remember { mutableStateOf("") }
     var playbackError by remember { mutableStateOf("") }
     var playbackStatsDialog by remember { mutableStateOf(false) }
+    var recordingsDialog by remember { mutableStateOf(false) }
+    var recordings by remember { mutableStateOf<List<HayTvRecording>>(emptyList()) }
+    var recordingDelete by remember { mutableStateOf<HayTvRecording?>(null) }
+    var recordingRevision by remember { mutableIntStateOf(0) }
+    LaunchedEffect(recordingsDialog, recordingRevision) {
+        if (recordingsDialog) recordings = withContext(Dispatchers.IO) { HayTvRecordings.list(context) }
+    }
     var playbackStats by remember { mutableStateOf("") }
     var playbackErrorCode by remember { mutableStateOf("") }
     var seekSeconds by remember { mutableIntStateOf(prefs.getInt("seek_seconds", 10).coerceIn(5, 60)) }
@@ -461,9 +468,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         if (!controlsVisible) { toolsDrawer = false; libraryDialog = false }
     }
     var browseChannelIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog, controlsHideSeconds, playbackStatsDialog, fullGuideDialog) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog, controlsHideSeconds, playbackStatsDialog, fullGuideDialog, recordingsDialog) {
         if (controlsVisible && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog && !categoryDialog && !sourceCenterVisible && !sourceDialog &&
-            !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog && !playbackStatsDialog && !fullGuideDialog) {
+            !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog && !playbackStatsDialog && !fullGuideDialog && !recordingsDialog) {
             if (controlsHideSeconds > 0) {
                 delay(controlsHideSeconds * 1000L)
                 controlsVisible = false
@@ -525,12 +532,23 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var alternateIndex by remember(entryPlaybackKey, playableEntry?.streamUrl) { mutableIntStateOf(0) }
     val playbackUrls = listOfNotNull(playableEntry?.streamUrl?.takeIf { it.isNotBlank() }) + playableEntry?.alternateUrls.orEmpty()
     var localTimeshiftEnabled by remember(entryPlaybackKey) { mutableStateOf(false) }
+    var recordingActive by remember(entryPlaybackKey) { mutableStateOf(false) }
     var localTimeshiftUrl by remember(entryPlaybackKey) { mutableStateOf<String?>(null) }
     val providerPlaybackUrl = playbackUrls.getOrNull(alternateIndex).orEmpty()
     val activePlaybackUrl = localTimeshiftUrl ?: archiveSelection?.first ?: providerPlaybackUrl
     val localTimeshiftSource = sources.firstOrNull { it.id == currentChannel?.sourceId }
     val canLocalTimeshift = currentChannel?.kind == "live" && currentChannel?.let(::hayIsRadioEntry) != true && archiveSelection == null &&
         (localTimeshiftSource?.type == "hls" || currentChannel?.versionLabel.equals("HLS", true) || providerPlaybackUrl.substringBefore('?').endsWith(".m3u8", true))
+    LaunchedEffect(recordingActive, entryPlaybackKey, providerPlaybackUrl, archiveSelection, mayPlaySelectedEntry) {
+        if (!recordingActive) return@LaunchedEffect
+        if (!canLocalTimeshift || !mayPlaySelectedEntry || currentChannel == null) { recordingActive = false; return@LaunchedEffect }
+        try {
+            HayTvLocalTimeshift(context, providerPlaybackUrl, localTimeshiftSource,
+                maxWindowSeconds = 7200, maxBytes = 2L * 1024 * 1024 * 1024, recordingTitle = currentChannel.name).record { }
+        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+        catch (_: Exception) { android.widget.Toast.makeText(context, "Kayıt durdu. Varsa tamamlanan bölümler Kayıtlarım bölümünde saklandı.", android.widget.Toast.LENGTH_LONG).show() }
+        finally { recordingActive = false; recordingRevision += 1 }
+    }
     LaunchedEffect(localTimeshiftEnabled, entryPlaybackKey, providerPlaybackUrl, archiveSelection) {
         if (!localTimeshiftEnabled || !canLocalTimeshift) { localTimeshiftUrl = null; return@LaunchedEffect }
         try {
@@ -545,7 +563,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     }
     DisposableEffect(playerLifecycleOwner, entryPlaybackKey) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) { localTimeshiftEnabled = false; localTimeshiftUrl = null }
+            if (event == Lifecycle.Event.ON_STOP) { recordingActive = false; localTimeshiftEnabled = false; localTimeshiftUrl = null }
         }
         playerLifecycleOwner.lifecycle.addObserver(observer)
         onDispose { playerLifecycleOwner.lifecycle.removeObserver(observer) }
@@ -1063,6 +1081,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
 
     fun handlePlayerBack() {
         when {
+            recordingDelete != null -> recordingDelete = null
+            recordingsDialog -> recordingsDialog = false
             fullGuideDialog -> fullGuideDialog = false
             playbackStatsDialog -> playbackStatsDialog = false
             categoryDialog -> categoryDialog = false
@@ -2042,6 +2062,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             0f to Color(0x30000000), .35f to Color.Transparent, .85f to Color.Transparent, 1f to Color(0x44000000)
         )))
 
+        if (recordingActive) Text("● KAYIT", color = Color(0xFFFF7777), fontSize = 11.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 4.dp))
         if (controlsVisible && playbackError.isNotBlank() && !toolsDrawer && !libraryDialog && !sourceCenterVisible) {
             Text(playbackError, color = Color(0xFFFFB4A9), fontSize = 11.sp,
                 modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(.72f)).padding(8.dp))
@@ -2711,6 +2732,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                 dismissButton = { TextButton(onClick = { deleteSourceId = "" }) { Text("Vazgeç") } }
             )
         }
+        if (recordingsDialog) AlertDialog(onDismissRequest = { recordingsDialog = false }, title = { Text("Kayıtlarım") }, text = {
+            LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (recordings.isEmpty()) item { Text("Henüz tamamlanmış kayıt yok.") }
+                items(recordings, key = { it.id }) { record ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            val entry = IptvEntry(id = record.id, name = record.title, streamUrl = record.uri, group = "Kayıtlarım", kind = "movie", sourceId = "haytv-recording", versionLabel = "HLS")
+                            allEntries = allEntries.filterNot { it.sourceId == "haytv-recording" && it.id == record.id } + entry
+                            recordingsDialog = false; openEntry(entry)
+                        }, modifier = Modifier.weight(1f)) { Text(record.title + " • " + (record.bytes / 1024 / 1024) + " MB") }
+                        TextButton(onClick = { recordingDelete = record }, enabled = currentChannel?.id != record.id) { Text("Sil") }
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { recordingsDialog = false }) { Text("Kapat") } })
+        recordingDelete?.let { record -> AlertDialog(onDismissRequest = { recordingDelete = null }, title = { Text("Kayıt silinsin mi?") }, text = { Text(record.title) }, confirmButton = { TextButton(onClick = { recordingDelete = null; scope.launch { withContext(Dispatchers.IO) { HayTvRecordings.delete(context, record.id) }; allEntries = allEntries.filterNot { it.sourceId == "haytv-recording" && it.id == record.id }; recordingRevision += 1 } }) { Text("Sil") } }, dismissButton = { TextButton(onClick = { recordingDelete = null }) { Text("Vazgeç") } }) }
         if (fullGuideDialog) AlertDialog(
             onDismissRequest = { fullGuideDialog = false }, title = { Text("Tüm kanal programları") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2923,7 +2960,13 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         if (needsPortalResolution) {
                             ToolAction(Icons.Rounded.Refresh, "Portal yayınını yenile", "Yetkili sağlayıcıdan yeni yayın bağlantısı al") { portalAutoRefreshed = false; portalResolutionAttempt += 1 }
                         }
-                        if (canLocalTimeshift || localTimeshiftEnabled) {
+                        if (canLocalTimeshift || recordingActive) {
+                            ToolAction(Icons.Rounded.FiberManualRecord, if (recordingActive) "Kaydı durdur" else "Yayını kaydet", "İzinli şifresiz HLS • 2 saat / 2 GB") {
+                                if (recordingActive) recordingActive = false else { localTimeshiftEnabled = false; localTimeshiftUrl = null; recordingActive = true }
+                            }
+                        }
+                        ToolAction(Icons.Rounded.Folder, "Kayıtlarım", "Saklanan yayınlar") { recordingsDialog = true }
+                        if ((canLocalTimeshift || localTimeshiftEnabled) && !recordingActive) {
                             ToolAction(Icons.Rounded.History, if (localTimeshiftEnabled) "Yerel Timeshift durdur" else "Yerel Timeshift başlat", if (localTimeshiftEnabled && localTimeshiftUrl == null) "Tampon hazırlanıyor" else "Şifresiz HLS • En fazla 10 dakika / 128 MB") {
                                 if (localTimeshiftEnabled) { localTimeshiftUrl = null; localTimeshiftEnabled = false } else localTimeshiftEnabled = true
                             }
@@ -2975,6 +3018,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     }
                     Divider(color = Color.White.copy(.12f))
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { libraryDialog = false; recordingsDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Kayıtlarım", color = HayPurpleBright) }
                         Text("İZLEMEYE DEVAM ET", color = HayPurpleBright, fontSize = 10.sp, fontWeight = FontWeight.Black)
                         val continueItems = recentEntries.filter { it.kind == "movie" || it.kind == "episode" }
                         if (continueItems.isEmpty()) Text("Henüz devam eden film veya dizi yok.", color = HayTextMuted, fontSize = 11.sp)
