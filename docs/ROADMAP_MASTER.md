@@ -69,7 +69,6 @@
 - [ ] Ayar ekranlarını bölüm bölüm denetle; aynı ayarın birden fazla yerde görünmesini önle.
 - [ ] Her ayarın gerçekten ilgili davranışı değiştirdiğini ve uygulama yeniden açıldığında korunduğunu test et.
 - [ ] İlk açılış izinleri ve bildirim izinlerinin açıklama/izin akışını doğrula.
-- [ ] DNS seçeneklerini yalnızca güvenilir ve gerçekten kullanılabilir sağlayıcılarla sun; bağlantı ve geri alma davranışını test et.
 - [ ] Kullanılmayan veya artık başka bölüme taşınmış eski ayar kalıntılarını temizle.
 - [ ] Kaldırılması kararlaştırılmış Su Asistanı ve Web Browser menülerini geri ekleme.
 

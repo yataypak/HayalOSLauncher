@@ -7,7 +7,7 @@
 ## Son teknik denetim
 
 - İlk bölüm bölüm kod denetimi: [docs/TECHNICAL_AUDIT.md](docs/TECHNICAL_AUDIT.md)
-- Denetim kapsamı: ana ekran, temalar, Oyun Merkezi, HayTv Player, HayStore, ayarlar/DNS, güncelleme/yayın, güvenlik ve test kapsamı.
+- Denetim kapsamı: ana ekran, temalar, Oyun Merkezi, HayTv Player, HayStore, ayarlar, güncelleme/yayın, güvenlik ve test kapsamı.
 - Denetimde bulunan açık uyumsuzluklar raporda kanıt ve test durumu ayrı tutularak kaydedildi.
 
 ## Yeni sohbet için talimat
@@ -99,8 +99,8 @@ Bu oturum kullanıcının açık talebiyle HayTv/Canlı TV'ye ayrıldı; diğer 
 Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru APK 6263). Eski main: `806a78af34ef225d746a6fe3fb7d3d7b8ea343d9`. Her iki dal yedeklendi. Yeni kurtarma dalında HayTv/Iptv/MainActivity/SourceCenter üç yönlü birleştirildi; HayCast, YouTube, tema ve telefon bağlantısı dosyaları doğru dal üzerinden korunuyor. SQLite metadata indeksi oyuncu ve seçili ana ekran kartlarının cast alanı dahil korunarak aktarıldı. Eski SQLite 100.001 kayıt emülatör testi başarılı (50360236292); birleşik sürüm henüz derleme ve cihaz doğrulaması bekliyor.
 
 ## İsteğe bağlı bileşenler — 18.12.2026
-- Kullanıcı kararı: yerleşik VPN kaldırılır; DNS, HayCast, çeviri ve diğer hazır özellikler korunur.
-- VPN hizmeti, katalog, kaynak alt modülü ve Gradle bağımlılığı kaldırıldı. Harici VPN uygulamaları için çocuk profili engeli VPN motoru değildir ve korunur.
+- Kullanıcı kararı: yerleşik VPN kaldırılır; HayCast, çeviri ve diğer hazır özellikler korunur.
+- VPN hizmeti, katalog, kaynak alt modülü ve Gradle bağımlılığı kaldırıldı. DNS ekranı, yerel tercih kodu, uzaktan katalog ve ayarlar rotası da kaldırıldı. Harici VPN uygulamaları için çocuk profili engeli VPN motoru değildir ve korunur.
 - Vosk/JNA ve LibretroDroid ayrı, aynı imzalı APK bileşenlerine taşındı. Kullanıcı ilk kullanımda indirme/Android kurulumunu onaylar; model ve konsol çekirdeği gerektiğinde indirilir.
 - Bileşen ABI v1 için GitHub Release ayrı etiketi: hayalos-components-v1; ana güncelleme varlıkları değişmez.
 - [ ] Derleme, APK içerik/boyut karşılaştırması, aynı imza, kullanıcı kurulum/iptal, eksik/yanlış imza, ARM32/ARM64 ve Android TV/telefon gerçek cihaz testleri. Bu değişiklikler doğrulanmadan main'e alınmaz.

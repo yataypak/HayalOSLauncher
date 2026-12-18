@@ -61,7 +61,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
@@ -1561,7 +1560,6 @@ private fun SettingsCategoryItem(
         "Kumanda", "Kumanda ve medya" -> Icons.Rounded.Tune
         "Ses ve medya" -> Icons.Rounded.PlayArrow
         "Bildirim ve izin merkezi" -> Icons.Rounded.Notifications
-        "Ağ ve gizlilik" -> Icons.Rounded.Dns
         "Güncellemeler" -> Icons.Rounded.Refresh
         "Yedekleme" -> Icons.Rounded.Storage
         "Sistem", "Sistem ve bakım" -> Icons.Rounded.Settings
@@ -1598,7 +1596,7 @@ internal val HAYALOS_SETTINGS_GROUPS = listOf(
     "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
     "Uygulama yönetimi" to listOf(4),
     "Kumanda ve medya" to listOf(8, 9),
-    "Güvenlik ve gizlilik" to listOf(7, 10, 17),
+    "Güvenlik ve gizlilik" to listOf(7, 10),
     "Oyunlar ve eğlence" to listOf(16),
     "Sistem ve bakım" to listOf(12, 13, 14),
     "Cihaz bağlantısı" to listOf(18)
@@ -1613,8 +1611,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val advanced = remember { AdvancedPrefs.get(ctx) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val scope = rememberCoroutineScope()
-    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "İçerik merkezi", "Oyunlar", "Ağ ve gizlilik", "HayCast • Sistem Bağlantıları")
-    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.second != "İzinler" && it.second != "İçerik merkezi" }
+    val tabs = listOf("Görünüm", "Ana ekran", "Widget'ler", "Uygulamalar", "Dock", "Akıllı sahneler", "Profiller ve güvenlik", "Kumanda", "Ses ve medya", "Bildirim ve izin merkezi", "İzinler", "Güncellemeler", "Yedekleme", "Sistem", "İçerik merkezi", "Oyunlar", "Kaldırılan kategori", "HayCast • Sistem Bağlantıları")
+    val visibleTabs = tabs.mapIndexed { index, title -> (index + 1) to title }.filter { it.first !in setOf(11, 15, 17) }
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
     val settingsGroups = HAYALOS_SETTINGS_GROUPS
     var mainGroup by rememberSaveable { mutableIntStateOf(0) }
@@ -1633,6 +1631,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             visibleTabs.any { it.first == tab } -> tab
             tab == 11 -> 10
             tab == 15 -> 16
+            tab == 17 -> 7
             else -> visibleTabs.firstOrNull()?.first ?: 1
         }
     }
@@ -2013,6 +2012,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("Açılış animasyonu", "İsteğe bağlı kısa HayalOS animasyonu; kapalıyken ana ekran gecikmeden açılır", onOff(advanced.bootAnimation)) { advanced.changeBootAnimation(!advanced.bootAnimation) },
         )
         10 -> listOf(
+            SRow("İlk kurulum rehberi", "HayalOS kurulum adımlarını, bileşenleri ve izinleri yeniden gözden geçir.", "Aç") { ui.go("setup") },
             SRow("İzin ve erişim merkezi", "Mikrofon, bildirim, konum, medya ve özel sistem izinlerini tek yerden görüntüle ve yönet", "Yönet") { ui.go("permissions") },
             SRow("Bildirim merkezi", "${HayalNotificationListener.items.size} bildirimi HayalOS içinde görüntüler", "Aç") { ui.go("notif") },
             SRow("Ekran üstü bildirim kartı", "Yeni bildirim geldiğinde TV ve mobil ekranda kısa önizleme gösterir", onOff(headsUpEnabled)) {
@@ -2154,11 +2154,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
             SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "Ayrıntılar") { ui.go("about") },
             SRow("Görünüm ve launcher ayarlarını sıfırla", "Tema, widget görünümü, Dock görünümü, raf, üst menü, odak ve ayar ekranı tercihlerini varsayılana döndürür. Favoriler, uygulama sırası, kişisel kaynaklar ve PIN korunur.", "Sıfırla") { showSettingsResetConfirm = true }
-        )
-        17 -> listOf(
-            SRow("Ağ ve gizlilik merkezi", "Ücretsiz DNS profillerini ve Android ağ bağlantılarını tek ekrandan yönet.", "Aç") {
-                ui.go("network_privacy")
-            }
         )
         18 -> listOf(
             SRow("HayCast • Telefon bağlantısı", "QR kodla telefonu HayCast'a bağla; kumanda, TV ekranı, uygulamalar, Player ve medya aktarımı izinlerini yönet.", "Bağlan") { ui.go("phone_edit") },
