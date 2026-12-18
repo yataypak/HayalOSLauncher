@@ -1220,7 +1220,10 @@ private object IptvRepository {
                         name = name,
                         streamUrl = address,
                         group = "Tekil yayınlar",
-                        kind = "live",
+                        kind = classifyHomeMediaKind("", "", name, address),
+                        group = if (Uri.parse(address).lastPathSegment.orEmpty()
+                            .substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("mp3", "aac", "ogg", "opus", "m4a"))
+                            "Radyo • Tekil yayınlar" else "Tekil yayınlar",
                         versionLabel = Uri.parse(address).lastPathSegment.orEmpty()
                             .substringAfterLast('.', "").uppercase(Locale.ROOT).ifBlank { "AKIŞ" }
                     ))
@@ -2114,21 +2117,58 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             val key = title.lowercase(Locale.ROOT)
             grouped.getOrPut(key) { mutableListOf() }.add(ParsedEpisode(entry, title, season, episode))
         }
-        if (grouped.isEmpty()) return entries
-        val convertedIds = grouped.values.flatten().map { it.entry.id }.toSet()
+        val convertedIds = grouped.values.flatten().map { it.entry.id }.toMutableSet()
         val output = entries.filterNot { it.id in convertedIds }.toMutableList()
         grouped.forEach { (key, episodes) ->
             val first = episodes.first().entry
             val seriesId = "playlist-series-" + key.hashCode()
             output += IptvEntry(id = seriesId, name = episodes.first().title, streamUrl = "", group = first.group.ifBlank { "Diziler" }, logo = first.logo, kind = "series", seriesId = seriesId, description = first.description)
             episodes.sortedWith(compareBy<ParsedEpisode> { it.season }.thenBy { it.episode }).forEach { parsed ->
-                output += parsed.entry.copy(kind = "episode", seriesId = seriesId, group = "Sezon ${parsed.season}")
+                output += parsed.entry.copy(kind = "episode", seriesId = seriesId, group = "Sezon " + parsed.season)
             }
         }
+        entries.filter { it.kind == "series" && it.streamUrl.isNotBlank() && it.id !in convertedIds }
+            .forEach { entry ->
+                val seriesId = entry.seriesId.ifBlank {
+                    "playlist-series-" + (entry.sourceId + "|" + entry.group + "|" + entry.name).hashCode()
+                }
+                output += entry.copy(id = seriesId, streamUrl = "", kind = "series", seriesId = seriesId)
+                output += entry.copy(
+                    id = entry.id + "-episode",
+                    kind = "episode",
+                    seriesId = seriesId,
+                    group = entry.group.ifBlank { "Sezon 1" }
+                )
+            }
         return output
     }
 
     private fun parseM3u(text: String, baseAddress: String = ""): List<IptvEntry> {
+        val hlsManifest = text.lineSequence().any { line ->
+            val marker = line.trim().uppercase(Locale.ROOT)
+            marker.startsWith("#EXT-X-TARGETDURATION") ||
+                marker.startsWith("#EXT-X-MEDIA-SEQUENCE") ||
+                marker.startsWith("#EXT-X-STREAM-INF") ||
+                marker.startsWith("#EXT-X-PLAYLIST-TYPE")
+        }
+        if (hlsManifest) {
+            require(baseAddress.startsWith("http://", true) || baseAddress.startsWith("https://", true)) {
+                "Bu dosya kanal listesi değil, HLS yayın manifesti. Oynatmak için manifestin doğrudan HTTPS/HTTP adresini kaynak olarak ekleyin."
+            }
+            val isVod = text.contains("#EXT-X-PLAYLIST-TYPE:VOD", true) ||
+                text.lineSequence().any { it.trim().equals("#EXT-X-ENDLIST", true) }
+            val name = Uri.parse(baseAddress).lastPathSegment.orEmpty()
+                .substringBefore('?').substringBeforeLast('.').replace(Regex("[-_]+"), " ")
+                .ifBlank { "HLS Yayını" }
+            return listOf(IptvEntry(
+                id = "hls-manifest-" + baseAddress.hashCode(),
+                name = name,
+                streamUrl = baseAddress,
+                group = if (isVod) "Filmler" else "Tekil yayınlar",
+                kind = if (isVod) "movie" else "live",
+                versionLabel = "HLS"
+            ))
+        }
         val result = ArrayList<IptvEntry>()
         var info = ""
         var group = ""
@@ -2160,14 +2200,18 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     val typeHint = listOf("type", "tvg-type", "media-type", "content-type", "kind")
                         .mapNotNull { metadata[it] }.joinToString(" ")
                     val kind = classifyHomeMediaKind(typeHint, group, channelName, line)
-                    val extension = line.substringBefore('?').substringBefore('#')
+                    val resolvedStream = if (baseAddress.startsWith("http://", true) || baseAddress.startsWith("https://", true)) {
+                        runCatching { URL(URL(baseAddress), line).toString() }.getOrDefault(line)
+                    } else line
+                    val extension = resolvedStream.substringBefore('?').substringBefore('#')
                         .substringAfterLast('.', "").takeIf { it.length <= 8 }.orEmpty()
                     result.add(
                         IptvEntry(
                             id = "m3u-" + result.size + "-" + line.hashCode(),
                             name = channelName.ifBlank { line.substringAfterLast('/') },
-                            streamUrl = line,
-                            group = group,
+                            streamUrl = resolvedStream,
+                            group = if (extension.lowercase(Locale.ROOT) in setOf("mp3", "aac", "ogg", "opus", "m4a") &&
+                                !group.contains("radio", true) && !group.contains("radyo", true)) "Radyo" else group,
                             logo = resolvePlaylistLogo(baseAddress, logo),
                             kind = kind,
                             epgId = tvgId,
