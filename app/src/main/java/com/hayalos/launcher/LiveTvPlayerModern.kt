@@ -274,6 +274,9 @@ internal fun LiveTvCinemaPlayerModern(
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 loading = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
+                if (playbackState == Player.STATE_ENDED && !isLiveContent && autoNext) {
+                    channels.getOrNull(channelIndex + 1)?.let(onSelect)
+                }
             }
             override fun onPlayerError(error: PlaybackException) {
                 loading = false
@@ -293,7 +296,7 @@ internal fun LiveTvCinemaPlayerModern(
         }
     }
 
-    LaunchedEffect(entry.streamUrl, entry.id, entry.sourceId, player) {
+    LaunchedEffect(entry.streamUrl, entry.id, entry.sourceId, player, autoPlay) {
         playbackError = ""
         loading = true
         if (entry.streamUrl.isBlank()) {
@@ -303,7 +306,7 @@ internal fun LiveTvCinemaPlayerModern(
         }
         player.setMediaItem(MediaItem.fromUri(entry.streamUrl))
         player.prepare()
-        player.playWhenReady = true
+        player.playWhenReady = autoPlay
         controlsVisible = true
         activityToken++
     }
