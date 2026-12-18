@@ -137,12 +137,12 @@ class MainActivity : ComponentActivity() {
             Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
                 .findAll(sharedText).forEach { candidates += it.value.trimEnd('.', ',', ')', ']', '}', '!', '?') }
         }
-        val sharedUri = if (android.os.Build.VERSION.SDK_INT >= 33) {
+        val sharedUri = (if (android.os.Build.VERSION.SDK_INT >= 33) {
             source.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
         } else {
             @Suppress("DEPRECATION")
             source.getParcelableExtra(Intent.EXTRA_STREAM) as? android.net.Uri
-        }
+        }) ?: source.data
         sharedUri?.toString()?.let(candidates::add)
         val accepted = candidates.firstOrNull { candidate ->
             val uri = runCatching { android.net.Uri.parse(candidate) }.getOrNull()
