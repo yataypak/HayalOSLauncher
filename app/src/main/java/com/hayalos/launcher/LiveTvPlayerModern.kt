@@ -1030,8 +1030,8 @@ private fun HayalOSReferencePlayerChrome(
                                 "Dizi" -> entry.kind == "episode" || entry.kind == "series"
                                 "Film" -> entry.kind == "movie"
                                 "Radyo" -> isRadioContent
-                                "Favori TV" -> isLiveContent && !isRadioContent && isFavorite
-                                else -> isRadioContent && isFavorite
+                                "Favori TV" -> favoriteMode == "tv"
+                                else -> favoriteMode == "radio"
                             }
                             Row(Modifier.width(d(160f).coerceAtLeast(100.dp)).fillMaxHeight().clip(RoundedCornerShape(d(20f)))
                                 .background(if (selected) Brush.horizontalGradient(listOf(Color(0xFF11B7E8), Color(0xFF3476D8))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)))
