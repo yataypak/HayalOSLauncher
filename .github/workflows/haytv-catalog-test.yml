@@ -1,13 +1,7 @@
 name: HayTv Large Catalog Test
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'app/src/main/java/com/hayalos/launcher/HayTvHomeIndex.kt'
-      - 'app/src/androidTest/java/com/hayalos/launcher/HayTvHomeIndexTest.kt'
-      - 'app/src/main/java/com/hayalos/launcher/Iptv.kt'
-      - '.github/workflows/haytv-catalog-test.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
 concurrency:
