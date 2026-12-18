@@ -555,7 +555,6 @@ internal fun LiveTvCinemaPlayerModern(
             channels = channels,
             programs = programs,
             epgKey = epgKey,
-            sourceName = source?.name ?: "24 TV",
             nowProgram = nowProgram,
             nextProgram = nextProgram,
             isLiveContent = isLiveContent,
@@ -885,7 +884,6 @@ private fun HayalOSReferencePlayerChrome(
     channels: List<IptvEntry>,
     programs: List<IptvProgram>,
     epgKey: String,
-    sourceName: String,
     nowProgram: IptvProgram?,
     nextProgram: IptvProgram?,
     isLiveContent: Boolean,
@@ -967,7 +965,7 @@ private fun HayalOSReferencePlayerChrome(
                         }
                         Spacer(Modifier.width(d(12f)))
                         Column(Modifier.width(d(118f).coerceAtLeast(54.dp))) {
-                            Text(sourceName.take(14), color = Color.White, fontSize = sp(14f), fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(entry.name.take(18), color = Color.White, fontSize = sp(14f), fontWeight = FontWeight.Bold, maxLines = 1)
                             Text("YAYIN AKIŞI", color = Color.White.copy(.66f), fontSize = sp(9f))
                         }
                         schedule.forEachIndexed { index, program ->
