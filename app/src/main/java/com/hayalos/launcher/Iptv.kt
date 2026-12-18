@@ -2517,7 +2517,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
     var refreshGeneration by remember { mutableStateOf(0) }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
-    var playerResolveGeneration by remember { mutableIntStateOf(0) }
+    var playerResolveGeneration by remember { mutableStateOf(0) }
     var highlightedLiveId by remember { mutableStateOf("") }
     var liveClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var addError by remember { mutableStateOf("") }
