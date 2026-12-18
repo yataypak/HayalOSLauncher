@@ -21,6 +21,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
@@ -169,7 +171,7 @@ internal fun LiveTvCinemaPlayerModern(
     }
 
     val isLiveContent = entry.kind == "live"
-    val isRadioContent = isLiveContent && (entry.sourceId.equals("radio-browser", true) || entry.group.contains("radyo", true) || entry.group.contains("radio", true) || entry.id.startsWith("radio:", true))
+    val isRadioContent = isLiveContent && modernIsRadioEntry(entry)
     val channels = remember(entries, entry.kind, entry.seriesId, isRadioContent) {
         if (isLiveContent) {
             entries.filter { item ->
@@ -178,7 +180,7 @@ internal fun LiveTvCinemaPlayerModern(
             }
         } else {
             entries.filter { item ->
-                (item.streamUrl.isNotBlank() || item.id.startsWith("stremio:")) &&
+                (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stremio:") || item.id.startsWith("stalker-episode:")) &&
                     (item.kind == entry.kind ||
                         (entry.kind == "episode" && item.kind == "episode" && item.seriesId == entry.seriesId))
             }
@@ -480,6 +482,36 @@ internal fun LiveTvCinemaPlayerModern(
                 }
             },
             modifier = Modifier.fillMaxSize()
+                .pointerInput(entry.id) {
+                    detectTapGestures(onDoubleTap = { point ->
+                        if (point.x < size.width / 2f) seekBy(-10_000L) else seekBy(10_000L)
+                    })
+                }
+                .pointerInput(entry.id) {
+                    var dragDistance = 0f
+                    var dragSide = 0f
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, dragAmount ->
+                            if (dragDistance == 0f) dragSide = change.position.x
+                            dragDistance += dragAmount
+                            if (dragSide < size.width * .5f) {
+                                findPlayerActivity(context)?.let { activity ->
+                                    val attributes = activity.window.attributes
+                                    val current = attributes.screenBrightness.takeIf { it >= 0f } ?: .5f
+                                    attributes.screenBrightness = (current - dragAmount / size.height.coerceAtLeast(1)).coerceIn(.05f, 1f)
+                                    activity.window.attributes = attributes
+                                }
+                            } else {
+                                val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                val step = (dragAmount / size.height.coerceAtLeast(1) * maximum * 3f).toInt()
+                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (current - step).coerceIn(0, maximum), 0)
+                            }
+                            change.consume()
+                        },
+                        onDragEnd = { dragDistance = 0f }
+                    )
+                }
                 .pointerInput(entry.id, channelIndex) {
                     var totalDrag = 0f
                     detectHorizontalDragGestures(
@@ -970,7 +1002,7 @@ private fun HayalOSReferencePlayerChrome(
                 // Alt mod seçimi, kanal logoları ve tek parça kontrol paneli
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = d(16f), vertical = d(16f)),
                     verticalArrangement = Arrangement.spacedBy(d(8f))) {
-                    Row(Modifier.align(Alignment.CenterHorizontally).width(d(792f)).height(d(49f))
+                    Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = maxWidth - d(24f)).fillMaxWidth(.78f).height(d(49f))
                         .clip(RoundedCornerShape(d(24f))).background(Color(0xD90B111D))
                         .border(d(1f), Color.White.copy(.22f), RoundedCornerShape(d(24f))).padding(d(2f))) {
                         listOf("TV", "Dizi", "Film", "Radyo").forEach { mode ->
@@ -992,20 +1024,20 @@ private fun HayalOSReferencePlayerChrome(
                         }
                     }
 
-                    Row(Modifier.fillMaxWidth().height(d(110f)).clip(RoundedCornerShape(d(24f)))
+                    Row(Modifier.fillMaxWidth().height(d(78f)).clip(RoundedCornerShape(d(24f)))
                         .background(Color(0xB80B111D)).border(d(1f), Color.White.copy(.20f), RoundedCornerShape(d(24f)))
                         .padding(d(10f)).horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(d(10f)), verticalAlignment = Alignment.CenterVertically) {
                         channels.take(18).forEach { channel ->
                             val selected = channel.id == entry.id && channel.sourceId == entry.sourceId
-                            Column(Modifier.width(d(112f)).fillMaxHeight().clip(RoundedCornerShape(d(16f)))
+                            Column(Modifier.width(d(90f)).fillMaxHeight().clip(RoundedCornerShape(d(16f)))
                                 .background(if (selected) Color(0xCC29204D) else Color(0xB8171D2B))
                                 .border(if (selected) d(3f) else d(1f), if (selected) Color(0xFF438EFF) else Color.White.copy(.10f), RoundedCornerShape(d(16f)))
                                 .clickable { onSelect(channel) }.focusable().padding(horizontal = d(7f), vertical = d(7f)),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.size(d(48f)).padding(d(2f)))
-                                else Icon(Icons.Rounded.LiveTv, null, tint = if (selected) Color(0xFF58B8FF) else Color.White, modifier = Modifier.size(d(43f)))
-                                Spacer(Modifier.height(d(5f)))
+                                if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.size(d(36f)).padding(d(2f)))
+                                else Icon(Icons.Rounded.LiveTv, null, tint = if (selected) Color(0xFF58B8FF) else Color.White, modifier = Modifier.size(d(32f)))
+                                Spacer(Modifier.height(d(3f)))
                                 Text(channel.name, color = Color.White, fontSize = sp(11f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -1025,7 +1057,14 @@ private fun HayalOSReferencePlayerChrome(
                         Column(Modifier.width(d(120f)), verticalArrangement = Arrangement.spacedBy(d(3f))) {
                             Text("SES", color = Color.White.copy(.65f), fontSize = sp(8f), fontWeight = FontWeight.Bold)
                             Box(Modifier.fillMaxWidth().height(d(6f)).clip(CircleShape).background(Color.White.copy(.22f))
-                                .pointerInput(volume) { detectTapGestures { point -> volume = (point.x / size.width).coerceIn(0f, 1f); onVolume(volume) } }) {
+                                .pointerInput(volume) { detectTapGestures { point -> volume = (point.x / size.width).coerceIn(0f, 1f); onVolume(volume) } }
+                                .pointerInput(volume) {
+                                    detectDragGestures { change, _ ->
+                                        volume = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                        onVolume(volume)
+                                        change.consume()
+                                    }
+                                }) {
                                 Box(Modifier.fillMaxWidth(volume).fillMaxHeight().background(Color(0xFF9B45FF), CircleShape))
                             }
                         }
@@ -1036,11 +1075,9 @@ private fun HayalOSReferencePlayerChrome(
                         ModernPlayerIconButton(Icons.Rounded.AudioFile, "Ses dili", accent, d(34f), onClick = onAudio)
                         ModernPlayerIconButton(Icons.Rounded.Speed, "Hız", accent, d(34f), onClick = onTools)
                         ModernPlayerIconButton(Icons.Rounded.HighQuality, "Kalite", accent, d(34f), onClick = onQuality)
-                        ModernPlayerIconButton(Icons.Rounded.Build, "Araçlar", accent, d(34f), onClick = onTools)
-                        ModernPlayerIconButton(Icons.Rounded.Info, "Bilgi", accent, d(34f), onClick = onInfo)
-                        ModernPlayerIconButton(Icons.Rounded.List, "Kanal listesi", accent, d(34f), onClick = onLibrary)
+                        ModernPlayerIconButton(Icons.Rounded.Info, "EPG", accent, d(34f), onClick = onInfo)
+                        ModernPlayerIconButton(Icons.Rounded.List, "Kütüphane", accent, d(34f), onClick = onLibrary)
                         ModernPlayerIconButton(Icons.Rounded.Tv, "Mini oynatıcı", accent, d(34f), onClick = onPip)
-                        ModernPlayerIconButton(Icons.Rounded.Settings, "Ayarlar", accent, d(34f), onClick = onTools)
                     }
                 }
             }
