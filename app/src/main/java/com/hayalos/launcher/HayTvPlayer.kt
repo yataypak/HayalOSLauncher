@@ -1746,7 +1746,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     while (true) {
                         val event = awaitPointerEvent()
                         // Mouse hover reveals controls; touch-down is left for tap/drag recognition.
-                        if (event.type == PointerEventType.Move) controlsVisible = true
+                        if (!playerControlsLocked && event.type == PointerEventType.Move) controlsVisible = true
                     }
                 }
             }
