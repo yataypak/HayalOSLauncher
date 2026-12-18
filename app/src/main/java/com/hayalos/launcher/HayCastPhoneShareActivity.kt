@@ -33,6 +33,7 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        synchronized(ACTIVE_LOCK) { active = true }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         phoneHash = intent.getStringExtra(EXTRA_PHONE_HASH).orEmpty()
         val offer = intent.getStringExtra(EXTRA_OFFER).orEmpty()
@@ -170,6 +171,7 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
 
     override fun onDestroy() {
         closed = true
+        synchronized(ACTIVE_LOCK) { active = false }
         if (phoneHash.matches(Regex("[a-f0-9]{64}"))) HayCastRelayClient.sendWebRtcSignal(phoneHash, "ice", JSONObject().put("type", "viewer_disconnected"))
         runCatching { peer?.close() }; runCatching { peer?.dispose() }; peer = null
         runCatching { factory?.dispose() }; factory = null
@@ -183,13 +185,24 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
         private const val EXTRA_PHONE_HASH = "phone_hash"
         private const val EXTRA_OFFER = "offer"
         private val FACTORY_LOCK = Any()
+        private val ACTIVE_LOCK = Any()
+        @Volatile private var active = false
         @Volatile private var factoryInitialized = false
         fun open(context: android.content.Context, phoneHash: String, offer: JSONObject) {
             if (!phoneHash.matches(Regex("[a-f0-9]{64}")) || offer.optString("type") != "offer" || offer.optString("sdp").isBlank()) return
+            synchronized(ACTIVE_LOCK) {
+                if (active) return
+                active = true
+            }
             val intent = android.content.Intent(context, HayCastPhoneShareActivity::class.java)
                 .putExtra(EXTRA_PHONE_HASH, phoneHash).putExtra(EXTRA_OFFER, offer.toString())
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
+            try {
+                context.startActivity(intent)
+            } catch (error: Exception) {
+                synchronized(ACTIVE_LOCK) { active = false }
+                throw error
+            }
         }
     }
 }
