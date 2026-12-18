@@ -6,8 +6,9 @@ on:
     paths:
       - 'app/**'
       - 'updater/**'
-      - 'third_party/OpenGateVPN/**'
-      - '.gitmodules'
+      - 'component-api/**'
+      - 'speechcomponent/**'
+      - 'gamecomponent/**'
       - 'scripts/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
@@ -21,8 +22,9 @@ on:
     paths:
       - 'app/**'
       - 'updater/**'
-      - 'third_party/OpenGateVPN/**'
-      - '.gitmodules'
+      - 'component-api/**'
+      - 'speechcomponent/**'
+      - 'gamecomponent/**'
       - 'scripts/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
@@ -50,7 +52,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

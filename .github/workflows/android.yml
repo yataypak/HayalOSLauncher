@@ -6,8 +6,9 @@ on:
     paths:
       - "app/**"
       - "updater/**"
-      - "third_party/OpenGateVPN/**"
-      - ".gitmodules"
+      - "component-api/**"
+      - "speechcomponent/**"
+      - "gamecomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -20,8 +21,9 @@ on:
     paths:
       - "app/**"
       - "updater/**"
-      - "third_party/OpenGateVPN/**"
-      - ".gitmodules"
+      - "component-api/**"
+      - "speechcomponent/**"
+      - "gamecomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -49,7 +51,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: recursive
 
       - uses: actions/setup-java@v4
         with:
@@ -88,7 +89,7 @@ jobs:
           : > build.log
           for attempt in 1 2 3; do
             echo "Debug derleme denemesi: $attempt/3"
-            if gradle --no-daemon --console=plain --stacktrace clean assembleDebug 2>&1 | tee -a build.log; then
+            if gradle --no-daemon --console=plain --stacktrace :app:clean :app:assembleDebug 2>&1 | tee -a build.log; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -119,6 +120,48 @@ jobs:
           path: app/build/outputs/apk/debug/HayalOS-debug-*.apk
           if-no-files-found: error
           retention-days: 7
+
+      # Separate, same-signer component packages are never included in the base APK.
+      - name: Build optional speech and game components
+        run: |
+          gradle --no-daemon --console=plain :speechcomponent:assembleRelease :gamecomponent:assembleRelease
+          mkdir -p "$RUNNER_TEMP/hayalos-components"
+          cp speechcomponent/build/outputs/apk/release/speechcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk"
+          cp gamecomponent/build/outputs/apk/release/gamecomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Oyun-Motoru.apk"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+            CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF); exit}')"
+            test "$CERT" = "ca85132dd80239f5bc03e1949e81728773d02ab827dedf1c19dfceb822ef6ba5"
+          done
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk" | grep -F "package: name='com.hayalos.launcher.component.speech'"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Oyun-Motoru.apk" | grep -F "package: name='com.hayalos.launcher.component.game'"
+          du -h "$RUNNER_TEMP/hayalos-components/"*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-optional-components-${{ github.run_number }}
+          path: ${{ runner.temp }}/hayalos-components/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish optional component ABI v1
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          TAG="hayalos-components-v1"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" "$RUNNER_TEMP/hayalos-components/"*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS İsteğe Bağlı Bileşenler v1" --notes "Ses tanıma ve oyun motoru. Ayrı APK; HayalOS imzası ve ABI sürümü doğrulanır. Yalnızca kullanıcı istediğinde kurulur."
+          else
+            for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
+              ASSET="$(basename "$APK")"
+              if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "$ASSET"; then
+                gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY"
+              fi
+            done
+          fi
 
       - name: Publish signed debug build for in-app debug updates
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
@@ -199,7 +242,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "Release derleme denemesi: $attempt/3"
-            if gradle --no-daemon assembleRelease; then
+            if gradle --no-daemon :app:assembleRelease; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then

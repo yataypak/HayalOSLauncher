@@ -80,15 +80,10 @@ internal object HayalComponents {
 
     suspend fun download(context: Context, component: HayalComponent, progress: (Long, Long) -> Unit): File =
         withContext(Dispatchers.IO) {
-            val name = BuildConfig.VERSION_NAME
-            val tag = when {
-                name.matches(Regex("4\\.4\\.0-debug\\.\\d+")) -> "v$name"
-                name.matches(Regex("4\\.4\\.0-ci\\.\\d+")) -> "v$name"
-                else -> error("Bu geliştirme sürümü için imzalı bileşen yayımlanmamış.")
-            }
+            val tag = "hayalos-components-v1"
             val dir = File(context.cacheDir, "components").apply { mkdirs() }
             val file = File(dir, component.asset)
-            val partial = File(dir, component.asset + ".part")
+            val partial = File(dir, component.asset + ".part.apk")
             val url = "https://github.com/yataypak/HayalOSLauncher/releases/download/$tag/${component.asset}"
             partial.delete()
             try {

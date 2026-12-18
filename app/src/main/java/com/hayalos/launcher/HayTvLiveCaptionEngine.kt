@@ -59,7 +59,7 @@ internal class HayTvLiveCaptionEngine(context: Context) {
                     .addOnFailureListener { error ->
                         if (running) onError("Çeviri modeli indirilemedi: ${error.message ?: "bilinmeyen hata"}")
                     }
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 if (running) main.post { onError(error.message ?: "Ses modeli hazırlanamadı.") }
             }
         }
@@ -104,7 +104,7 @@ internal class HayTvLiveCaptionEngine(context: Context) {
                     }
                 }
             )
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             if (running) onError(error.message ?: "Mikrofon dinlemesi başlatılamadı.")
         }
     }
