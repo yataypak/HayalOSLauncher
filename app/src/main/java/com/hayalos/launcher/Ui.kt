@@ -241,6 +241,7 @@ fun FocusBox(
     }
     var longFired by remember { mutableStateOf(false) }
     var pressed by remember { mutableStateOf(false) }
+    var lastRemoteClickAt by remember { mutableStateOf(0L) }
     val h = LocalHues.current
     val isTvOs = LocalTheme.current.id == "tvos26"
     val surfaceShape = shape
@@ -353,7 +354,20 @@ fun FocusBox(
                         else if (pressed && !longFired && onLongClick != null && code !in remoteLongPressKeys) { longFired = true; onLongClick() }
                     } else if (e.type == KeyEventType.KeyUp) {
                         // Uzun basmayla açılan menüde tuş bırakılınca ilk düğme yanlışlıkla çalışmasın: yalnızca bu düğmede başlayan basış sayılır.
-                        if (pressed) { pressed = false; if (!longFired) onClick(); longFired = false }
+                        if (pressed) {
+                            pressed = false
+                            if (!longFired) {
+                                val clickAt = android.os.SystemClock.uptimeMillis()
+                                if (onDoubleClick != null && lastRemoteClickAt > 0L && clickAt - lastRemoteClickAt in 1L..360L) {
+                                    lastRemoteClickAt = 0L
+                                    onDoubleClick()
+                                } else {
+                                    onClick()
+                                    lastRemoteClickAt = clickAt
+                                }
+                            }
+                            longFired = false
+                        }
                     }
                     true
                 } else false
@@ -364,6 +378,7 @@ fun FocusBox(
                 // taşınmasın; yeniden odaklanınca sahte OK/uzun basma oluşmasın.
                 if (!it.isFocused) {
                     pressed = false
+                    lastRemoteClickAt = 0L
                     longFired = false
                 }
             }
