@@ -1291,8 +1291,8 @@ private fun ReferenceDockTile(
     val customBorder = appearance.border != 0x667E9AB8
     // Referans renkleri yalnızca özgün Mosaic temasında kullanılır.
     // Diğer temalarda bütün dock kutuları seçili temanın ana/ikincil renklerinden üretilir.
-    val palette = homePalette(activeTheme)
-    val accent = palette[listOf(6,7,1,0,4,2,8,9,3,5)[tileIndex.mod(10)]]
+    val palette = homeDockPalette(activeTheme)
+    val accent = palette[tileIndex.mod(palette.size)]
     val secondary = Color(
         red = (accent.red * .72f).coerceIn(0f, 1f),
         green = (accent.green * .72f).coerceIn(0f, 1f),
@@ -1307,7 +1307,7 @@ private fun ReferenceDockTile(
     )
     FocusBox(
         Modifier.width(tileWidth * widthScale).height(48.dp * heightScale).then(themeElementMotion(appearance)),
-        itemShape,
+        itemShape, bareSurface = true, showFocusBorder = false,
         onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) },
         onClick = { ui.open(app) }
     ) { focused ->
@@ -1330,6 +1330,7 @@ private fun ReferenceDockTile(
                         if (focused) listOf(accent.copy(red = (accent.red * 1.12f).coerceAtMost(1f),
                             green = (accent.green * 1.12f).coerceAtMost(1f),
                             blue = (accent.blue * 1.12f).coerceAtMost(1f)), secondary)
+                        else if (activeTheme.light) listOf(androidx.compose.ui.graphics.lerp(accent, Color.White, .68f), androidx.compose.ui.graphics.lerp(accent, Color.White, .88f))
                         else listOf(accent.copy(alpha = .92f), deepAccent.copy(alpha = .96f))
                     ),
                     itemShape
@@ -1351,8 +1352,8 @@ private fun ReferenceDockTile(
             if (label) {
                 Text(
                     app.label,
-                    color = Color.White,
-                    fontSize = 8.sp,
+                    color = if (activeTheme.light && !focused) homeInk(activeTheme) else Color.White,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = themeElementFontFamily(appearance),
                     maxLines = 1,
@@ -1368,11 +1369,11 @@ private fun ReferenceDockTile(
 private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp, onLongClick: () -> Unit = {}) {
     val shape = remember { ReferenceDockTileShape() }
     val theme = LocalTheme.current
-    val accent = if (theme.light) Color(0xFF71849B) else theme.hues.a
-    val deep = if (theme.id == "midnight") Color(0xFF8D6418) else theme.hues.b
+    val accent = if (theme.light) Color(0xFFB8C6D6) else homeDockPalette(theme).last()
+    val deep = if (theme.light) Color(0xFFE8EDF4) else androidx.compose.ui.graphics.lerp(accent, Color.Black, .64f)
     FocusBox(
         Modifier.width(tileWidth).height(48.dp),
-        shape,
+        shape, bareSurface = true, showFocusBorder = false,
         onLongClick = onLongClick,
         onClick = { ui.goApps("Tümü") }
     ) { focused ->
@@ -1396,13 +1397,13 @@ private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp, onLongC
             Icon(
                 Icons.Rounded.Apps,
                 contentDescription = "Tüm uygulamalar",
-                tint = Color.White,
+                tint = if (theme.light && !focused) homeInk(theme) else Color.White,
                 modifier = Modifier.size(iconSize.coerceIn(18.dp, 22.dp))
             )
             Text(
                 "TÜMÜ",
-                color = Color.White,
-                fontSize = 6.sp,
+                color = if (theme.light && !focused) homeInk(theme) else Color.White,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1
             )
@@ -1444,7 +1445,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val appearanceRevision = dockAppearanceRevision
     val iconShapeKind = if (angledTiles) 2 else dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
     val showIconRing = if (themedGlass) false else dockPrefs.getBoolean("showIconRing", true)
-    val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
+    val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", if (angledTiles) 7 else 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
     val dockWidthScale = dockPrefs.getFloat("dockWidthScale", 1f).coerceIn(.7f, 1.3f)
     val dockHeightScale = dockPrefs.getFloat("dockHeightScale", 1f).coerceIn(.7f, 1.3f)

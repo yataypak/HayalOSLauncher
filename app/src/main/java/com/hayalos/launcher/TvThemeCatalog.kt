@@ -43,6 +43,12 @@ private val unifiedPalettes = mapOf(
     "orbit" to listOf(Color(0xFFA12DE0), Color(0xFF215BDC), Color(0xFF009BBC), Color(0xFF0C9D67), Color(0xFFD6A125), Color(0xFFDF672D), Color(0xFFDD2E64), Color(0xFFC53CCB), Color(0xFF435EE5), Color(0xFF249CB2)),
 )
 fun homePalette(theme: AppTheme): List<Color> = unifiedPalettes[theme.id] ?: unifiedPalettes.getValue("midnight")
+fun homeDockPalette(theme: AppTheme): List<Color> = when (theme.id) {
+    "mosaic-violet" -> listOf(0xFF16735F, 0xFF1D5745, 0xFF35765A, 0xFF1D6251, 0xFF8F7838, 0xFF28796E, 0xFF38634F, 0xFF637B65).map { Color(it) }
+    "atlas" -> listOf(0xFF926342, 0xFF677A40, 0xFF345B3C, 0xFF637E3B, 0xFF9B783C, 0xFF366C58, 0xFF526348, 0xFF777B63).map { Color(it) }
+    "horizon" -> listOf(0xFFB93761, 0xFFA52042, 0xFFAB4A61, 0xFF7F3455, 0xFFC37A62, 0xFF9A4D63, 0xFF683044, 0xFF7C6669).map { Color(it) }
+    else -> listOf(6, 7, 1, 0, 4, 2, 8, 9, 3, 5).map { homePalette(theme)[it] }.let { it.take(7) + Color(0xFF697687) }
+}
 fun homeInk(theme: AppTheme): Color = if (theme.light) Color(0xFF172338) else Color(0xFFF2F6FF)
 fun homeMuted(theme: AppTheme): Color = if (theme.light) Color(0xFF42566D) else Color(0xFFB9C9DD)
 fun homeFocus(theme: AppTheme): Color = if (theme.light) Color(0xFF9C6512) else Color(0xFFFFCF66)
@@ -83,6 +89,14 @@ fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
         val tint = theme.hues.a
         drawRect(homeBackgroundBrush(theme))
         when (theme.id) {
+            "midnight", "aurora" -> {
+                val edge = homeCardOutline(theme)
+                drawRect(Brush.radialGradient(listOf(edge.copy(alpha = if (theme.light) .09f else .18f), Color.Transparent), Offset(w*.55f,h*.12f), w*.62f))
+                if (!theme.light) {
+                    drawLine(edge.copy(alpha = .30f), Offset(0f,h*.09f), Offset(w,h*.09f), strokeWidth = h*.002f)
+                    drawLine(edge.copy(alpha = .20f), Offset(0f,h*.91f), Offset(w,h*.91f), strokeWidth = h*.002f)
+                }
+            }
             "orbit", "mosaic-ruby" -> {
                 themeStars.forEach { (x, y, r) -> drawCircle(theme.hues.c.copy(alpha = .20f + r * .36f), (.5f + r * 1.6f), Offset(x*w, y*h)) }
                 drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = .23f), Color.Transparent), Offset(w*.89f,h*.18f), w*.24f), w*.24f, Offset(w*.89f,h*.18f))
@@ -138,6 +152,18 @@ fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
                     val x=w*(.12f+i*.19f)
                     val y=h*(if(i%2==0) .10f else .90f)
                     drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.22f), Color.Transparent), Offset(x,y),h*.22f),h*.22f,Offset(x,y))
+                }
+                for (i in 0..6) {
+                    val x = w * (.04f + i * .15f)
+                    val y = h * (if (i % 2 == 0) .04f else .94f)
+                    val r = h * .023f
+                    val heart = Path().apply {
+                        moveTo(x, y + r)
+                        cubicTo(x - r*2, y - r*.4f, x-r, y-r*1.5f, x, y-r*.4f)
+                        cubicTo(x+r, y-r*1.5f, x+r*2, y-r*.4f, x, y+r)
+                        close()
+                    }
+                    drawPath(heart, tint.copy(alpha=.25f))
                 }
             }
         }

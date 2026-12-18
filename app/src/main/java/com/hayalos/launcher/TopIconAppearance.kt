@@ -270,7 +270,7 @@ fun TopIconAppearanceDialog(
 
 data class TopMenuFrameAppearance(
     val background: Boolean = true,
-    val outline: Boolean = true,
+    val outline: Boolean = false,
     val radius: Int = 0,
     val opacity: Int = 2,
     val outlineWidth: Int = 1,
@@ -293,7 +293,7 @@ object TopMenuFramePrefs {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         return TopMenuFrameAppearance(
             background = p.getBoolean("background", true),
-            outline = p.getBoolean("outline", true),
+            outline = p.getBoolean("outline", false),
             radius = p.getInt("radius", 0).coerceIn(0, 4),
             opacity = p.getInt("opacity", 2).coerceIn(0, 4),
             outlineWidth = p.getInt("outlineWidth", 1).coerceIn(0, 3),
@@ -436,7 +436,7 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit 
 data class ShelfTitleAppearance(
     val background: Boolean = true,
     val outline: Boolean = true,
-    val iconBackground: Boolean = true,
+    val iconBackground: Boolean = false,
     val radius: Int = 2,
     val opacity: Int = 2,
     val accent: Int = -1,
@@ -459,7 +459,7 @@ data class ShelfTitleAppearance(
     val cardOverlay: Boolean = true,
     val cardOutline: Boolean = true,
     val cardTextSize: Int = 2,
-    val cardGap: Int = 2,
+    val cardGap: Int = 1,
     val titleOverride: String = "",
     val cardColor: Int = -1,
     val cardTextColor: Int = 9,

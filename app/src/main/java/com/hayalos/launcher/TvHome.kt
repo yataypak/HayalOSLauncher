@@ -3388,9 +3388,9 @@ val HayalDockAccentPalette = listOf(
 )
 
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
-    "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı")
-    "series" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Korku", "Bilim Kurgu", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı", "Reality Şov", "Talk Show", "Yarışma")
-    else -> listOf("Tümü", "Ulusal", "Yerel", "Haber", "Spor", "Müzik", "Çocuk", "Film", "Dizi", "Belgesel", "Eğlence", "Yaşam", "Ekonomi", "Eğitim", "Din", "Radyo", "Uluslararası", "Diğer")
+    "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Bilim Kurgu", "Korku", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı")
+    "series" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Bilim Kurgu", "Korku", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı", "Reality Şov", "Talk Show", "Yarışma")
+    else -> listOf("Tümü", "Ulusal", "Yerel", "Haber", "Spor", "Müzik", "Çocuk", "Belgesel", "Film", "Dizi", "Eğlence", "Yaşam", "Ekonomi", "Eğitim", "Din", "Radyo", "Uluslararası", "Diğer")
 }
 
 private fun normalizeShelfCategoryText(value: String): String =
