@@ -301,6 +301,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     var remoteProfile by remember { mutableStateOf(prefs.getString("remote_active_profile", "tv").orEmpty().takeIf { it in listOf("tv", "box", "universal", "gamepad") } ?: "tv") }
     var remoteLongMs by remember { mutableStateOf(prefs.getInt("remote_long_ms", 550).coerceIn(350, 1200)) }
     var remoteDoubleMs by remember { mutableStateOf(prefs.getInt("remote_double_ms", 300).coerceIn(200, 600)) }
+    var remoteAutoDetect by remember { mutableStateOf(prefs.getBoolean("remote_auto_detect", false)) }
+    var remoteBackupStatus by remember { mutableStateOf("") }
+    var remoteResetConfirm by remember { mutableStateOf(false) }
     var remoteTestMode by remember { mutableStateOf(false) }
     var remoteTestResult by remember { mutableStateOf("Henüz tuşa basılmadı.") }
     val remotePendingTaps = remember { mutableMapOf<Int, kotlinx.coroutines.Job>() }
@@ -1131,6 +1134,82 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         keyCaptureAction = null
     }
 
+    val remoteExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            remoteBackupStatus = runCatching {
+                val json = org.json.JSONObject()
+                json.put("version", 1)
+                json.put("active", remoteProfile)
+                json.put("longMs", remoteLongMs)
+                json.put("doubleMs", remoteDoubleMs)
+                val profiles = org.json.JSONObject()
+                listOf("tv", "box", "universal", "gamepad").forEach { profile ->
+                    profiles.put(profile, if (profile == remoteProfile) remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" }
+                        else prefs.getString("remote_profile_$profile", "").orEmpty())
+                }
+                json.put("profiles", profiles)
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toString().toByteArray(Charsets.UTF_8)) }
+                    ?: error("Dosya açılamadı")
+                "Kumanda profilleri dışa aktarıldı."
+            }.getOrElse { "Dışa aktarma başarısız: ${it.message}" }
+        }
+    }
+    val remoteImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            remoteBackupStatus = runCatching {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(4096)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        require(output.size() + count <= 65536) { "Dosya çok büyük" }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: error("Dosya açılamadı")
+                val json = org.json.JSONObject(String(bytes, Charsets.UTF_8))
+                require(json.getInt("version") == 1) { "Desteklenmeyen profil sürümü" }
+                val names = listOf("tv", "box", "universal", "gamepad")
+                val allowed = setOf("play_pause", "controls", "channel_prev", "channel_next", "volume_up", "volume_down", "tools", "library", "seek_back", "seek_forward", "mini_player", "last_channel", "epg", "search", "history", "back")
+                val active = json.getString("active")
+                require(active in names)
+                val profiles = json.getJSONObject("profiles")
+                val parsed = names.associateWith { profile ->
+                    val used = mutableSetOf<Pair<String, Int>>()
+                    val entries = profiles.getString(profile).split(";").filter { it.isNotBlank() }
+                    val mapping = linkedMapOf<String, Int>()
+                    entries.forEach { entry ->
+                        val parts = entry.split(":", limit = 2)
+                        require(parts.size == 2)
+                        val key = parts[0]
+                        val mode = key.substringBefore("/", "short")
+                        require(mode in setOf("short", "long", "double") && key.substringAfter("/") in allowed)
+                        val code = parts[1].toInt()
+                        require(code in 1..android.view.KeyEvent.getMaxKeyCode())
+                        require(used.add(mode to code) && key !in mapping)
+                        mapping[key] = code
+                    }
+                    mapping.toMap()
+                }
+                val longMs = json.getInt("longMs").coerceIn(350, 1200)
+                val doubleMs = json.getInt("doubleMs").coerceIn(200, 600)
+                clearRemotePending()
+                val editor = prefs.edit()
+                parsed.forEach { (profile, mapping) -> editor.putString("remote_profile_$profile", mapping.entries.joinToString(";") { "${it.key}:${it.value}" }) }
+                remoteProfile = active
+                remoteKeyMappings = parsed.getValue(active)
+                remoteLongMs = longMs
+                remoteDoubleMs = doubleMs
+                editor.putString("remote_active_profile", active)
+                    .putString("remote_key_mappings", remoteKeyMappings.entries.joinToString(";") { "${it.key}:${it.value}" })
+                    .putInt("remote_long_ms", longMs).putInt("remote_double_ms", doubleMs).apply()
+                keyCaptureAction = null
+                "Kumanda profilleri geri yüklendi."
+            }.getOrElse { "İçe aktarma başarısız: ${it.message ?: "Geçersiz profil"}" }
+        }
+    }
+
     LaunchedEffect(settingsDialog) {
         if (!settingsDialog) {
             remoteTestMode = false
@@ -1302,6 +1381,11 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             .focusable()
             .onKeyEvent { event ->
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
+                if (remoteAutoDetect && !controlsVisible && event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                    val source = event.nativeKeyEvent.source
+                    val gamepadSource = android.view.InputDevice.SOURCE_GAMEPAD
+                    if (source and gamepadSource == gamepadSource) changeRemoteProfile("gamepad")
+                }
                 val captureAction = keyCaptureAction
                 if (captureAction != null && event.type == KeyEventType.KeyDown) {
                     bindRemoteKey(captureAction, pressedKeyCode)
@@ -1367,6 +1451,28 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     return@onKeyEvent true
                 }
                 when (event.nativeKeyEvent.keyCode) {
+                    android.view.KeyEvent.KEYCODE_BUTTON_A,
+                    android.view.KeyEvent.KEYCODE_BUTTON_B,
+                    android.view.KeyEvent.KEYCODE_BUTTON_X,
+                    android.view.KeyEvent.KEYCODE_BUTTON_Y,
+                    android.view.KeyEvent.KEYCODE_BUTTON_L1,
+                    android.view.KeyEvent.KEYCODE_BUTTON_R1,
+                    android.view.KeyEvent.KEYCODE_BUTTON_START,
+                    android.view.KeyEvent.KEYCODE_BUTTON_SELECT -> {
+                        if (event.nativeKeyEvent.repeatCount == 0) {
+                            dispatchRemoteAction(when (pressedKeyCode) {
+                                android.view.KeyEvent.KEYCODE_BUTTON_A -> "ok"
+                                android.view.KeyEvent.KEYCODE_BUTTON_B -> "back"
+                                android.view.KeyEvent.KEYCODE_BUTTON_X -> "play_pause"
+                                android.view.KeyEvent.KEYCODE_BUTTON_Y -> "epg"
+                                android.view.KeyEvent.KEYCODE_BUTTON_L1 -> "channel_prev"
+                                android.view.KeyEvent.KEYCODE_BUTTON_R1 -> "channel_next"
+                                android.view.KeyEvent.KEYCODE_BUTTON_START -> "menu"
+                                else -> "controls"
+                            })
+                        }
+                        return@onKeyEvent true
+                    }
                     android.view.KeyEvent.KEYCODE_PROG_RED,
                     android.view.KeyEvent.KEYCODE_PROG_GREEN,
                     android.view.KeyEvent.KEYCODE_PROG_YELLOW,
@@ -2717,6 +2823,28 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
             } },
             dismissButton = { TextButton(onClick = { backupDialog = false; backupStatus = "" }) { Text("Kapat") } }
         )
+        if (remoteResetConfirm) AlertDialog(
+            onDismissRequest = { remoteResetConfirm = false },
+            title = { Text("Kumanda ayarları sıfırlansın mı?") },
+            text = { Text("Dört profilin özel tuş atamaları ve kumanda süreleri varsayılana döner. Diğer oynatıcı ayarları korunur.") },
+            confirmButton = { TextButton(onClick = {
+                clearRemotePending()
+                remoteKeyMappings = emptyMap()
+                remoteProfile = "tv"
+                remoteLongMs = 550
+                remoteDoubleMs = 300
+                remoteAutoDetect = false
+                keyCaptureAction = null
+                val editor = prefs.edit()
+                listOf("tv", "box", "universal", "gamepad").forEach { editor.remove("remote_profile_$it") }
+                editor.putString("remote_active_profile", "tv").remove("remote_key_mappings")
+                    .putInt("remote_long_ms", 550).putInt("remote_double_ms", 300)
+                    .putBoolean("remote_auto_detect", false).apply()
+                remoteResetConfirm = false
+                remoteBackupStatus = "Kumanda ayarları sıfırlandı."
+            }) { Text("Sıfırla") } },
+            dismissButton = { TextButton(onClick = { remoteResetConfirm = false }) { Text("Vazgeç") } }
+        )
         if (settingsDialog) Dialog(
             onDismissRequest = { settingsDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -2771,6 +2899,17 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         Text((if (remoteProfile == profile) "✓ " else "") + label, color = if (remoteProfile == profile) HayPurpleBright else HayTextMuted)
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Gamepad otomatik tanıma", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = remoteAutoDetect, onCheckedChange = {
+                        remoteAutoDetect = it
+                        prefs.edit().putBoolean("remote_auto_detect", it).apply()
+                    })
+                }
+                TextButton(onClick = { remoteExport.launch("HayTv-kumanda-profilleri.json") }) { Text("Profilleri dışa aktar") }
+                TextButton(onClick = { remoteImport.launch(arrayOf("application/json", "text/plain")) }) { Text("Profilleri içe aktar") }
+                TextButton(onClick = { remoteResetConfirm = true }) { Text("Kumanda ayarlarını sıfırla") }
+                if (remoteBackupStatus.isNotBlank()) Text(remoteBackupStatus, color = HayTextMuted, fontSize = 11.sp)
                 Text("Uzun basma: $remoteLongMs ms", color = Color.White)
                 Slider(value = remoteLongMs.toFloat(), onValueChange = {
                     remoteLongMs = it.toInt()
