@@ -2968,7 +2968,11 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         loading = false
                     }
                 },
-                onBack = { playerResolveGeneration++; playerEntry = null },
+                onBack = {
+                    playerResolveGeneration++
+                    playerEntry = null
+                    refreshInterval = IptvPreferences.refreshMinutes(context)
+                },
                 onRefreshSource = { refresh() }
             )
         }
