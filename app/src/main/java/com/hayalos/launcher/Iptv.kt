@@ -2614,7 +2614,10 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                 val mergedPrograms = mutableListOf<IptvProgram>()
                 val epgFailures = mutableListOf<String>()
                 epgTargets.forEach { epgSource ->
-                    runCatching { IptvRepository.loadEpg(epgSource) }
+                    runCatching {
+                        if (epgSource.type.equals("nexus", true)) IptvNexusCatalog.loadEpg(epgSource)
+                        else IptvRepository.loadEpg(epgSource)
+                    }
                         .also { if (requestGeneration != refreshGeneration) return@launch }
                         .onSuccess { mergedPrograms += it }
                         .onFailure { epgFailures += epgSource.name }
@@ -2708,7 +2711,10 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                     sourceTestMessage = "${source.name}: ${catalog.exceptionOrNull()?.message ?: "liste bağlantısı başarısız"}"
                 } else {
                     val guideResult = if (source.epgUrl.isNotBlank()) {
-                        runCatching { IptvRepository.loadEpg(source).size }
+                        runCatching {
+                            if (source.type.equals("nexus", true)) IptvNexusCatalog.loadEpg(source).size
+                            else IptvRepository.loadEpg(source).size
+                        }
                     } else null
                     val guideStatus = when {
                         guideResult == null -> "EPG adresi eklenmemiş"
