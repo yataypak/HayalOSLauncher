@@ -1201,17 +1201,7 @@ internal object IptvRepository {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
                         ?: error("Seçilen liste dosyası açılamadı.")
-                    input.use { stream ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(16 * 1024)
-                        while (true) {
-                            val n = stream.read(buffer)
-                            if (n < 0) break
-                            require(output.size() + n <= 50 * 1024 * 1024) { "Liste dosyası 50 MB sınırını aşıyor." }
-                            output.write(buffer, 0, n)
-                        }
-                        parseImportedBytes(output.toByteArray(), source.address)
-                    }
+                    input.use { stream -> parseImportedStream(stream, source.address) }
                 }
                 "json" -> {
                     val value = source.address.trim()
@@ -1634,7 +1624,7 @@ internal object IptvRepository {
             }
         }
         if (result.isEmpty()) error("Stremio manifest okundu ancak desteklenen film, dizi veya TV kataloğu bulunamadı.")
-        result.distinctBy { it.id }.take(2000)
+        result.distinctBy { it.id }
     }
 
     suspend fun resolvePortalStream(source: IptvSource, entry: IptvEntry): IptvEntry =
@@ -1787,44 +1777,71 @@ internal object IptvRepository {
         }
     }
 
-    private fun parseImportedBytes(bytes: ByteArray, baseAddress: String = ""): List<IptvEntry> {
-        require(bytes.size <= 50 * 1024 * 1024) { "Liste dosyası 50 MB sınırını aşıyor." }
-        val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF").trim()
-        if (text.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) }) {
-            return parseEnigma2Bouquet(text)
-        }
-        if (text.startsWith("PK")) {
-            java.util.zip.ZipInputStream(bytes.inputStream()).use { archive ->
+    private fun parseImportedBytes(bytes: ByteArray, baseAddress: String = ""): List<IptvEntry> =
+        parseImportedStream(bytes.inputStream(), baseAddress)
+
+    private fun parseImportedStream(input: java.io.InputStream, baseAddress: String = ""): List<IptvEntry> {
+        val stream = java.io.BufferedInputStream(input, 64 * 1024)
+        stream.mark(8)
+        val first = stream.read()
+        val second = stream.read()
+        stream.reset()
+        if (first == 0x50 && second == 0x4b) {
+            val result = ArrayList<IptvEntry>()
+            var totalExpanded = 0L
+            java.util.zip.ZipInputStream(stream).use { archive ->
                 var entry = archive.nextEntry
                 while (entry != null) {
-                    if (!entry.isDirectory && entry.name.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8", "json", "txt", "tv", "radio")) {
-                        val out = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = archive.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 50 * 1024 * 1024) { "ZIP içindeki liste 50 MB sınırını aşıyor." }
-                            out.write(buffer, 0, count)
+                    val name = entry.name
+                    val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                    if (!entry.isDirectory && extension in setOf("m3u", "m3u8", "json", "txt", "tv", "radio")) {
+                        val member = object : java.io.FilterInputStream(archive) {
+                            override fun close() {}
+                            override fun read(): Int {
+                                val n = super.read()
+                                if (n >= 0) { totalExpanded++; require(totalExpanded <= 512L * 1024 * 1024) { "ZIP açılmış veri sınırını aşıyor (512 MB)." } }
+                                return n
+                            }
+                            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                                val n = super.read(b, off, len)
+                                if (n > 0) { totalExpanded += n; require(totalExpanded <= 512L * 1024 * 1024) { "ZIP açılmış veri sınırını aşıyor (512 MB)." } }
+                                return n
+                            }
                         }
-                        val imported = out.toString("UTF-8").removePrefix("\uFEFF").trim()
-                        return when {
-                            entry.name.substringAfterLast('.', "").lowercase() in setOf("tv", "radio") ||
-                                imported.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) } -> parseEnigma2Bouquet(imported)
-                            entry.name.substringAfterLast('.', "").equals("json", true) ||
-                                imported.startsWith("{") || imported.startsWith("[") -> parseJsonPlaylist(imported, baseAddress)
-                            else -> parsePlaylist(imported, baseAddress)
-                        }
+                        val loaded = parseListReader(member.bufferedReader(Charsets.UTF_8), baseAddress)
+                        val prefix = "zip-" + result.size + "-" + name.hashCode() + "-"
+                        result.addAll(loaded.map { it.copy(id = prefix + it.id,
+                            seriesId = if (it.seriesId.isBlank()) "" else prefix + it.seriesId) })
                     }
                     archive.closeEntry()
                     entry = archive.nextEntry
                 }
             }
-            error("ZIP içinde desteklenen M3U veya JSON listesi bulunamadı.")
+            require(result.isNotEmpty()) { "ZIP içinde desteklenen içerik bulunamadı." }
+            return result
         }
-        return if (text.startsWith("{") || text.startsWith("[")) parseJsonPlaylist(text, baseAddress)
-        else parsePlaylist(text, baseAddress)
+        return parseListReader(stream.bufferedReader(Charsets.UTF_8), baseAddress)
+    }
+
+    private fun parseListReader(reader: java.io.BufferedReader, baseAddress: String): List<IptvEntry> {
+        var first = reader.readLine()
+        while (first != null && first.trim().removePrefix("\uFEFF").isBlank()) first = reader.readLine()
+        val head = first?.trim()?.removePrefix("\uFEFF") ?: error("Liste dosyası boş.")
+        val lines = sequenceOf(head) + reader.lineSequence()
+        if (head.startsWith("#EXTM3U", true) || head.startsWith("#EXTINF", true)) {
+            return parseM3uLines(lines, baseAddress)
+        }
+        val text = buildString {
+            lines.forEach { line ->
+                require(length.toLong() + line.length + 1 <= 256L * 1024 * 1024) { "Liste metni 256 MB sınırını aşıyor." }
+                append(line).append('\n')
+            }
+        }
+        return when {
+            text.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) } -> parseEnigma2Bouquet(text)
+            head.startsWith("{") || head.startsWith("[") -> parseJsonPlaylist(text, baseAddress)
+            else -> parsePlaylist(text, baseAddress)
+        }
     }
 
     /**
@@ -2033,7 +2050,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             return ""
         }
         fun walk(value: Any, inheritedGroup: String = "", depth: Int = 0) {
-            if (depth > 12 || result.size >= 100000 || !visited.add(value)) return
+            if (depth > 128) error("JSON iç içe yapı sınırını aşıyor.")
+            if (!visited.add(value)) return
             when (value) {
                 is JSONArray -> for (i in 0 until value.length()) {
                     val child = value.opt(i) ?: continue
@@ -2078,7 +2096,7 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         }
         walk(root)
         if (result.isEmpty()) error("JSON okundu ancak yayın URL'si bulunamadı. name/title ve url/stream_url/link alanları aranır.")
-        return normalizeSeriesEpisodes(result.distinctBy { it.streamUrl })
+        return normalizeSeriesEpisodes(result)
     }
 
     /** Playlist içindeki S01E02 ve 1x02 adlarını dizi, sezon ve bölüm yapısına dönüştürür. */
@@ -2114,7 +2132,9 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         return output
     }
 
-    private fun parseM3u(text: String, baseAddress: String = ""): List<IptvEntry> {
+    private fun parseM3u(text: String, baseAddress: String = ""): List<IptvEntry> = parseM3uLines(text.lineSequence(), baseAddress)
+
+    private fun parseM3uLines(lines: Sequence<String>, baseAddress: String = ""): List<IptvEntry> {
         val result = ArrayList<IptvEntry>()
         var info = ""
         var group = ""
@@ -2122,7 +2142,7 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         var tvgId = ""
         var channelName = ""
         val attrRegex = Regex("""([\w-]+)\s*=\s*["']([^"']*)["']""")
-        text.lineSequence().forEach { raw ->
+        lines.forEach { raw ->
             val line = raw.trim().removePrefix("\uFEFF")
             when {
                 line.startsWith("#EXTINF", true) -> {
