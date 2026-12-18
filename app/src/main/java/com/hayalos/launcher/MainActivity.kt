@@ -445,8 +445,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             val signal = event.optJSONObject("signal") ?: return@collect
             val phoneHash = event.optString("phoneHash")
             if (!phoneHash.matches(Regex("[a-f0-9]{64}"))) return@collect
+            if (HayCastPhoneShareActivity.isActiveFor(phoneHash)) {
+                HayCastPhoneShareActivity.deliverSignal(event)
+                return@collect
+            }
             if (event.optString("kind") == "offer" && signal.optString("type") == "offer") {
-                if (HayCastWebRtcCaptureService.isStreaming(ctx)) {
+                if (HayCastWebRtcCaptureService.isStreaming(ctx) || HayCastPhoneShareActivity.isActive()) {
                     HayCastRelayClient.sendWebRtcSignal(phoneHash, "ice", org.json.JSONObject().put("type", "stream_busy"))
                 } else {
                     runCatching { HayCastPhoneShareActivity.open(ctx, phoneHash, signal) }
