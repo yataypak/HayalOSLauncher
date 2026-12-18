@@ -3767,7 +3767,7 @@ internal fun HayTvPlayerPage(
             title = { Text("Canlı altyazı ve çeviri", color = Color.White) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("Türkçe konuşmayı cihaz mikrofonundan algılar. TV hoparlörünün sesi duyulabilir olmalı; bu özellik korumalı uygulama sesini doğrudan yakalamaz. İlk kullanımda çevrimdışı Türkçe model ve seçilen çeviri modeli indirilir.", color = HayTextMuted, fontSize = 12.sp)
+                    Text("Türkçe konuşmayı cihaz mikrofonundan algılar. TV hoparlörünün sesi duyulabilir olmalı; bu özellik korumalı uygulama sesini doğrudan yakalamaz. Ses tanıma bileşeni isteğe bağlı kurulur. İlk kullanımda çevrimdışı Türkçe model ve seçilen çeviri modeli indirilir.", color = HayTextMuted, fontSize = 12.sp)
                     Text("Çeviri dili", color = Color.White, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf("en" to "İngilizce", "ar" to "Arapça", "de" to "Almanca", "fr" to "Fransızca", "es" to "İspanyolca").forEach { (code, label) ->
@@ -3784,7 +3784,10 @@ internal fun HayTvPlayerPage(
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     TextButton(onClick = {
                         if (captionEnabled) { captionEnabled = false; captionStatus = "Canlı altyazı durduruldu." }
-                        else if (captionPermissionGranted) captionEnabled = true
+                        else if (!HayalComponents.isInstalled(context, HayalComponent.SPEECH)) {
+                            captionStatus = "Ses tanıma bileşenini kurduktan sonra Başlat'a bas."
+                            HayalComponents.openInstaller(context, HayalComponent.SPEECH)
+                        } else if (captionPermissionGranted) captionEnabled = true
                         else captionPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     }) { Text(if (captionEnabled) "Durdur" else "Başlat") }
                     TextButton(onClick = { captionDialog = false }) { Text("Kapat") }

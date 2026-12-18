@@ -66,7 +66,7 @@ import kotlinx.coroutines.withContext
 
 internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
     "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
-    "advanced", "advanced_remote", "advanced_security", "network_privacy",
+    "advanced", "advanced_remote", "advanced_security", "setup",
     "modules", "phone_edit", "prayer_settings", "studio", "notif", "games", "theme_install"
 )
 
@@ -89,6 +89,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { HayalDiagnostics.installCrashHandler(applicationContext) }
+        // Remove only the obsolete HayalOS DNS preference file. Android's own DNS setting belongs to the user.
+        runCatching { deleteSharedPreferences("hayalos_network_privacy") }
         // Bazı TV üretici yazılımlarında alarm/servis API'leri beklenmeyen istisna döndürebilir.
         // Bu yardımcı servislerin hatası launcher'ın açılışını durdurmamalı.
         runCatching { PrayerReminderScheduler.scheduleNext(this) }
@@ -376,12 +378,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val permissionOnboardingPrefs = remember(ctx) {
         ctx.getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
     }
-    val firstRunPermissionCenter = remember {
+    val needsInitialSetup = remember {
         !permissionOnboardingPrefs.getBoolean("permission_setup_completed", false)
     }
-    var permissionReturnPage by remember { mutableStateOf(if (firstRunPermissionCenter) "home" else "settings") }
-    // Gezinme durumu
-    var page by remember { mutableStateOf(if (firstRunPermissionCenter) "permissions" else "home") }
+    var setupReturnPage by remember { mutableStateOf(if (needsInitialSetup) "home" else "settings") }
+    var permissionReturnPage by remember { mutableStateOf("settings") }
+    // İlk kurulum ve normal izin merkezi ayrı sayfalardır.
+    var page by remember { mutableStateOf(if (needsInitialSetup) "setup" else "home") }
     var pendingSharedMedia by remember { mutableStateOf("") }
     var pendingCastConfirmation by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
@@ -642,6 +645,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             page == "perf" -> page = perfReturnPage
             page == "recent" -> page = recentReturnPage
             page == "permissions" -> page = permissionReturnPage
+            page == "setup" -> page = setupReturnPage
             isSettingsSubpage(page) -> page = settingsSubpageReturnPage
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
@@ -665,6 +669,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             if (p == "recent") recentReturnPage = page
             if (isSettingsSubpage(p)) settingsSubpageReturnPage = page
             if (p == "permissions") permissionReturnPage = page
+            if (p == "setup" && page != "setup") {
+                setupReturnPage = page
+                pageStateHolder.removeState("setup")
+            }
             page = p
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },
@@ -916,7 +924,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "games" -> HayalComingSoonPage(isGames = true) { page = "settings" }
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
-                "network_privacy" -> NetworkPrivacyPage { page = "settings" }
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
                 "notif" -> NotifPage(ui) { page = "settings" }
@@ -927,7 +934,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" },
                     onOpenHayCast = { page = "phone_edit" }
                 )
-                "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage }, firstRun = firstRunPermissionCenter)
+                "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage })
+                "setup" -> HayalSetupPage(ui, onFinish = { page = setupReturnPage }, onExit = { page = setupReturnPage })
                 "theme_install" -> ThemeInstallPage(ui) { page = "settings" }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
                 "quran" -> QuranPage(ui) { page = "home" }

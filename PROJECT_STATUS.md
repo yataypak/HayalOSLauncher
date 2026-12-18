@@ -7,7 +7,7 @@
 ## Son teknik denetim
 
 - İlk bölüm bölüm kod denetimi: [docs/TECHNICAL_AUDIT.md](docs/TECHNICAL_AUDIT.md)
-- Denetim kapsamı: ana ekran, temalar, Oyun Merkezi, HayTv Player, HayStore, ayarlar/DNS/VPN, güncelleme/yayın, güvenlik ve test kapsamı.
+- Denetim kapsamı: ana ekran, temalar, Oyun Merkezi, HayTv Player, HayStore, ayarlar, güncelleme/yayın, güvenlik ve test kapsamı.
 - Denetimde bulunan açık uyumsuzluklar raporda kanıt ve test durumu ayrı tutularak kaydedildi.
 
 ## Yeni sohbet için talimat
@@ -97,3 +97,28 @@ Bu oturum kullanıcının açık talebiyle HayTv/Canlı TV'ye ayrıldı; diğer 
 ## HayCast kurtarma
 
 Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru APK 6263). Eski main: `806a78af34ef225d746a6fe3fb7d3d7b8ea343d9`. Her iki dal yedeklendi. Yeni kurtarma dalında HayTv/Iptv/MainActivity/SourceCenter üç yönlü birleştirildi; HayCast, YouTube, tema ve telefon bağlantısı dosyaları doğru dal üzerinden korunuyor. SQLite metadata indeksi oyuncu ve seçili ana ekran kartlarının cast alanı dahil korunarak aktarıldı. Eski SQLite 100.001 kayıt emülatör testi başarılı (50360236292); birleşik sürüm henüz derleme ve cihaz doğrulaması bekliyor.
+
+## İsteğe bağlı bileşenler — 18.12.2026
+- Kullanıcı kararı: yerleşik VPN kaldırılır; HayCast, çeviri ve diğer hazır özellikler korunur.
+- VPN hizmeti, katalog, kaynak alt modülü ve Gradle bağımlılığı kaldırıldı. DNS ekranı, yerel tercih kodu, uzaktan katalog ve ayarlar rotası da kaldırıldı. Harici VPN uygulamaları için çocuk profili engeli VPN motoru değildir ve korunur.
+- Vosk/JNA ve LibretroDroid ayrı, aynı imzalı APK bileşenlerine taşındı. Kullanıcı ilk kullanımda indirme/Android kurulumunu onaylar; model ve konsol çekirdeği gerektiğinde indirilir.
+- Bileşen ABI v1 için GitHub Release ayrı etiketi: hayalos-components-v1; ana güncelleme varlıkları değişmez.
+- 6384 build (50381380826): Debug ve Release APK, ayrı bileşenler, ana APK'da kaldırılan motorların bulunmaması, hazır WebRTC/ML Kit ve imza doğrulaması başarılı. Release 130.45 MB, Debug 139.95 MB, ses APK 13.77 MB, oyun APK 2.96 MB. Bağımsız testte bileşen yükleme testleri geçti; iki eski widget/sahne testi başarısız kaldı.
+- Yeni 10 adımlı animasyonlu kurulum ve ayrı tema galerisi işlendi; DNS ekranı/rotası/kataloğu ve eski SU dinleme kodu kaldırıldı. DNS kullanıcı tercih dosyası temizlenir, Android'in kendi Özel DNS ayarı değiştirilmez. WRITE_SECURE_SETTINGS ADB yönetiminde hâlâ kullanılmaktadır.
+- [ ] DNS ve kurulum sonrası son APK derlemesi, gerçek cihazda ekran/odak, izin ve bileşen kurulum/iptal, eksik/yanlış imza, ARM32/ARM64 testleri; eski widget/sahne hatalarının çözümü. Yeni kod doğrulanmadan main'e alınmaz.
+
+## Birleşik HayalOS ana görünümü — 19.12.2026
+- Kullanıcı tarafından onaylanan tek Mosaic ana ekran düzeni: solda afiş, sağda 3×2 devam kartı, dikey raf başlıkları, bitişik renkli kategori şeritleri, yatay kesik köşeli Dock.
+- Eski tema seçenekleri yerine RENKLİ/DARK, LIGHT, İSLAMİ, UZAY, MİSTİK, GÜNBATIMI, SAHİL, AŞK ve DOĞA; aynı canlı arayüz ve veriler, sadece renk/zemin değişir. Eski kimlikler kayıt uyumluluğu için içsel olarak korunur.
+- Kod temelli dekoratif arka planlar; maketlerdeki film görselleri sabit kaynak olarak eklenmez.
+- [ ] Derleme, gerçek cihaz ekran görüntüsü ve referansla görsel karşılaştırma, tüm bileşenlerin bağımsız yönetimi; mevcut ana işlevler ve kayıtlar korunur.
+
+- Ortak ana ekran editörü eklendi: Dock kapalı olsa da erişilebilir; ana bölümler ve üst düğmeler görünür/gizli yapılabilir. Normal radyo ve ek widget rafları varsayılan kapalı. Favori raflarının görünüm kimlikleri ayrılıyor. Serbest taşıma/yeniden boyutlandırma ve tüm bireysel kart kontrolleri henüz tamamlanmadı.
+
+
+## Ana dal birleştirme — 19.12.2026
+
+- Onaylanan 6401 tasarım kaynağı: `472820bea1ed6fd96f3a43147ba2054382a5b2cd`.
+- İmza ve indirme hızlandırma kaynağı: `9606c1bdb361d0d5d169a9af3e963d4e11a2ea72`.
+- Yeni tema, DNS/VPN temizliği, isteğe bağlı bileşenler ve güncelleme güvenliği tek main ağacında birleştirildi. Yeni CI ve cihaz testi henüz doğrulanmadı.
+- APK yayınları yalnızca main üzerinden yapılmalı. Eski dallardan APK yayınlanmamalı.

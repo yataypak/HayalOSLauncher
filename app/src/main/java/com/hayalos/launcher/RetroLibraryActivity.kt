@@ -22,16 +22,13 @@ import android.widget.ListView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import com.swordfish.libretrodroid.GLRetroView
-import com.swordfish.libretrodroid.GLRetroViewData
-import com.swordfish.libretrodroid.ShaderConfig
+import com.hayalos.components.api.GameSession
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.BufferedInputStream
 import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
-import kotlinx.coroutines.flow.first
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -790,7 +787,7 @@ class RetroLibraryActivity : ComponentActivity() {
 }
 
 class RetroGameActivity : ComponentActivity() {
-    private lateinit var retroView: GLRetroView
+    private lateinit var retroView: GameSession
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -798,6 +795,34 @@ class RetroGameActivity : ComponentActivity() {
         val core = intent.getStringExtra("core_file") ?: run { finish(); return }
         val rom = File(path)
         if (!rom.exists()) { finish(); return }
+        if (!HayalComponents.isInstalled(this, HayalComponent.GAME)) {
+            val panel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(28), dp(28), dp(28), dp(28))
+                setBackgroundColor(0xFF07111F.toInt())
+            }
+            panel.addView(TextView(this).apply {
+                text = "Oyun motoru isteğe bağlıdır. Kurmak ister misin?"
+                textSize = 18f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            })
+            panel.addView(Button(this).apply {
+                text = "Oyun motorunu indir"
+                setOnClickListener { HayalComponents.openInstaller(this@RetroGameActivity, HayalComponent.GAME) }
+            })
+            panel.addView(Button(this).apply {
+                text = "Kurulduysa oyunu aç"
+                setOnClickListener { recreate() }
+            })
+            panel.addView(Button(this).apply {
+                text = "Vazgeç"
+                setOnClickListener { finish() }
+            })
+            setContentView(panel)
+            return
+        }
         window.decorView.systemUiVisibility = 4 or 1024 or 4096 or 512
         val loading = TextView(this).apply {
             text = "HayalOS Arcade\n\nBu oyun için gerekli küçük konsol bileşeni ilk kullanımda indiriliyor…"
@@ -843,21 +868,20 @@ class RetroGameActivity : ComponentActivity() {
             val saveKey = rom.nameWithoutExtension.replace(Regex("[^A-Za-z0-9_-]"), "_") + "_" + Integer.toHexString(rom.absolutePath.hashCode())
             val sramFile = File(saves, "$saveKey.srm")
             val stateFile = File(saves, "$saveKey.state")
-            val data = GLRetroViewData(this@RetroGameActivity).apply {
-                saveRAMState = sramFile.takeIf { it.exists() }?.readBytes()
-                coreFilePath = installedCore.absolutePath
-                gameFilePath = rom.absolutePath
-                savesDirectory = saves.absolutePath
-                systemDirectory = system.absolutePath
-                shader = ShaderConfig.Sharp
-                preferLowLatencyAudio = true
-                rumbleEventsEnabled = true
+            val engine = runCatching {
+                HayalComponents.game(this@RetroGameActivity).create(
+                    this@RetroGameActivity, installedCore.absolutePath, rom.absolutePath,
+                    saves.absolutePath, system.absolutePath, sramFile.takeIf { it.exists() }?.readBytes()
+                )
+            }.getOrElse { error ->
+                Toast.makeText(this@RetroGameActivity, "Oyun motoru açılamadı: ${error.message}", Toast.LENGTH_LONG).show()
+                finish()
+                return@launch
             }
-            retroView = GLRetroView(this@RetroGameActivity, data)
-            lifecycle.addObserver(retroView)
-
+            retroView = engine
+            retroView.attach(lifecycle)
             val root = FrameLayout(this@RetroGameActivity)
-            root.addView(retroView, FrameLayout.LayoutParams(-1, -1))
+            root.addView(retroView.view, FrameLayout.LayoutParams(-1, -1))
             if (packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
                 addTouchControls(root)
             }
@@ -892,8 +916,7 @@ class RetroGameActivity : ComponentActivity() {
             if (stateFile.exists()) {
                 lifecycleScope.launch {
                     runCatching {
-                        retroView.getGLRetroEvents().first { it == GLRetroView.GLRetroEvents.SurfaceCreated }
-                        retroView.unserializeState(stateFile.readBytes())
+                        retroView.restoreWhenReady(stateFile.readBytes())
                     }
                 }
             }
@@ -992,9 +1015,9 @@ class RetroGameActivity : ComponentActivity() {
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (::retroView.isInitialized && (event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.isFromSource(InputDevice.SOURCE_GAMEPAD))) {
             val port = ((event.device?.controllerNumber ?: 1) - 1).coerceIn(0, 3)
-            retroView.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD,
+            retroView.sendDpad(
                 event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y), port)
-            retroView.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT,
+            retroView.sendAnalog(
                 event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y), port)
             return true
         }

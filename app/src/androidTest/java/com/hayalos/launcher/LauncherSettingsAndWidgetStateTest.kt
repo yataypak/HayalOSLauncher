@@ -16,7 +16,7 @@ class LauncherSettingsAndWidgetStateTest {
     fun settingsSubpagesReturnToSettingsOnBack() {
         listOf(
             "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
-            "advanced", "advanced_remote", "advanced_security", "network_privacy",
+            "advanced", "advanced_remote", "advanced_security", "setup",
             "modules", "phone_edit", "prayer_settings", "studio", "notif", "games"
         ).forEach { page ->
             assertTrue("$page Ayarlar alt ekranı olarak tanınmadı", isSettingsSubpage(page))
@@ -30,7 +30,7 @@ class LauncherSettingsAndWidgetStateTest {
         val categoryIds = HAYALOS_SETTINGS_GROUPS.flatMap { it.second }
         assertEquals(categoryIds.size, categoryIds.toSet().size)
         assertEquals(
-            listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 17, 18),
+            listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 18),
             categoryIds.sorted()
         )
         val groupNames = HAYALOS_SETTINGS_GROUPS.map { it.first }
@@ -86,8 +86,6 @@ class LauncherSettingsAndWidgetStateTest {
 
         val savedOrder = prefs.getString("order.shared", "").orEmpty().split(",")
         assertEquals(WidgetLayoutState.order.toList(), savedOrder)
-
-        // Widget layout is intentionally shared by all theme colors.
         val sharedOrder = WidgetLayoutState.order.toList()
         val sharedClockWidth = WidgetLayoutState.width("clock")
         val sharedClockVisible = WidgetLayoutState.isVisible("clock")

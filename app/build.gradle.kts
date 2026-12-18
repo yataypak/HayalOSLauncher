@@ -28,7 +28,6 @@ android {
             storePassword = System.getenv("HAYALOS_STORE_PASSWORD")!!
             keyAlias = System.getenv("HAYALOS_KEY_ALIAS")!!
             keyPassword = System.getenv("HAYALOS_KEY_PASSWORD")!!
-            // Keep the legacy JAR signature as well as the modern signing block for older TV firmware.
             enableV1Signing = true
             enableV2Signing = true
         }
@@ -57,6 +56,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    sourceSets["main"].java.srcDir(rootProject.file("component-api/src/main/java"))
     buildFeatures { compose = true; buildConfig = true }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
@@ -67,10 +67,8 @@ android {
 dependencies {
     // Resumable GitHub release downloads and system-installer handoff are maintained in :updater.
     implementation(project(":updater"))
-    implementation(project(":vpnLib"))
     implementation(platform("androidx.compose:compose-bom:2025.01.00"))
     implementation("androidx.activity:activity-compose:1.10.0")
-    implementation("com.github.Swordfish90:LibretroDroid:0.14.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -99,10 +97,7 @@ dependencies {
     implementation("io.getstream:stream-webrtc-android:1.3.9")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")
-    // Turkish offline speech recognition (Apache-2.0 Vosk engine).
-    implementation("com.alphacephei:vosk-android:0.3.47")
     implementation("com.google.mlkit:translate:17.0.3")
-    implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")

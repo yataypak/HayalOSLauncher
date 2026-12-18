@@ -69,7 +69,6 @@
 - [ ] Ayar ekranlarını bölüm bölüm denetle; aynı ayarın birden fazla yerde görünmesini önle.
 - [ ] Her ayarın gerçekten ilgili davranışı değiştirdiğini ve uygulama yeniden açıldığında korunduğunu test et.
 - [ ] İlk açılış izinleri ve bildirim izinlerinin açıklama/izin akışını doğrula.
-- [ ] VPN/DNS seçeneklerini yalnızca güvenilir, ücretsiz ve gerçekten kullanılabilir sağlayıcılarla sun; bağlantı ve geri alma davranışını test et.
 - [ ] Kullanılmayan veya artık başka bölüme taşınmış eski ayar kalıntılarını temizle.
 - [ ] Kaldırılması kararlaştırılmış Su Asistanı ve Web Browser menülerini geri ekleme.
 
@@ -104,3 +103,5 @@
 ## Görev kapatma kaydı
 
 Her kapatılan iş için `PROJECT_STATUS.md` içine yalnızca kısa kanıt kaydı ekle: değişiklik, commit SHA, Actions run sonucu, APK/ZIP ve gerçek cihaz testi. Tamamlanan madde bu açık işler listesinden kaldırılır.
+
+- [ ] İsteğe bağlı imzalı ses tanıma ve retro oyun motoru paketlerinin gerçek cihazda kurulum, iptal, kaldırma, yeniden kurulum ve ana APK güncellemesiyle uyumluluğunu doğrula; temel APK'da Vosk/Libretro/OpenVPN yerel kütüphanelerinin kalmadığını ölç.

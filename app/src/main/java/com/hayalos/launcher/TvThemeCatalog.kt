@@ -1,20 +1,142 @@
 package com.hayalos.launcher
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
 
-/** Yedi paletin her biri aynı ana ekran düzeninde kullanılır. */
 data class TvThemeGlow(val x: Float, val y: Float, val radius: Float, val color: Color)
 data class TvThemeBackground(val id: String, val base: Color, val glows: List<TvThemeGlow>)
 
 val TvThemeBackgrounds = listOf(
-    TvThemeBackground("midnight", Color(0xFF101A20), listOf(TvThemeGlow(0.76f, 0.12f, 0.72f, Color(0xFF527F91)), TvThemeGlow(0.15f, 1.00f, 0.55f, Color(0xFF263F4B)))),
-    TvThemeBackground("aurora", Color(0xFF11171D), listOf(TvThemeGlow(0.22f, 0.18f, 0.60f, Color(0xFF596773)), TvThemeGlow(0.78f, 0.28f, 0.55f, Color(0xFF303A43)))),
-    TvThemeBackground("ember", Color(0xFF071824), listOf(TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF1B658F)), TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF123B59)))),
-    TvThemeBackground("mosaic-ruby", Color(0xFF160F25), listOf(TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF6544A5)), TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF352653)))),
-    TvThemeBackground("mosaic-violet", Color(0xFF071A10), listOf(TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF176B55)), TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF103D32)))),
-    TvThemeBackground("horizon", Color(0xFF1B0810), listOf(TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF8E2744)), TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF4B192B)))),
-    TvThemeBackground("atlas", Color(0xFF06191B), listOf(TvThemeGlow(0.12f, 0.88f, 0.70f, Color(0xFF187C80)), TvThemeGlow(0.72f, 0.22f, 0.50f, Color(0xFF12484D)))),
-    TvThemeBackground("orbit", Color(0xFF05050B), listOf(TvThemeGlow(0.50f, 0.46f, 0.72f, Color(0xFF8052C8)), TvThemeGlow(0.20f, 0.72f, 0.46f, Color(0xFF168F91)), TvThemeGlow(0.82f, 0.72f, 0.44f, Color(0xFFB57A52)))),
-    TvThemeBackground("minimal-white", Color(0xFFF8F9FB), listOf(TvThemeGlow(0.15f, 0.12f, 0.40f, Color(0xFFE8EDF2)), TvThemeGlow(0.84f, 0.20f, 0.38f, Color(0xFFE7EBF0))))
+    TvThemeBackground("midnight", Color(0xFF08101E), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF101B32)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF18243A)))),
+    TvThemeBackground("aurora", Color(0xFFEEF4FA), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFFC8D7E8)), TvThemeGlow(.88f, .82f, .52f, Color(0xFFDCE7F3)))),
+    TvThemeBackground("ember", Color(0xFF087C91), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF07576C)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF0B536A)))),
+    TvThemeBackground("mosaic-ruby", Color(0xFF120D24), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF28143E)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF251B3B)))),
+    TvThemeBackground("mosaic-violet", Color(0xFF06241F), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF073F33)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF0C392F)))),
+    TvThemeBackground("horizon", Color(0xFF260B19), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF59172D)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF47182D)))),
+    TvThemeBackground("atlas", Color(0xFF102617), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF203A1D)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF263F24)))),
+    TvThemeBackground("sunset", Color(0xFF281321), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF5B2338)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF502A36)))),
+    TvThemeBackground("orbit", Color(0xFF080C28), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF17265C)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF141E43)))),
 )
 fun tvThemeBackground(id: String): TvThemeBackground = TvThemeBackgrounds.firstOrNull { it.id == id } ?: TvThemeBackgrounds.first()
+
+private val unifiedPalettes = mapOf(
+    "midnight" to listOf(Color(0xFF8B19B0), Color(0xFF254EBE), Color(0xFF008E9E), Color(0xFF098A42), Color(0xFFB58A11), Color(0xFFDE611C), Color(0xFFBC2348), Color(0xFFA62E85), Color(0xFF395AAB), Color(0xFF168F92)),
+    "aurora" to listOf(Color(0xFF913BB9), Color(0xFF3D80D8), Color(0xFF008B9E), Color(0xFF158450), Color(0xFFC29024), Color(0xFFC76026), Color(0xFFC83152), Color(0xFFA04499), Color(0xFF557BA7), Color(0xFF4C9191)),
+    "ember" to listOf(Color(0xFFD65A89), Color(0xFF167FBB), Color(0xFF009DA6), Color(0xFF178D77), Color(0xFFC39A43), Color(0xFFDE8550), Color(0xFFDA5470), Color(0xFFB35E9B), Color(0xFF2784A4), Color(0xFF397F83)),
+    "mosaic-ruby" to listOf(Color(0xFFA62FAE), Color(0xFF3157BA), Color(0xFF008D99), Color(0xFF267D58), Color(0xFFB18A29), Color(0xFFBF6330), Color(0xFFC0355F), Color(0xFF8B40AE), Color(0xFF5059A2), Color(0xFF3A9393)),
+    "mosaic-violet" to listOf(Color(0xFF886099), Color(0xFF276B9A), Color(0xFF147C76), Color(0xFF317F45), Color(0xFFB58A35), Color(0xFFA85A35), Color(0xFF9A3642), Color(0xFF8B476F), Color(0xFF3B6B83), Color(0xFF477B63)),
+    "horizon" to listOf(Color(0xFFB63165), Color(0xFF8A315B), Color(0xFFB1436F), Color(0xFF9D3F53), Color(0xFFC46C61), Color(0xFFC64D62), Color(0xFFBC244D), Color(0xFFA72E6D), Color(0xFF9D4B65), Color(0xFFA25A6C)),
+    "atlas" to listOf(Color(0xFF80529A), Color(0xFF326C9D), Color(0xFF227F86), Color(0xFF538A30), Color(0xFFB18D33), Color(0xFFB76E30), Color(0xFFA9474B), Color(0xFF86516E), Color(0xFF4A776A), Color(0xFF72833A)),
+    "sunset" to listOf(Color(0xFFAF347E), Color(0xFF713C9C), Color(0xFF287F9D), Color(0xFF3E894F), Color(0xFFDB981D), Color(0xFFE36826), Color(0xFFD83E55), Color(0xFFB43A85), Color(0xFFA85E65), Color(0xFFB98443)),
+    "orbit" to listOf(Color(0xFFA12DE0), Color(0xFF215BDC), Color(0xFF009BBC), Color(0xFF0C9D67), Color(0xFFD6A125), Color(0xFFDF672D), Color(0xFFDD2E64), Color(0xFFC53CCB), Color(0xFF435EE5), Color(0xFF249CB2)),
+)
+fun homePalette(theme: AppTheme): List<Color> = unifiedPalettes[theme.id] ?: unifiedPalettes.getValue("midnight")
+fun homeInk(theme: AppTheme): Color = if (theme.light) Color(0xFF172338) else Color(0xFFF2F6FF)
+fun homeMuted(theme: AppTheme): Color = if (theme.light) Color(0xFF42566D) else Color(0xFFB9C9DD)
+fun homeFocus(theme: AppTheme): Color = if (theme.light) Color(0xFF9C6512) else Color(0xFFFFCF66)
+fun homePanel(theme: AppTheme): Color = theme.panelFill
+fun homeBackgroundBrush(theme: AppTheme): Brush = Brush.linearGradient(listOf(tvThemeBackground(theme.id).base, theme.panelFill, tvThemeBackground(theme.id).base))
+
+private val themeStars = Random(271).let { random -> List(120) { Triple(random.nextFloat(), random.nextFloat(), random.nextFloat()) } }
+
+/** Lightweight painted backdrop, not a baked screenshot: content and all controls remain live. */
+@Composable
+fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val tint = theme.hues.a
+        drawRect(homeBackgroundBrush(theme))
+        when (theme.id) {
+            "orbit", "mosaic-ruby" -> {
+                themeStars.forEach { (x, y, r) -> drawCircle(theme.hues.c.copy(alpha = .20f + r * .36f), (.5f + r * 1.6f), Offset(x*w, y*h)) }
+                drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = .23f), Color.Transparent), Offset(w*.89f,h*.18f), w*.24f), w*.24f, Offset(w*.89f,h*.18f))
+                val center = Offset(w*.92f,h*.08f)
+                drawCircle(theme.hues.b.copy(alpha = .70f), w*.07f, center)
+                drawCircle(tint.copy(alpha = .60f), w*.071f, center, style = Stroke(1.5f))
+                if (theme.id == "mosaic-ruby") {
+                    drawCircle(tint.copy(alpha=.24f), h*.11f, Offset(w*.07f,h*.90f), style=Stroke(2f))
+                    drawCircle(tint.copy(alpha=.18f), h*.08f, Offset(w*.07f,h*.90f), style=Stroke(1f))
+                }
+            }
+            "mosaic-violet" -> {
+                val step = (h/9f).coerceAtLeast(20f)
+                for (x in 0..(w/step).toInt()) for (y in 0..(h/step).toInt()) {
+                    val center = Offset(x*step,y*step)
+                    val p = Path()
+                    repeat(8) { i ->
+                        val angle = i*PI/4
+                        val radius = step * if(i%2==0) .47f else .25f
+                        val px = center.x + cos(angle).toFloat()*radius
+                        val py = center.y + sin(angle).toFloat()*radius
+                        if(i==0) p.moveTo(px,py) else p.lineTo(px,py)
+                    }
+                    p.close()
+                    drawPath(p, tint.copy(alpha=.13f), style=Stroke(1f))
+                }
+            }
+            "sunset", "ember", "atlas" -> {
+                val sun = Offset(w*.86f, h*.18f)
+                drawCircle(Brush.radialGradient(listOf(theme.hues.c.copy(alpha=.45f),Color.Transparent),sun,h*.35f),h*.35f,sun)
+                if (theme.id == "sunset") drawCircle(theme.hues.c.copy(alpha=.72f),h*.045f,sun)
+                repeat(4) { layer ->
+                    val wave = Path().apply {
+                        moveTo(0f,h)
+                        lineTo(0f,h*(.62f+layer*.10f))
+                        for(i in 0..32) {
+                            val x=i*w/32
+                            val y=h*(.62f+layer*.10f)+sin(i*.32f+layer*1.8f)*h*.035f
+                            lineTo(x,y)
+                        }
+                        lineTo(w,h); close()
+                    }
+                    drawPath(wave, if(layer%2==0) theme.hues.b.copy(alpha=.25f+layer*.10f) else tint.copy(alpha=.09f+layer*.035f))
+                }
+                if (theme.id == "atlas") repeat(16) { i ->
+                    val x = w*(i%8)/7
+                    val y = if(i<8) 0f else h*.94f
+                    drawOval(theme.hues.a.copy(alpha=.18f),Offset(x-w*.02f,y),Size(w*.055f,h*.075f))
+                }
+            }
+            "horizon" -> {
+                repeat(5) { i ->
+                    val x=w*(.12f+i*.19f)
+                    val y=h*(if(i%2==0) .10f else .90f)
+                    drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.22f), Color.Transparent), Offset(x,y),h*.22f),h*.22f,Offset(x,y))
+                }
+            }
+        }
+    }
+}
+
+
+internal class UnifiedHomeSections(private val context: android.content.Context, private val themeId: String) {
+    private val prefs = context.getSharedPreferences("hayalos_unified_home", 0)
+    fun visible(key: String): Boolean {
+        revision.intValue
+        return prefs.getBoolean("$themeId.$key", key !in setOf("radio", "widgets"))
+    }
+    fun set(key: String, visible: Boolean) {
+        prefs.edit().putBoolean("$themeId.$key", visible).apply()
+        revision.intValue++
+    }
+    fun reset() {
+        val editor = prefs.edit()
+        prefs.all.keys.filter { it.startsWith("$themeId.") }.forEach { editor.remove(it) }
+        editor.apply()
+        revision.intValue++
+    }
+    companion object { private val revision = androidx.compose.runtime.mutableIntStateOf(0) }
+}
