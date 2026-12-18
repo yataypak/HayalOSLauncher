@@ -649,7 +649,7 @@ object IptvHomeContentRepository {
                 .apply()
         }
     }
-    fun read(context: Context): List<IptvHomeItem> = runCatching {
+    private fun readLegacy(context: Context): List<IptvHomeItem> = runCatching {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_ITEMS, "[]") ?: "[]"
         val json = JSONArray(raw)
@@ -677,73 +677,38 @@ object IptvHomeContentRepository {
         }
     }.getOrDefault(emptyList())
 
-    internal fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
-        runCatching {
-            val merged = read(context).filterNot { it.sourceId == source.id }.toMutableList()
-            entries.asSequence()
-                .filter { it.kind in setOf("live", "movie", "series") }
-                .distinctBy { it.id }
-                .forEach { entry ->
-                    merged.add(IptvHomeItem(
-                        id = entry.id,
-                        sourceId = source.id,
-                        sourceName = source.name,
-                        title = entry.name,
-                        group = entry.group,
-                        logo = entry.logo,
-                        kind = entry.kind,
-                        description = entry.description,
-                        genre = entry.genre,
-                        releaseYear = entry.releaseYear,
-                        rating = entry.imdbRating,
-                        imdbId = entry.imdbId.ifBlank {
-                            entry.seriesId.takeIf { it.startsWith("tt") }.orEmpty()
-                        }
-                    ))
-                }
-            val json = JSONArray()
-            merged.takeLast(1500).forEach { item ->
-                json.put(JSONObject()
-                    .put("id", item.id)
-                    .put("sourceId", item.sourceId)
-                    .put("sourceName", item.sourceName)
-                    .put("title", item.title)
-                    .put("group", item.group)
-                    .put("logo", item.logo)
-                    .put("kind", item.kind)
-                    .put("description", item.description)
-                    .put("genre", item.genre)
-                    .put("releaseYear", item.releaseYear)
-                    .put("rating", item.rating)
-                    .put("imdbId", item.imdbId))
-            }
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY_ITEMS, json.toString()).apply()
+    private fun index(context: Context): HayTvHomeIndex {
+        val index = HayTvHomeIndex.get(context)
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!preferences.getBoolean("sqlite_index_migrated_v1", false)) {
+            index.migrateLegacy(readLegacy(context))
+            preferences.edit().putBoolean("sqlite_index_migrated_v1", true).apply()
         }
+        return index
+    }
+
+    /** Existing launcher readers receive balanced previews, not the full database. */
+    fun read(context: Context): List<IptvHomeItem> = runCatching {
+        val db = index(context)
+        db.page(kind = "live", limit = 500) + db.page(kind = "radio", limit = 100) +
+            db.page(kind = "movie", limit = 500) + db.page(kind = "series", limit = 500)
+    }.getOrElse { readLegacy(context) }
+
+    fun readPage(context: Context, sourceId: String? = null, kind: String? = null, offset: Int = 0, limit: Int = 100): List<IptvHomeItem> =
+        index(context).page(sourceId, kind, offset, limit)
+
+    fun catalogCount(context: Context, sourceId: String? = null, kind: String? = null): Long =
+        index(context).count(sourceId, kind)
+
+    internal fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
+        if (entries.isEmpty()) return
+        runCatching { index(context).replaceSource(source, entries.asSequence()) }
     }
 
     fun removeSource(context: Context, sourceId: String) {
-        runCatching {
-            val json = JSONArray()
-            read(context).filterNot { it.sourceId == sourceId }.forEach { item ->
-                json.put(JSONObject()
-                    .put("id", item.id)
-                    .put("sourceId", item.sourceId)
-                    .put("sourceName", item.sourceName)
-                    .put("title", item.title)
-                    .put("group", item.group)
-                    .put("logo", item.logo)
-                    .put("kind", item.kind)
-                    .put("description", item.description)
-                    .put("genre", item.genre)
-                    .put("releaseYear", item.releaseYear)
-                    .put("rating", item.rating)
-                    .put("imdbId", item.imdbId))
-            }
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY_ITEMS, json.toString()).apply()
-        }
+        runCatching { index(context).removeSource(sourceId) }
     }
+
 }
 
 internal object IptvVault {
