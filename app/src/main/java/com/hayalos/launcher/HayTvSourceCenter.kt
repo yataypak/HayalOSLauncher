@@ -108,7 +108,6 @@ internal fun HayTvSourceCenter(
     val keyboardController = LocalSoftwareKeyboardController.current
     val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
     val firstSectionFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { kotlinx.coroutines.yield(); runCatching { firstSectionFocusRequester.requestFocus() } }
     var category by remember { mutableStateOf("Tümü") }
     var search by remember { mutableStateOf("") }
     var sourceName by remember { mutableStateOf("Kişisel IPTV Kaynağım") }
@@ -134,6 +133,7 @@ internal fun HayTvSourceCenter(
     )
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(120); runCatching { firstSectionFocusRequester.requestFocus() } }
         Surface(Modifier.fillMaxSize(), color = Color(0xFF080A12)) {
             Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF17132A), Color(0xFF080A12), Color(0xFF090D17))))) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -156,7 +156,7 @@ internal fun HayTvSourceCenter(
                             .clip(RoundedCornerShape(11.dp))
                             .background(if (selected) Color(0xFF6D4AC5) else if (focused) Color(0x553F3470) else Color.Transparent)
                             .border(if (focused) 1.5.dp else if (selected) 1.dp else 1.dp, if (focused) Color.White.copy(.9f) else if (selected) Color(0xFF9D7BE8) else Color.Transparent, RoundedCornerShape(11.dp))
-                            .clickable { section = label }.focusable().padding(vertical = 11.dp, horizontal = 4.dp),
+                            .clickable { section = label }.padding(vertical = 11.dp, horizontal = 4.dp),
                             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             Icon(icon, null, tint = Color.White, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))

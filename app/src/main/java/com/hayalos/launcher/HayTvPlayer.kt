@@ -261,6 +261,9 @@ internal fun HayTvPlayerPage(
     val focusManager = LocalFocusManager.current
     val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     val playerRootFocusRequester = remember { FocusRequester() }
+    val topSourceFocusRequester = remember { FocusRequester() }
+    val epgCloseFocusRequester = remember { FocusRequester() }
+    var remoteNavigationPulse by remember { mutableIntStateOf(0) }
     val channelEntryFocusRequester = remember { FocusRequester() }
     val toolsFirstFocusRequester = remember { FocusRequester() }
     val libraryFirstFocusRequester = remember { FocusRequester() }
@@ -535,7 +538,7 @@ internal fun HayTvPlayerPage(
     var youtubeIsPlaying by remember { mutableStateOf(false) }
     var youtubeCurrentSecond by remember { mutableFloatStateOf(0f) }
     var youtubePlaybackError by remember { mutableStateOf("") }
-    LaunchedEffect(controlsVisible, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog, controlsHideSeconds, playbackStatsDialog, fullGuideDialog, recordingsDialog) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, remoteNavigationPulse, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog, controlsHideSeconds, playbackStatsDialog, fullGuideDialog, recordingsDialog) {
         if (controlsVisible && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog && !categoryDialog && !sourceCenterVisible && !sourceDialog &&
             !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog && !playbackStatsDialog && !fullGuideDialog && !recordingsDialog) {
             if (controlsHideSeconds > 0) {
@@ -1161,7 +1164,7 @@ internal fun HayTvPlayerPage(
         val currentPosition = navigationItems.indexOfFirst { it.id == currentChannel?.id && it.sourceId == currentChannel?.sourceId }
         val nextPosition = if (currentPosition < 0) {
             if (delta < 0) navigationItems.lastIndex else 0
-        } else (currentPosition + delta).coerceIn(0, navigationItems.lastIndex)
+        } else Math.floorMod(currentPosition + delta, navigationItems.size)
         val item = navigationItems[nextPosition]
         if (item.id != currentChannel?.id || item.sourceId != currentChannel?.sourceId) openEntry(item)
         // Playback navigation must not force the overlay/menu open.
@@ -1214,6 +1217,10 @@ internal fun HayTvPlayerPage(
             fullGuideDialog -> fullGuideDialog = false
             playbackStatsDialog -> playbackStatsDialog = false
             categoryDialog -> categoryDialog = false
+            sourceCenterVisible -> sourceCenterVisible = false
+            sourceListDialog -> sourceListDialog = false
+            sourceDialog -> sourceDialog = false
+            searchDialog -> searchDialog = false
             epgDialog -> epgDialog = false
             toolsDrawer -> toolsDrawer = false
             libraryDialog -> libraryDialog = false
@@ -2044,6 +2051,9 @@ internal fun HayTvPlayerPage(
             runCatching { channelEntryFocusRequester.requestFocus() }
         }
     }
+    LaunchedEffect(epgDialog) {
+        if (epgDialog) { delay(100); runCatching { epgCloseFocusRequester.requestFocus() } }
+    }
     LaunchedEffect(toolsDrawer) {
         if (toolsDrawer) { kotlinx.coroutines.yield(); runCatching { toolsFirstFocusRequester.requestFocus() } }
     }
@@ -2064,15 +2074,17 @@ internal fun HayTvPlayerPage(
     // Çekmece kapandığında odak kaybolmasın; her modal kendi ilk kontrolüne,
     // kapanınca oynatıcıdaki son güvenli hedefe geri dönsün.
     LaunchedEffect(
-        toolsDrawer, libraryDialog, sourceListDialog, sourceDialog, searchDialog,
+        toolsDrawer, libraryDialog, sourceListDialog, sourceDialog, sourceCenterVisible, searchDialog,
         epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, controlsVisible
     ) {
-        val modalOpen = toolsDrawer || libraryDialog || sourceListDialog || sourceDialog ||
+        val modalOpen = toolsDrawer || libraryDialog || sourceListDialog || sourceDialog || sourceCenterVisible ||
             searchDialog || epgDialog || settingsDialog || quickMenuDialog || multiViewDialog
         if (!modalOpen) {
             kotlinx.coroutines.yield()
             if (controlsVisible && shownChannels.isNotEmpty()) {
                 runCatching { channelEntryFocusRequester.requestFocus() }
+            } else if (controlsVisible) {
+                runCatching { topSourceFocusRequester.requestFocus() }
             } else {
                 runCatching { playerRootFocusRequester.requestFocus() }
             }
@@ -2101,6 +2113,7 @@ internal fun HayTvPlayerPage(
             .focusRequester(playerRootFocusRequester)
             .onPreviewKeyEvent { event ->
                 val pressedKeyCode = event.nativeKeyEvent.keyCode
+                if (event.type == KeyEventType.KeyDown && controlsVisible) remoteNavigationPulse++
                 if (event.type == KeyEventType.KeyUp && pressedKeyCode == capturedRemoteKeyCode) {
                     capturedRemoteKeyCode = -1; HayTvRemoteActionBus.capturingKey = false
                     return@onPreviewKeyEvent true
@@ -2126,6 +2139,25 @@ internal fun HayTvPlayerPage(
                     remoteHandledLong.clear()
                     if (event.type == KeyEventType.KeyDown && (event.key == Key.Back || event.key == Key.Escape || event.key == Key.Enter || event.key == Key.DirectionCenter || pressedKeyCode == android.view.KeyEvent.KEYCODE_MENU)) {
                         controlsVisible = true
+                    }
+                    return@onPreviewKeyEvent true
+                }
+                // Core TV navigation must work regardless of imported custom profiles.
+                // When controls are open Compose owns D-pad and OK; do not intercept child clicks.
+                if (pressedKeyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+                    android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+                    android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
+                    android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                    if (controlsVisible || sourceCenterVisible || epgDialog || toolsDrawer || libraryDialog) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) {
+                        val action = when (pressedKeyCode) {
+                            android.view.KeyEvent.KEYCODE_DPAD_UP -> "up"
+                            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> "down"
+                            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> "left"
+                            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> "right"
+                            else -> "ok"
+                        }
+                        if (action != "ok" || event.nativeKeyEvent.repeatCount == 0) dispatchRemoteAction(action)
                     }
                     return@onPreviewKeyEvent true
                 }
@@ -2230,11 +2262,11 @@ internal fun HayTvPlayerPage(
                         return@onPreviewKeyEvent true
                     }
                     android.view.KeyEvent.KEYCODE_CHANNEL_UP -> {
-                        if (controlsVisible) moveBrowseChannel(-repeatStep) else stepChannel(-repeatStep)
+                        stepChannel(-repeatStep)
                         return@onPreviewKeyEvent true
                     }
                     android.view.KeyEvent.KEYCODE_CHANNEL_DOWN -> {
-                        if (controlsVisible) moveBrowseChannel(repeatStep) else stepChannel(repeatStep)
+                        stepChannel(repeatStep)
                         return@onPreviewKeyEvent true
                     }
                 }
@@ -2269,7 +2301,7 @@ internal fun HayTvPlayerPage(
                     else -> false
                 }
             }
-            .focusable()
+            .focusable(enabled = !controlsVisible)
             .pointerInput(mediaMode, controlsVisible, playerControlsLocked) {
                 // Menüler açıkken raf ve düğmeler kendi dokunma hareketlerini yönetir.
                 if (playerControlsLocked || controlsVisible) return@pointerInput
@@ -2385,6 +2417,9 @@ internal fun HayTvPlayerPage(
                 PlayerView(viewContext).apply {
                     this.player = player
                     useController = false
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                     setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     setKeepContentOnPlayerReset(true)
@@ -2412,7 +2447,7 @@ internal fun HayTvPlayerPage(
                     ))
                 }
             },
-            modifier = Modifier.fillMaxSize().then(
+            modifier = Modifier.fillMaxSize().focusProperties { canFocus = false }.then(
                 if (imageStream || (radioScreenOff && currentChannel?.let { hayIsRadioEntry(it) } == true)) Modifier.alpha(0f) else Modifier
             )
         )
@@ -2469,7 +2504,7 @@ internal fun HayTvPlayerPage(
             horizontalArrangement = Arrangement.spacedBy(if (wide) 9.dp else 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PlayerTopAction(Icons.Rounded.PlaylistAdd, "Kaynaklar", wide) {
+            PlayerTopAction(Icons.Rounded.PlaylistAdd, "Kaynaklar", wide, Modifier.focusRequester(topSourceFocusRequester)) {
                 sourceCenterError = ""
                 sourceCenterVisible = true
             }
@@ -2592,18 +2627,18 @@ internal fun HayTvPlayerPage(
             ) {
                 visibleCategoryItems.forEach { item ->
                     val selected = category == item.filterKey
+                    var categoryFocused by remember(item.filterKey) { mutableStateOf(false) }
                     Row(
-                        Modifier
+                        Modifier.onFocusChanged { categoryFocused = it.isFocused }
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) item.accent.copy(alpha = .28f) else Color.White.copy(.055f))
-                            .border(if (selected) 1.2.dp else .6.dp,
-                                if (selected) item.accent else Color.White.copy(.14f), RoundedCornerShape(10.dp))
+                            .background(if (categoryFocused) item.accent.copy(alpha = .55f) else if (selected) item.accent.copy(alpha = .28f) else Color.White.copy(.055f))
+                            .border(if (categoryFocused) 2.dp else if (selected) 1.2.dp else .6.dp,
+                                if (categoryFocused) Color.White else if (selected) item.accent else Color.White.copy(.14f), RoundedCornerShape(10.dp))
                             .clickable {
                                 category = item.filterKey
                                 browseChannelIndex = 0
                                 browseFocusSignal += 1
                             }
-                            .focusable()
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -2659,7 +2694,7 @@ internal fun HayTvPlayerPage(
                             .background(if (selected || remoteFocused) Color(0xD9231239) else Color(0x99131822))
                             .border(if (remoteFocused) 2.dp else if (selected) 1.5.dp else .6.dp, if (remoteFocused) Color.White else if (selected) HayPurpleBright else Color.White.copy(.12f), RoundedCornerShape(10.dp))
                             .onFocusChanged { remoteFocused = it.isFocused; if (it.isFocused) browseChannelIndex = absoluteIndex }
-                            .clickable { selectChannel(absoluteIndex) }.focusable().padding(horizontal = 5.dp),
+                            .clickable { selectChannel(absoluteIndex) }.padding(horizontal = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.size(if (wide) 15.dp else 14.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF302345)), contentAlignment = Alignment.Center) {
@@ -2717,7 +2752,7 @@ internal fun HayTvPlayerPage(
                                 if (remoteFocused) Color.White else if (selected) Color(0xFF438EFF) else Color.White.copy(.17f),
                                 RoundedCornerShape(15.dp))
                             .onFocusChanged { remoteFocused = it.isFocused; if (it.isFocused) browseChannelIndex = absoluteIndex }
-                            .clickable { selectChannel(absoluteIndex) }.focusable().padding(2.dp),
+                            .clickable { selectChannel(absoluteIndex) }.padding(2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -3233,7 +3268,7 @@ internal fun HayTvPlayerPage(
                             Text("YAYIN AKIŞI", color = Color.White, fontSize = if (wide) 15.sp else 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                             Text(currentChannel?.name ?: "Kanal seçilmedi", color = HayPurpleBright, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton(onClick = { epgDialog = false }) {
+                        IconButton(onClick = { epgDialog = false }, modifier = Modifier.focusRequester(epgCloseFocusRequester)) {
                             Icon(Icons.Rounded.Close, "EPG'yi kapat", tint = Color.White)
                         }
                     }
@@ -3373,7 +3408,7 @@ internal fun HayTvPlayerPage(
                             var focused by remember(title) { mutableStateOf(false) }
                             TextButton(onClick = { toolsDrawer = false; action() },
                                 modifier = Modifier.fillMaxWidth()
-                                    .then(if (title == "Kaynak seç") Modifier.focusRequester(toolsFirstFocusRequester) else Modifier)
+                                    .then(if (title == "Kaynaklar ve ekle") Modifier.focusRequester(toolsFirstFocusRequester) else Modifier)
                                     .onFocusChanged { focused = it.isFocused }
                                     .background(if (focused) HayPurple.copy(.20f) else Color.White.copy(.025f), RoundedCornerShape(10.dp))
                                     .border(if (focused) 1.5.dp else .6.dp, if (focused) Color.White else HayPurpleBright.copy(.16f), RoundedCornerShape(10.dp)),
@@ -4249,7 +4284,6 @@ private fun MediaModePill(
             .border(if (remoteFocused) 2.dp else if (selected) 1.4.dp else .7.dp,
                 if (remoteFocused) Color.White else if (selected) Color(0xFF438EFF) else Color.White.copy(.10f), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .focusable(enabled = enabled)
             .padding(horizontal = (if (wide) 10.8.dp else 7.2.dp) * scale * 0.5f, vertical = 4.5.dp * scale),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (wide) 4.dp else 3.dp)
@@ -4269,7 +4303,7 @@ private fun TopPill(icon: androidx.compose.ui.graphics.vector.ImageVector?, labe
         Modifier.onFocusChanged { focused = it.isFocused }
             .clip(CircleShape).background(if (focused) HayPurple.copy(alpha = .36f) else Color(0xD9101118))
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(.13f), CircleShape)
-            .clickable(onClick = onClick).focusable().padding(horizontal = if (wide) 16.dp else 9.dp, vertical = if (wide) 10.dp else 7.dp),
+            .clickable(onClick = onClick).padding(horizontal = if (wide) 16.dp else 9.dp, vertical = if (wide) 10.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         if (icon != null) Icon(icon, null, tint = Color.White, modifier = Modifier.size(if (wide) 19.dp else 14.dp))
@@ -4284,7 +4318,7 @@ private fun TopCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
         Modifier.size(if (wide) 48.dp else 34.dp).onFocusChanged { focused = it.isFocused }
             .clip(CircleShape).background(if (focused) HayPurple.copy(alpha = .36f) else Color(0xD9101118))
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(.13f), CircleShape)
-            .clickable(onClick = onClick).focusable(),
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(if (wide) 22.dp else 16.dp)) }
 }
@@ -4294,19 +4328,18 @@ private fun PlayerTopAction(
     icon: ImageVector,
     label: String,
     wide: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
     Row(
-        Modifier.height(if (wide) 34.dp else 27.dp)
+        modifier.height(if (wide) 34.dp else 27.dp).onFocusChanged { focused = it.isFocused }
             .clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .42f) else Color(0xB80D101A))
             .border(if (focused) 1.5.dp else .8.dp,
                 if (focused) Color.White else HayPurpleBright.copy(alpha = .42f), shape)
             .clickable(onClick = onClick)
-            .onFocusChanged { focused = it.isFocused }
-            .focusable()
             .padding(horizontal = if (wide) 11.dp else 7.dp),
         horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -4386,8 +4419,7 @@ private fun PlayerTransportButton(
                 else Brush.linearGradient(listOf(Color(0x332C2340), Color(0x22101420))))
             .border(if (focused) 1.6.dp else .6.dp,
                 if (focused) Color.White else Color.White.copy(.10f), shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .focusable(),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, description, tint = Color.White,
@@ -4405,8 +4437,7 @@ private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit,
             .clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .32f) else Color.Transparent)
             .border(if (focused) 1.4.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .focusable(),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
@@ -4424,7 +4455,7 @@ private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit, 
         modifier.height(size).onFocusChanged { focused = it.isFocused }.clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .36f) else Color.White.copy(alpha = .09f))
             .border(if (focused) 1.8.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .14f), shape)
-            .clickable(enabled = enabled, onClick = onClick).focusable()
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = if (wide) 7.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -4455,8 +4486,7 @@ private fun PlayerBottomIcon(
             .background(Brush.linearGradient(if (focused) listOf(Color(0xFF7540B8), Color(0xFF34204F)) else listOf(Color.White.copy(.055f), Color.White.copy(.055f))))
             .border(if (focused) 1.3.dp else .6.dp,
                 if (focused) Color.White else HayPurpleBright.copy(.18f), shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .focusable(),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, description, tint = Color.White,
