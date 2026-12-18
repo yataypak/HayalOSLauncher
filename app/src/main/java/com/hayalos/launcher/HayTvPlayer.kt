@@ -520,6 +520,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     fun isEntryLocked(entry: IptvEntry): Boolean = (entry.sourceId + "|" + entry.id) in lockedChannelKeys
     val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.let { "${it.sourceId}|${it.id}|${it.streamUrl}" })
     val currentChannelForTracks = rememberUpdatedState(currentChannel)
+    val currentChannelKeyForEpg = rememberUpdatedState(currentChannel?.let { it.sourceId + "|" + it.id })
     LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, currentChannel?.streamUrl) {
         reconnectJob?.cancel()
         reconnectJob = null
@@ -538,9 +539,10 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
         if (source.type == "nexus" && programs.none { hayEpgChannelMatches(it, item) }) {
             val channelGuide = runCatching { loadHayTvEpg(source) }.getOrDefault(emptyList())
                 .filter { program -> hayEpgChannelMatches(program, item) }
+            if (currentChannelKeyForEpg.value != item.sourceId + "|" + item.id) return@LaunchedEffect
             if (channelGuide.isNotEmpty()) {
                 programs = (programs + channelGuide)
-                    .distinctBy { it.channelId + "|" + it.startMillis + "|" + it.endMillis }
+                    .distinctBy { it.sourceId + "|" + it.channelId + "|" + it.startMillis + "|" + it.endMillis }
             }
         }
     }
@@ -2087,21 +2089,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (wide) 2.dp else 1.dp)
         ) {
-            PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 40.dp, 30.dp) { if (player.isPlaying) player.pause() else player.play() }
+            PlayerTransportButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Oynat / duraklat", wide, 40.dp, 30.dp, enabled = !playerControlsLocked) { if (player.isPlaying) player.pause() else player.play() }
             if (mediaMode != "live" && mediaMode != "radio") {
-                PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", wide, 34.dp, 26.dp) { stepChannel(-1) }
-                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri sar", wide, 34.dp, 26.dp) { seekBy(-10_000L) }
+                PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki bölüm / içerik", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { stepChannel(-1) }
+                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri sar", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(-10_000L) }
             }
             if (mediaMode == "live" || mediaMode == "radio") {
-                PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki kanal", wide, 34.dp, 26.dp) { stepChannel(-1) }
-                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri", wide, 34.dp, 26.dp) { seekBy(-10_000L) }
-                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 34.dp, 26.dp) { seekBy(10_000L) }
-                PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki kanal", wide, 34.dp, 26.dp) { stepChannel(1) }
+                PlayerTransportButton(Icons.Rounded.SkipPrevious, "Önceki kanal", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { stepChannel(-1) }
+                PlayerTransportButton(Icons.Rounded.Replay10, "10 saniye geri", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(-10_000L) }
+                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(10_000L) }
+                PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki kanal", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { stepChannel(1) }
                 Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(.20f)))
-                PlayerMuteButton(muted, wide, ::toggleMute)
+                PlayerMuteButton(muted, wide, ::toggleMute, enabled = !playerControlsLocked)
                 Slider(
                     value = volume.coerceIn(0f, 1f),
                     onValueChange = { volume = it; muted = false; player.volume = it },
+                    enabled = !playerControlsLocked,
                     modifier = Modifier.width(if (wide) 76.dp else 42.dp).height(24.dp),
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = HayPurpleBright, inactiveTrackColor = Color.White.copy(.24f))
                 )
@@ -2148,13 +2151,14 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 Text(if (duration > 0L) "${timeLabel(position)} / ${timeLabel(duration)}" else "00:00 / --:--",
                     color = Color.White, fontSize = if (wide) 13.sp else 9.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.widthIn(min = if (wide) 95.dp else 48.dp), maxLines = 1)
-                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 34.dp, 26.dp) { seekBy(10_000L) }
-                PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", wide, 34.dp, 26.dp) { stepChannel(1) }
+                PlayerTransportButton(Icons.Rounded.Forward10, "10 saniye ileri sar", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { seekBy(10_000L) }
+                PlayerTransportButton(Icons.Rounded.SkipNext, "Sonraki bölüm / içerik", wide, 34.dp, 26.dp, enabled = !playerControlsLocked) { stepChannel(1) }
                 Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(.20f)))
-                PlayerMuteButton(muted, wide, ::toggleMute)
+                PlayerMuteButton(muted, wide, ::toggleMute, enabled = !playerControlsLocked)
                 Slider(
                     value = volume.coerceIn(0f, 1f),
                     onValueChange = { volume = it; muted = false; player.volume = it },
+                    enabled = !playerControlsLocked,
                     modifier = Modifier.width(if (wide) 76.dp else 42.dp).height(24.dp),
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = HayPurpleBright, inactiveTrackColor = Color.White.copy(.24f))
                 )
@@ -3436,22 +3440,22 @@ private fun PlayerBottomControls(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Yardımcı kontroller: yayın bilgisi üst çubukta; alt sıra oynatma araçlarına ayrıldı.
-        PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite)
-        PlayerBottomIcon(Icons.Rounded.Tv, aspectLabel, wide, onAspect)
-        PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles)
-        PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio)
-        PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed)
-        PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality)
+        PlayerBottomIcon(Icons.Rounded.Star, "Favori", wide, onFavorite, enabled = !locked)
+        PlayerBottomIcon(Icons.Rounded.Tv, aspectLabel, wide, onAspect, enabled = !locked)
+        PlayerBottomIcon(Icons.Rounded.ClosedCaption, "Altyazı", wide, onSubtitles, enabled = !locked)
+        PlayerBottomIcon(Icons.Rounded.Audiotrack, "Ses dili", wide, onAudio, enabled = !locked)
+        PlayerSpeedButton(speed = speed, wide = wide, onClick = onSpeed, enabled = !locked)
+        PlayerBottomIcon(Icons.Rounded.HighQuality, "Görüntü kalitesi", wide, onQuality, enabled = !locked)
         if (live) {
-            PlayerBottomIcon(Icons.Rounded.EventNote, "EPG rehberi", wide, onEpg)
-            PlayerBottomIcon(Icons.Rounded.GridView, "Çoklu ekran", wide, onMultiView)
+            PlayerBottomIcon(Icons.Rounded.EventNote, "EPG rehberi", wide, onEpg, enabled = !locked)
+            PlayerBottomIcon(Icons.Rounded.GridView, "Çoklu ekran", wide, onMultiView, enabled = !locked)
         }
-        PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip)
-        PlayerBottomIcon(Icons.Rounded.List, "Kütüphane / kanal listesi", wide, onLibrary)
+        PlayerBottomIcon(Icons.Rounded.PictureInPictureAlt, "Mini oynatıcı", wide, onPip, enabled = !locked)
+        PlayerBottomIcon(Icons.Rounded.List, "Kütüphane / kanal listesi", wide, onLibrary, enabled = !locked)
         PlayerBottomIcon(if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
             if (locked) "Kontrol kilidini aç" else "Kontrolleri kilitle", wide, onLock)
-        PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo)
-        PlayerBottomIcon(Icons.Rounded.Settings, "Araçlar ve ayarlar", wide, onSettings)
+        PlayerBottomIcon(Icons.Rounded.Info, "Bilgi", wide, onInfo, enabled = !locked)
+        PlayerBottomIcon(Icons.Rounded.Settings, "Araçlar ve ayarlar", wide, onSettings, enabled = !locked)
     }
 }
 
@@ -3462,7 +3466,8 @@ private fun PlayerTransportButton(
     wide: Boolean,
     largeSize: androidx.compose.ui.unit.Dp,
     compactSize: androidx.compose.ui.unit.Dp,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    enabled: Boolean = true
 ) {
     var focused by remember { mutableStateOf(false) }
     val size = if (wide) largeSize else compactSize
@@ -3475,7 +3480,7 @@ private fun PlayerTransportButton(
                 else Brush.linearGradient(listOf(Color(0x332C2340), Color(0x22101420))))
             .border(if (focused) 1.6.dp else .6.dp,
                 if (focused) Color.White else Color.White.copy(.10f), shape)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .focusable(),
         contentAlignment = Alignment.Center
     ) {
@@ -3485,7 +3490,7 @@ private fun PlayerTransportButton(
 }
 
 @Composable
-private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit) {
+private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
     Box(
@@ -3494,7 +3499,7 @@ private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit)
             .clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .32f) else Color.Transparent)
             .border(if (focused) 1.4.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .focusable(),
         contentAlignment = Alignment.Center
     ) {
@@ -3505,7 +3510,7 @@ private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     var focused by remember { mutableStateOf(false) }
     val size = if (wide) 34.dp else 27.dp
     val shape = RoundedCornerShape(10.dp)
@@ -3513,7 +3518,7 @@ private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit, 
         modifier.height(size).onFocusChanged { focused = it.isFocused }.clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .36f) else Color.White.copy(alpha = .09f))
             .border(if (focused) 1.8.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .14f), shape)
-            .clickable(onClick = onClick).focusable()
+            .clickable(enabled = enabled, onClick = onClick).focusable()
             .padding(horizontal = if (wide) 7.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -3531,7 +3536,8 @@ private fun PlayerBottomIcon(
     description: String,
     wide: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     var focused by remember { mutableStateOf(false) }
     val size = if (wide) 28.dp else 23.dp
@@ -3543,7 +3549,7 @@ private fun PlayerBottomIcon(
             .background(Brush.linearGradient(if (focused) listOf(Color(0xFF7540B8), Color(0xFF34204F)) else listOf(Color.White.copy(.055f), Color.White.copy(.055f))))
             .border(if (focused) 1.3.dp else .6.dp,
                 if (focused) Color.White else HayPurpleBright.copy(.18f), shape)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .focusable(),
         contentAlignment = Alignment.Center
     ) {
