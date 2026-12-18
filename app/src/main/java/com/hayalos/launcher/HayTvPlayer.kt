@@ -520,6 +520,22 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             allEntries.firstOrNull { it.sourceId == sourceId && it.id == entryId }
         }.take(12)
     }
+    fun hasParentalPinConfigured(): Boolean {
+        if (IptvPreferences.hasParentalPin(context)) return true
+        val legacyPin = prefs.getString("parental_pin", "").orEmpty()
+        if (legacyPin.isBlank()) return false
+        IptvPreferences.setParentalPin(context, legacyPin)
+        prefs.edit().remove("parental_pin").apply()
+        return true
+    }
+    fun verifyParentalPin(input: String): Boolean {
+        if (IptvPreferences.hasParentalPin(context)) return IptvPreferences.verifyParentalPin(context, input)
+        val legacyPin = prefs.getString("parental_pin", "").orEmpty()
+        if (legacyPin.isBlank() || legacyPin != input) return false
+        IptvPreferences.setParentalPin(context, legacyPin)
+        prefs.edit().remove("parental_pin").apply()
+        return true
+    }
     fun isEntryLocked(entry: IptvEntry): Boolean = (entry.sourceId + "|" + entry.id) in lockedChannelKeys
     val currentChannelIdForRetry = rememberUpdatedState(currentChannel?.let { "${it.sourceId}|${it.id}|${it.streamUrl}" })
     val currentChannelForTracks = rememberUpdatedState(currentChannel)
@@ -777,7 +793,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             pendingLockedEntry = entry
             pinInput = ""
             pinError = ""
-            if (prefs.getString("parental_pin", "").isNullOrBlank()) pinSetupDialog = true else pinDialog = true
+            if (!hasParentalPinConfigured()) pinSetupDialog = true else pinDialog = true
             return
         }
         if (authorizedUnlockKey == entryKey) authorizedUnlockKey = ""
@@ -2885,7 +2901,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
             } },
             confirmButton = { TextButton(onClick = {
                 if (pinInput.length in 4..8) {
-                    prefs.edit().putString("parental_pin", pinInput).apply()
+                    IptvPreferences.setParentalPin(context, pinInput)
+                    prefs.edit().remove("parental_pin").apply()
                     pinSetupDialog = false
                     pinInput = ""
                     pendingLockedEntry?.let { pending ->
@@ -2907,7 +2924,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                 if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF8A8A))
             } },
             confirmButton = { TextButton(onClick = {
-                if (pinInput == prefs.getString("parental_pin", "")) {
+                if (verifyParentalPin(pinInput)) {
                     pinDialog = false
                     if (pendingUnlockKey.isNotBlank()) {
                         lockedChannelKeys = lockedChannelKeys - pendingUnlockKey
@@ -3308,7 +3325,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                         TextButton(onClick = {
                             val key = item.sourceId + "|" + item.id
                             if (key in lockedChannelKeys) {
-                                if (prefs.getString("parental_pin", "").isNullOrBlank()) {
+                                if (!hasParentalPinConfigured()) {
                                     pinError = "Kilidi kaldırmak için önce ebeveyn PIN'i oluştur."
                                     pinInput = ""
                                     pinSetupDialog = true
@@ -3321,7 +3338,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                             } else {
                                 lockedChannelKeys = lockedChannelKeys + key
                                 prefs.edit().putStringSet("locked_channels", lockedChannelKeys).apply()
-                                if (prefs.getString("parental_pin", "").isNullOrBlank()) {
+                                if (!hasParentalPinConfigured()) {
                                     pinInput = ""
                                     pinError = ""
                                     pinSetupDialog = true
