@@ -172,17 +172,30 @@ internal fun LiveTvCinemaPlayerModern(
 
     val isLiveContent = entry.kind == "live"
     val isRadioContent = isLiveContent && modernIsRadioEntry(entry)
-    val channels = remember(entries, entry.kind, entry.seriesId, isRadioContent) {
-        if (isLiveContent) {
-            entries.filter { item ->
-                item.kind == "live" && (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stalker:", true)) &&
-                    (if (isRadioContent) modernIsRadioEntry(item) else !modernIsRadioEntry(item))
+    var favoriteMode by rememberSaveable { mutableStateOf("") }
+    val channels = remember(entries, entry.kind, entry.seriesId, isRadioContent, favoriteMode, favorites) {
+        when (favoriteMode) {
+            "tv" -> entries.filter { item ->
+                item.kind == "live" && !modernIsRadioEntry(item) &&
+                    (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stalker:", true)) &&
+                    IptvVault.isFavorite(favorites, item.id, item.sourceId)
             }
-        } else {
-            entries.filter { item ->
-                (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stremio:") || item.id.startsWith("stalker-vod:") || item.id.startsWith("stalker-series:") || item.id.startsWith("stalker-episode:")) &&
-                    (item.kind == entry.kind ||
-                        (entry.kind == "episode" && item.kind == "episode" && item.seriesId == entry.seriesId))
+            "radio" -> entries.filter { item ->
+                item.kind == "live" && modernIsRadioEntry(item) &&
+                    (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank()) &&
+                    IptvVault.isFavorite(favorites, item.id, item.sourceId)
+            }
+            else -> if (isLiveContent) {
+                entries.filter { item ->
+                    item.kind == "live" && (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stalker:", true)) &&
+                        (if (isRadioContent) modernIsRadioEntry(item) else !modernIsRadioEntry(item))
+                }
+            } else {
+                entries.filter { item ->
+                    (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stremio:") || item.id.startsWith("stalker-vod:") || item.id.startsWith("stalker-series:") || item.id.startsWith("stalker-episode:")) &&
+                        (item.kind == entry.kind ||
+                            (entry.kind == "episode" && item.kind == "episode" && item.seriesId == entry.seriesId))
+                }
             }
         }
     }
@@ -567,6 +580,11 @@ internal fun LiveTvCinemaPlayerModern(
             onFavorite = { onFavorite(entry.id, entry.sourceId); revealControls() },
             onSelect = { onSelect(it); revealControls() },
             onMode = { mode ->
+                favoriteMode = when (mode) {
+                    "FAVORİ TV" -> "tv"
+                    "FAVORİ RADYO" -> "radio"
+                    else -> ""
+                }
                 val target = when (mode) {
                     "TV" -> entries.firstOrNull { it.kind == "live" && !modernIsRadioEntry(it) && (it.streamUrl.isNotBlank() || it.sourceCommand.isNotBlank() || it.id.startsWith("stalker:", true)) }
                     "RADYO" -> entries.firstOrNull { it.kind == "live" && modernIsRadioEntry(it) && (it.streamUrl.isNotBlank() || it.sourceCommand.isNotBlank()) }
