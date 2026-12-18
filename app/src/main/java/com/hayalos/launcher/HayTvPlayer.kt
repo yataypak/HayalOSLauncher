@@ -23,6 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.focusRequester
@@ -1967,7 +1970,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
 
         // Channel rail supports the original horizontal layout and an optional compact vertical list.
         if (channelRailVertical) {
-            Column(
+            LazyColumn(
                 Modifier.align(Alignment.CenterEnd)
                     .padding(end = horizontal, top = if (compactLandscape) topBarHeight + 58.dp else screenHeight * 0.19f, bottom = bottomBarHeight + 8.dp)
                     .width(if (wide) 154.dp else 112.dp)
@@ -1976,15 +1979,16 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xD9090C14))
                     .border(1.dp, Color.White.copy(.16f), RoundedCornerShape(18.dp))
-                    .verticalScroll(rememberScrollState())
                     .padding(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, "Önceki kanal", tint = Color.White)
+                item(key = "channel-rail-up") {
+                    IconButton(onClick = { stepChannel(-1) }, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Rounded.KeyboardArrowUp, "Önceki kanal", tint = Color.White)
+                    }
                 }
-                visibleChannels.forEachIndexed { visibleIndex, entry ->
+                itemsIndexed(visibleChannels, key = { _, item -> item.sourceId + "|" + item.id }) { visibleIndex, entry ->
                     val absoluteIndex = firstVisibleChannel + visibleIndex
                     val selected = absoluteIndex == browseChannelIndex
                     var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
@@ -2021,25 +2025,26 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
                         if (selected) Icon(Icons.Rounded.PlayArrow, null, tint = HayPurpleBright, modifier = Modifier.size(15.dp))
                     }
                 }
-                IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, "Sonraki kanal", tint = Color.White)
+                item(key = "channel-rail-down") {
+                    IconButton(onClick = { stepChannel(1) }, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Rounded.KeyboardArrowDown, "Sonraki kanal", tint = Color.White)
+                    }
                 }
             }
         } else {
-            Row(
+            LazyRow(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .padding(start = horizontal, end = horizontal, bottom = bottomBarHeight + 4.dp)
                     .height(channelStripHeight)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xD90D1523), Color(0xC9080D16), Color(0xE6101724))))
                     .border(1.1.dp, Color.White.copy(.18f), RoundedCornerShape(18.dp))
-                    .horizontalScroll(rememberScrollState()).focusRestorer().focusGroup()
-                      .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp)
+                    .focusRestorer().focusGroup(),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                for (visibleIndex in visibleChannels.indices) {
-                    val entry = visibleChannels[visibleIndex]
+                itemsIndexed(visibleChannels, key = { _, item -> item.sourceId + "|" + item.id }) { visibleIndex, entry ->
                     val absoluteIndex = firstVisibleChannel + visibleIndex
                     val selected = absoluteIndex == browseChannelIndex
                     var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
@@ -2077,7 +2082,6 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
 
                     }
                 }
-            }
         }
 
         Row(
