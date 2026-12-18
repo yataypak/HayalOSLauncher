@@ -213,6 +213,7 @@ fun FocusBox(
     showFocusBorder: Boolean = true,
     bareSurface: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
@@ -367,7 +368,7 @@ fun FocusBox(
                 }
             }
             .hoverable(interactionSource)
-            .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick, onDoubleClick = onDoubleClick)
     ) { content(focused || hovered || pressedByPointer) }
 }
 
