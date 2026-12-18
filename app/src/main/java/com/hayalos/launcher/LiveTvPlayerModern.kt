@@ -336,7 +336,7 @@ internal fun LiveTvCinemaPlayerModern(
                 else -> null
             }
             val detectedMime = explicitMime ?: if (extension.isBlank()) {
-                withContext(Dispatchers.IO) { IptvRepository.detectStreamMimeType(entry.streamUrl, source) }
+                withContext(Dispatchers.IO) { detectIptvStreamMimeType(entry.streamUrl, source) }
             } else null
             val mediaItem = MediaItem.Builder().setUri(entry.streamUrl)
                 .apply { detectedMime?.let { setMimeType(it) } }
