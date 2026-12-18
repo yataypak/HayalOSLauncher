@@ -86,6 +86,10 @@ private fun findPlayerActivity(context: Context): Activity? {
     return null
 }
 
+private fun modernIsRadioEntry(item: IptvEntry): Boolean =
+    item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) ||
+        item.group.contains("radio", true) || item.id.startsWith("radio:", true)
+
 private fun formatModernPlayerTime(milliseconds: Long): String {
     val seconds = milliseconds.coerceAtLeast(0L) / 1000L
     return "%02d:%02d".format(seconds / 60L, seconds % 60L)
@@ -169,9 +173,8 @@ internal fun LiveTvCinemaPlayerModern(
     val channels = remember(entries, entry.kind, entry.seriesId, isRadioContent) {
         if (isLiveContent) {
             entries.filter { item ->
-                item.kind == "live" && item.streamUrl.isNotBlank() &&
-                    (if (isRadioContent) item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) || item.group.contains("radio", true) || item.id.startsWith("radio:", true)
-                    else !(item.sourceId.equals("radio-browser", true) || item.group.contains("radyo", true) || item.id.startsWith("radio:", true)))
+                item.kind == "live" && (item.streamUrl.isNotBlank() || item.sourceCommand.isNotBlank() || item.id.startsWith("stalker:", true)) &&
+                    (if (isRadioContent) modernIsRadioEntry(item) else !modernIsRadioEntry(item))
             }
         } else {
             entries.filter { item ->
@@ -186,10 +189,12 @@ internal fun LiveTvCinemaPlayerModern(
     val epgKey = entry.epgId.ifBlank { entry.name.trim() }
     val nowMillis = System.currentTimeMillis()
     val nowProgram = programs.firstOrNull {
-        it.channelId.equals(epgKey, true) && nowMillis >= it.startMillis && nowMillis < it.endMillis
+        it.sourceId.equals(entry.sourceId, true) && it.channelId.equals(epgKey, true) &&
+            nowMillis >= it.startMillis && nowMillis < it.endMillis
     }
     val nextProgram = programs.filter {
-        it.channelId.equals(epgKey, true) && it.startMillis >= (nowProgram?.endMillis ?: nowMillis)
+        it.sourceId.equals(entry.sourceId, true) && it.channelId.equals(epgKey, true) &&
+            it.startMillis >= (nowProgram?.endMillis ?: nowMillis)
     }.minByOrNull { it.startMillis }
 
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
@@ -218,13 +223,16 @@ internal fun LiveTvCinemaPlayerModern(
     val rootFocus = remember { FocusRequester() }
 
     val categories = remember(channels) {
-        listOf("Tümü", "Favoriler") + channels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted()
+        listOf("Tümü", "Favori TV", "Favori Radyo") + channels.map { it.group.ifBlank { "Diğer" } }.distinct().sorted()
     }
     val filteredChannels = remember(channels, search, category, favorites) {
         channels.filter { channel ->
+            val favorite = IptvVault.isFavorite(favorites, channel.id, channel.sourceId)
+            val radio = modernIsRadioEntry(channel)
             (search.isBlank() || channel.name.contains(search, true) || channel.group.contains(search, true)) &&
                 (category == "Tümü" ||
-                    (category == "Favoriler" && IptvVault.isFavorite(favorites, channel.id, channel.sourceId)) ||
+                    (category == "Favori TV" && favorite && !radio) ||
+                    (category == "Favori Radyo" && favorite && radio) ||
                     channel.group.ifBlank { "Diğer" } == category)
         }
     }
@@ -300,7 +308,7 @@ internal fun LiveTvCinemaPlayerModern(
         delay(120)
         when {
             settingsPanelVisible -> runCatching { settingsFocus.requestFocus() }
-            channelPanelVisible -> runCatching { channelSearchFocus.requestFocus() }
+            channelPanelVisible -> runCatching { firstChannelFocus.requestFocus() }
             controlsVisible -> runCatching { firstControlFocus.requestFocus() }
             else -> runCatching { rootFocus.requestFocus() }
         }
@@ -414,14 +422,14 @@ internal fun LiveTvCinemaPlayerModern(
                         true
                     }
                     Key.DirectionLeft -> {
-                        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
-                            openChannelPanel()
+                        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible && !epgPanelVisible) {
+                            seekBy(-10_000L)
                             true
                         } else false
                     }
                     Key.DirectionRight -> {
-                        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible) {
-                            revealControls()
+                        if (!controlsVisible && !channelPanelVisible && !settingsPanelVisible && !epgPanelVisible) {
+                            seekBy(10_000L)
                             true
                         } else false
                     }
@@ -529,10 +537,10 @@ internal fun LiveTvCinemaPlayerModern(
             onSelect = { onSelect(it); revealControls() },
             onMode = { mode ->
                 val target = when (mode) {
-                    "TV" -> entries.firstOrNull { it.kind == "live" && !it.group.contains("radyo", true) && !it.group.contains("radio", true) && !it.sourceId.equals("radio-browser", true) && it.streamUrl.isNotBlank() }
-                    "RADYO" -> entries.firstOrNull { it.kind == "live" && (it.group.contains("radyo", true) || it.group.contains("radio", true) || it.sourceId.equals("radio-browser", true)) && it.streamUrl.isNotBlank() }
-                    "FİLM" -> entries.firstOrNull { it.kind == "movie" && it.streamUrl.isNotBlank() }
-                    else -> entries.firstOrNull { (it.kind == "episode" || it.kind == "series") && it.streamUrl.isNotBlank() }
+                    "TV" -> entries.firstOrNull { it.kind == "live" && !modernIsRadioEntry(it) && (it.streamUrl.isNotBlank() || it.sourceCommand.isNotBlank()) }
+                    "RADYO" -> entries.firstOrNull { it.kind == "live" && modernIsRadioEntry(it) && it.streamUrl.isNotBlank() }
+                    "FİLM" -> entries.firstOrNull { it.kind == "movie" }
+                    else -> entries.firstOrNull { it.kind == "episode" } ?: entries.firstOrNull { it.kind == "series" }
                 }
                 if (target != null) onSelect(target) else openChannelPanel()
                 revealControls()
@@ -885,9 +893,10 @@ private fun HayalOSReferencePlayerChrome(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val scale = minOf(maxWidth / 1536.dp, maxHeight / 864.dp).coerceIn(.22f, 1f)
         fun d(value: Float) = (value * scale).dp
-        fun sp(value: Float) = (value * scale).sp
-        val schedule = remember(programs, epgKey, nowProgram) {
-            (listOfNotNull(nowProgram) + programs.filter { it.channelId.equals(epgKey, true) && it.startMillis > (nowProgram?.startMillis ?: 0L) }
+        fun sp(value: Float) = (value * scale).coerceAtLeast(9f).sp
+        val schedule = remember(programs, epgKey, entry.sourceId, nowProgram) {
+            (listOfNotNull(nowProgram) + programs.filter { it.sourceId.equals(entry.sourceId, true) &&
+                it.channelId.equals(epgKey, true) && it.startMillis > (nowProgram?.startMillis ?: 0L) }
                 .sortedBy { it.startMillis }).distinctBy { it.startMillis }.take(4)
         }
         val clockText = java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(clock))
