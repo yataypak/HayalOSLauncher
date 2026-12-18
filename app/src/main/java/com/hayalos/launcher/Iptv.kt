@@ -2602,7 +2602,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
             else if (entries.isEmpty()) error = "Kaynaklar açıldı ancak oynatılabilir içerik bulunamadı."
             // Her başarılı IPTV kaynağının EPG'si kendi sourceId değeriyle birleştirilir.
             // Böylece aynı tvg-id farklı sağlayıcılarda kullanılsa bile programlar karışmaz.
-            val epgTargets = loaded.map { it.first }.filter { it.epgUrl.isNotBlank() }
+            val epgTargets = loaded.map { it.first }.filterNot { it.type.equals("radio-browser", true) }
             if (epgTargets.isNotEmpty()) {
                 epgStatus = "EPG rehberleri yükleniyor…"
                 val mergedPrograms = mutableListOf<IptvProgram>()
@@ -2621,7 +2621,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             } else {
                 epgPrograms = emptyList()
-                epgStatus = "Seçili IPTV kaynaklarında XMLTV / EPG adresi eklenmedi"
+                epgStatus = "EPG destekli TV/VOD kaynağı seçilmedi veya kaynaklarda program verisi bulunamadı"
             }
             loading = false
         }
