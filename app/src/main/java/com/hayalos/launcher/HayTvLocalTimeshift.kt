@@ -22,9 +22,10 @@ internal class HayTvLocalTimeshift(
     private val streamUrl: String,
     private val source: IptvSource?,
     private val maxWindowSeconds: Int = 600,
-    private val maxBytes: Long = 128L * 1024 * 1024
+    private val maxBytes: Long = 128L * 1024 * 1024,
+    private val recordingTitle: String? = null
 ) {
-    private val folder = File(context.cacheDir, "haytv-dvr-" + java.util.UUID.randomUUID())
+    private val folder = File(if (recordingTitle == null) context.cacheDir else File(context.filesDir, "haytv_recordings"), "haytv-dvr-" + java.util.UUID.randomUUID())
     private val manifest = File(folder, "index.m3u8")
     private data class Segment(val sequence: Long, val duration: Double, val url: String, val discontinuity: Boolean)
     private data class Saved(val sequence: Long, val duration: Double, val file: File, val discontinuity: Boolean)
@@ -130,6 +131,9 @@ internal class HayTvLocalTimeshift(
         require(data.size >= 377 && data[0] == 0x47.toByte() && data[188] == 0x47.toByte() && data[376] == 0x47.toByte()) {
             "Yayın parçası MPEG-TS biçiminde değil."
         }
+        if (recordingTitle != null) {
+            require(bytes + data.size <= maxBytes && folder.usableSpace > data.size + 64L * 1024 * 1024) { "Kayıt depolama sınırına ulaştı." }
+        }
         val file = File(folder, "s-" + nextSequence + ".ts")
         file.writeBytes(data)
         val jump = lastSourceSequence?.let { segment.sequence != it + 1L } ?: false
@@ -137,7 +141,7 @@ internal class HayTvLocalTimeshift(
         lastSourceSequence = segment.sequence
         bytes += data.size
         var seconds = saved.sumOf { it.duration }
-        while (saved.size > 3 && (seconds > maxWindowSeconds || bytes > maxBytes || saved.size > 300)) {
+        while (recordingTitle == null && saved.size > 3 && (seconds > maxWindowSeconds || bytes > maxBytes || saved.size > 300)) {
             val old = saved.removeFirst()
             seconds -= old.duration
             bytes -= old.file.length()
@@ -147,7 +151,7 @@ internal class HayTvLocalTimeshift(
         require(bytes <= maxBytes) { "Yerel Timeshift depolama sınırına ulaştı." }
     }
 
-    private fun publish() {
+    private fun publish(finalized: Boolean = false) {
         val first = saved.peekFirst() ?: return
         val value = buildString {
             append("#EXTM3U\n#EXT-X-VERSION:3\n")
@@ -159,6 +163,7 @@ internal class HayTvLocalTimeshift(
                 append("#EXTINF:").append(String.format(Locale.US, "%.3f", item.duration)).append(",\n")
                 append(item.file.name).append('\n')
             }
+            if (finalized) append("#EXT-X-ENDLIST\n")
         }
         val temp = File(folder, "index.tmp")
         temp.writeText(value)
@@ -177,6 +182,7 @@ internal class HayTvLocalTimeshift(
                 val last = lastSourceSequence
                 val fresh = if (last == null) entries.takeLast(3) else entries.filter { it.sequence > last }
                 for (segment in fresh) {
+                    if (recordingTitle != null && saved.sumOf { it.duration } >= maxWindowSeconds) return@withContext
                     store(segment)
                     lastNew = SystemClock.elapsedRealtime()
                 }
@@ -188,6 +194,28 @@ internal class HayTvLocalTimeshift(
                 require(SystemClock.elapsedRealtime() - lastNew < 45_000L) { "Yerel canlı yayın güncellenmiyor." }
                 delay((targetSeconds * 500L).coerceIn(1000L, 6000L))
             }
-        } finally { folder.deleteRecursively() }
+        } finally {
+            if (recordingTitle != null && saved.isNotEmpty()) {
+                try {
+                    publish(finalized = true)
+                    File(folder, "title.txt").writeText(recordingTitle.take(200))
+                } catch (_: Exception) { folder.deleteRecursively() }
+            } else folder.deleteRecursively()
+        }
+    }
+}
+
+internal data class HayTvRecording(val id: String, val title: String, val uri: String, val bytes: Long, val created: Long)
+internal object HayTvRecordings {
+    private fun root(context: Context) = File(context.filesDir, "haytv_recordings")
+    fun list(context: Context): List<HayTvRecording> = root(context).listFiles().orEmpty().mapNotNull { folder ->
+        val manifest = File(folder, "index.m3u8")
+        val title = File(folder, "title.txt")
+        if (!folder.isDirectory || !title.isFile || !manifest.isFile) return@mapNotNull null
+        HayTvRecording(folder.name, title.readText().take(200), android.net.Uri.fromFile(manifest).toString(), folder.listFiles().orEmpty().sumOf { it.length() }, title.lastModified())
+    }.sortedByDescending { it.created }
+    fun delete(context: Context, id: String): Boolean {
+        if (!id.matches(Regex("haytv-dvr-[0-9a-fA-F-]{36}"))) return false
+        return File(root(context), id).deleteRecursively()
     }
 }
