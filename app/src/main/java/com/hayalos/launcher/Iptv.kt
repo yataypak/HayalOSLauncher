@@ -2957,7 +2957,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         loading = false
                     }
                 },
-                onBack = { playerEntry = null }
+                onBack = { playerResolveGeneration++; playerEntry = null }
             )
         }
         return
