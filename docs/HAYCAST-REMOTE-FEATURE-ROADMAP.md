@@ -73,6 +73,8 @@ Bu belge HayCast'in telefon/tablet PWA kumandası ve Android içindeki aynı kum
 - Cloudflare röle arayüzü ve service worker'ını PWA ana kaynağıyla aynı sürüme getirme; klavye, gamepad analog ve basılı tutma davranışlarını bağlantı türleri arasında eşitleme.
 - PWA ve Android asset HTML dosyalarını eşzamanlı güncelleme.
 
+- Telefon tarafındaki ekran videosu artık tek bir sabit görüntüyü tekrar etmez: HTTPS/WebRTC varsa canlı video karesini, yerel ağda ise `/screen` üzerinden yaklaşık 1,6 saniyede yenilenen gerçek TV karelerini kaydeder. Kayıt WebM olarak telefona indirilir; TV tarafındaki MediaProjection MP4 kaydı ayrı kalır.
+
 ## Lisans ve üçüncü taraf kod politikası
 
 Önceki araştırmada referans alınan projeler:
