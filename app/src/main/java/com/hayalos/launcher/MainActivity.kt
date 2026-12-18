@@ -131,12 +131,6 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingMediaIntent(source: Intent?) {
         if (source == null) return
-        val candidates = mutableListOf<String>()
-        source.dataString?.let(candidates::add)
-        source.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
-            Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
-                .findAll(sharedText).forEach { candidates += it.value.trimEnd('.', ',', ')', ']', '}', '!', '?') }
-        }
         val extraStream = if (android.os.Build.VERSION.SDK_INT >= 33) {
             source.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
         } else {
@@ -147,11 +141,15 @@ class MainActivity : ComponentActivity() {
             source.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
         }.getOrNull()
         val sharedUri = extraStream ?: source.data ?: clipUri
-        sharedUri?.toString()?.let(candidates::add)
-        val acceptedWebUrl = candidates.firstOrNull { candidate ->
-            val uri = runCatching { android.net.Uri.parse(candidate) }.getOrNull()
-            uri != null && uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()
+        fun validWebUrl(raw: String?): String? {
+            val uri = raw?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() } ?: return null
+            return raw.takeIf { uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank() }
         }
+        val sharedWebUrl = validWebUrl(source.dataString) ?: validWebUrl(sharedUri?.toString())
+        val textWebUrl = source.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
+            Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+                .find(sharedText)?.value?.trimEnd('.', ',', ')', ']', '}', '!', '?')
+        }?.let(::validWebUrl)
         val acceptedContentUri = sharedUri?.takeIf { uri ->
             val hasReadGrant = source.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
             val mime = (source.type ?: runCatching { contentResolver.getType(uri) }.getOrNull())
@@ -174,7 +172,8 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
-        val accepted = acceptedWebUrl ?: acceptedContentUri?.toString() ?: return
+        // If a sender includes both a file and descriptive text with a URL, prefer the file.
+        val accepted = sharedWebUrl ?: acceptedContentUri?.toString() ?: textWebUrl ?: return
         incomingMediaUrl.value = accepted
         incomingMediaSignal.intValue++
     }
