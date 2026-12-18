@@ -455,8 +455,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "", onOpenApp
     }
     var browseChannelIndex by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
-    LaunchedEffect(controlsVisible, isPlaying, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog) {
-        if (controlsVisible && isPlaying && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog &&
+    LaunchedEffect(controlsVisible, isPlaying, playerControlsLocked, browseChannelIndex, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog) {
+        if (controlsVisible && isPlaying && !playerControlsLocked && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog &&
             !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog) {
             delay(8500L)
             controlsVisible = false
