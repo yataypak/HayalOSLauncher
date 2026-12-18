@@ -91,7 +91,8 @@ private val hayTvReadySources = listOf(
 @Composable
 internal fun HayTvSourceCenter(
     onClose: () -> Unit,
-    onImport: (String, String, String, String, String, String) -> Unit,
+    onImport: (String, String, String, String, String, String, HayTvPortalProfile) -> Unit,
+    onPortalTest: (IptvSource) -> Unit,
     onPickFile: () -> Unit,
     selectedFileUri: String,
     savedSources: List<IptvSource>,
@@ -116,6 +117,7 @@ internal fun HayTvSourceCenter(
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var epg by remember { mutableStateOf("") }
+    var portalProfile by remember { mutableStateOf(HayTvPortalProfile()) }
     var pending by remember { mutableStateOf<HayTvReadySource?>(null) }
     var customConsent by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -226,6 +228,9 @@ internal fun HayTvSourceCenter(
                                         TextButton(onClick = { onSelectSource(item) }, enabled = !loading,
                                             modifier = Modifier.onFocusChanged { rowFocused = it.isFocused }) {
                                             Text(if (item.id == activeSourceId) "Açık" else "Seç", color = accent, fontWeight = FontWeight.Bold)
+                                        }
+                                        if (item.type == "stalker") {
+                                            TextButton(onClick = { onPortalTest(item) }, enabled = !loading) { Text("Test", color = accent) }
                                         }
                                         if (!item.id.startsWith("hayalos-builtin-")) {
                                             IconButton(onClick = { onEditSource(item) }, enabled = !loading) {
@@ -357,7 +362,9 @@ internal fun HayTvSourceCenter(
                             }
                             if (isStalker) {
                                 OutlinedTextField(value = username, onValueChange = { username = it.uppercase() }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Cihaza tanımlı MAC adresi") }, placeholder = { Text("AA:BB:CC:DD:EE:FF") }, singleLine = true, colors = fieldColors)
-                                Text("Stalker portal sürümüne ve sağlayıcı MAC yetkisine bağlıdır. Her portal aynı MAG API uç noktalarını sunmayabilir.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
+                                HayTvPortalProfileFields(portalProfile, { portalProfile = it }, isTelevisionDevice, keyboardController)
+                                Text("Stalker / Ministra portal uyumluluğu sağlayıcı yetkisine bağlıdır. Yalnızca sağlayıcının verdiği cihaz bilgilerini gir.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
+                                TextButton(onClick = { onPortalTest(IptvSource(id = "portal-test", name = sourceName, type = "stalker", address = address.trim(), username = username.trim(), epgUrl = epg.trim(), portalModel = portalProfile.model, portalSerial = portalProfile.serial, portalDeviceId = portalProfile.deviceId, portalTimeZone = portalProfile.zone)) }, enabled = !loading && address.isNotBlank() && username.isNotBlank()) { Text("Bağlantıyı test et") }
                             }
                             OutlinedTextField(value = epg, onValueChange = { epg = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true, colors = fieldColors)
                             if (isRepo) Text("GitHub blob/raw, GitLab -/blob/-/raw ve desteklenen kısa depo/dosya yolları içe aktarımda ham dosya adresine dönüştürülür. Depodaki M3U, M3U8, JSON veya TXT dosyasının doğrudan dosya bağlantısını kullan.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
@@ -387,7 +394,7 @@ internal fun HayTvSourceCenter(
                 Text("HayalOS yayınları barındırmaz veya yeniden yayımlamaz; bağlantıyı üçüncü taraf kaynaktan alır. Ücretsiz erişim, her kullanım veya yeniden dağıtım için otomatik telif izni anlamına gelmez. Yalnızca bulunduğun ülkede izleme ve kullanma hakkına sahip olduğun yayınları ekle. Yayın sahibi talebi, bölge kısıtı ve kullanım şartları geçerlidir.", color = Color(0xFFE8DDBF), fontSize = 11.sp)
                 Text("Kaynak: " + item.repository, color = Color(0xFFB9A7E8), fontSize = 10.sp)
             } },
-            confirmButton = { TextButton(onClick = { pending = null; onImport(item.title, item.url, item.type, "", "", "") }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
+            confirmButton = { TextButton(onClick = { pending = null; onImport(item.title, item.url, item.type, "", "", "", HayTvPortalProfile()) }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Vazgeç", color = Color.White) } })
     }
     if (customConsent) {
@@ -411,7 +418,39 @@ internal fun HayTvSourceCenter(
             icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
             title = { Text("Kaynak eklemeden önce", color = Color.White) },
             text = { Text("Bu kaynağın yayınlarını kullanma ve izleme hakkına sahip olduğunu onaylamalısın. Üçüncü taraf M3U/JSON dosyaları veya hesaplar telif ihlali içerebilir. HayalOS kaynak sağlayıcısı değildir; izinsiz yayınları doğrulayamaz. Yasal sorumluluk, kaynağı ekleyen ve kullanan kişiye aittir. Yalnızca yetkili olduğun kaynaklarla devam et.", color = Color(0xFFD5D0E3), fontSize = 12.sp) },
-            confirmButton = { TextButton(onClick = { customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, if (type in setOf("xtream", "stalker", "enigma2", "tvheadend")) username.trim() else "", if (type in setOf("xtream", "enigma2", "tvheadend")) password else "", epg.trim()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
+            confirmButton = { TextButton(onClick = { customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, if (type in setOf("xtream", "stalker", "enigma2", "tvheadend")) username.trim() else "", if (type in setOf("xtream", "enigma2", "tvheadend")) password else "", epg.trim(), if (type == "stalker") portalProfile else HayTvPortalProfile()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
             dismissButton = { TextButton(onClick = { customConsent = false }) { Text("Vazgeç", color = Color.White) } })
     }
+}
+
+internal data class HayTvPortalProfile(
+    val model: String = "MAG250",
+    val serial: String = "",
+    val deviceId: String = "",
+    val zone: String = "Europe/Istanbul"
+)
+
+@Composable
+internal fun HayTvPortalProfileFields(
+    profile: HayTvPortalProfile,
+    onChange: (HayTvPortalProfile) -> Unit,
+    television: Boolean,
+    keyboard: androidx.compose.ui.platform.SoftwareKeyboardController?
+) {
+    Text("Yetkili cihaz profili", color = Color.White, fontSize = 12.sp)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        listOf("MAG250", "MAG254", "MAG256", "MAG322", "MAG324", "MAG420", "MAG424").forEach { model ->
+            FilterChip(selected = profile.model == model, onClick = { onChange(profile.copy(model = model)) }, label = { Text(model) })
+        }
+    }
+    OutlinedTextField(value = profile.serial, onValueChange = { onChange(profile.copy(serial = it.trim().take(128))) },
+        modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(television, keyboard), singleLine = true,
+        label = { Text("Sağlayıcının verdiği seri numarası (isteğe bağlı)") })
+    OutlinedTextField(value = profile.deviceId, onValueChange = { onChange(profile.copy(deviceId = it.trim().take(256))) },
+        modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(television, keyboard), singleLine = true,
+        label = { Text("Yetkili cihaz kimliği (isteğe bağlı)") },
+        visualTransformation = PasswordVisualTransformation())
+    OutlinedTextField(value = profile.zone, onValueChange = { onChange(profile.copy(zone = it.take(80))) },
+        modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(television, keyboard), singleLine = true,
+        label = { Text("Portal saat dilimi (örn. Europe/Istanbul)") })
 }
