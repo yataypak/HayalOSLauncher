@@ -318,16 +318,11 @@ export class HayCastRoom {
   async webSocketClose(socket) {
     const attachment = socket.deserializeAttachment() || {};
     if (attachment.role === "phone" && /^[a-f0-9]{64}$/i.test(String(attachment.phoneHash || ""))) {
+      // A signaling socket can close during a temporary network handoff.
+      // Do not terminate the TV peer here: the phone client performs an ICE
+      // restart after its signaling socket reconnects. Explicit user stop and
+      // page-hide actions still send phone_share_stopped/viewer_disconnected.
       this.signalWindows.delete(String(attachment.phoneHash));
-      const tv = this.state.getWebSockets("tv")[0];
-      if (tv) try {
-        tv.send(JSON.stringify({
-          type: "webrtc_signal",
-          phoneHash: attachment.phoneHash,
-          kind: "ice",
-          signal: { type: "viewer_disconnected" }
-        }));
-      } catch {}
     }
     try { socket.close(); } catch {}
   }
