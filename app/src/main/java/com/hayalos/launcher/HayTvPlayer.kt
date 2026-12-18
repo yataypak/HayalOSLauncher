@@ -539,9 +539,9 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
     val localTimeshiftSource = sources.firstOrNull { it.id == currentChannel?.sourceId }
     val canLocalTimeshift = currentChannel?.kind == "live" && currentChannel?.let(::hayIsRadioEntry) != true && archiveSelection == null &&
         (localTimeshiftSource?.type == "hls" || currentChannel?.versionLabel.equals("HLS", true) || providerPlaybackUrl.substringBefore('?').endsWith(".m3u8", true))
-    LaunchedEffect(recordingActive, entryPlaybackKey, providerPlaybackUrl, archiveSelection, mayPlaySelectedEntry) {
+    LaunchedEffect(recordingActive, entryPlaybackKey, providerPlaybackUrl, archiveSelection, mayPlaySelectedEntry, entryPlaybackKey in lockedChannelKeys) {
         if (!recordingActive) return@LaunchedEffect
-        if (!canLocalTimeshift || !mayPlaySelectedEntry || currentChannel == null) { recordingActive = false; return@LaunchedEffect }
+        if (!canLocalTimeshift || !mayPlaySelectedEntry || entryPlaybackKey in lockedChannelKeys || currentChannel == null) { recordingActive = false; return@LaunchedEffect }
         try {
             HayTvLocalTimeshift(context, providerPlaybackUrl, localTimeshiftSource,
                 maxWindowSeconds = 7200, maxBytes = 2L * 1024 * 1024 * 1024, recordingTitle = currentChannel.name).record { }
@@ -549,8 +549,8 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
         catch (_: Exception) { android.widget.Toast.makeText(context, "Kayıt durdu. Varsa tamamlanan bölümler Kayıtlarım bölümünde saklandı.", android.widget.Toast.LENGTH_LONG).show() }
         finally { recordingActive = false; recordingRevision += 1 }
     }
-    LaunchedEffect(localTimeshiftEnabled, entryPlaybackKey, providerPlaybackUrl, archiveSelection) {
-        if (!localTimeshiftEnabled || !canLocalTimeshift) { localTimeshiftUrl = null; return@LaunchedEffect }
+    LaunchedEffect(localTimeshiftEnabled, entryPlaybackKey, providerPlaybackUrl, archiveSelection, mayPlaySelectedEntry) {
+        if (!localTimeshiftEnabled || !canLocalTimeshift || !mayPlaySelectedEntry) { localTimeshiftUrl = null; return@LaunchedEffect }
         try {
             HayTvLocalTimeshift(context, providerPlaybackUrl, localTimeshiftSource).record { url -> localTimeshiftUrl = url }
         } catch (cancel: kotlinx.coroutines.CancellationException) {
@@ -1699,7 +1699,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                     playbackError = ""
                 }
                 if (playbackState == Player.STATE_READY && player.playWhenReady && latestReadyPlaybackAllowed.value) {
-                    latestReadyItem.value?.takeIf { it.kind != "series" && it.sourceId != "external-share" }?.let { item ->
+                    latestReadyItem.value?.takeIf { it.kind != "series" && it.sourceId !in setOf("external-share", "haytv-recording") }?.let { item ->
                         val key = item.sourceId + "|" + item.id
                         prefs.edit().putString("last_successful_entry", key).apply()
                     }
@@ -2886,7 +2886,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                                             RoundedCornerShape(9.dp)
                                         )
                                         .onFocusChanged { programFocused = it.isFocused }
-                                        .then(if (archiveUrl != null) Modifier.clickable { localTimeshiftEnabled = false; localTimeshiftUrl = null; archiveSelection = archiveUrl to program.title; epgDialog = false; controlsVisible = false } else Modifier.focusable())
+                                        .then(if (archiveUrl != null) Modifier.clickable { recordingActive = false; localTimeshiftEnabled = false; localTimeshiftUrl = null; archiveSelection = archiveUrl to program.title; epgDialog = false; controlsVisible = false } else Modifier.focusable())
                                         .padding(horizontal = 10.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -2960,7 +2960,7 @@ fun HayTvPlayerPage(onBack: () -> Unit, initialStreamUrl: String = "") {
                         if (needsPortalResolution) {
                             ToolAction(Icons.Rounded.Refresh, "Portal yayınını yenile", "Yetkili sağlayıcıdan yeni yayın bağlantısı al") { portalAutoRefreshed = false; portalResolutionAttempt += 1 }
                         }
-                        if (canLocalTimeshift || recordingActive) {
+                        if ((canLocalTimeshift && entryPlaybackKey !in lockedChannelKeys) || recordingActive) {
                             ToolAction(Icons.Rounded.FiberManualRecord, if (recordingActive) "Kaydı durdur" else "Yayını kaydet", "İzinli şifresiz HLS • 2 saat / 2 GB") {
                                 if (recordingActive) recordingActive = false else { localTimeshiftEnabled = false; localTimeshiftUrl = null; recordingActive = true }
                             }
