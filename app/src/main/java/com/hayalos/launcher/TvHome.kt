@@ -2977,7 +2977,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             ) { focused ->
                 SideEffect { featuredFocused = focused }
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))
-                    .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF172338), Color(0xFF090F19))))
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), homePanel(homeTheme), tvThemeBackground(homeTheme.id).base)))
                     .border(if (focused) 2.dp else 1.dp, if (focused) homeFocus(homeTheme) else homeTheme.border1, RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))) {
                     if (featured?.artwork?.isNotBlank() == true) {
                         AsyncImage(model = featured.artwork, contentDescription = featured.title,
@@ -3061,9 +3061,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, modifi
             if (showContinue) Column(Modifier.weight(1.94f).fillMaxHeight().clip(RoundedCornerShape(13.dp)).background(homePanel(homeTheme)).border(1.dp, homeTheme.border1, RoundedCornerShape(13.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.width(3.dp).height(13.dp).clip(RoundedCornerShape(2.dp)).background(
-                        if (themedGlass) Brush.verticalGradient(listOf(themeHues.a, themeHues.b))
-                        else if (LocalTheme.current.id == "midnight") Brush.verticalGradient(listOf(HayalMainDockPalette[2], HayalMainDockPalette[6]))
-                        else Brush.verticalGradient(listOf(Color(0xFFFFC400), Color(0xFFFFC400)))))
+                        Brush.verticalGradient(listOf(themeHues.a, themeHues.c))))
                     val headingBackgrounds = listOf(Color.Transparent, Color(0xFF17243A), Color(0xFF263B59), Color(0xFF7657FF), Color(0xFF0C756B), Color(0xFF9A5420), Color(0xFF8C2945), Color(0xFF101010))
                     val headingColors = listOf(homeInk(homeTheme), Color.White, Color(0xFFFFD166), Color(0xFF8DE1FF), Color(0xFFB7F34A), Color(0xFFFF8E9E), Color(0xFF101820), Color(0xFF000000))
                     val headingSizes = listOf(7, 8, 9, 10, 12)
@@ -3954,9 +3952,9 @@ private fun MosaicContentShelf(
                                     cardAccent
                                 ) else if (backgroundCustomized) Brush.linearGradient(listOf(Color(itemAppearance.background), Color(itemAppearance.background)))
                                 else Brush.linearGradient(listOf(
-                                    cardAccent.copy(alpha = if (glassTheme) .22f else .16f),
+                                    cardAccent.copy(alpha = .25f),
                                     homePanel(homeTheme), homePanel(homeTheme),
-                                    cardAccent.copy(alpha = .12f)
+                                    cardAccent.copy(alpha = .08f)
                                 ))
                             )
                             .border(
@@ -3972,7 +3970,7 @@ private fun MosaicContentShelf(
                                     !shelfAppearance.cardOutline && !borderWidthCustomized && !borderColorCustomized -> Color.Transparent
                                     borderColorCustomized -> Color(itemAppearance.border)
                                     focused -> homeFocus(homeTheme)
-                                    else -> cardAccent.copy(alpha = if (glassTheme) .98f else .82f)
+                                    else -> cardAccent.copy(alpha = .40f)
                                 }, cardAccent),
                                 elementShape
                             )) {
@@ -4400,31 +4398,21 @@ private fun HayalTopNavItem(
     val advancedWidthScale = 0.85f + elementAppearance.width * 0.075f
     val advancedHeightScale = 0.85f + elementAppearance.height * 0.075f
     FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp)
-        .graphicsLayer { scaleX = advancedWidthScale; scaleY = advancedHeightScale }, TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = LocalTheme.current.id != "glass-label", bareSurface = LocalTheme.current.id == "glass-label", onLongClick = { onLongClick?.invoke() ?: run { showIconAppearance = true } }, onClick = onClick) { focused ->
+        .graphicsLayer { scaleX = advancedWidthScale; scaleY = advancedHeightScale }, TopIconAppearancePrefs.shape(context, iconKey), showFocusBorder = false, bareSurface = true, onLongClick = { onLongClick?.invoke() ?: run { showIconAppearance = true } }, onClick = onClick) { focused ->
         val active = selected || focused
         val glassTheme = LocalTheme.current.id == "glass-label"
         val oceanTheme = false
         val themedGlass = glassTheme || oceanTheme
         val hues = LocalTheme.current.hues
-        val iconAccent = when (LocalTheme.current.id) {
-            "midnight" -> when (label.uppercase(Locale.ROOT)) {
-                "ANA" -> HayalMainDockPalette[2]
-                "CANLI TV" -> HayalMainDockPalette[0]
-                "HAYSTORE" -> HayalMainDockPalette[7]
-                "OYUN" -> HayalMainDockPalette[6]
-                "AYARLAR" -> HayalMainDockPalette[4]
-                else -> HayalMainDockPalette[(label.hashCode().ushr(1)) % HayalMainDockPalette.size]
-            }
-            "glass-label" -> when (label.uppercase(Locale.ROOT)) {
-                "ANA" -> HayalDockAccentPalette[2]
-                "CANLI TV" -> HayalDockAccentPalette[0]
-                "HAYSTORE" -> HayalDockAccentPalette[7]
-                "OYUN" -> HayalDockAccentPalette[6]
-                "AYARLAR" -> HayalDockAccentPalette[4]
-                else -> HayalDockAccentPalette[(label.hashCode().ushr(1)) % HayalDockAccentPalette.size]
-            }
-            else -> hues.a
-        }
+        val palette = homePalette(LocalTheme.current)
+        val iconAccent = palette[when (label.uppercase(Locale.ROOT)) {
+            "ANA" -> 2
+            "CANLI TV" -> 0
+            "HAYSTORE" -> 7
+            "OYUN" -> 6
+            "AYARLAR" -> 4
+            else -> (label.hashCode().ushr(1)) % palette.size
+        }]
         Row(
             Modifier.fillMaxSize().clip(TopIconAppearancePrefs.shape(context, iconKey))
                 .then(if (iconAppearance.shadow || elementAppearance.shadow > 1 || elementAppearance.glow > 0) Modifier.shadow((if (iconAppearance.shadow) 8 else elementAppearance.shadow * 3 + elementAppearance.glow * 2).dp, TopIconAppearancePrefs.shape(context, iconKey)) else Modifier)
@@ -4433,16 +4421,14 @@ private fun HayalTopNavItem(
                     Modifier.background(themeElementBackgroundBrush(elementAppearance, base, iconAccent))
                 } else if (iconAppearance.backgroundColor > 0 || !iconAppearance.iconBackground) {
                     Modifier.background(if (elementAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(elementAppearance.background), Color(elementAppearance.background))) else Brush.linearGradient(listOf(TopIconAppearancePrefs.background(context, iconKey, iconAccent, active), TopIconAppearancePrefs.background(context, iconKey, iconAccent, active))))
-                } else if (glassTheme) Modifier else Modifier.background(
+                } else Modifier.background(
                     when {
                         suStyle -> Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
-                        LocalTheme.current.id == "midnight" && active -> Brush.linearGradient(listOf(iconAccent.copy(alpha = .30f), Color(0xAA17263A), iconAccent.copy(alpha = .14f)))
-                        LocalTheme.current.id == "midnight" -> Brush.linearGradient(listOf(iconAccent.copy(alpha = .10f), Color(0xAA17263A), Color(0x66202B3D)))
-                        active -> Brush.linearGradient(listOf(hues.a.copy(alpha = .34f), Color(0xAA34465F), Color(0x66202B3D), hues.b.copy(alpha = .22f)))
-                        else -> Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), LocalTheme.current), themeColor(Color(0x66202B3D), LocalTheme.current), themeColor(Color(0x553D5270), LocalTheme.current)))
+                        active -> Brush.linearGradient(listOf(iconAccent.copy(alpha = .23f), iconAccent.copy(alpha = .09f)))
+                        else -> Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
                     }
                 ))
-                .then(if (iconAppearance.outline && iconAppearance.outlineWidth > 0) Modifier.border(
+                .then(if (focused) Modifier.border(1.5.dp, homeFocus(LocalTheme.current), TopIconAppearancePrefs.shape(context, iconKey)) else if (iconAppearance.outline && iconAppearance.outlineWidth > 0) Modifier.border(
                     (iconAppearance.outlineWidth * .6f).dp,
                     TopIconAppearancePrefs.outlineColor(context, iconKey, iconAccent),
                     TopIconAppearancePrefs.shape(context, iconKey)
@@ -4564,16 +4550,8 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
     val frameColors = listOf(Color(0xFF101A28), Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF),
         Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF),
         Color(0xFF65D6C4), Color(0xFFFFB86B), Color.White)
-    val frameBase = if (frameAppearance.backgroundColor == 0) when (theme.id) {
-        "midnight" -> HayalMainDockPalette[2]
-        "glass-label" -> theme.hues.a
-        else -> themeColor(Color(0xFF34465F), theme)
-    } else frameColors[frameAppearance.backgroundColor]
-    val frameBorder = if (frameAppearance.outlineColor == 0) when (theme.id) {
-        "midnight" -> HayalMainDockPalette[0]
-        "glass-label" -> theme.hues.b
-        else -> theme.hues.a
-    } else frameColors[frameAppearance.outlineColor]
+    val frameBase = if (frameAppearance.backgroundColor == 0) homePanel(theme) else frameColors[frameAppearance.backgroundColor]
+    val frameBorder = if (frameAppearance.outlineColor == 0) theme.hues.a.copy(alpha = .55f) else frameColors[frameAppearance.outlineColor]
     val frameWidths = listOf(.80f, .85f, .90f, .95f, 1f)
     val frameHeights = listOf(.90f, .95f, 1f, 1.10f, 1.20f)
     val topMenuImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -4605,7 +4583,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 .then(if (frameAppearance.shadow) Modifier.shadow(10.dp, frameShape) else Modifier)
                 .background(if (frameAppearance.background) when (frameAppearance.gradientStyle) {
                     0 -> Brush.linearGradient(listOf(frameBase.copy(alpha = frameOpacity), frameBase.copy(alpha = frameOpacity)))
-                    1 -> Brush.horizontalGradient(listOf(frameBase.copy(alpha = frameOpacity), Color(0xE816202C).copy(alpha = frameOpacity), frameBorder.copy(alpha = frameOpacity)))
+                    1 -> Brush.horizontalGradient(listOf(frameBase.copy(alpha = frameOpacity), homePanel(theme).copy(alpha = frameOpacity), frameBorder.copy(alpha = frameOpacity)))
                     2 -> Brush.verticalGradient(listOf(frameBase.copy(alpha = frameOpacity), frameBase.copy(alpha = frameOpacity * .65f)))
                     3 -> Brush.linearGradient(listOf(frameColors[1].copy(alpha = frameOpacity), frameColors[3].copy(alpha = frameOpacity), frameColors[8].copy(alpha = frameOpacity)))
                     else -> Brush.linearGradient(listOf(Color.White.copy(alpha = frameOpacity * .8f), frameBase.copy(alpha = frameOpacity * .45f), frameBorder.copy(alpha = frameOpacity * .65f)))
