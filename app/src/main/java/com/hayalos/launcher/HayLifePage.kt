@@ -1,186 +1,456 @@
 package com.hayalos.launcher
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.util.Xml
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Monitor
-import androidx.compose.material.icons.rounded.WatchLater
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Article
-import androidx.compose.material.icons.rounded.ShowChart
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.NightsStay
-import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material.icons.rounded.AccessTime
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
 
-private data class LifeEntry(val key: String, val category: String, val icon: ImageVector, val description: String)
+private data class FeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true)
+private data class FeedItem(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long)
+private val feedKinds = listOf("Forumlar", "Videolar", "Sosyal", "Siteler")
+private fun feedIcon(kind: String): ImageVector = when(kind) {
+    "Forumlar" -> Icons.Rounded.Forum
+    "Videolar" -> Icons.Rounded.PlayArrow
+    "Sosyal" -> Icons.Rounded.People
+    "Siteler" -> Icons.Rounded.Article
+    else -> Icons.Rounded.Public
+}
 
-private val lifeEntries = listOf(
-    LifeEntry("clock", "Günlük", Icons.Rounded.AccessTime, "Saat, tarih ve görünüm"),
-    LifeEntry("weather", "Günlük", Icons.Rounded.WbSunny, "Anlık hava ve tahmin"),
-    LifeEntry("calendar", "Günlük", Icons.Rounded.CalendarMonth, "Günler ve aylık takvim"),
-    LifeEntry("world", "Günlük", Icons.Rounded.Public, "Farklı şehirlerde saat"),
-    LifeEntry("analog", "Günlük", Icons.Rounded.WatchLater, "Analog saat görünümü"),
-    LifeEntry("prayer", "Manevi", Icons.Rounded.NightsStay, "Vakitler ve ezan ayarları"),
-    LifeEntry("quran", "Manevi", Icons.Rounded.MenuBook, "Kur’an-ı Kerim okuyucu"),
-    LifeEntry("news", "Gündem", Icons.Rounded.Article, "Haberler ve RSS kaynakları"),
-    LifeEntry("sports", "Gündem", Icons.Rounded.EmojiEvents, "Spor akışı ve sonuçlar"),
-    LifeEntry("exchange", "Gündem", Icons.Rounded.ShowChart, "Döviz kurları"),
-    LifeEntry("notes", "Araçlar", Icons.Rounded.EditNote, "Kişisel notlarını düzenle"),
-    LifeEntry("timer", "Araçlar", Icons.Rounded.Timer, "Geri sayım ve sesli uyarı"),
-    LifeEntry("system", "Araçlar", Icons.Rounded.Monitor, "Cihaz ve sistem bilgileri"),
-    LifeEntry("quick", "Araçlar", Icons.Rounded.Tune, "Hızlı sistem erişimi")
-)
+private object HayFeedStore {
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("hayfeed_v1", Context.MODE_PRIVATE)
+    fun sources(ctx: Context): List<FeedSource> = runCatching {
+        val a = JSONArray(prefs(ctx).getString("sources", "[]"))
+        (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { j ->
+            FeedSource(j.getString("id"), j.getString("name"), j.getString("url"), j.optString("kind", "Siteler"), j.optBoolean("enabled", true))
+        } }
+    }.getOrDefault(emptyList())
+    fun saveSources(ctx: Context, sources: List<FeedSource>) {
+        val a = JSONArray()
+        sources.forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("url",it.url).put("kind",it.kind).put("enabled",it.enabled)) }
+        prefs(ctx).edit().putString("sources",a.toString()).apply()
+    }
+    fun set(ctx: Context,key: String) = prefs(ctx).getStringSet(key,emptySet()).orEmpty().toSet()
+    fun saveSet(ctx: Context,key: String,value: Set<String>) { prefs(ctx).edit().putStringSet(key,value.toSet()).apply() }
+    fun number(ctx: Context,key: String,default: Int) = prefs(ctx).getInt(key,default)
+    fun saveNumber(ctx: Context,key: String,value: Int) { prefs(ctx).edit().putInt(key,value).apply() }
+    fun string(ctx: Context,key: String) = prefs(ctx).getString(key,"").orEmpty()
+    fun saveString(ctx: Context,key: String,value: String) { prefs(ctx).edit().putString(key,value).apply() }
+    fun cached(ctx: Context,source: FeedSource): List<FeedItem> = runCatching {
+        val a = JSONArray(prefs(ctx).getString("cache_"+source.id,"[]"))
+        (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { j ->
+            FeedItem(j.getString("id"),source.id,j.getString("title"),j.getString("link"),j.optString("description"),j.optString("image"),j.optString("date"),j.optLong("time"))
+        } }
+    }.getOrDefault(emptyList())
+    fun cache(ctx: Context,source: FeedSource,items: List<FeedItem>) {
+        val a = JSONArray()
+        items.take(200).forEach { a.put(JSONObject().put("id",it.id).put("title",it.title).put("link",it.link).put("description",it.description).put("image",it.image).put("date",it.date).put("time",it.time)) }
+        prefs(ctx).edit().putString("cache_"+source.id,a.toString()).apply()
+    }
+    fun remove(ctx: Context,source: FeedSource) { prefs(ctx).edit().remove("cache_"+source.id).apply() }
+}
+
+private object HayFeedReader {
+    private fun https(raw: String): URL {
+        val u = URL(raw.trim())
+        require(u.protocol.equals("https",true) && u.host.isNotBlank() && u.userInfo == null) { "Geçerli HTTPS akış adresi girin." }
+        return u
+    }
+    fun normalize(raw: String): String {
+        val v=raw.trim()
+        if(v.matches(Regex("UC[A-Za-z0-9_-]{22}"))) return "https://www.youtube.com/feeds/videos.xml?channel_id="+v
+        val u=https(v)
+        if(u.host.lowercase() in setOf("youtube.com","www.youtube.com","m.youtube.com")) {
+            val id=u.path.substringAfter("/channel/","").substringBefore('/')
+            if(id.matches(Regex("UC[A-Za-z0-9_-]{22}"))) return "https://www.youtube.com/feeds/videos.xml?channel_id="+id
+        }
+        return u.toString()
+    }
+    private fun download(address: String): Pair<String,String> {
+        var url=https(address)
+        repeat(5) {
+            val c=url.openConnection() as HttpURLConnection
+            c.instanceFollowRedirects=false
+            c.connectTimeout=8000; c.readTimeout=10000
+            c.setRequestProperty("User-Agent","HayalOS-HayFeed/1.0")
+            c.setRequestProperty("Accept","application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8")
+            try {
+                val code=c.responseCode
+                if(code in 300..399) {
+                    val target=c.getHeaderField("Location") ?: error("Geçersiz yönlendirme")
+                    url=https(URL(url,target).toString())
+                } else {
+                    require(code in 200..299) { "Kaynak HTTP "+code+" yanıtı verdi." }
+                    val out=ByteArrayOutputStream()
+                    c.inputStream.use { input ->
+                        val buffer=ByteArray(8192)
+                        while(true) {
+                            val n=input.read(buffer); if(n<0) break
+                            require(out.size()+n<=2*1024*1024) { "Akış boyutu sınırı aşıldı." }
+                            out.write(buffer,0,n)
+                        }
+                    }
+                    return url.toString() to out.toString("UTF-8")
+                }
+            } finally { c.disconnect() }
+        }
+        error("Çok fazla yönlendirme.")
+    }
+    private fun clean(value: String): String = android.text.Html.fromHtml(value.take(16000),android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
+    private fun date(value: String): Long {
+        return runCatching { java.time.Instant.parse(value).toEpochMilli() }.getOrElse {
+            runCatching { java.time.ZonedDateTime.parse(value,java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrDefault(0L)
+        }
+    }
+    private fun link(base: String,raw: String): String = runCatching { https(URL(URL(base),raw.trim()).toString()).toString() }.getOrDefault("")
+    private fun parse(source: FeedSource,base: String,body: String): List<FeedItem> {
+        require(!body.contains("<!DOCTYPE",true) && !body.contains("<!ENTITY",true)) { "Güvensiz XML akışı." }
+        val parser=Xml.newPullParser()
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,true)
+        parser.setInput(body.reader())
+        val result=mutableListOf<FeedItem>()
+        var depth=-1; var title=""; var address=""; var desc=""; var image=""; var stamp=""; var guid=""
+        var field=""; var fieldDepth=-1; val value=StringBuilder(); var feed=false
+        while(parser.eventType!=XmlPullParser.END_DOCUMENT && result.size<150) {
+            when(parser.eventType) {
+                XmlPullParser.START_TAG -> {
+                    val tag=parser.name.lowercase()
+                    if(parser.depth==1 && tag in setOf("rss","feed","rdf")) feed=true
+                    if(depth<0 && tag in setOf("item","entry")) {
+                        depth=parser.depth; title=""; address=""; desc=""; image=""; stamp=""; guid=""; field=""; fieldDepth=-1
+                    } else if(depth>0) {
+                        if(tag=="link" && parser.depth==depth+1) {
+                            val rel=parser.getAttributeValue(null,"rel").orEmpty()
+                            if(rel.isBlank() || rel=="alternate") parser.getAttributeValue(null,"href")?.let { address=it }
+                        }
+                        if(tag=="thumbnail" || tag=="enclosure" || (tag=="content" && parser.prefix=="media")) {
+                            val type=parser.getAttributeValue(null,"type").orEmpty()
+                            if(tag=="thumbnail" || type.startsWith("image/") || parser.getAttributeValue(null,"medium")=="image")
+                                parser.getAttributeValue(null,"url")?.let { if(image.isBlank()) image=it }
+                        }
+                        if(parser.depth==depth+1 && tag in setOf("title","link","description","summary","content","encoded","pubdate","published","updated","date","guid","id")) {
+                            field=tag; fieldDepth=parser.depth; value.setLength(0)
+                        }
+                    }
+                }
+                XmlPullParser.TEXT, XmlPullParser.CDSECT -> if(fieldDepth>0 && value.length<16000) value.append(parser.text.take(16000-value.length))
+                XmlPullParser.END_TAG -> {
+                    if(parser.depth==fieldDepth) {
+                        val v=value.toString().trim()
+                        when(field) {
+                            "title" -> title=clean(v)
+                            "link" -> if(address.isBlank()) address=v
+                            "description","summary","content","encoded" -> if(desc.isBlank()) desc=clean(v)
+                            "pubdate","published","updated","date" -> if(stamp.isBlank() || field=="updated") stamp=v
+                            "guid","id" -> guid=v
+                        }
+                        fieldDepth=-1; field=""
+                    }
+                    if(parser.depth==depth) {
+                        val target=link(base,address.ifBlank { guid })
+                        if(title.isNotBlank() && target.isNotBlank()) result.add(FeedItem(source.id+"|"+target,source.id,title.take(240),target,desc.take(800),link(base,image).takeIf { image.isNotBlank() }.orEmpty(),stamp.take(100),date(stamp)))
+                        depth=-1
+                    }
+                }
+            }
+            parser.next()
+        }
+        require(feed) { "RSS veya Atom akışı bulunamadı." }
+        return result.distinctBy { it.id }
+    }
+    fun load(source: FeedSource): List<FeedItem> {
+        val (base,body)=download(normalize(source.url))
+        if(!body.contains("<html",true) && !body.contains("<!doctype html",true)) return parse(source,base,body)
+        // Standard RSS/Atom autodiscovery; no private page scraping or login bypass.
+        val tags=Regex("<link\\b[^>]{1,2500}>",RegexOption.IGNORE_CASE).findAll(body)
+        fun attr(tag: String,name: String): String = Regex("\\b"+name+"\\s*=\\s*[\"']([^\"']+)[\"']",RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1).orEmpty()
+        val found=tags.map { it.value }.firstOrNull { attr(it,"rel").contains("alternate",true) && (attr(it,"type").contains("rss",true) || attr(it,"type").contains("atom",true)) }
+            ?: error("Site RSS/Atom adresi yayınlamıyor. Doğrudan akış bağlantısı ekleyin.")
+        val feed=link(base,attr(found,"href").replace("&amp;","&"))
+        require(feed.isNotBlank()) { "Geçersiz akış bağlantısı." }
+        val (resolved,xml)=download(feed)
+        return parse(source,resolved,xml)
+    }
+}
 
 @Composable
-internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
-    val theme = LocalTheme.current
-    val ctx = LocalContext.current
-    val compact = LocalConfiguration.current.screenWidthDp < 600
-    val prefs = remember(ctx) { ctx.getSharedPreferences("hayalos_life_center", 0) }
-    var pinned by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet()).orEmpty().toSet()) }
-    var selected by rememberSaveable { mutableStateOf("") }
+internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
+    val ctx=LocalContext.current
+    val theme=LocalTheme.current
+    var sources by remember { mutableStateOf(HayFeedStore.sources(ctx)) }
+    var cached by remember { mutableStateOf(sources.associate { it.id to HayFeedStore.cached(ctx,it) }) }
+    var saved by remember { mutableStateOf(HayFeedStore.set(ctx,"saved")) }
+    var followed by remember { mutableStateOf(HayFeedStore.set(ctx,"followed")) }
+    var read by remember { mutableStateOf(HayFeedStore.set(ctx,"read")) }
+    var interval by remember { mutableIntStateOf(HayFeedStore.number(ctx,"interval",15)) }
+    var density by remember { mutableIntStateOf(HayFeedStore.number(ctx,"density",3).coerceIn(2,6)) }
+    var blocked by remember { mutableStateOf(HayFeedStore.string(ctx,"blocked")) }
+    var interests by remember { mutableStateOf(HayFeedStore.string(ctx,"interests")) }
     var category by rememberSaveable { mutableStateOf("Tümü") }
+    var mode by rememberSaveable { mutableStateOf("Yeni") }
     var query by rememberSaveable { mutableStateOf("") }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var editKey by rememberSaveable { mutableStateOf("") }
-    var restoreKey by rememberSaveable { mutableStateOf("") }
-    val cardFocus = remember { FocusRequester() }
-    val current = lifeEntries.firstOrNull { it.key == selected }
-    fun togglePin(key: String) {
-        pinned = if (key in pinned) pinned - key else pinned + key
-        prefs.edit().putStringSet("favorites", pinned).apply()
-    }
-    fun closeDetail() {
-        restoreKey = selected
-        selected = ""
-    }
-    BackHandler(enabled = selected.isNotBlank() || searching) {
-        if (selected.isNotBlank()) closeDetail() else { searching = false; query = "" }
-    }
-    val shown = lifeEntries.filter { entry ->
-        (category == "Tümü" || category == entry.category || (category == "Favoriler" && entry.key in pinned)) &&
-            (query.isBlank() || widgetTitle(entry.key).contains(query.trim(), true) || entry.description.contains(query.trim(), true))
-    }.sortedByDescending { it.key in pinned }
-    LaunchedEffect(selected, restoreKey, shown.map { it.key }) {
-        if (selected.isBlank() && restoreKey.isNotBlank() && shown.any { it.key == restoreKey }) {
-            kotlinx.coroutines.delay(120)
-            runCatching { cardFocus.requestFocus() }
-            restoreKey = ""
+    var search by rememberSaveable { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var status by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
+    var loading by remember { mutableStateOf(false) }
+    var editor by remember { mutableStateOf<FeedSource?>(null) }
+    var itemDialog by remember { mutableStateOf<FeedItem?>(null) }
+    var deleteSource by remember { mutableStateOf<FeedSource?>(null) }
+    fun toggle(key: String,id: String) {
+        when(key) {
+            "saved" -> { saved=if(id in saved) saved-id else saved+id; HayFeedStore.saveSet(ctx,key,saved) }
+            "followed" -> { followed=if(id in followed) followed-id else followed+id; HayFeedStore.saveSet(ctx,key,followed) }
         }
     }
-    Column(Modifier.fillMaxSize().then(if (theme.isArtReferenceTheme()) Modifier else Modifier.background(homeBackgroundBrush(theme)))
-        .padding(if (compact) 8.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_haylife), "HayLife", tint = homeFocus(theme), modifier = Modifier.size(if (compact) 30.dp else 42.dp))
-            Column(Modifier.weight(1f)) {
-                Text(current?.let { widgetTitle(it.key) } ?: "HayLife", color = homeInk(theme), fontSize = if (compact) 19.sp else 25.sp, fontFamily = artTitleFont(theme), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(current?.description ?: "Yaşam merkezi • ${lifeEntries.size} bileşen", color = homeMuted(theme), fontSize = if (compact) 10.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (current == null) GlassButton("Ara", Icons.Rounded.Search) { searching = !searching; if (!searching) query = "" }
-            GlassButton("Geri", Icons.Rounded.ArrowBack) { if (current != null) closeDetail() else onBack() }
-        }
-        if (current == null) {
-            if (searching) {
-                val (editing, gate) = rememberTvKeyboardGate()
-                OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().then(gate), readOnly = !editing, singleLine = true, label = { Text("HayLife içinde ara") })
-                TvTextEditActions(query, onValueChange = { query = it })
-            }
-            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(listOf("Tümü", "Favoriler", "Günlük", "Manevi", "Gündem", "Araçlar"), key = { it }) { label ->
-                    GlassButton(label, if (label == "Favoriler") Icons.Rounded.Star else Icons.Rounded.Tune, selected = category == label) { category = label }
+    fun open(item: FeedItem) {
+        read=read+item.id; HayFeedStore.saveSet(ctx,"read",read)
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { android.widget.Toast.makeText(ctx,"Bağlantıyı açabilecek uygulama bulunamadı.",android.widget.Toast.LENGTH_SHORT).show() }
+    }
+    fun updateSources(next: List<FeedSource>) { sources=next; HayFeedStore.saveSources(ctx,next) }
+    fun addSource(kind: String="Siteler") { editor=FeedSource(UUID.randomUUID().toString(),"","",kind) }
+    LaunchedEffect(sources,interval,refresh) {
+        if(sources.none { it.enabled }) { loading=false; return@LaunchedEffect }
+        do {
+            loading=true
+            try {
+                // Each source has its own failure state; publish results as they arrive.
+                coroutineScope {
+                    val gate=kotlinx.coroutines.sync.Semaphore(3)
+                    sources.filter { it.enabled }.forEach { source ->
+                        launch {
+                            gate.acquire()
+                            try {
+                                status=status+(source.id to "Yenileniyor…")
+                                val items=withContext(Dispatchers.IO) { HayFeedReader.load(source) }
+                                val merged=(items+cached[source.id].orEmpty().filter { it.id in saved || it.id in followed }).distinctBy { it.id }.take(200)
+                                cached=cached+(source.id to merged)
+                                withContext(Dispatchers.IO) { HayFeedStore.cache(ctx,source,merged) }
+                                status=status+(source.id to "${items.size} içerik • güncel")
+                            } catch(cancel: CancellationException) { throw cancel }
+                            catch(e: Exception) { status=status+(source.id to (e.message ?: "Kaynak alınamadı").take(160)) }
+                            finally { gate.release() }
+                        }
+                    }
                 }
-            }
-            if (shown.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(if (category == "Favoriler" && query.isBlank()) "Henüz favori yok. Bileşeni açıp yıldızı seç." else "Aramana uygun bileşen bulunamadı.", color = homeMuted(theme), fontSize = 14.sp)
+            } finally { loading=false }
+            if(interval==0) break
+            delay(interval.coerceIn(5,120)*60_000L)
+        } while(true)
+    }
+    val sourceMap=sources.associateBy { it.id }
+    val all=sources.filter { it.enabled }.flatMap { cached[it.id].orEmpty() }.distinctBy { it.id }.sortedByDescending { it.time }
+    val blockedWords=blocked.split(',').map { it.trim() }.filter { it.isNotBlank() }
+    val interestWords=interests.split(',').map { it.trim() }.filter { it.isNotBlank() }
+    val visible=all.filter { item ->
+        val text=item.title+" "+item.description
+        (category=="Tümü" || category=="Takip Ettiklerim" || sourceMap[item.source]?.kind==category) &&
+        (category!="Takip Ettiklerim" || item.id in followed) &&
+        (mode!="Kaydedilen" || item.id in saved) && (mode!="Okunmamış" || item.id !in read) &&
+        (mode!="İlgi alanlarım" || interestWords.any { text.contains(it,true) }) &&
+        (query.isBlank() || text.contains(query.trim(),true)) && blockedWords.none { text.contains(it,true) }
+    }
+    BackHandler { if(search) { search=false; query="" } else if(mode=="Ayarlar" || mode=="Kaynaklarım") mode="Yeni" else onBack() }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact=maxWidth<720.dp
+        val sideWidth=if(compact) 46.dp else 142.dp
+        Row(Modifier.fillMaxSize().padding(5.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.width(sideWidth).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp,hayalOutline(theme),RoundedCornerShape(12.dp)).padding(4.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                val nav=listOf("Yeni" to Icons.Rounded.AutoAwesome,"Okunmamış" to Icons.Rounded.MarkEmailUnread,"Kaydedilen" to Icons.Rounded.Bookmark,"İlgi alanlarım" to Icons.Rounded.Star,"Kaynaklarım" to Icons.Rounded.List,"Ayarlar" to Icons.Rounded.Settings)
+                nav.forEach { (label,icon) ->
+                    FocusBox(Modifier.fillMaxWidth().height(if(compact) 42.dp else 38.dp),RoundedCornerShape(8.dp),selected=mode==label,onClick={mode=label;category="Tümü";query=""}) { focused ->
+                        Row(Modifier.fillMaxSize().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=if(compact) Arrangement.Center else Arrangement.Start) {
+                            Icon(icon,label,tint=if(focused || mode==label) homeFocus(theme) else homeInk(theme),modifier=Modifier.size(19.dp))
+                            if(!compact) { Spacer(Modifier.width(6.dp)); Text(label,color=homeInk(theme),fontSize=11.sp,maxLines=1) }
+                        }
+                    }
                 }
-            } else LazyVerticalGrid(columns = GridCells.Adaptive(if (compact) 132.dp else 180.dp), modifier = Modifier.weight(1f).fillMaxWidth().focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(shown, key = { it.key }) { entry ->
-                    val enabled = widgetEnabled(ui.cfg, entry.key)
-                    val palette = homePalette(theme)
-                    val accent = palette[lifeEntries.indexOf(entry) % palette.size]
-                    val shape = RoundedCornerShape(if (theme.isParchmentTheme()) 8.dp else 12.dp)
-                    FocusBox(Modifier.fillMaxWidth().height(if (compact) 100.dp else 112.dp).then(if (entry.key == restoreKey) Modifier.focusRequester(cardFocus) else Modifier), shape,
-                        onClick = { selected = entry.key }, onLongClick = { selected = entry.key; editKey = entry.key }) { focused ->
-                        Column(Modifier.fillMaxSize().background(hayalSurfaceBrush(theme, focused, accent = accent), shape)
-                            .border(if (focused) 2.dp else 1.dp, hayalOutline(theme, focused), shape).artFrame(theme, focused).padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(entry.icon, null, tint = if (focused) homeFocus(theme) else accent, modifier = Modifier.size(28.dp))
-                                Spacer(Modifier.weight(1f))
-                                if (entry.key in pinned) Icon(Icons.Rounded.Star, "Favori", tint = accent, modifier = Modifier.size(16.dp))
+                GlassButton(if(compact) "+" else "Kaynak ekle",Icons.Rounded.Add,Modifier.fillMaxWidth()) { addSource() }
+                GlassButton(if(compact) "" else "Yenile",Icons.Rounded.Refresh,Modifier.fillMaxWidth()) { refresh++ }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("HayFeed",color=homeInk(theme),fontSize=if(compact) 21.sp else 27.sp,fontWeight=FontWeight.Black)
+                        Text("Kişisel akış merkezi • ${all.count { it.id !in read }} okunmamış",color=homeMuted(theme),fontSize=11.sp,maxLines=1)
+                    }
+                    GlassButton("Ara",Icons.Rounded.Search) { search=!search; if(!search) query="" }
+                    GlassButton("Geri",Icons.Rounded.ArrowBack,onClick=onBack)
+                }
+                if(search) {
+                    val (editing,gate)=rememberTvKeyboardGate()
+                    OutlinedTextField(query,{query=it},readOnly=!editing,singleLine=true,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Akışlarda ara")})
+                    TvTextEditActions(query,onValueChange={query=it})
+                }
+                if(mode=="Ayarlar") {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        item { Text("HayFeed ayarları",color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Bold) }
+                        item { Text("Otomatik yenileme",color=homeInk(theme)); LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) { items(listOf(0,5,15,30,60,120)) { v -> GlassButton(if(v==0) "Elle" else "$v dk",Icons.Rounded.Timer,selected=interval==v) { interval=v;HayFeedStore.saveNumber(ctx,"interval",v) } } } }
+                        item { Text("Panel başına kart sayısı",color=homeInk(theme)); Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf(2,3,4,6).forEach { v -> GlassButton(v.toString(),Icons.Rounded.Apps,selected=density==v) { density=v;HayFeedStore.saveNumber(ctx,"density",v) } } } }
+                        item { val (editing,gate)=rememberTvKeyboardGate(); OutlinedTextField(interests,{interests=it;HayFeedStore.saveString(ctx,"interests",it)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("İlgi alanları (virgülle)")}); TvTextEditActions(interests,onValueChange={interests=it;HayFeedStore.saveString(ctx,"interests",it)}) }
+                        item { val (editing,gate)=rememberTvKeyboardGate(); OutlinedTextField(blocked,{blocked=it;HayFeedStore.saveString(ctx,"blocked",it)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Gizlenecek kelimeler (virgülle)")}); TvTextEditActions(blocked,onValueChange={blocked=it;HayFeedStore.saveString(ctx,"blocked",it)}) }
+                        item { GlassButton("Tümünü okundu işaretle",Icons.Rounded.DoneAll,Modifier.fillMaxWidth()) { read=read+all.map { it.id };HayFeedStore.saveSet(ctx,"read",read) } }
+                        item { GlassButton("Kaynakları yönet",Icons.Rounded.List,Modifier.fillMaxWidth()) { mode="Kaynaklarım" } }
+                        item { Text("Akışlar açık RSS/Atom kaynaklarından alınır. Özel hesaplar ve giriş gerektiren konular için resmi bağlantı gerekir. Otomatik yenileme HayFeed açıkken çalışır.",color=homeMuted(theme),fontSize=12.sp) }
+                    }
+                } else if(mode=="Kaynaklarım") {
+                    GlassButton("Yeni kaynak ekle",Icons.Rounded.Add,Modifier.fillMaxWidth()) { addSource() }
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                        items(sources,key={it.id}) { source ->
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(theme)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Text(source.name,color=homeInk(theme),fontWeight=FontWeight.Bold)
+                                Text(source.kind+" • "+(if(source.enabled) status[source.id] ?: "Hazır" else "Kapalı"),color=homeMuted(theme),fontSize=11.sp)
+                                Text(source.url,color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    item { GlassButton(if(source.enabled) "Durdur" else "Etkinleştir",Icons.Rounded.PlayArrow) { updateSources(sources.map { if(it.id==source.id) it.copy(enabled=!it.enabled) else it }) } }
+                                    item { GlassButton("Düzenle",Icons.Rounded.Edit) { editor=source } }
+                                    item { GlassButton("Sil",Icons.Rounded.Delete) { deleteSource=source } }
+                                }
                             }
-                            Text(widgetTitle(entry.key), color = homeInk(theme), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(entry.description, color = homeMuted(theme), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (enabled) "Etkin" else "Kapalı • açmak için seç", color = if (enabled) accent else homeMuted(theme), fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                } else {
+                    LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                        items(listOf("Tümü")+feedKinds+listOf("Takip Ettiklerim","Kaynaklarım")) { label ->
+                            GlassButton(label,feedIcon(label),selected=category==label) { if(label=="Kaynaklarım") mode=label else category=label }
+                        }
+                    }
+                    if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if(sources.isEmpty()) {
+                        Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(hayalSurfaceBrush(theme)).padding(16.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+                            Icon(Icons.Rounded.RssFeed,null,tint=homeFocus(theme),modifier=Modifier.size(48.dp))
+                            Text("Kendi akışını oluştur",color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Bold)
+                            Text("Forum, video kanalı, sosyal akış veya site ekle. Yalnızca gerçek kaynaklar gösterilir.",color=homeMuted(theme),fontSize=12.sp)
+                            GlassButton("İlk kaynağı ekle",Icons.Rounded.Add) { addSource() }
+                        }
+                    } else if(visible.isEmpty()) {
+                        Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+                            Text(if(loading) "Akışlar alınıyor…" else "Bu filtrede içerik yok",color=homeInk(theme),fontSize=17.sp)
+                            Text("Kaynaklarım bölümünden erişim durumunu kontrol et.",color=homeMuted(theme),fontSize=12.sp)
+                            GlassButton("Kaynaklarım",Icons.Rounded.List) { mode="Kaynaklarım" }
+                        }
+                    } else {
+                        val dashboard=category=="Tümü" && mode=="Yeni" && query.isBlank()
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                            if(dashboard) {
+                                val panels=feedKinds.map { kind -> kind to visible.filter { sourceMap[it.source]?.kind==kind } }.filter { it.second.isNotEmpty() }
+                                items(panels.chunked(if(compact) 1 else 2)) { pair ->
+                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                                        pair.forEach { (kind,entries) ->
+                                            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp,hayalOutline(theme),RoundedCornerShape(12.dp)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                                    Icon(feedIcon(kind),null,tint=homeFocus(theme),modifier=Modifier.size(21.dp))
+                                                    Text(kind,color=homeInk(theme),fontWeight=FontWeight.Bold,fontSize=16.sp,modifier=Modifier.weight(1f).padding(start=6.dp))
+                                                    GlassButton("Tümü",Icons.Rounded.ArrowForward) { category=kind }
+                                                }
+                                                entries.take(density).forEach { item -> HayFeedCard(item,sourceMap[item.source]?.name.orEmpty(),item.id in saved,item.id in read,{open(item)},{itemDialog=item}) }
+                                            }
+                                        }
+                                        if(!compact && pair.size==1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                                val tracked=visible.filter { it.id in followed }
+                                if(tracked.isNotEmpty()) item {
+                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        Text("Takip ettiğin konular",color=homeInk(theme),fontWeight=FontWeight.Bold)
+                                        tracked.take(density).forEach { item -> HayFeedCard(item,sourceMap[item.source]?.name.orEmpty(),item.id in saved,item.id in read,{open(item)},{itemDialog=item}) }
+                                    }
+                                }
+                                item { Text("Bugün • ${visible.count { it.time>System.currentTimeMillis()-86_400_000L }} son 24 saat içeriği • ${sources.count { it.enabled }} etkin kaynak",color=homeMuted(theme),fontSize=11.sp) }
+                            } else items(visible,key={it.id}) { item -> HayFeedCard(item,sourceMap[item.source]?.name.orEmpty(),item.id in saved,item.id in read,{open(item)},{itemDialog=item}) }
                         }
                     }
                 }
             }
-        } else {
-            val enabled = widgetEnabled(ui.cfg, current.key)
-            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { GlassButton(if (current.key in pinned) "Favoriden çıkar" else "Favoriye ekle", if (current.key in pinned) Icons.Rounded.Star else Icons.Rounded.StarBorder) { togglePin(current.key) } }
-                item { GlassButton("Görünüm", Icons.Rounded.Settings) { editKey = current.key } }
-                item { GlassButton("Modüller", Icons.Rounded.Tune) { ui.go("modules") } }
-                if (current.key == "quran" && enabled) item { GlassButton("Kur’an’ı aç", Icons.Rounded.MenuBook) { ui.go("quran") } }
-                if (current.key == "prayer" && enabled) item { GlassButton("Namaz ayarları", Icons.Rounded.Settings) { ui.go("prayer_settings") } }
-                if (current.key == "notes" && enabled) item { GlassButton("Notu düzenle", Icons.Rounded.EditNote) { ui.editNote() } }
-                if (current.key == "quick" && enabled) item { GlassButton("Hızlı ayarlar", Icons.Rounded.Tune) { ui.quick() } }
-            }
-            if (enabled) {
-                StudioWidget(current.key, ui, Modifier.weight(1f).fillMaxWidth(), fullDetail = true)
-            } else {
-                Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(current.icon, null, tint = homeMuted(theme), modifier = Modifier.size(48.dp))
-                    Text("Bu bileşen kapalı", color = homeInk(theme), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("İlgili modülün de etkin olması gerekir.", color = homeMuted(theme), fontSize = 12.sp)
-                    GlassButton("Etkinleştir", Icons.Rounded.Settings) { ui.cfg.setWidgetEnabled(current.key, true) }
-                    if (!widgetEnabled(ui.cfg, current.key)) GlassButton("Modül ayarları", Icons.Rounded.Tune) { ui.go("modules") }
-                }
-            }
         }
     }
-    if (editKey.isNotBlank()) {
-        WidgetEditDialog(editKey, ui, ctx, theme.id) { editKey = "" }
+    editor?.let { original ->
+        var name by remember(original.id) { mutableStateOf(original.name) }
+        var address by remember(original.id) { mutableStateOf(original.url) }
+        var kind by remember(original.id) { mutableStateOf(original.kind) }
+        var error by remember(original.id) { mutableStateOf("") }
+        AlertDialog(onDismissRequest={editor=null},title={Text("Akış kaynağı")},text={
+            Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                val (ne,ng)=rememberTvKeyboardGate(); val (ae,ag)=rememberTvKeyboardGate()
+                OutlinedTextField(name,{name=it.take(80)},readOnly=!ne,singleLine=true,modifier=Modifier.fillMaxWidth().then(ng),label={Text("Kaynak adı")})
+                TvTextEditActions(name,onValueChange={name=it.take(80)})
+                OutlinedTextField(address,{address=it.take(2048)},readOnly=!ae,singleLine=true,modifier=Modifier.fillMaxWidth().then(ag),label={Text("HTTPS site / RSS / YouTube kanal ID")})
+                TvTextEditActions(address,onValueChange={address=it.take(2048)})
+                LazyRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) { items(feedKinds) { k -> GlassButton(k,feedIcon(k),selected=kind==k) { kind=k } } }
+                Text("Forum için RSS veya konu akışı; YouTube için kanal bağlantısı/UC kimliği; sosyal için açık Atom/RSS. Kaydedince kaynak doğrulanır.",fontSize=11.sp)
+                if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
+            }
+        },confirmButton={TextButton(onClick={
+            runCatching { require(name.isNotBlank()) { "Kaynak adı girin." }; HayFeedReader.normalize(address) }.onSuccess { url ->
+                val next=original.copy(name=name.trim(),url=url,kind=kind)
+                if(sources.any { it.id!=next.id && it.url==url }) { error="Bu kaynak zaten ekli."; return@onSuccess }
+                if(original.url!=url) { cached=cached-original.id; HayFeedStore.remove(ctx,original) }
+                updateSources(sources.filterNot { it.id==next.id }+next); editor=null; mode="Kaynaklarım"
+            }.onFailure { error=it.message.orEmpty() }
+        }) { Text("Kaydet") }},dismissButton={TextButton(onClick={editor=null}){Text("Vazgeç")}})
+    }
+    itemDialog?.let { item ->
+        AlertDialog(onDismissRequest={itemDialog=null},title={Text(item.title)},text={
+            Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                Text(item.description.ifBlank { sourceMap[item.source]?.name.orEmpty() },maxLines=6,overflow=TextOverflow.Ellipsis)
+                GlassButton(if(item.id in saved) "Kaydedilenlerden çıkar" else "Kaydet",Icons.Rounded.Bookmark,Modifier.fillMaxWidth()) { toggle("saved",item.id) }
+                GlassButton(if(item.id in followed) "Takibi bırak" else "Bu konuyu takip et",Icons.Rounded.Star,Modifier.fillMaxWidth()) { toggle("followed",item.id) }
+                Text("Takip edilen içerik kaynak akışında yeniden yayınlanırsa güncellenir. Yeni cevaplar için forumun konu RSS bağlantısını ekleyin.",fontSize=11.sp)
+            }
+        },confirmButton={TextButton(onClick={open(item);itemDialog=null}){Text("Aç")}},dismissButton={TextButton(onClick={itemDialog=null}){Text("Kapat")}})
+    }
+    deleteSource?.let { source ->
+        AlertDialog(onDismissRequest={deleteSource=null},title={Text("Kaynağı kaldır?")},text={Text(source.name)},confirmButton={TextButton(onClick={updateSources(sources.filterNot { it.id==source.id });cached=cached-source.id;HayFeedStore.remove(ctx,source);deleteSource=null}){Text("Kaldır")}},dismissButton={TextButton(onClick={deleteSource=null}){Text("Vazgeç")}})
+    }
+}
+
+@Composable
+private fun HayFeedCard(item: FeedItem,source: String,saved: Boolean,read: Boolean,onOpen: ()->Unit,onEdit: ()->Unit) {
+    val theme=LocalTheme.current
+    FocusBox(Modifier.fillMaxWidth().heightIn(min=68.dp),RoundedCornerShape(8.dp),onClick=onOpen,onLongClick=onEdit) { focused ->
+        Row(Modifier.fillMaxWidth().padding(7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            if(item.image.isNotBlank()) AsyncImage(model=item.image,contentDescription=null,modifier=Modifier.size(76.dp,52.dp).clip(RoundedCornerShape(6.dp)),contentScale=ContentScale.Crop)
+            else Icon(Icons.Rounded.Article,null,tint=homeFocus(theme),modifier=Modifier.size(24.dp))
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                Text(item.title,color=homeInk(theme),fontWeight=if(read) FontWeight.Normal else FontWeight.Bold,fontSize=13.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                Text(source+if(item.time>0) " • "+java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(item.time)) else "",color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                if(item.description.isNotBlank()) Text(item.description,color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            if(saved) Icon(Icons.Rounded.Bookmark,"Kaydedildi",tint=homeFocus(theme),modifier=Modifier.size(16.dp))
+            FocusBox(Modifier.size(30.dp),RoundedCornerShape(7.dp),onClick=onEdit) { Icon(Icons.Rounded.MoreVert,"İçerik seçenekleri",tint=homeInk(theme),modifier=Modifier.align(Alignment.Center).size(18.dp)) }
+        }
     }
 }
