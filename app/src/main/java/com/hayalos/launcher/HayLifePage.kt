@@ -264,7 +264,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     val ctx=LocalContext.current
     val theme=LocalTheme.current
     var sources by remember { mutableStateOf(HayFeedStore.sources(ctx)) }
-    var cached by remember { mutableStateOf(sources.associate { it.id to HayFeedStore.cached(ctx,it) }) }
+    var cached by remember { mutableStateOf(sources.associate { it.id to if(it.provider=="mastodon_home") emptyList() else HayFeedStore.cached(ctx,it) }) }
     var saved by remember { mutableStateOf(HayFeedStore.set(ctx,"saved")) }
     var followed by remember { mutableStateOf(HayFeedStore.set(ctx,"followed")) }
     var read by remember { mutableStateOf(HayFeedStore.set(ctx,"read")) }
@@ -323,9 +323,9 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                             try {
                                 status=status+(source.id to "Yenileniyor…")
                                 val items=withContext(Dispatchers.IO) { HayFeedReader.load(source,ctx) }
-                                val merged=(items+cached[source.id].orEmpty().filter { it.id in saved || it.id in followed }).distinctBy { it.id }.take(200)
+                                val merged=if(source.provider=="mastodon_home") items else (items+cached[source.id].orEmpty().filter { it.id in saved || it.id in followed }).distinctBy { it.id }.take(200)
                                 cached=cached+(source.id to merged)
-                                withContext(Dispatchers.IO) { HayFeedStore.cache(ctx,source,merged) }
+                                if(source.provider!="mastodon_home") withContext(Dispatchers.IO) { HayFeedStore.cache(ctx,source,merged) }
                                 status=status+(source.id to "${items.size} içerik • güncel")
                             } catch(cancel: CancellationException) { throw cancel }
                             catch(e: Exception) { status=status+(source.id to (e.message ?: "Kaynak alınamadı").take(160)) }
@@ -400,6 +400,8 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                         updateSources(sources.filterNot { it.provider=="mastodon_home" }+accountSource); refresh++
                     },onDisconnected={
                         sources.filter { it.provider=="mastodon_home" }.forEach { HayFeedStore.remove(ctx,it);cached=cached-it.id }
+                        saved=saved.filterNot { it.startsWith("mastodon-home|") }.toSet();followed=followed.filterNot { it.startsWith("mastodon-home|") }.toSet();read=read.filterNot { it.startsWith("mastodon-home|") }.toSet()
+                        HayFeedStore.saveSet(ctx,"saved",saved);HayFeedStore.saveSet(ctx,"followed",followed);HayFeedStore.saveSet(ctx,"read",read)
                         updateSources(sources.filterNot { it.provider=="mastodon_home" })
                     })
                 } else if(mode=="Ayarlar") {
@@ -824,7 +826,7 @@ private object HayFeedMastodon {
         val j=JSONObject(String(cipher.doFinal(bytes.copyOfRange(12,bytes.size)),Charsets.UTF_8))
         Account(j.getString("host"),j.getString("token"),j.getString("label"))
     }.getOrNull()
-    fun disconnect(ctx:Context) { ctx.getSharedPreferences("hayfeed_auth",0).edit().remove("mastodon").apply() }
+    fun disconnect(ctx:Context) { ctx.getSharedPreferences("hayfeed_auth",0).edit().remove("mastodon").commit() }
     fun timeline(ctx:Context,source:HayFeedSource):List<HayFeedEntry> {
         val a=account(ctx)?.takeIf{it.host==source.url} ?: error("Mastodon hesabını yeniden bağla.")
         val rows=JSONArray(request(a.host,"/api/v1/timelines/home?limit=40",a.token))
@@ -851,7 +853,9 @@ private object HayFeedMastodon {
             require(body.isNotBlank())
             // Preserve the original audience (never broaden private/unlisted visibility).
             val parent=JSONObject(request(a.host,"/api/v1/statuses/"+id,a.token))
-            val visibility=parent.optString("visibility").takeIf{it in setOf("public","unlisted","private","direct")} ?: error("Gönderi görünürlüğü doğrulanamadı.")
+            val originalVisibility=parent.optString("visibility")
+            require(originalVisibility in setOf("public","unlisted","private","direct")) {"Gönderi görünürlüğü doğrulanamadı."}
+            val visibility=if(originalVisibility=="direct") "direct" else "private"
             val author=parent.optJSONObject("account")?.optString("acct").orEmpty()
             val text=if(author.isNotBlank() && !body.contains("@"+author)) "@"+author+" "+body else body
             val posted=JSONObject(request(a.host,"/api/v1/statuses",a.token,mapOf("status" to text,"in_reply_to_id" to id,"visibility" to visibility)))
