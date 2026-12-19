@@ -6,8 +6,6 @@ plugins {
 }
 
 val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")
-val hayfeedAuthUrl = System.getenv("HAYFEED_AUTH_URL").orEmpty().trim().trimEnd('/')
-require(hayfeedAuthUrl.isEmpty() || hayfeedAuthUrl.matches(Regex("https://[A-Za-z0-9.-]+(/[A-Za-z0-9_-]+)*"))) { "HAYFEED_AUTH_URL must be an HTTPS service address" }
 val hayalSigningReady = listOf("HAYALOS_KEYSTORE_PATH", "HAYALOS_STORE_PASSWORD", "HAYALOS_KEY_ALIAS", "HAYALOS_KEY_PASSWORD").all { !System.getenv(it).isNullOrBlank() }
 
 android {
@@ -20,7 +18,6 @@ android {
         targetSdk = 34
         versionCode = 9 + (ciRunNumber?.toIntOrNull() ?: 0)
         versionName = "4.4.0"
-        buildConfigField("String", "HAYFEED_AUTH_URL", "\"$hayfeedAuthUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
