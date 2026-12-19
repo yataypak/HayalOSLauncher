@@ -149,7 +149,7 @@ private object HayFeedReader {
             c.instanceFollowRedirects=false
             c.connectTimeout=8000; c.readTimeout=10000
             c.setRequestProperty("User-Agent","HayalOS-HayFeed/1.0")
-            c.setRequestProperty("Accept","application/rss+xml, application/atom+xml, application/xml, text/xml, application/json, text/html;q=0.8")
+            c.setRequestProperty("Accept","application/rss+xml, application/atom+xml, application/xml, text/xml, application/feed+json, application/json, text/html;q=0.8")
             try {
                 val code=c.responseCode
                 if(code in 300..399) {
@@ -180,6 +180,31 @@ private object HayFeedReader {
     }
     private fun link(base: String,raw: String): String = runCatching { https(URL(URL(base),raw.trim()).toString()).toString() }.getOrDefault("")
     private fun parse(source: HayFeedSource,base: String,body: String): List<HayFeedEntry> {
+        if(body.trimStart().startsWith("{")) {
+            val feed=JSONObject(body)
+            require(feed.optString("version") in setOf("https://jsonfeed.org/version/1","https://jsonfeed.org/version/1.1")) {"Geçersiz JSON Feed biçimi."}
+            val rows=feed.optJSONArray("items") ?: return emptyList()
+            return (0 until minOf(rows.length(),150)).mapNotNull { i ->
+                val item=rows.optJSONObject(i) ?: return@mapNotNull null
+                val raw=item.optString("url").ifBlank{item.optString("external_url")}
+                if(raw.isBlank()) return@mapNotNull null
+                val target=link(base,raw)
+                if(target.isBlank())return@mapNotNull null
+                val bodyText=item.optString("content_text").ifBlank{org.jsoup.Jsoup.parse(item.optString("content_html")).text()}.ifBlank{item.optString("summary")}
+                val title=item.optString("title").ifBlank{bodyText.take(160)}.ifBlank{feed.optString("title").ifBlank{target}}
+                val stamp=item.optString("date_published").ifBlank{item.optString("date_modified")}
+                val attachments=item.optJSONArray("attachments")
+                var media=""
+                if(attachments!=null)for(j in 0 until minOf(attachments.length(),30)){
+                    val a=attachments.optJSONObject(j) ?: continue
+                    val type=a.optString("mime_type")
+                    val url=a.optString("url")
+                    if((type.startsWith("audio/") || type.startsWith("video/") || type.contains("mpegurl",true)) && url.isNotBlank()){media=link(base,url);if(media.isNotBlank())break}
+                }
+                val image=item.optString("image").ifBlank{item.optString("banner_image")}
+                HayFeedEntry(source.id+"|"+target,source.id,title.take(240),target,bodyText.take(12000),if(image.isBlank())"" else link(base,image),stamp,date(stamp),mediaUrl=media)
+            }.distinctBy{it.id}
+        }
         require(!body.contains("<!DOCTYPE",true) && !body.contains("<!ENTITY",true)) { "Güvensiz XML akışı." }
         val parser=Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,true)
@@ -271,7 +296,7 @@ private object HayFeedReader {
         // Standard RSS/Atom autodiscovery; no private page scraping or login bypass.
         val tags=Regex("<link\\b[^>]{1,2500}>",RegexOption.IGNORE_CASE).findAll(body)
         fun attr(tag: String,name: String): String = Regex("\\b"+name+"\\s*=\\s*[\"']([^\"']+)[\"']",RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1).orEmpty()
-        val found=tags.map { it.value }.firstOrNull { attr(it,"rel").contains("alternate",true) && (attr(it,"type").contains("rss",true) || attr(it,"type").contains("atom",true)) }
+        val found=tags.map { it.value }.firstOrNull { attr(it,"rel").contains("alternate",true) && (attr(it,"type").contains("rss",true) || attr(it,"type").contains("atom",true) || attr(it,"type").contains("feed+json",true)) }
         if(found==null) {
             val root=URL(base)
             val candidates=if(source.kind=="Forumlar") listOf(base.trimEnd('/')+".rss",URL(root,"/latest.rss").toString(),URL(root,"/forums/-/index.rss").toString(),URL(root,"/index.php?forums/-/index.rss").toString()) else listOf(URL(root,"/feed/").toString(),URL(root,"/rss.xml").toString())
@@ -323,6 +348,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     var serviceConfirm by remember { mutableStateOf<HayFeedService?>(null) }
     var servicesOpen by remember { mutableStateOf(false) }
     var webSitesOpen by remember { mutableStateOf(false) }
+    var bridgeOpen by remember { mutableStateOf(false) }
     var webFavorites by remember { mutableStateOf(HayFeedStore.set(ctx,"web_shortcuts")) }
     var pairingOpen by remember { mutableStateOf(false) }
     var youtubeConnect by remember { mutableStateOf(false) }
@@ -490,6 +516,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                 } else if(mode=="Kaynaklarım") {
                     LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         item { GlassButton("Platform seç",Icons.Rounded.Public) { servicesOpen=true } }
+                        item { GlassButton("Hazır akış sistemleri",Icons.Rounded.Public) { bridgeOpen=true } }
                         item { GlassButton("Site / RSS ekle",Icons.Rounded.Add) { addSource() } }
                         item { GlassButton("Uygulama ekle",Icons.Rounded.Apps) { appQuery="";appPicker=true } }
                     }
@@ -585,6 +612,13 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                 }
             }
         }
+    }
+    if(bridgeOpen) {
+        HayFeedBridgeDialog(onClose={bridgeOpen=false},onAdd={label,url,kind ->
+            bridgeOpen=false
+            if(sources.none{it.url==url})updateSources(sources+HayFeedSource(UUID.randomUUID().toString(),label,url,kind))
+            mode="Kaynaklarım";refresh++
+        })
     }
     if(webSitesOpen) {
         Dialog(onDismissRequest={webSitesOpen=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
@@ -1262,6 +1296,65 @@ private fun HayFeedYoutubeConnect(onClose:()->Unit,onAdd:(String,String)->Unit) 
                 GlassButton("Seçilenleri akışa ekle",Icons.Rounded.Add,Modifier.fillMaxWidth()){channels.filter{it.id in selected}.forEach{onAdd(it.id,it.title)};onClose()}
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     items(channels,key={it.id}){channel->GlassButton(channel.title,Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),selected=channel.id in selected){selected=if(channel.id in selected)selected-channel.id else selected+channel.id}}
+                }
+            }
+        }
+    }
+}
+
+/** Remote open-source feed generators are optional user-selected services, never a shared HayalOS API. */
+@Composable
+private fun HayFeedBridgeDialog(onClose:()->Unit,onAdd:(String,String,String)->Unit){
+    val ctx=LocalContext.current
+    val theme=LocalTheme.current
+    var choice by remember{mutableStateOf("RSSHub")}
+    var instance by remember{mutableStateOf("")}
+    var route by remember{mutableStateOf("")}
+    var label by remember{mutableStateOf("")}
+    var kind by remember{mutableStateOf("Sosyal")}
+    var error by remember{mutableStateOf("")}
+    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            GlassButton("Geri",Icons.Rounded.ArrowBack,onClick=onClose)
+            Text("Hazır açık kaynak akış sistemleri",color=homeInk(theme),fontSize=21.sp,fontWeight=FontWeight.Bold)
+            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                listOf("RSSHub","RSS-Bridge","FreshRSS").forEach{v->GlassButton(v,Icons.Rounded.Public,selected=choice==v){choice=v;instance="";route="";error=""}}
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Text(when(choice){
+                    "RSSHub"->"Kullanmak istediğin HTTPS RSSHub sunucusu ve resmi rota. Örnek: /telegram/channel/kanaladi (yalnızca açık kanallar)."
+                    "RSS-Bridge"->"Kendi seçtiğin RSS-Bridge arayüzünde akış üret, çıkan tam RSS/Atom/JSON Feed adresini aşağıya yapıştır."
+                    else->"FreshRSS'teki erişime açık RSS çıktısının tam HTTPS adresini ekle. Özel hesap senkronizasyonu değildir."
+                },color=homeMuted(theme),fontSize=12.sp)
+                GlassButton("GitHub projesi",Icons.Rounded.OpenInNew){
+                    val url=when(choice){"RSSHub"->"https://github.com/DIYgod/RSSHub";"RSS-Bridge"->"https://github.com/RSS-Bridge/rss-bridge";else->"https://github.com/FreshRSS/FreshRSS"}
+                    runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+                }
+                Text("Bu hizmetler ayrı sunucularda çalışır. HayalOS hiçbir örneği zorunlu tutmaz. Yalnızca güvendiğin sunucuyu seç; parola, özel oturum çerezi veya kişisel mesaj adresi girme. Hizmetin kullanılabilirliği ve izinleri kendi sağlayıcısına bağlıdır.",color=homeMuted(theme),fontSize=12.sp)
+                val (ed1,g1)=rememberTvKeyboardGate()
+                OutlinedTextField(instance,{instance=it.take(2048)},readOnly=!ed1,modifier=Modifier.fillMaxWidth().then(g1),singleLine=true,label={Text(if(choice=="RSSHub")"RSSHub HTTPS sunucu adresi" else "Tam açık akış adresi")})
+                TvTextEditActions(instance,onValueChange={instance=it.take(2048)})
+                if(choice=="RSSHub"){
+                    val (ed2,g2)=rememberTvKeyboardGate()
+                    OutlinedTextField(route,{route=it.take(1024)},readOnly=!ed2,modifier=Modifier.fillMaxWidth().then(g2),singleLine=true,label={Text("Belgelenmiş RSSHub rotası")})
+                    TvTextEditActions(route,onValueChange={route=it.take(1024)})
+                }
+                val (ed3,g3)=rememberTvKeyboardGate()
+                OutlinedTextField(label,{label=it.take(80)},readOnly=!ed3,modifier=Modifier.fillMaxWidth().then(g3),singleLine=true,label={Text("Kaynak adı")})
+                TvTextEditActions(label,onValueChange={label=it.take(80)})
+                LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){items(feedKinds){k->GlassButton(k,Icons.Rounded.Public,selected=kind==k){kind=k}}}
+                if(error.isNotBlank())Text(error,color=homeInk(theme))
+                GlassButton("Akışı ekle",Icons.Rounded.Add,Modifier.fillMaxWidth()){
+                    runCatching{
+                        val root=URL(instance.trim())
+                        require(root.protocol=="https" && root.host.isNotBlank() && root.userInfo==null && root.ref==null){"Geçerli HTTPS adresi gir."}
+                        val url=if(choice=="RSSHub"){
+                            val path=route.trim().removePrefix("rsshub://").trimStart('/')
+                            require(root.query==null && path.isNotBlank() && !path.contains("://") && !path.contains("..") && !path.contains('#')){"Geçerli RSSHub rotası gir."}
+                            instance.trim().trimEnd('/')+"/"+path
+                        }else instance.trim()
+                        onAdd(label.trim().ifBlank{choice},url,kind)
+                    }.onFailure{error=it.message.orEmpty()}
                 }
             }
         }
