@@ -481,6 +481,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     var tab by rememberSaveable(initialTab) { mutableStateOf(if (initialTab in AppTabs || initialTab.startsWith("Klasör:") || initialTab.startsWith("Grup:")) initialTab else "Tümü") }
     var appQuery by rememberSaveable { mutableStateOf("") }
     var showAppSearch by rememberSaveable { mutableStateOf(false) }
+    var listMode by rememberSaveable { mutableStateOf(false) }
+    var showGroupShelf by rememberSaveable { mutableStateOf(true) }
     var groupPicker by rememberSaveable { mutableStateOf(false) }
     var groupEditor by rememberSaveable { mutableStateOf(false) }
     var editTab by rememberSaveable { mutableStateOf("") }
@@ -491,7 +493,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val folders = (store.appFolderNames + store.appFolders.values).distinct().sorted()
     val groups = store.appGroups.values.distinct().sorted()
     val customTabs = groups.map { "Grup:$it" } + folders.map { "Klasör:$it" }
-    val categoryChoices = AppTabs.take(9) + customTabs + AppTabs.drop(9)
+    val categoryChoices = AppTabs
     fun openGroupEditor(choice: String = "") {
         editTab = choice
         groupDraft = choice.substringAfter(":", "")
@@ -516,9 +518,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         "Kullanıcı" -> orderApps(visible.filter { !it.system }, cfg, store)
         "Sistem" -> orderApps(visible.filter { it.system }, cfg, store)
         "Oyun" -> orderApps(visible.filter { it.kind == Kind.GAME || androidCategories[it.pkg] == 0 }, cfg, store)
-        "Medya" -> orderApps(visible.filter { it.kind == Kind.VIDEO || it.kind == Kind.MUSIC || androidCategories[it.pkg] == 1 }, cfg, store)
+        "Medya" -> orderApps(visible.filter { it.kind == Kind.VIDEO || it.kind == Kind.MUSIC || androidCategories[it.pkg] in listOf(1, 2) }, cfg, store)
         "Video" -> orderApps(visible.filter { it.kind == Kind.VIDEO || androidCategories[it.pkg] == 2 }, cfg, store)
-        "Müzik" -> orderApps(visible.filter { it.kind == Kind.MUSIC }, cfg, store)
+        "Müzik" -> orderApps(visible.filter { it.kind == Kind.MUSIC || androidCategories[it.pkg] == 1 }, cfg, store)
         "Sosyal" -> orderApps(visible.filter { androidCategories[it.pkg] == 4 }, cfg, store)
         "Haber" -> orderApps(visible.filter { androidCategories[it.pkg] == 5 }, cfg, store)
         "Araçlar" -> orderApps(visible.filter { androidCategories[it.pkg] == 7 }, cfg, store)
@@ -557,8 +559,14 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             ) { Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 18.dp else 25.dp)) }
             Spacer(Modifier.width(if (compactLayout) 8.dp else 13.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("UYGULAMA MERKEZİ", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 20.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .7.sp else 1.7.sp, maxLines = 1)
+                Text("Uygulamalar", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 20.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .7.sp else 1.7.sp, maxLines = 1)
                 Text("${list.size} uygulama  ·  ${tab.substringAfter(":").uppercase(TrLocale)}", color = homeMuted(LocalTheme.current), fontSize = if (compactLayout) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (!compactLayout) {
+                val (editing, gate) = rememberTvKeyboardGate()
+                OutlinedTextField(appQuery, { appQuery = it }, readOnly = !editing, singleLine = true,
+                    modifier = Modifier.width(220.dp).then(gate), label = { Text("Uygulama ara") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { groupPicker = true }) { focused ->
@@ -566,7 +574,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         Icon(Icons.Rounded.Dashboard, "Grupları yönet", tint = homeInk(LocalTheme.current), modifier = Modifier.size(if (compactLayout) 14.dp else 18.dp))
                     }
                 }
-                FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showAppSearch = !showAppSearch; if (!showAppSearch) appQuery = "" }) { focused ->
+                if (compactLayout) FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showAppSearch = !showAppSearch; if (!showAppSearch) appQuery = "" }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 15.dp else 19.dp))
                     }
@@ -585,13 +593,28 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 }
             }
         }
-        if (showAppSearch) {
+        if (showAppSearch && compactLayout) {
             val (editing, keyboardGate) = rememberTvKeyboardGate()
             OutlinedTextField(value = appQuery, onValueChange = { appQuery = it }, singleLine = true,
                 readOnly = !editing, modifier = Modifier.fillMaxWidth().then(keyboardGate),
                 label = { Text("Bu kategoride uygulama ara") })
             TvTextEditActions(appQuery, onValueChange = { appQuery = it })
         }
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!compactLayout) {
+            Column(Modifier.width(154.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp))
+                .background(hayalSurfaceBrush(LocalTheme.current)).border(1.dp, hayalOutline(LocalTheme.current), RoundedCornerShape(12.dp))
+                .padding(7.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassButton("Tüm uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth(), selected = tab == "Tümü") { tab = "Tümü" }
+                GlassButton("Favoriler", Icons.Rounded.Star, Modifier.fillMaxWidth(), selected = tab == "Favoriler") { tab = "Favoriler" }
+                GlassButton("Gruplarım", Icons.Rounded.Dashboard, Modifier.fillMaxWidth(), selected = tab in customTabs) { groupPicker = true }
+                GlassButton("Yeni grup", Icons.Rounded.Add, Modifier.fillMaxWidth()) { openGroupEditor() }
+                GlassButton("Son kullanılan", Icons.Rounded.Apps, Modifier.fillMaxWidth(), selected = tab == "Son kullanılan") { tab = "Son kullanılan" }
+                GlassButton("Son yüklenen", Icons.Rounded.Storage, Modifier.fillMaxWidth(), selected = tab == "Son yüklenen") { tab = "Son yüklenen" }
+                GlassButton("Gizli uygulamalar", Icons.Rounded.VisibilityOff, Modifier.fillMaxWidth(), selected = tab == "Gizli") { tab = "Gizli" }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         LazyRow(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
             items(categoryChoices, key = { it }) { choice ->
                 val shape = RoundedCornerShape(8.dp)
@@ -606,12 +629,43 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     }
                 }
             }
-            item { GlassButton("Grup ekle", Icons.Rounded.Add) { openGroupEditor() } }
+        }
+        if (tab == "Tümü" && query.isBlank()) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(LocalTheme.current))
+                .border(1.dp, hayalOutline(LocalTheme.current), RoundedCornerShape(12.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.Dashboard, null, tint = homeInk(LocalTheme.current), modifier = Modifier.size(16.dp))
+                    Text("Gruplarım / Klasörler", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                    GlassButton(if (showGroupShelf) "Gizle" else "Göster", Icons.Rounded.Visibility) { showGroupShelf = !showGroupShelf }
+                    if (customTabs.isNotEmpty()) GlassButton("Düzenle", Icons.Rounded.Edit) { groupPicker = true }
+                    GlassButton("Yeni grup", Icons.Rounded.Add) { openGroupEditor() }
+                }
+                if (showGroupShelf && customTabs.isNotEmpty()) LazyRow(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(customTabs, key = { it }) { choice ->
+                        val members = all.filter { app -> app.pkg !in store.hidden && (if (choice.startsWith("Grup:")) store.appGroups[app.pkg] else store.appFolders[app.pkg]) == choice.substringAfter(":") }
+                        val shape = RoundedCornerShape(12.dp)
+                        FocusBox(Modifier.width(if (compactLayout) 134.dp else 174.dp).height(if (compactLayout) 76.dp else 96.dp), shape, onClick = { tab = choice }, onLongClick = { openGroupEditor(choice) }) { focused ->
+                            Column(Modifier.fillMaxSize().clip(shape).background(hayalSurfaceBrush(LocalTheme.current, focused)).border(if (focused) 2.dp else 1.dp, hayalOutline(LocalTheme.current, focused), shape).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    if (members.isEmpty()) Icon(Icons.Rounded.Dashboard, null, tint = h.a, modifier = Modifier.size(24.dp))
+                                    else members.take(3).forEach { Image(it.icon, null, Modifier.size(if (compactLayout) 24.dp else 32.dp).clip(RoundedCornerShape(6.dp))) }
+                                }
+                                Text(choice.substringAfter(":"), color = homeInk(LocalTheme.current), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${members.size} uygulama", color = homeMuted(LocalTheme.current), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (tab.startsWith("Klasör:") || tab.startsWith("Grup:")) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("Grubu düzenle", Icons.Rounded.Edit) { openGroupEditor(tab) }
             }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${tab.substringAfter(":")} (${list.size})", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            GlassButton(if (listMode) "Liste" else "Izgara", Icons.Rounded.Apps, selected = listMode) { listMode = !listMode }
         }
         if (list.isEmpty()) {
             val emptyTitle = when {
@@ -669,7 +723,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
         }
         if (list.isNotEmpty()) LazyVerticalGrid(
-            columns = GridCells.Adaptive(appGridDp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
+            columns = if (listMode) GridCells.Fixed(1) else GridCells.Adaptive(appGridDp + if (compactLayout) 12.dp else 38.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
             contentPadding = PaddingValues(if (compactLayout) 2.dp else 5.dp)
         ) {
             items(list, key = { it.pkg }) { app ->
@@ -685,7 +739,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     else RoundedCornerShape(10.dp)
                 val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
                 FocusBox(
-                    Modifier.fillMaxWidth().aspectRatio(1.08f).then(appScale),
+                    Modifier.fillMaxWidth().height(if (compactLayout) 50.dp else 58.dp).then(appScale),
                     appShape,
                     onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }
                 ) { f ->
@@ -700,45 +754,16 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                             appShape
                         )
                     ) {
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(hayalOutline(LocalTheme.current,f)).align(Alignment.TopCenter))
-                        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.clip(RoundedCornerShape(50.dp)).background(h.a.copy(alpha = if (f) .35f else .16f)).padding(horizontal = 7.dp, vertical = 3.dp)) {
-                                    Text(when (app.kind) {
-                                        Kind.GAME -> "OYUN"
-                                        Kind.VIDEO -> "VİDEO"
-                                        Kind.MUSIC -> "MÜZİK"
-                                        else -> if (app.system) "SİSTEM" else "UYGULAMA"
-                                    }, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = .65.sp, maxLines = 1)
-                                }
-                                Spacer(Modifier.weight(1f))
-                                if (cfg.appShowFavoriteMarks.value && app.pkg in store.favorites) {
-                                    Icon(Icons.Rounded.Star, null, tint = h.a, modifier = Modifier.size(13.dp))
-                                }
+                        Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Image(app.icon, app.label, Modifier.size(minOf(appIconDp, if (compactLayout) 36.dp else 44.dp)).clip(RoundedCornerShape(8.dp)))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                if (cfg.appShowLabels.value) Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else homeInk(LocalTheme.current),
+                                    fontSize = if (compactLayout) 11.sp else 13.sp, fontWeight = FontWeight.Bold,
+                                    fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (cfg.appShowUsageCount.value) Text("${store.counts[app.pkg] ?: 0} kez açıldı", color = homeMuted(LocalTheme.current), fontSize = 9.sp, maxLines = 1)
                             }
-                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(appIconDp + 17.dp).clip(RoundedCornerShape(20.dp))
-                                    .background(hayalSurfaceBrush(LocalTheme.current,f))
-                                    .border(1.dp, Color.White.copy(alpha = if (f) .25f else .10f), RoundedCornerShape(20.dp)),
-                                    contentAlignment = Alignment.Center) {
-                                    Image(app.icon, null, Modifier.size(appIconDp).clip(RoundedCornerShape(15.dp)))
-                                }
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                if (cfg.appShowLabels.value) {
-                                    Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else homeInk(LocalTheme.current),
-                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                        fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    if (cfg.appShowUsageCount.value) {
-                                        Text("${store.counts[app.pkg] ?: 0} kez açıldı", color = if (appCustomized) Color(appAppearance.foreground).copy(alpha = .72f) else homeMuted(LocalTheme.current), fontSize = 7.sp, maxLines = 1)
-                                    }
-                                    Spacer(Modifier.weight(1f))
-                                    Icon(Icons.Rounded.ChevronRight, null, tint = if (f) Color.White else h.a.copy(alpha = .8f), modifier = Modifier.size(14.dp))
-                                }
-                            }
+                            if (cfg.appShowFavoriteMarks.value && app.pkg in store.favorites) Icon(Icons.Rounded.Star, "Favori", tint = h.a, modifier = Modifier.size(13.dp))
                         }
                     }
                     if (cfg.appShowNewBadge.value && app.installed > 0L && System.currentTimeMillis() - app.installed in 0L..604_800_000L) {
@@ -746,6 +771,12 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     }
                 }
             }
+        }
+        }
+        }
+        if (!compactLayout) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("OK: Aç  •  Uzun bas: Düzenle / gruba ekle", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
+            Text("Yön tuşları: Gezin  •  Geri: Ana ekran", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
         }
     }
     if (groupPicker) {
