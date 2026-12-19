@@ -983,7 +983,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             WallpaperLayer()
             pageStateHolder.SaveableStateProvider(page) {
                 when (page) {
-                "apps" -> HayalCenterShell(ui, "apps") { AppsPage(ui, visibleApps, appsTab) { page = "home" } }
+                "apps" -> HayalCenterShell(ui, "apps") { AppsPage(ui, apps.filter { advanced.canLaunch(it.pkg) }, appsTab) { page = "home" } }
                 "recent" -> RecentAppsPage(ui) { page = recentReturnPage }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> HayalCenterShell(ui, "settings") { SettingsPage(ui, apps) { page = "home" } }
