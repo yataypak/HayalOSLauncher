@@ -385,7 +385,7 @@ internal object HayTvPhoneRemote {
                             val owner = browserDeviceSession(session)?.id.orEmpty()
                             val transfer = if (resumeId.isNotBlank()) {
                                 require(transferOwners[resumeId] == owner && owner.isNotBlank()) { "Aktarım bu cihaz oturumuna ait değil." }
-                                store.activeTransfers().firstOrNull { it.id == resumeId && it.totalBytes == size && it.sha256 == sha256.trim().lowercase(java.util.Locale.ROOT) } ?: throw IllegalArgumentException("Aktarım artık bulunamadı.")
+                                store.resumeById(resumeId, name, type, size, sha256) ?: throw IllegalArgumentException("Aktarım artık bulunamadı.")
                             } else store.findResumable(name, size, type, sha256) ?: store.begin(name, type, size, sha256)
                             transferOwners[transfer.id] = owner
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("id", transfer.id).put("offset", transfer.receivedBytes).put("integrity", transfer.sha256.isNotBlank()).toString())
