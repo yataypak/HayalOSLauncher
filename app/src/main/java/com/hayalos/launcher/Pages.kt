@@ -486,20 +486,20 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     var editTab by rememberSaveable { mutableStateOf("") }
     var groupDraft by rememberSaveable { mutableStateOf("") }
     var memberQuery by rememberSaveable { mutableStateOf("") }
-    var selectedMembers by remember { mutableStateOf(setOf<String>()) }
+    var selectedMembers by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val folders = (store.appFolderNames + store.appFolders.values).distinct().sorted()
     val groups = store.appGroups.values.distinct().sorted()
     val customTabs = groups.map { "Grup:$it" } + folders.map { "Klasör:$it" }
-    val categoryChoices = AppTabs + customTabs
+    val categoryChoices = AppTabs.take(9) + customTabs + AppTabs.drop(9)
     fun openGroupEditor(choice: String = "") {
         editTab = choice
         groupDraft = choice.substringAfter(":", "")
         memberQuery = ""
         selectedMembers = when {
-            choice.startsWith("Grup:") -> store.appGroups.filterValues { it == groupDraft }.keys.toSet()
-            choice.startsWith("Klasör:") -> store.appFolders.filterValues { it == groupDraft }.keys.toSet()
-            else -> emptySet()
+            choice.startsWith("Grup:") -> ArrayList(store.appGroups.filterValues { it == groupDraft }.keys)
+            choice.startsWith("Klasör:") -> ArrayList(store.appFolders.filterValues { it == groupDraft }.keys)
+            else -> arrayListOf()
         }
         groupPicker = false
         groupEditor = true
@@ -515,9 +515,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val categoryApps = when (tab) {
         "Kullanıcı" -> orderApps(visible.filter { !it.system }, cfg, store)
         "Sistem" -> orderApps(visible.filter { it.system }, cfg, store)
-        "Oyun" -> orderApps(visible.filter { it.kind == Kind.GAME }, cfg, store)
-        "Medya" -> orderApps(visible.filter { it.kind == Kind.VIDEO || it.kind == Kind.MUSIC }, cfg, store)
-        "Video" -> orderApps(visible.filter { it.kind == Kind.VIDEO }, cfg, store)
+        "Oyun" -> orderApps(visible.filter { it.kind == Kind.GAME || androidCategories[it.pkg] == 0 }, cfg, store)
+        "Medya" -> orderApps(visible.filter { it.kind == Kind.VIDEO || it.kind == Kind.MUSIC || androidCategories[it.pkg] == 1 }, cfg, store)
+        "Video" -> orderApps(visible.filter { it.kind == Kind.VIDEO || androidCategories[it.pkg] == 2 }, cfg, store)
         "Müzik" -> orderApps(visible.filter { it.kind == Kind.MUSIC }, cfg, store)
         "Sosyal" -> orderApps(visible.filter { androidCategories[it.pkg] == 4 }, cfg, store)
         "Haber" -> orderApps(visible.filter { androidCategories[it.pkg] == 5 }, cfg, store)
@@ -539,8 +539,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val h = LocalTheme.current.hues
     // Kategori seçildiğinde odağı zorla karta taşıma; kumandada yatay gezinme kesilmesin.
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LaunchedEffect(tab) { gridState.scrollToItem(0) }
-    Column(Modifier.fillMaxSize().background(homeBackgroundBrush(LocalTheme.current)).padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = if (compactLayout) 7.dp else 14.dp)) {
+    LaunchedEffect(tab, list.isNotEmpty()) { if (list.isNotEmpty()) gridState.scrollToItem(0) }
+    Column(Modifier.fillMaxSize().padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = if (compactLayout) 7.dp else 14.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = if (compactLayout) 5.dp else 9.dp)
                 .clip(RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
@@ -575,7 +575,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     Row(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .35f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Rounded.SwapVert, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 11.dp else 15.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(sortNames[cfg.sort.intValue.coerceIn(0, sortNames.lastIndex)], color = Color.White, fontSize = if (compactLayout) 6.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(sortNames[cfg.sort.intValue.coerceIn(0, sortNames.lastIndex)], color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 8.sp else 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = onBack) { focused ->
@@ -765,7 +765,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         val isLegacyGroup = editTab.startsWith("Grup:")
         val oldName = editTab.substringAfter(":", "")
         val name = groupDraft.trim().take(if (isLegacyGroup) 28 else 32)
-        val duplicate = customTabs.any { it != editTab && it.substringAfter(":").equals(name, ignoreCase = true) } || AppTabs.any { it.equals(name, ignoreCase = true) }
+        val duplicate = !name.equals(oldName, ignoreCase = true) && (customTabs.any { it != editTab && it.substringAfter(":").equals(name, ignoreCase = true) } || AppTabs.any { it.equals(name, ignoreCase = true) })
         val candidates = all.filter { it.pkg !in store.hidden && (memberQuery.isBlank() || it.label.contains(memberQuery, true) || it.pkg.contains(memberQuery, true)) }
         AlertDialog(onDismissRequest = { groupEditor = false }, title = { Text(if (editTab.isBlank()) "Yeni grup oluştur" else "Grubu düzenle") }, text = {
             Column(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -773,12 +773,12 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 TvTextEditActions(groupDraft, onValueChange = { groupDraft = it.take(32) })
                 OutlinedTextField(memberQuery, { memberQuery = it }, readOnly = !queryEditing, modifier = Modifier.fillMaxWidth().then(queryGate), singleLine = true, label = { Text("Uygulama ara") })
                 TvTextEditActions(memberQuery, onValueChange = { memberQuery = it })
-                Text(if (duplicate) "Bu ad zaten kullanılıyor." else "${selectedMembers.size} seçili • Uygulamalara dokun veya OK ile seç.", color = homeMuted(LocalTheme.current), fontSize = 12.sp)
+                Text(if (duplicate) "Bu ad zaten kullanılıyor." else "${selectedMembers.size} seçili • OK ile seç. Uygulama aynı türdeki eski grubundan taşınır.", color = homeMuted(LocalTheme.current), fontSize = 12.sp)
                 LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(candidates, key = { it.pkg }) { app ->
                         val checked = app.pkg in selectedMembers
                         GlassButton((if (checked) "✓ " else "") + app.label, Icons.Rounded.Apps, Modifier.fillMaxWidth(), selected = checked) {
-                            selectedMembers = if (checked) selectedMembers - app.pkg else selectedMembers + app.pkg
+                            selectedMembers = ArrayList(if (checked) selectedMembers - app.pkg else selectedMembers + app.pkg)
                         }
                     }
                 }
