@@ -109,6 +109,9 @@ jobs:
             echo 'APK derlemesi başlamadan önceki adım başarısız oldu; ilgili adımın logunu inceleyin.'
           fi
 
+      - name: Verify HayCast transfer integrity
+        run: gradle --no-daemon --console=plain :app:testDebugUnitTest --tests com.hayalos.launcher.HayCastFileTransferStoreTest
+
       - name: Name debug APK as HayalOS
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
