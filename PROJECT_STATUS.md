@@ -211,3 +211,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 ## 19.12.2026 — Film/dizi ve izlemeye devam veri akışı
 - #6453 başarılı. Ana ekran katalog yenilemesi kullanıcı kaynaklarının tamamını kapsar; Stremio ana ekran önizlemesi sınırlı ve kaynaklar birbirinden bağımsızdır. HayPlayer gerçek oynatma ve konum bilgisi ayrı metadata geçmişine bağlandı; eski film resume kayıtları katalogda bulunursa taşınır. Devam kartlarında rastgele uygulama/oyun/kanal önerileri yerine gerçek izleme ve Watch Next kayıtları; bölüm açılışı kayıtlı bölüm kimliğine yönlenir. Cinemeta yalnız kurulu Stremio ile gösterilir; üçüncü taraf uygulamaların erişim izinleri ve yayınladığı veri ile sınırlıdır. CI ve cihaz/gerçek kaynak doğrulaması açık.
+
+
+## 19.12.2026 — Uygulama merkezi kategorileri ve klasör/grup yönetimi
+- `eac73644`, `a70cbd09`, `4d6f6bd6`, `5d304863`: yetkili tam uygulama envanteri (gizli kategori), kategori içi arama, yatay kategori şeridi, ayrı açılabilir klasör/grup kartları, mevcut klasör/gruba doğrudan üyelik düzenleme ve çoklu uygulama atama, klasör adı/sekme düzeltmesi.
+- Android bildirdiği uygulama kategorileri kullanılır; kategorisi bildirilmemiş uygulamalar Tümü altında kalır. Boş klasörler mevcut kayıt sistemiyle desteklenir; boş özel grupların ayrı kalıcı kaydı henüz eklenmedi.
+- Açık: Actions derlemesi ve gerçek kumanda/dokunmatik cihaz testi, klasör/grup kayıt kalıcılığı, toplu seçim regresyonu. Film/dizi rafları, Devam Et, HayLife/HayCast/HayPlayer ve ayar işleri açık kalır.
