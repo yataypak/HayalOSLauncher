@@ -149,7 +149,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             val currentPendingIds = currentPending.map { it.id }.toSet()
             pendingPairings = (pendingPairings.filter { it.id in currentPendingIds } + currentPending).distinctBy { it.id }
             relayRunning = HayCastRelayClient.isConnected()
-            relayStatus = HayCastRelayClient.status()
+            relayStatus = HayTvPhoneRemote.relayStatus()
             connectionUrl = HayTvPhoneRemote.currentConnectionUrl()
             relayUrl = HayCastRelayClient.currentPairingUrl()
             delay(1200)
@@ -242,37 +242,15 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             Text(relayStatus, color = if (relayRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    uiScope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching {
-                                val url = HayCastRelayClient.start(
-                                    context,
-                                    onPairRequest = { requestId, deviceName -> HayTvPhoneRemote.registerRelayPairing(requestId, deviceName) },
-                                    onRpc = { id, deviceHash, method, path, headers, body ->
-                                        HayTvPhoneRemote.handleRelayRpc(id, deviceHash, method, path, headers, body)
-                                    }
-                                )
-                                HayTvPhoneRemote.restoreRelayDevices()
-                                url
-                            }
-                        }
-                        result.onSuccess {
-                            relayUrl = it
-                            relayRunning = true
-                            relayStatus = "HTTPS rölesi hazır. QR kodu farklı ağdaki telefondan okut."
-                        }.onFailure {
-                            relayRunning = false
-                            relayUrl = ""
-                            relayStatus = it.message ?: "Cloudflare rölesi başlatılamadı."
-                        }
-                    }
+                    HayTvPhoneRemote.enableRelay(context)
+                    relayStatus = "HTTPS rölesi başlatılıyor…"
                 }, enabled = connectionUrl.isNotBlank() && !relayRunning) { Text("HTTPS Rölesini Başlat") }
                 OutlinedButton(onClick = {
-                    HayCastRelayClient.stop()
+                    HayTvPhoneRemote.disableRelay()
                     relayUrl = ""
                     relayRunning = false
                     relayStatus = HayCastRelayClient.status()
-                }, enabled = relayRunning) { Text("Röleyi Kapat") }
+                }, enabled = connectionUrl.isNotBlank()) { Text("Röleyi Kapat") }
             }
             if (relayUrl.isNotBlank()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
