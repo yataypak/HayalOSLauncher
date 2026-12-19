@@ -49,6 +49,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("pendingHayCastActions.drop(1)", main)
         self.assertNotIn("var pendingHayCastAction by", main)
 
+    def test_signature_full_bleed_backdrops(self):
+        scene = source("SignatureBackdrop.kt")
+        for name in ("nature", "love", "islamic", "space", "light", "tech", "art", "animals", "history", "gs", "fb", "bjk", "ts", "sunset", "sea"):
+            self.assertIn('"skin-' + name + '"', scene)
+        self.assertIn("SignatureSceneBackdrop(theme, modifier)", source("TvThemeCatalog.kt"))
+        self.assertIn("540.dp * (maxWidth / maxHeight)", source("TvHome.kt"))
+        self.assertIn("WindowInsetsCompat.Type.systemBars()", source("MainActivity.kt"))
+
     def test_signature_skin_catalog(self):
         themes = source("Themes.kt")
         self.assertEqual(themes.count('    signatureSkin("skin-'), 15)

@@ -203,3 +203,7 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 ## 19.12.2026 — Signature tema ailesi
 - #6451 başarılı: tam genişlik ve Ayarlar düğmesiz dock. Ana temaya 15 yeni görsel varyant eklendi: Doğa, Aşk, İslami, Uzay, Light, Teknoloji, Sanat, Hayvanlar, Tarih, Galatasaray, Fenerbahçe, Beşiktaş, Trabzonspor, Gün Batımı, Sahil. Ortak yerleşim, raf, dock ve widget düzeni; renk paletleri ve çizimli arka planlar tema bazlıdır. Takım görselleri resmi logo olmadan renklerle yorumlandı. Yeni seçimler kalıcıdır; eski indeksler ana temaya döner. Derleme ve cihaz karşılaştırması açık.
+
+
+## 19.12.2026 — Onaylı tematik görseller
+- #6452 başarılı. Ana palet korunur. Onaylanan konseptler ayrı tam ekran Canvas sahneleriyle yeniden yorumlandı; orman/şelale, gül, cami silueti, galaksi, açık dalgalar, devre, boya, safari, stadyum ve tarih haritası. Film afişleri ve kontroller canlıdır; maket ekran görüntüsü gömülmez. Light kategori kontrastı, tema yüzeyleri ve tam ekran sistem çubuğu/tuval davranışı güncellendi. Dört takım ile gün batımı/sahil varyantları korunur. Kaynak sahneleri maketlerin piksel kopyası değildir; yeni CI ve cihaz karşılaştırması açık.

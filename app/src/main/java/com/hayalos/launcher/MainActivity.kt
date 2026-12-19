@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
                 // Uzak içerik denetimi başarısız olsa da uygulama açılışı etkilenmez.
             }
         }
+        applyLauncherFullscreen()
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
         handleIncomingMediaIntent(intent)
@@ -122,8 +123,22 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private fun applyLauncherFullscreen() {
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyLauncherFullscreen()
+    }
+
     override fun onResume() {
         super.onResume()
+        applyLauncherFullscreen()
         // Android TV / Mi Box bazı üretici ROM'larında bildirim dinleyicisini uyku sonrası ayırabiliyor.
         runCatching { HayalNotificationListener.rebindIfAllowed(applicationContext) }
     }

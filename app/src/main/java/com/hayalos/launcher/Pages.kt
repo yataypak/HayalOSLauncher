@@ -2177,7 +2177,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(activeTheme))) {
-        if (activeTheme.isArtReferenceTheme()) UnifiedHomeBackdrop(activeTheme)
+        if (activeTheme.isArtReferenceTheme() || activeTheme.id in SignatureSkins) UnifiedHomeBackdrop(activeTheme)
         val compact = maxWidth < 720.dp
         val shortLandscape = maxHeight < 390.dp
         val artSettingsSidebar = maxWidth >= 720.dp && !shortLandscape
