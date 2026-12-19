@@ -585,10 +585,10 @@ object IptvHomeContentRepository {
     private const val PREFS = "hayalos_iptv_home_cache"
     // v3 preserves genre/year/rating from catalog providers; old cache records omitted them.
     private const val KEY_ITEMS = "catalog_items_v3"
-    private const val KEY_SOURCE_REFRESH_PREFIX = "catalog_refreshed_at_"
-    private const val KEY_SOURCE_REFRESH_SUCCESS_PREFIX = "catalog_refresh_success_"
+    private const val KEY_SOURCE_REFRESH_PREFIX = "catalog_refreshed_at_v2_"
+    private const val KEY_SOURCE_REFRESH_SUCCESS_PREFIX = "catalog_refresh_success_v2_"
     private const val CATALOG_REFRESH_INTERVAL_MS = 12L * 60L * 60L * 1000L
-    private const val CATALOG_FAILURE_RETRY_MS = 30L * 60L * 1000L
+    private const val CATALOG_FAILURE_RETRY_MS = 2L * 60L * 1000L
     private const val BUILTIN_CINEMETA_ID = "builtin-stremio-cinemeta"
     private const val BUILTIN_CINEMETA_MANIFEST = "https://v3-cinemeta.strem.io/manifest.json"
 
@@ -655,9 +655,12 @@ object IptvHomeContentRepository {
                     val successKey = KEY_SOURCE_REFRESH_SUCCESS_PREFIX + source.id.hashCode()
                     val now = System.currentTimeMillis()
                     val cachedCount = runCatching { catalogCount(appContext,source.id) }.getOrDefault(0L)
+                    val hasBothKinds = source.id != BUILTIN_CINEMETA_ID || runCatching {
+                        catalogCount(appContext, source.id, "movie") > 0L && catalogCount(appContext, source.id, "series") > 0L
+                    }.getOrDefault(false)
                     val refreshedAt = preferences.getLong(stampKey,0L)
                     val wasSuccessful = preferences.getBoolean(successKey,false)
-                    val retryAfter = if(wasSuccessful && cachedCount > 0L) CATALOG_REFRESH_INTERVAL_MS else CATALOG_FAILURE_RETRY_MS
+                    val retryAfter = if(wasSuccessful && cachedCount > 0L && hasBothKinds) CATALOG_REFRESH_INTERVAL_MS else CATALOG_FAILURE_RETRY_MS
                     if(refreshedAt > 0L && now-refreshedAt in 0 until retryAfter && (cachedCount > 0L || !wasSuccessful)) return@withPermit
                     val loaded = try {
                         if(source.id != BUILTIN_CINEMETA_ID) {
@@ -666,8 +669,13 @@ object IptvHomeContentRepository {
                         } else IptvRepository.loadStremio(source,homePreview=true)
                     } catch(cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                       catch(_: Exception) { emptyList() }
-                    if(loaded.isNotEmpty() && (source.id == BUILTIN_CINEMETA_ID || source.type != "stremio" || cachedCount == 0L || loaded.size.toLong() >= cachedCount)) save(appContext,source,loaded)
-                    preferences.edit().putLong(stampKey,now).putBoolean(successKey,loaded.isNotEmpty()).apply()
+                    if(loaded.isNotEmpty() && (source.id == BUILTIN_CINEMETA_ID || source.type != "stremio" || cachedCount == 0L || loaded.size.toLong() >= cachedCount)) {
+                        // A partial public metadata response must not erase an already cached shelf.
+                        val complete = source.id != BUILTIN_CINEMETA_ID || (loaded.any { it.kind == "movie" } && loaded.any { it.kind == "series" })
+                        if (complete || cachedCount == 0L) save(appContext,source,loaded)
+                    }
+                    val saved = runCatching { catalogCount(appContext,source.id) > 0L && (source.id != BUILTIN_CINEMETA_ID || (catalogCount(appContext,source.id,"movie") > 0L && catalogCount(appContext,source.id,"series") > 0L)) }.getOrDefault(false)
+                    preferences.edit().putLong(stampKey,now).putBoolean(successKey,loaded.isNotEmpty() && saved).apply()
                 }
             } }.awaitAll()
         }
@@ -782,7 +790,8 @@ object IptvHomeContentRepository {
     fun read(context: Context): List<IptvHomeItem> = runCatching {
         val db = index(context)
         (db.selected(selectedHomeLiveChannels(context).orEmpty()) + db.page(kind = "live", limit = 500) + db.page(kind = "radio", limit = 100) +
-            db.page(kind = "movie", limit = 500) + db.page(kind = "series", limit = 500)).distinctBy { it.sourceId + "|" + it.id }
+            db.page(kind = "movie", limit = 500) + db.page(kind = "series", limit = 500) +
+            db.page(sourceId = BUILTIN_CINEMETA_ID, kind = "movie", limit = 120) + db.page(sourceId = BUILTIN_CINEMETA_ID, kind = "series", limit = 120)).distinctBy { it.sourceId + "|" + it.id }
     }.getOrElse { readLegacy(context) }
 
     fun readPage(context: Context, sourceId: String? = null, kind: String? = null, offset: Int = 0, limit: Int = 100): List<IptvHomeItem> =
