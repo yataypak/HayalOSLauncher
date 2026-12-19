@@ -294,7 +294,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
     val activeTheme = LocalTheme.current
     val context = LocalContext.current
     val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
-    val defaultTileShape = tileShape(shapeKind, 20.dp)
+    val defaultTileShape = if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor") RoundedCornerShape(12.dp) else tileShape(shapeKind, 20.dp)
     val appShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else defaultTileShape
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
@@ -333,11 +333,11 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         val effectiveFill = when {
             appearance.backgroundPack > 0 -> themeElementBackgroundBrush(appearance, customBase, activeTheme.hues.a)
             appearance.background != 0x332A3548 -> Brush.linearGradient(listOf(customBase, customBase.copy(alpha = .82f)))
-            else -> tileFill
+            else -> if (activeTheme.isArtReferenceTheme()) hayalSurfaceBrush(activeTheme, focused) else tileFill
         }
         val effectiveBorder = if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileBorder
         Column(
-            Modifier.width((if (angledDockTile) size + 14.dp else size + 26.dp) * widthScale)
+            Modifier.width((if (activeTheme.isArtReferenceTheme()) size + 10.dp else if (angledDockTile) size + 14.dp else size + 26.dp) * widthScale)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
@@ -349,7 +349,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
                     if (showIconRing || appearance.backgroundPack > 0 || appearance.background != 0x332A3548) {
                         Modifier.clip(appShape).background(effectiveFill, appShape)
                             .border(if (appearance.border != 0x667E9AB8) 1.dp else if (angledDockTile) 1.2.dp else 1.dp, effectiveBorder, appShape)
-                            .padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
+                            .artFrame(activeTheme, focused).padding(horizontal = if (activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 7.dp, vertical = if (activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 10.dp)
                     } else {
                         Modifier.padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
                     }
@@ -369,7 +369,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             )
             if (label) Text(
                 app.label,
-                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
+                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (activeTheme.isArtReferenceTheme()) (labelColorOverride ?: homeInk(activeTheme)) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
                 fontSize = if (angledDockTile) 7.sp else labelSize,
                 fontFamily = themeElementFontFamily(appearance),
                 maxLines = 1,

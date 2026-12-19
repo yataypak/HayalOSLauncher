@@ -128,6 +128,26 @@ internal fun Modifier.artFrame(theme: AppTheme, active: Boolean = false): Modifi
         }
     }
 }
+@Composable
+internal fun ArtHeroVeil(theme: AppTheme, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        if (theme.isParchmentTheme()) {
+            val path = Path().apply { moveTo(w*.04f,h*.02f); cubicTo(w*.43f,h*.01f,w*.39f,h*.96f,w*.61f,h*.96f); lineTo(w*.99f,h*.96f) }
+            drawPath(path, Color(0xFFB58B47).copy(alpha=.64f), style=Stroke(1.4.dp.toPx()))
+            drawPath(path, Color(0xFFF7DEAC).copy(alpha=.37f), style=Stroke(4.dp.toPx()))
+        } else {
+            val paints=listOf(Color(0xFF164C75),Color(0xFF3E8896),Color(0xFFC99B58),Color(0xFFBD795B))
+            for(i in 0..17) {
+                val x=w*(.57f+(i%6)*.075f); val y=h*(.08f+(i%5)*.21f)
+                val r=h*(.07f+(i%4)*.045f)
+                val c=paints[i%paints.size]
+                val center=Offset(x,y)
+                drawCircle(Brush.radialGradient(listOf(c.copy(alpha=.18f),Color.Transparent),center,r),r,center)
+            }
+        }
+    }
+}
 private val artGrain = Random(1741).let { r -> List(1650) { Triple(r.nextFloat(),r.nextFloat(),r.nextFloat()) } }
 private val themeStars = Random(271).let { random -> List(120) { Triple(random.nextFloat(), random.nextFloat(), random.nextFloat()) } }
 

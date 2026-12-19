@@ -163,3 +163,8 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 
 - 19.12.2026: 6436 Kotlin derleme hataları (Player RowScope ve ana ekran/kabuk parantezleri) 1c068b5 ile düzeltildi. İki sanat teması için köşe bezemesi, kâğıt tanesi ve boya lekeleri, kart odak çerçevesi, Dock biçimi, ortak panel ve başlıklar, Player video üstü okunaklı tema şeritleri geliştirildi. Mevcut 9 kimlik korunur. Tam piksel eşleşmesi, gerçek cihaz görüntüsü, tüm ekranların bağımsız tasarımı ve başarılı son APK hâlâ doğrulama gerektirir.
+
+
+## 19.12.2026 — Onaylanan iki sanat referansının yerleşim ayrımı
+- Başlangıç APK #6438 başarılı. Klasik Altın ve Suluboya için kanal rafına bitişik gerçek uygulama dock'u, tema bazlı uygulama biçimleri, büyük afiş metni/açıklama ve boya-varak katmanı, klasik yan menüde widget kısayolları, raf etiketleri ve kontrast geliştirildi. Mevcut kaynaklar ve rota davranışları korunur; ekran görüntüsü arka plan olarak kullanılmaz.
+- Açık: referansların tam sanat dokuları ve bağımsız ekran kompozisyonları, cihaz karşılaştırması, son derleme. Bu çalışma tam birebir kabulü değildir.
