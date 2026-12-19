@@ -97,20 +97,8 @@ fun GamesPage(onBack: () -> Unit) {
     var phoneRemoteQr by remember { mutableStateOf<Bitmap?>(null) }
     var phoneRemoteActive by rememberSaveable { mutableStateOf(false) }
 
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose { HayTvPhoneRemote.stop() }
-    }
-    androidx.compose.runtime.LaunchedEffect(phoneRemoteActive, selected) {
-        if (phoneRemoteActive) {
-            HayTvPhoneRemote.commands.collect { action ->
-                when {
-                    (action == "back" || action == "b") && selected.isNotBlank() -> selected = ""
-                    action == "a" -> HayalGameRemoteInput.emit("ok")
-                    else -> HayalGameRemoteInput.emit(action)
-                }
-            }
-        }
-    }
+    // MainActivity is the only consumer of the shared HayCast command stream.
+    // The game page must not stop the launcher-wide paired remote when leaving.
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
 
     val games = remember {
@@ -200,13 +188,15 @@ fun GamesPage(onBack: () -> Unit) {
             FocusBox(Modifier.size(if (isTvLayout) 48.dp else 40.dp), RoundedCornerShape(14.dp),
                 selected = phoneRemoteActive, onClick = {
                     if (phoneRemoteActive) {
-                        HayTvPhoneRemote.stop()
                         phoneRemoteActive = false
                         phoneRemoteUrl = ""
                         phoneRemoteQr = null
                     } else {
                         runCatching {
-                            val (url, _) = HayTvPhoneRemote.start()
+                            val url = HayTvPhoneRemote.currentConnectionUrl().ifBlank {
+                                HayTvPhoneRemote.start(context).first
+                            }
+                            require(url.isNotBlank()) { "HayCast bağlantı adresi alınamadı." }
                             phoneRemoteActive = true
                             phoneRemoteUrl = url
                             phoneRemoteQr = HayTvPhoneRemote.qrCode(url)

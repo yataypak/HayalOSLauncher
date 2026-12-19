@@ -61,6 +61,7 @@ import com.hayalos.launcher.service.HayalRemoteAccessibilityService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -511,16 +512,32 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             }
         }
     }
-    var pendingHayCastAction by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(page, pendingHayCastAction) {
-        val pending = pendingHayCastAction ?: return@LaunchedEffect
-        if (page == "haytv") {
-            repeat(20) {
-                if (HayTvPhoneRemote.forwardPlayerCommand(pending)) { pendingHayCastAction = null; return@LaunchedEffect }
+    var pendingHayCastActions by remember { mutableStateOf<List<String>>(emptyList()) }
+    fun enqueueHayCastPlayerAction(action: String) {
+        if (pendingHayCastActions.size >= 16) {
+            Toast.makeText(ctx, "HayCast komut kuyruğu dolu; tekrar dene.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        pendingHayCastActions = pendingHayCastActions + action
+    }
+    LaunchedEffect(page) {
+        if (page != "haytv") {
+            pendingHayCastActions = emptyList()
+            return@LaunchedEffect
+        }
+        while (true) {
+            val pending = androidx.compose.runtime.snapshotFlow { pendingHayCastActions.firstOrNull() }
+                .first { it != null } ?: continue
+            var delivered = false
+            for (attempt in 0 until 20) {
+                if (HayTvPhoneRemote.forwardPlayerCommand(pending)) {
+                    delivered = true
+                    break
+                }
                 delay(75)
             }
-            pendingHayCastAction = null
-            Toast.makeText(ctx, "HayTv henüz hazır değil. Komutu yeniden gönder.", Toast.LENGTH_SHORT).show()
+            pendingHayCastActions = pendingHayCastActions.drop(1)
+            if (!delivered) Toast.makeText(ctx, "HayTv henüz hazır değil. Komutu yeniden gönder.", Toast.LENGTH_SHORT).show()
         }
     }
     LaunchedEffect(Unit) {
@@ -550,12 +567,15 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     Toast.makeText(ctx, "Cihaz ana ekranı için HayalOS Erişilebilirlik hizmetini TV ayarlarından etkinleştir.", Toast.LENGTH_LONG).show()
                 }
             } else if (page == "haytv") {
-                if (action != "open_haytv" && !HayTvPhoneRemote.forwardPlayerCommand(action)) pendingHayCastAction = action
+                if (action != "open_haytv") enqueueHayCastPlayerAction(action)
+            } else if (page == "games" && !HayalGameRemoteInput.focusNavigation &&
+                action in setOf("up", "down", "left", "right", "ok", "select", "a", "x", "y")) {
+                HayalGameRemoteInput.emit(if (action in setOf("select", "a")) "ok" else action)
             } else {
                 when (action) {
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "open_haytv", "color_red" -> { page = "haytv"; sheet = null; renaming = null; quick = false }
-                    "sources", "epg", "tools", "library" -> { pendingHayCastAction = action; page = "haytv"; sheet = null; renaming = null; quick = false }
+                    "sources", "epg", "tools", "library" -> { enqueueHayCastPlayerAction(action); page = "haytv"; sheet = null; renaming = null; quick = false }
                     "exit" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "color_green" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
                     "color_yellow" -> { page = "search"; quick = false }
@@ -590,7 +610,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     }
                     else -> when {
                         action.startsWith("digit_") -> action.lastOrNull()?.digitToIntOrNull()?.let { dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_0 + it) }
-                        HayTvPhoneRemote.isPlayerRemoteAction(action) -> { pendingHayCastAction = action; page = "haytv"; sheet = null; renaming = null; quick = false }
+                        HayTvPhoneRemote.isPlayerRemoteAction(action) -> { enqueueHayCastPlayerAction(action); page = "haytv"; sheet = null; renaming = null; quick = false }
                         else -> Toast.makeText(ctx, "Bu komut bu ekranda desteklenmiyor.", Toast.LENGTH_SHORT).show()
                     }
                 }

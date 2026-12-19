@@ -138,3 +138,5 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Dock yatay genişliği kullanılabilir alana göre, dikey genişliği ölçekle değişir; düzenleyici için alan ayrılır. Ana ekran ve üst menü tercih dosyaları görünüm yedeğine eklendi.
 - Player PIN, bilgi, geçmiş, yedek ve altyazı pencereleri açıkken otomatik gizleme zamanlayıcısı durur. IPTV kaynak önbelleğinde 12 dosya sınırı yerine 30 günlük süre kullanılır.
 - Kaynak kontrolü geçti; Android derleme, tam test ve cihaz doğrulaması açık. 141 maddelik planın kalanları kapatılmadı.
+
+- HayCast Player girişinde tek komut yuvası yerine 16 öğelik sıralı kuyruk; oyun kontrolünde tek tüketici ve mevcut HayCast eşleştirmesini koruma. Kaynak regresyon kontrolleri Android CI başlangıcına eklendi. Android derlemesi ve cihaz doğrulaması açık.

@@ -52,6 +52,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Check launcher source regression guards
+        run: python3 scripts/check_launcher_regressions.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
