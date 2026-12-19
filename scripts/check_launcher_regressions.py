@@ -16,7 +16,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         feed = source("HayLifePage.kt")
         self.assertIn("fun HayFeedPage(", feed)
         self.assertIn('"Ayarlar" to Icons.Rounded.Settings', feed)
-        self.assertIn("HayFeedReader.load(source)", feed)
+        self.assertIn("HayFeedReader.load(source,ctx)", feed)
         self.assertIn("HayalNotificationListener.accessAllowed(ctx)", feed)
         self.assertIn('HayalCenterShell(ui, "haylife")', main)
         self.assertIn('"phone_edit", "haycast" -> HayalCenterShell', main)
