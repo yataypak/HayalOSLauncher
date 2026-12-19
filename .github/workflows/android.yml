@@ -44,8 +44,6 @@ jobs:
   build:
     name: HayalOS APK Derlemesi
     runs-on: ubuntu-latest
-    env:
-      HAYFEED_AUTH_URL: ${{ vars.HAYFEED_AUTH_URL }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
