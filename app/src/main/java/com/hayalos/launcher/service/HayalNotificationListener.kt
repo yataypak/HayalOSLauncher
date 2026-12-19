@@ -33,7 +33,7 @@ class HayalNotificationListener : NotificationListenerService() {
         lastError = ""
         restore(applicationContext)
         runCatching {
-            activeNotifications?.forEach { add(it) }
+            activeNotifications?.sortedBy { it.postTime }?.forEach { add(it, announce = false) }
         }.onFailure { lastError = it.message.orEmpty() }
         persist(applicationContext)
     }
@@ -60,9 +60,9 @@ class HayalNotificationListener : NotificationListenerService() {
         }
     }
 
-    private fun add(sbn: StatusBarNotification) {
+    private fun add(sbn: StatusBarNotification, announce: Boolean = true) {
         val notification = sbn.notification ?: return
-        val extras = notification.extras ?: return
+        val extras = notification.extras ?: android.os.Bundle.EMPTY
         val title = (
             extras.getCharSequence(Notification.EXTRA_TITLE)
                 ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
@@ -76,7 +76,9 @@ class HayalNotificationListener : NotificationListenerService() {
             )?.toString()?.trim().orEmpty().ifBlank { lines }
         val mediaPlayback = notification.category == Notification.CATEGORY_TRANSPORT ||
             extras.containsKey("android.mediaSession")
-        if (title.isBlank() && body.isBlank()) return
+        val appName = runCatching { applicationContext.packageManager.getApplicationLabel(applicationContext.packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
+        val displayTitle = title.ifBlank { appName }
+        val displayBody = body.ifBlank { notification.tickerText?.toString().orEmpty() }
 
         @Suppress("DEPRECATION")
         val image = runCatching {
@@ -98,9 +100,10 @@ class HayalNotificationListener : NotificationListenerService() {
                 ) else bitmap
             }
         }.getOrNull()
-        items.removeAll { it.key == sbn.key }
-        items.add(0, Notice(sbn.key, title.ifBlank { sbn.packageName }, body, sbn.packageName, sbn.postTime, image, mediaPlayback))
-        while (items.size > MAX_ITEMS) items.removeAt(items.lastIndex)
+        val previous = items.firstOrNull { it.key == sbn.key }
+        val notice = Notice(sbn.key, displayTitle, displayBody, sbn.packageName, sbn.postTime, image, mediaPlayback)
+        storeNotice(notice)
+        if (announce && (previous == null || previous.title != notice.title || previous.body != notice.body || previous.time != notice.time) && !mediaPlayback) publishEvent(notice)
         persist(applicationContext)
     }
 
@@ -120,6 +123,31 @@ class HayalNotificationListener : NotificationListenerService() {
         private const val MAX_ITEMS = 60
 
         val items = CopyOnWriteArrayList<Notice>()
+        data class NoticeEvent(val id: Long, val notice: Notice)
+        private val eventSequence = java.util.concurrent.atomic.AtomicLong(0)
+        private val eventHistory = CopyOnWriteArrayList<NoticeEvent>()
+        fun latestEventId(): Long = eventSequence.get()
+        fun eventsAfter(id: Long): List<NoticeEvent> = eventHistory.filter { it.id > id }.sortedBy { it.id }
+        @Synchronized private fun publishEvent(notice: Notice) {
+            eventHistory.add(NoticeEvent(eventSequence.incrementAndGet(), notice))
+            while (eventHistory.size > MAX_ITEMS) eventHistory.removeAt(0)
+        }
+        @Synchronized private fun storeNotice(notice: Notice) {
+            items.removeAll { it.key == notice.key }
+            items.add(0, notice)
+            while (items.size > MAX_ITEMS) items.removeAt(items.lastIndex)
+        }
+        fun testInApp(context: Context) {
+            appContext = context.applicationContext
+            val now = System.currentTimeMillis()
+            val notice = Notice("hayalos-test:$now", "HayalOS bildirim testi", "Uygulama içi bildirim sistemi çalışıyor.", context.packageName, now)
+            storeNotice(notice); publishEvent(notice); persist()
+        }
+        fun accessAllowed(context: Context): Boolean = runCatching {
+            val component = ComponentName(context, HayalNotificationListener::class.java)
+            if (Build.VERSION.SDK_INT >= 27) (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).isNotificationListenerAccessGranted(component)
+            else Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
+        }.getOrDefault(false)
         @Volatile var instance: HayalNotificationListener? = null
             private set
         @Volatile var connected: Boolean = false
@@ -130,16 +158,16 @@ class HayalNotificationListener : NotificationListenerService() {
 
         /** Kullanıcı erişimi daha önce açtıysa TV/Mi Box üretici yazılımı servisi ayırdığında yeniden bağlanmayı ister. */
         fun rebindIfAllowed(context: Context) {
-            if (Build.VERSION.SDK_INT < 24) return
+            if (Build.VERSION.SDK_INT < 24 || connected || !accessAllowed(context)) return
             val component = ComponentName(context, HayalNotificationListener::class.java)
             val enabled = Settings.Secure.getString(
                 context.contentResolver,
                 "enabled_notification_listeners"
             ).orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
-            if (enabled) runCatching { NotificationListenerService.requestRebind(component) }
+            if (enabled || accessAllowed(context)) runCatching { NotificationListenerService.requestRebind(component) }
         }
 
-        fun restore(context: Context) {
+        @Synchronized fun restore(context: Context) {
             appContext = context.applicationContext
             if (items.isNotEmpty()) return
             runCatching {

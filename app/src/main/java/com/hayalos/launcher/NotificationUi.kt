@@ -47,7 +47,13 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
     val notificationPrefs = remember(notificationContext) {
         notificationContext.getSharedPreferences("hayalos_notifications", android.content.Context.MODE_PRIVATE)
     }
-    val headsUpEnabled = notificationPrefs.getBoolean("heads_up_enabled", true)
+    var prefRevision by remember { mutableStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(notificationPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> prefRevision++ }
+        notificationPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { notificationPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val headsUpEnabled = remember(prefRevision) { notificationPrefs.getBoolean("heads_up_enabled", true) }
     val showAppIcon = notificationPrefs.getBoolean("show_app_icon", true)
     val showBodyPreview = notificationPrefs.getBoolean("show_body_preview", true)
     val bodyMaxLines = notificationPrefs.getInt("body_max_lines", 2).coerceIn(1, 4)
@@ -64,37 +70,37 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
         else -> Modifier.padding(top = 20.dp)
     }
     var current by remember { mutableStateOf<HayalNotificationListener.Companion.Notice?>(null) }
-    var seenKeys by remember {
-        mutableStateOf(HayalNotificationListener.items.map { "${it.key}:${it.time}" }.toSet())
-    }
-
-    LaunchedEffect(visible) {
+    var cursor by remember { mutableStateOf(HayalNotificationListener.latestEventId()) }
+    var pending by remember { mutableStateOf(emptyList<HayalNotificationListener.Companion.Notice>()) }
+    LaunchedEffect(Unit) {
         while (true) {
-            if (visible && notificationPrefs.getBoolean("heads_up_enabled", true)) {
-                val newest = HayalNotificationListener.items.firstOrNull()
-                if (newest != null) {
-                    val eventId = "${newest.key}:${newest.time}"
-                    if (eventId !in seenKeys) {
-                        seenKeys = seenKeys + eventId
-                        current = newest
-                    }
-                }
+            val events = HayalNotificationListener.eventsAfter(cursor)
+            if (events.isNotEmpty()) {
+                cursor = events.last().id
+                if (notificationPrefs.getBoolean("heads_up_enabled", true)) pending = (pending + events.map { it.notice }).takeLast(20)
             }
-            delay(350L)
+            if (!notificationPrefs.getBoolean("heads_up_enabled", true)) { current = null; pending = emptyList() }
+            delay(200L)
         }
     }
-
-    LaunchedEffect(current?.key) {
+    LaunchedEffect(visible, headsUpEnabled, current, pending) {
+        if (visible && headsUpEnabled && current == null && pending.isNotEmpty()) {
+            current = pending.first()
+            pending = pending.drop(1)
+        }
+    }
+    LaunchedEffect(current, visible) {
         val shown = current ?: return@LaunchedEffect
-        val durationSeconds = notificationPrefs.getInt("duration_seconds", 6).coerceIn(3, 15)
-        delay(durationSeconds * 1_000L)
-        if (current?.key == shown.key) current = null
+        if (!visible) return@LaunchedEffect
+        delay(notificationPrefs.getInt("duration_seconds", 6).coerceIn(3, 15) * 1000L)
+        if (current == shown) current = null
     }
 
     val notice = current
     if (!visible || !headsUpEnabled || notice == null) return
 
     val app = ui.apps.firstOrNull { it.pkg == notice.packageName }
+    val theme = LocalTheme.current
     Box(Modifier.fillMaxSize()) {
         Row(
             Modifier.align(cardAlignment)
@@ -102,9 +108,9 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 .padding(horizontal = 22.dp)
                 .widthIn(max = 430.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(themeColor(Color(0xF21B2A40), LocalTheme.current).copy(alpha = cardOpacity))
+                .background(if (theme.isArtReferenceTheme()) homePanel(theme).copy(alpha = cardOpacity) else themeColor(Color(0xF21B2A40), theme).copy(alpha = cardOpacity))
                 .border(1.dp, themeColor(Color(0x667FA8D8), LocalTheme.current).copy(alpha = cardOpacity), RoundedCornerShape(20.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .artFrame(theme).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -136,7 +142,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 )
                 Text(
                     notice.title,
-                    color = Color.White,
+                    color = if (theme.isArtReferenceTheme()) homeInk(theme) else Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -145,7 +151,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 if (showBodyPreview && notice.body.isNotBlank()) {
                     Text(
                         notice.body,
-                        color = themeColor(Color(0xFFD0D9E8), LocalTheme.current),
+                        color = if (theme.isArtReferenceTheme()) homeMuted(theme) else themeColor(Color(0xFFD0D9E8), theme),
                         fontSize = 10.sp,
                         maxLines = bodyMaxLines,
                         overflow = TextOverflow.Ellipsis
@@ -153,11 +159,10 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 }
             }
             FocusBox(Modifier.size(30.dp), CircleShape, onClick = {
-                HayalNotificationListener.dismiss(notice.key)
                 current = null
             }) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, "Bildirimi kapat", tint = Color.White, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Close, "Bildirimi kapat", tint = if (theme.isArtReferenceTheme()) homeInk(theme) else Color.White, modifier = Modifier.size(15.dp))
                 }
             }
             FocusBox(Modifier.size(34.dp), RoundedCornerShape(11.dp), onClick = {

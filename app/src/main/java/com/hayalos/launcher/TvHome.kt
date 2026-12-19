@@ -424,23 +424,6 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     val profilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; profileImage = uri.toString(); context.getSharedPreferences("hayalos_profile", 0).edit().putString("image", profileImage).apply() } }
     var showNotifications by remember { mutableStateOf(false) }
     var notificationItems by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.take(8)) }
-    var toastTitle by remember { mutableStateOf("") }
-    var toastBody by remember { mutableStateOf("") }
-    var showNotificationToast by remember { mutableStateOf(false) }
-    var lastToastKey by remember { mutableStateOf(HayalNotificationListener.items.firstOrNull()?.key.orEmpty()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            val latest = HayalNotificationListener.items.firstOrNull()
-            if (latest != null && latest.key != lastToastKey) {
-                lastToastKey = latest.key
-                toastTitle = latest.title
-                toastBody = latest.body
-                showNotificationToast = true
-                delay(5000L)
-                if (lastToastKey == latest.key) showNotificationToast = false
-            } else delay(450L)
-        }
-    }
     val hues = LocalTheme.current.hues
     val glassTheme = LocalTheme.current.id == "glass-label"
     ClockAppearancePrefs.load(context)
@@ -492,17 +475,6 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     }
     val clockWidth = if (ClockAppearancePrefs.style.intValue in 10..39) maxOf(widths[3], 56.dp) else widths[3]
     if (showQuickSettings) QuickSettingsDialog(ui) { showQuickSettings = false }
-    if (showNotificationToast) Popup(alignment = Alignment.TopEnd, onDismissRequest = { showNotificationToast = false }) {
-        Row(Modifier.padding(top = 56.dp, end = 8.dp).widthIn(max = 270.dp).clip(RoundedCornerShape(13.dp))
-            .background(Color(0xD91A2638)).border(.8.dp, hues.a.copy(alpha = .72f), RoundedCornerShape(13.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Notifications, null, tint = hues.a, modifier = Modifier.size(17.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(toastTitle, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(toastBody, color = Color(0xFFD1DCEB), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
     if (showProfilePanel) ProfileControlPanel(profileName, profileImage, hayCastPanelUrl,
         onPickImage = { profilePicker.launch(arrayOf("image/*")) },
         onNameChange = { profileName = it; context.getSharedPreferences("hayalos_profile", 0).edit().putString("name", it).apply() },

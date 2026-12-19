@@ -251,7 +251,8 @@ fun SettingsList(
     compactCards: Boolean = false,
     showDescriptions: Boolean = true
 ) {
-    val h = LocalTheme.current.hues
+    val theme = LocalTheme.current
+    val h = theme.hues
     LazyColumn(
         modifier.focusRestorer().focusGroup(),
         verticalArrangement = Arrangement.spacedBy(if (compactCards) 3.dp else 6.dp),
@@ -263,12 +264,12 @@ fun SettingsList(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 7.dp else 10.dp)
                         .clip(RoundedCornerShape(if (compactCards) 10.dp else 12.dp))
-                        .background(Brush.horizontalGradient(listOf(
+                        .background(if (theme.isArtReferenceTheme()) hayalSurfaceBrush(theme, f) else Brush.horizontalGradient(listOf(
                             h.a.copy(alpha = if (f) .16f else .075f),
                             Color.White.copy(alpha = if (f) .065f else .025f),
                             Color.Transparent
                         )))
-                        .padding(horizontal = 10.dp, vertical = if (compactCards) 5.dp else 7.dp),
+                        .artFrame(theme, f).padding(horizontal = 10.dp, vertical = if (compactCards) 5.dp else 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -277,7 +278,7 @@ fun SettingsList(
                             .border(1.dp, h.a.copy(alpha = if (f) .48f else .20f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Tune, null, tint = if (f) h.a else Ink.muted, modifier = Modifier.size(if (compactCards) 15.dp else 18.dp))
+                        Icon(Icons.Rounded.Tune, null, tint = if (f) h.a else homeMuted(theme), modifier = Modifier.size(if (compactCards) 15.dp else 18.dp))
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -301,11 +302,11 @@ fun SettingsList(
                         Box(Modifier.widthIn(max = 132.dp).clip(RoundedCornerShape(8.dp))
                             .background(h.a.copy(alpha = if (f) .20f else .10f))
                             .padding(horizontal = 8.dp, vertical = 5.dp)) {
-                            Text(r.value, color = if (f) h.a else Ink.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            Text(r.value, color = if (f) h.a else homeMuted(theme), fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Text("›", color = if (f) h.a else Ink.muted, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                    Text("›", color = if (f) h.a else homeMuted(theme), fontSize = 22.sp, fontWeight = FontWeight.Light)
                 }
             }
         }
@@ -925,14 +926,18 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
     val h = LocalTheme.current.hues
     var list by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }) }
     var listenerConnected by remember { mutableStateOf(HayalNotificationListener.connected) }
+    var listenerAllowed by remember { mutableStateOf(HayalNotificationListener.accessAllowed(ctx)) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var appNotificationsAllowed by remember {
         mutableStateOf(Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
     }
     LaunchedEffect(Unit) {
         HayalNotificationListener.restore(ctx)
+        HayalNotificationListener.rebindIfAllowed(ctx)
         while (true) {
             list = HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }
             listenerConnected = HayalNotificationListener.connected
+            listenerAllowed = HayalNotificationListener.accessAllowed(ctx)
             appNotificationsAllowed = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
             delay(800)
         }
@@ -953,17 +958,22 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
                     .onFailure { ui.go("permissions") }
             }
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassButton("Bildirim testi", Icons.Rounded.Notifications) { HayalNotificationListener.testInApp(ctx); list = HayalNotificationListener.items.toList() }
+            GlassButton("Yeniden bağlan", Icons.Rounded.Refresh) { HayalNotificationListener.rebindIfAllowed(ctx) }
+        }
         if (!appNotificationsAllowed || !listenerConnected) Panel(Modifier.fillMaxWidth()) {
             if (!appNotificationsAllowed) {
                 Text("HayalOS'un kendi güncelleme ve durum bildirimleri için Android uygulama bildirim izni kapalı.", color = Ink.muted, fontSize = 11.sp)
                 GlassButton("Android bildirim iznini aç", Icons.Rounded.Notifications) {
-                    runCatching {
+                    if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    else runCatching {
                         if (Build.VERSION.SDK_INT >= 26) ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
                     }.onFailure { ui.go("permissions") }
                 }
             }
             if (!listenerConnected) {
-                Text("Diğer uygulamaların bildirimlerini göstermek için 'HayalOS Bildirim Köprüsü' erişimini ayrıca etkinleştir.", color = Ink.muted, fontSize = 11.sp)
+                Text(if (listenerAllowed) "Bildirim erişimi açık; Android servis bağlantısı bekleniyor. Yeniden bağlanmayı dene." else "Diğer uygulamaların bildirimlerini göstermek için 'HayalOS Bildirim Köprüsü' erişimini ayrıca etkinleştir.", color = Ink.muted, fontSize = 11.sp)
                 GlassButton("Bildirim erişimini aç", Icons.Rounded.Notifications) {
                     runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                         .onFailure { ui.go("permissions") }
@@ -971,7 +981,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
         if (list.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = Ink.muted, fontSize = 12.sp)
-        LazyColumn(modifier = Modifier.focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(list, key = { it.key }) { n ->
                 val app = ui.apps.firstOrNull { it.pkg == n.packageName }
                 Panel(Modifier.fillMaxWidth()) {
@@ -2165,7 +2175,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         else -> emptyList()
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(activeTheme))) {
+        if (activeTheme.isArtReferenceTheme()) UnifiedHomeBackdrop(activeTheme)
         val compact = maxWidth < 720.dp
         val shortLandscape = maxHeight < 390.dp
         val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else 26.dp
@@ -2189,11 +2200,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Text("HAYALOS  /  AYARLAR MERKEZİ", color = Ink.text,
+                    Text(if (activeTheme.isArtReferenceTheme()) "Ayarlar" else "HAYALOS  /  AYARLAR MERKEZİ", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme),
                         fontSize = if (shortLandscape) 13.sp else 19.sp,
                         fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!shortLandscape) Text("Cihazını ve ana ekranını kolayca kişiselleştir",
-                        color = Ink.muted, fontSize = 10.sp, maxLines = 1)
+                        color = homeMuted(activeTheme), fontSize = 10.sp, maxLines = 1)
                 }
                 GlassButton(if (shortLandscape) "Ana" else "Ana ekrana dön", Icons.Rounded.Home, onClick = onBack)
             }
@@ -2231,17 +2242,17 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
 
             Column(
                 Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(if (compact) 14.dp else 20.dp))
-                    .background(Color.White.copy(alpha = .035f))
-                    .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(if (compact) 14.dp else 20.dp))
+                    .background(if (activeTheme.isArtReferenceTheme()) hayalSurfaceBrush(activeTheme) else Brush.verticalGradient(listOf(Color.White.copy(alpha=.035f), Color.White.copy(alpha=.035f))))
+                    .border(1.dp, if (activeTheme.isArtReferenceTheme()) hayalOutline(activeTheme) else Color.White.copy(alpha=.09f), RoundedCornerShape(if (compact) 14.dp else 20.dp)).artFrame(activeTheme)
                     .padding(if (shortLandscape) 6.dp else if (compact) 9.dp else 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (shortLandscape) 3.dp else 7.dp)
             ) {
                 Row(Modifier.fillMaxWidth().height(if (shortLandscape) 22.dp else 34.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                        Text(visibleTabs.firstOrNull { it.first == tab }?.second ?: "Ayarlar", color = Ink.text,
+                        Text(visibleTabs.firstOrNull { it.first == tab }?.second ?: "Ayarlar", color = homeInk(activeTheme),
                             fontSize = if (shortLandscape) 12.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        if (!shortLandscape) Text("${filteredRows.size} ayar seçeneği", color = Ink.muted, fontSize = 9.sp)
+                        if (!shortLandscape) Text("${filteredRows.size} ayar seçeneği", color = homeMuted(activeTheme), fontSize = 9.sp)
                     }
                     if (!shortLandscape) {
                         val hues = LocalTheme.current.hues
@@ -2256,12 +2267,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                         value = settingQuery, onValueChange = { settingQuery = it },
                         readOnly = !settingsSearchEditing,
                         modifier = Modifier.fillMaxWidth().then(settingsKeyboardGate),
-                        singleLine = true, placeholder = { Text("Bu kategoride ayar ara…", color = Ink.muted) },
+                        singleLine = true, placeholder = { Text("Bu kategoride ayar ara…", color = homeMuted(activeTheme)) },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Ayar ara", tint = LocalTheme.current.hues.a) },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Ink.text, unfocusedTextColor = Ink.text,
+                            focusedTextColor = homeInk(activeTheme), unfocusedTextColor = homeInk(activeTheme),
                             focusedBorderColor = LocalTheme.current.hues.a,
-                            unfocusedBorderColor = Ink.line, cursorColor = LocalTheme.current.hues.a)
+                            unfocusedBorderColor = hayalOutline(activeTheme), cursorColor = LocalTheme.current.hues.a)
                     )
                     TvTextEditActions(settingQuery, onValueChange = { settingQuery = it })
                 }
@@ -2269,7 +2280,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 if (filteredRows.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text(if (rows.isEmpty()) "Bu alt kategoride henüz ayar bulunmuyor."
-                            else "Aramanla eşleşen ayar bulunamadı.", color = Ink.muted, fontSize = 11.sp)
+                            else "Aramanla eşleşen ayar bulunamadı.", color = homeMuted(activeTheme), fontSize = 11.sp)
                     }
                 } else {
                     SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),

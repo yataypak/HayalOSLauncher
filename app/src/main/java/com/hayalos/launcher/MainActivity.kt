@@ -343,6 +343,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 live.usb = readUsb(ctx); live.bluetooth = readBluetooth(ctx)
                 readVolume(ctx).let { live.volumePct = it.first; live.muted = it.second }
                 live.notifCount = HayalNotificationListener.items.size
+                if (!HayalNotificationListener.connected) HayalNotificationListener.rebindIfAllowed(ctx)
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -982,7 +983,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> HayalCenterShell(ui, "search") { SearchPage(ui, visibleApps) { page = "home" } }
-                "notif" -> NotifPage(ui) { page = "settings" }
+                "notif" -> HayalCenterShell(ui, "notif") { NotifPage(ui) { page = "settings" } }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "haytv" -> HayTvPlayerPage(
                     onBack = { pendingSharedMedia = ""; page = "home" },
