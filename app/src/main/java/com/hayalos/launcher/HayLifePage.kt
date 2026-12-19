@@ -40,8 +40,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-private data class FeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "")
-private data class FeedItem(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "")
+private data class HayFeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "")
+private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "")
 private val feedKinds = listOf("Forumlar", "Videolar", "Sosyal", "Siteler")
 private fun feedIcon(kind: String): ImageVector = when(kind) {
     "Forumlar" -> Icons.Rounded.Forum
@@ -53,13 +53,13 @@ private fun feedIcon(kind: String): ImageVector = when(kind) {
 
 private object HayFeedStore {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("hayfeed_v1", Context.MODE_PRIVATE)
-    fun sources(ctx: Context): List<FeedSource> = runCatching {
+    fun sources(ctx: Context): List<HayFeedSource> = runCatching {
         val a = JSONArray(prefs(ctx).getString("sources", "[]"))
         (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { j ->
-            FeedSource(j.getString("id"), j.getString("name"), j.getString("url"), j.optString("kind", "Siteler"), j.optBoolean("enabled", true), j.optString("appPackage"))
+            HayFeedSource(j.getString("id"), j.getString("name"), j.getString("url"), j.optString("kind", "Siteler"), j.optBoolean("enabled", true), j.optString("appPackage"))
         } }
     }.getOrDefault(emptyList())
-    fun saveSources(ctx: Context, sources: List<FeedSource>) {
+    fun saveSources(ctx: Context, sources: List<HayFeedSource>) {
         val a = JSONArray()
         sources.forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("url",it.url).put("kind",it.kind).put("enabled",it.enabled).put("appPackage",it.appPackage)) }
         prefs(ctx).edit().putString("sources",a.toString()).apply()
@@ -70,18 +70,18 @@ private object HayFeedStore {
     fun saveNumber(ctx: Context,key: String,value: Int) { prefs(ctx).edit().putInt(key,value).apply() }
     fun string(ctx: Context,key: String) = prefs(ctx).getString(key,"").orEmpty()
     fun saveString(ctx: Context,key: String,value: String) { prefs(ctx).edit().putString(key,value).apply() }
-    fun cached(ctx: Context,source: FeedSource): List<FeedItem> = runCatching {
+    fun cached(ctx: Context,source: HayFeedSource): List<HayFeedEntry> = runCatching {
         val a = JSONArray(prefs(ctx).getString("cache_"+source.id,"[]"))
         (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { j ->
-            FeedItem(j.getString("id"),source.id,j.getString("title"),j.getString("link"),j.optString("description"),j.optString("image"),j.optString("date"),j.optLong("time"))
+            HayFeedEntry(j.getString("id"),source.id,j.getString("title"),j.getString("link"),j.optString("description"),j.optString("image"),j.optString("date"),j.optLong("time"))
         } }
     }.getOrDefault(emptyList())
-    fun cache(ctx: Context,source: FeedSource,items: List<FeedItem>) {
+    fun cache(ctx: Context,source: HayFeedSource,items: List<HayFeedEntry>) {
         val a = JSONArray()
         items.take(200).forEach { a.put(JSONObject().put("id",it.id).put("title",it.title).put("link",it.link).put("description",it.description).put("image",it.image).put("date",it.date).put("time",it.time)) }
         prefs(ctx).edit().putString("cache_"+source.id,a.toString()).apply()
     }
-    fun remove(ctx: Context,source: FeedSource) { prefs(ctx).edit().remove("cache_"+source.id).apply() }
+    fun remove(ctx: Context,source: HayFeedSource) { prefs(ctx).edit().remove("cache_"+source.id).apply() }
 }
 
 private object HayFeedReader {
@@ -137,12 +137,12 @@ private object HayFeedReader {
         }
     }
     private fun link(base: String,raw: String): String = runCatching { https(URL(URL(base),raw.trim()).toString()).toString() }.getOrDefault("")
-    private fun parse(source: FeedSource,base: String,body: String): List<FeedItem> {
+    private fun parse(source: HayFeedSource,base: String,body: String): List<HayFeedEntry> {
         require(!body.contains("<!DOCTYPE",true) && !body.contains("<!ENTITY",true)) { "Güvensiz XML akışı." }
         val parser=Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,true)
         parser.setInput(body.reader())
-        val result=mutableListOf<FeedItem>()
+        val result=mutableListOf<HayFeedEntry>()
         var depth=-1; var title=""; var address=""; var desc=""; var image=""; var stamp=""; var guid=""
         var field=""; var fieldDepth=-1; val value=StringBuilder(); var feed=false
         while(parser.eventType!=XmlPullParser.END_DOCUMENT && result.size<150) {
@@ -182,7 +182,7 @@ private object HayFeedReader {
                     }
                     if(parser.depth==depth) {
                         val target=link(base,address.ifBlank { guid.takeIf { it.startsWith("https://",true) }.orEmpty() }).takeIf { address.isNotBlank() || guid.startsWith("https://",true) }.orEmpty()
-                        if(title.isNotBlank() && target.isNotBlank()) result.add(FeedItem(source.id+"|"+target,source.id,title.take(240),target,desc.take(800),link(base,image).takeIf { image.isNotBlank() }.orEmpty(),stamp.take(100),date(stamp)))
+                        if(title.isNotBlank() && target.isNotBlank()) result.add(HayFeedEntry(source.id+"|"+target,source.id,title.take(240),target,desc.take(800),link(base,image).takeIf { image.isNotBlank() }.orEmpty(),stamp.take(100),date(stamp)))
                         depth=-1
                     }
                 }
@@ -192,7 +192,7 @@ private object HayFeedReader {
         require(feed) { "RSS veya Atom akışı bulunamadı." }
         return result.distinctBy { it.id }
     }
-    fun load(source: FeedSource): List<FeedItem> {
+    fun load(source: HayFeedSource): List<HayFeedEntry> {
         val (base,body)=download(normalize(source.url))
         if(!body.contains("<html",true) && !body.contains("<!doctype html",true)) return parse(source,base,body)
         // Standard RSS/Atom autodiscovery; no private page scraping or login bypass.
@@ -227,13 +227,13 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var loading by remember { mutableStateOf(false) }
-    var editor by remember { mutableStateOf<FeedSource?>(null) }
-    var itemDialog by remember { mutableStateOf<FeedItem?>(null) }
-    var deleteSource by remember { mutableStateOf<FeedSource?>(null) }
+    var editor by remember { mutableStateOf<HayFeedSource?>(null) }
+    var itemDialog by remember { mutableStateOf<HayFeedEntry?>(null) }
+    var deleteSource by remember { mutableStateOf<HayFeedSource?>(null) }
     var appPicker by remember { mutableStateOf(false) }
     var appKind by remember { mutableStateOf("Sosyal") }
     var appQuery by remember { mutableStateOf("") }
-    var appEntries by remember { mutableStateOf<Map<String,List<FeedItem>>>(emptyMap()) }
+    var appEntries by remember { mutableStateOf<Map<String,List<HayFeedEntry>>>(emptyMap()) }
     var appAccess by remember { mutableStateOf(false) }
     val installedApps=remember(appPicker) { if(appPicker) MediaCardFeedPreferences.installedApps(ctx) else emptyList() }
     fun toggle(key: String,id: String) {
@@ -242,7 +242,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
             "followed" -> { followed=if(id in followed) followed-id else followed+id; HayFeedStore.saveSet(ctx,key,followed) }
         }
     }
-    fun open(item: FeedItem) {
+    fun open(item: HayFeedEntry) {
         read=read+item.id; HayFeedStore.saveSet(ctx,"read",read)
         if(item.appPackage.isNotBlank()) {
             if(!HayalNotificationListener.openNotification(item.notificationKey)) launchPkg(ctx,item.appPackage)
@@ -251,8 +251,8 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { android.widget.Toast.makeText(ctx,"Bağlantıyı açabilecek uygulama bulunamadı.",android.widget.Toast.LENGTH_SHORT).show() }
     }
-    fun updateSources(next: List<FeedSource>) { sources=next; HayFeedStore.saveSources(ctx,next) }
-    fun addSource(kind: String="Siteler") { editor=FeedSource(UUID.randomUUID().toString(),"","",kind) }
+    fun updateSources(next: List<HayFeedSource>) { sources=next; HayFeedStore.saveSources(ctx,next) }
+    fun addSource(kind: String="Siteler") { editor=HayFeedSource(UUID.randomUUID().toString(),"","",kind) }
     LaunchedEffect(sources,interval,refresh) {
         if(sources.none { it.enabled && it.appPackage.isBlank() }) { loading=false; return@LaunchedEffect }
         do {
@@ -288,7 +288,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
             val selected=sources.filter { it.enabled && it.appPackage.isNotBlank() }
             val notices=if(appAccess && selected.isNotEmpty()) HayalNotificationListener.items.toList() else emptyList()
             appEntries=selected.associate { source -> source.id to notices.filter { it.packageName==source.appPackage && !it.isMediaPlayback }.map { n ->
-                FeedItem(source.id+"|"+n.key+"|"+n.time,source.id,n.title,"",n.body,"","",n.time,n.key,n.packageName)
+                HayFeedEntry(source.id+"|"+n.key+"|"+n.time,source.id,n.title,"",n.body,"","",n.time,n.key,n.packageName)
             } }
             delay(5000L)
         }
@@ -458,7 +458,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) { items(feedKinds) { k -> GlassButton(k,feedIcon(k),selected=appKind==k) { appKind=k } } }
                 LazyColumn(Modifier.weight(1f,fill=false),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     items(installedApps.filter { it.label.contains(appQuery,true) && sources.none { source -> source.appPackage==it.packageName } },key={it.packageName}) { app ->
-                        GlassButton(app.label,Icons.Rounded.Apps,Modifier.fillMaxWidth()) { updateSources(sources+FeedSource(UUID.randomUUID().toString(),app.label,"",appKind,appPackage=app.packageName)); appPicker=false; mode="Kaynaklarım" }
+                        GlassButton(app.label,Icons.Rounded.Apps,Modifier.fillMaxWidth()) { updateSources(sources+HayFeedSource(UUID.randomUUID().toString(),app.label,"",appKind,appPackage=app.packageName)); appPicker=false; mode="Kaynaklarım" }
                     }
                 }
             }
@@ -505,7 +505,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
 }
 
 @Composable
-private fun HayFeedCard(item: FeedItem,source: String,saved: Boolean,read: Boolean,onOpen: ()->Unit,onEdit: ()->Unit) {
+private fun HayFeedCard(item: HayFeedEntry,source: String,saved: Boolean,read: Boolean,onOpen: ()->Unit,onEdit: ()->Unit) {
     val theme=LocalTheme.current
     FocusBox(Modifier.fillMaxWidth().heightIn(min=68.dp),RoundedCornerShape(8.dp),onClick=onOpen,onLongClick=onEdit) { focused ->
         Row(Modifier.fillMaxWidth().padding(7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
