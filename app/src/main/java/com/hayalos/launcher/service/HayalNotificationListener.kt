@@ -233,6 +233,21 @@ class HayalNotificationListener : NotificationListenerService() {
         private fun currentNotification(key: String, pkg: String): StatusBarNotification? =
             runCatching { instance?.activeNotifications?.firstOrNull { it.key == key && it.packageName == pkg } }.getOrNull()
 
+        /** Messaging sources are opt-in and limited to currently active notifications.
+         * Do not restore dismissed messages from the general notification history. */
+        fun activeFeedMessages(context: Context, packages: Set<String>): List<Notice> {
+            if (packages.isEmpty() || !accessAllowed(context)) return emptyList()
+            return runCatching {
+                val active = instance?.activeNotifications.orEmpty().filter { sbn ->
+                    sbn.packageName in packages &&
+                        (sbn.notification.category == Notification.CATEGORY_MESSAGE ||
+                            sbn.notification.actions.orEmpty().any { action -> action.remoteInputs.orEmpty().any { it.allowFreeFormInput } }) &&
+                        (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0
+                }.associateBy { it.key }
+                items.filter { notice -> active[notice.key]?.let { it.packageName == notice.packageName && it.postTime == notice.time } == true && !notice.isMediaPlayback }
+            }.getOrDefault(emptyList())
+        }
+
         fun feedActions(context: Context, key: String, pkg: String, timestamp: Long): List<FeedAction> {
             if (!accessAllowed(context)) return emptyList()
             val notification = currentNotification(key, pkg)?.takeIf { it.postTime == timestamp }?.notification ?: return emptyList()
