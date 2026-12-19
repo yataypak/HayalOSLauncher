@@ -57,6 +57,15 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("540.dp * (maxWidth / maxHeight)", source("TvHome.kt"))
         self.assertIn("WindowInsetsCompat.Type.systemBars()", source("MainActivity.kt"))
 
+    def test_home_catalog_and_real_watch_history(self):
+        home = source("TvHome.kt")
+        self.assertIn("HayTvWatchHistory.read(context)", home)
+        self.assertIn("it.watchNext && MediaCardFeedPreferences.includes", home)
+        self.assertNotIn("quickEntries.getOrNull(cellIndex)", home)
+        self.assertIn("homePreview=true", source("Iptv.kt"))
+        self.assertIn("HayTvWatchHistory.record", source("HayTvPlayer.kt"))
+        self.assertIn("resumeEpisodeId", source("HayTvPlayer.kt"))
+
     def test_signature_skin_catalog(self):
         themes = source("Themes.kt")
         self.assertEqual(themes.count('    signatureSkin("skin-'), 15)

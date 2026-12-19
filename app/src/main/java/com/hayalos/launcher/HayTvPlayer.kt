@@ -1041,7 +1041,7 @@ internal fun HayTvPlayerPage(
         prefs.edit().remove("parental_pin").apply()
         return true
     }
-    fun openEntry(entry: IptvEntry) {
+    fun openEntry(entry: IptvEntry, resumeEpisodeId: String? = null) {
         manualSelectionGeneration += 1
         val entryKey = entry.sourceId + "|" + entry.id
         if (entryKey in lockedChannelKeys && authorizedUnlockKey != entryKey && unlockedPlaybackKey != entryKey) {
@@ -1099,7 +1099,7 @@ internal fun HayTvPlayerPage(
                             it.kind == "episode" && it.sourceId == entry.sourceId && it.seriesId == seriesId
                         } + episodes
                         channels = episodes
-                        channelIndex = 0
+                        channelIndex = episodes.indexOfFirst { it.id == resumeEpisodeId }.coerceAtLeast(0)
                     }
                 }.onFailure { if (selectionGeneration == manualSelectionGeneration) sourceError = "Dizi bölümleri yüklenemedi." }
                 loading = false
@@ -1336,10 +1336,12 @@ internal fun HayTvPlayerPage(
                             (source.id == preferredSource?.id || preferredSource == null || startupRemaining == 0)) {
                             val requested = pendingHomeOpen?.takeIf { it.first == source.id }?.second
                             val lastId = lastKey?.takeIf { it.substringBefore("|") == source.id }?.substringAfter("|")
+                            val watchedEpisode = requested?.let { id -> HayTvWatchHistory.read(context).firstOrNull { it.sourceId==source.id && it.itemId==id && it.kind=="episode" } }
                             val selected = entries.firstOrNull { it.id == requested }
+                                ?: watchedEpisode?.let { ep -> entries.firstOrNull { it.kind=="series" && it.seriesId==ep.seriesId } }
                                 ?: entries.firstOrNull { it.id == lastId }
                             activeSourceId = source.id
-                            if (selected != null) openEntry(selected)
+                            if (selected != null) openEntry(selected, watchedEpisode?.itemId)
                             else {
                                 val mode = when {
                                     entries.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
@@ -1482,7 +1484,7 @@ internal fun HayTvPlayerPage(
                 withContext(Dispatchers.IO) { detectIptvStreamMimeType(stream, source) }
             else -> null
         }
-        val mediaItem = MediaItem.Builder().setUri(stream).apply {
+        val mediaItem = MediaItem.Builder().setUri(stream).setMediaId(entryPlaybackKey).apply {
             sharedMimeType?.let { setMimeType(it) }
             externalSubtitle?.let { (uri, mime) ->
                 setSubtitleConfigurations(listOf(MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(mime).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()))
@@ -1505,20 +1507,19 @@ internal fun HayTvPlayerPage(
         player.setPlaybackSpeed(playbackSpeed)
         player.playWhenReady = playbackRequested && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
     }
-    LaunchedEffect(currentChannel?.id) {
-        lastResumeSavedBucket = -1L
-    }
-    LaunchedEffect(currentChannel?.id, position, mediaMode) {
-        val item = currentChannel ?: return@LaunchedEffect
-        val bucket = position / 5_000L
-        if (item.kind != "live" && position > 0L && duration > 0L && bucket != lastResumeSavedBucket) {
-            if (position >= duration - 30_000L) {
-                prefs.edit().remove("resume_${item.sourceId}_${item.id}").apply()
-            } else {
-                prefs.edit().putLong("resume_${item.sourceId}_${item.id}", position).apply()
-            }
-            lastResumeSavedBucket = bucket
+    LaunchedEffect(entryPlaybackKey) { lastResumeSavedBucket = -1L }
+    LaunchedEffect(entryPlaybackKey,position,duration,isPlaying) {
+        val item=currentChannel ?: return@LaunchedEffect
+        if(player.currentMediaItem?.mediaId != entryPlaybackKey || !mayPlaySelectedEntry || archiveSelection != null) return@LaunchedEffect
+        val bucket=position/5_000L
+        if(!isPlaying && lastResumeSavedBucket < 0L) return@LaunchedEffect
+        if(bucket==lastResumeSavedBucket) return@LaunchedEffect
+        if(item.kind in setOf("movie","episode") && position>0L && duration>0L) {
+            if(position>=duration-minOf(30_000L,duration/20)) prefs.edit().remove("resume_${item.sourceId}_${item.id}").apply()
+            else prefs.edit().putLong("resume_${item.sourceId}_${item.id}",position).apply()
         }
+        HayTvWatchHistory.record(context,item,selectedSeries?.name,position,duration)
+        lastResumeSavedBucket=bucket
     }
 
     // Menü modu kullanıcı tarafından OK/Back ile kapatılır; odak gezinirken otomatik kapanmaz.
@@ -3655,7 +3656,7 @@ internal fun HayTvPlayerPage(
                     }
                 }
             } },
-            confirmButton = { TextButton(onClick = { recentEntryKeys = emptyList(); prefs.edit().remove("recent_entries_ordered").apply() }) { Text("Geçmişi temizle") } },
+            confirmButton = { TextButton(onClick = { recentEntryKeys = emptyList(); HayTvWatchHistory.clear(context); prefs.edit().remove("recent_entries_ordered").apply() }) { Text("Geçmişi temizle") } },
             dismissButton = { TextButton(onClick = { historyDialog = false }) { Text("Kapat") } }
         )
         if (pinSetupDialog) AlertDialog(

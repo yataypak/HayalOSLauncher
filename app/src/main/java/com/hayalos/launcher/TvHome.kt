@@ -2736,7 +2736,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
     var favoriteTvItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var favoriteRadioItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var radioItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
-    var availableLiveItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var preferredGenres by remember { mutableStateOf(emptyList<String>()) }
     var watchedTitles by remember { mutableStateOf(emptySet<String>()) }
     val tvListingsSupported = remember(context) {
@@ -2796,21 +2795,41 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                             item.artUri, item.packageName, "media", item.lastPlayedAt, item.positionMs, item.durationMs,
                             artworkBitmap = item.artBitmap))
                     }
-                    snapshot.second.filter { MediaCardFeedPreferences.includes(context, it.packageName) }.forEach { item ->
+                    snapshot.second.filter { it.watchNext && MediaCardFeedPreferences.includes(context, it.packageName) }.forEach { item ->
                         add(MosaicMediaEntry("tv:${item.id}", item.title,
                             item.description.ifBlank { item.packageName.substringAfterLast('.') },
-                            item.posterUri, item.packageName, item.contentType.takeIf { it in setOf("movie", "series") } ?: "tv", item.lastEngagement, intentUri = item.intentUri,
+                            item.posterUri, item.packageName, item.contentType.takeIf { it in setOf("movie", "series") } ?: "tv", item.lastEngagement, item.positionMs, item.durationMs, intentUri = item.intentUri,
                             genres = item.genres))
+                    }
+                    val knownSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES).map { it.id }.toSet()
+                    val watched = HayTvWatchHistory.read(context).filter { it.sourceId in knownSources }
+                    watched.forEach { item ->
+                        add(MosaicMediaEntry("iptv-watch:${item.sourceId}:${item.itemId}",item.title,item.subtitle,item.artwork,"",
+                            if(item.kind=="episode") "series" else item.kind,item.watchedAt,item.positionMs,item.durationMs,
+                            sourceId=item.sourceId,sourceItemId=item.itemId))
+                    }
+                    // Recover older saved movie positions where the catalogue still has the actual item.
+                    val oldPrefs=context.getSharedPreferences("haytv_player",android.content.Context.MODE_PRIVATE)
+                    val oldKeys=oldPrefs.getString("recent_entries_ordered","").orEmpty().split("\n")
+                    oldKeys.forEachIndexed { order,key ->
+                        val source=key.substringBefore("|");val id=key.substringAfter("|","")
+                        val pos=oldPrefs.getLong("resume_${source}_${id}",0L)
+                        if(pos<=0L || source !in knownSources || watched.any { it.sourceId==source && it.itemId==id }) return@forEachIndexed
+                        snapshot.third.firstOrNull { it.sourceId==source && it.id==id && it.kind=="movie" }?.let { item ->
+                            add(MosaicMediaEntry("iptv-watch:$source:$id",item.title,item.group,item.logo,"","movie",1L+oldKeys.size-order,pos,sourceId=source,sourceItemId=id))
+                        }
                     }
                 }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(60)
 
                 fun catalog(kind: String): List<MosaicMediaEntry> {
+                    val allowedSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES).map { it.id }.toSet()
+                    val stremioInstalled = ui.apps.any { it.pkg == "com.stremio.one" }
                     val bySource = snapshot.third.asSequence()
-                        .filter { it.kind == kind && it.title.isNotBlank() }
+                        .filter { it.kind == kind && it.title.isNotBlank() && (it.sourceId in allowedSources || (it.sourceId == "builtin-stremio-cinemeta" && stremioInstalled && MediaCardFeedPreferences.includes(context,"com.stremio.one"))) }
                         .distinctBy { it.sourceId + "|" + it.id }
                         .groupBy { it.sourceId.ifBlank { it.sourceName } }
                         .toSortedMap()
-                    val queues = bySource.mapValues { (_, entries) -> entries.takeLast(120).asReversed() }
+                    val queues = bySource.mapValues { (_, entries) -> entries.take(120) }
                     return buildList {
                         val rounds = queues.values.maxOfOrNull { it.size } ?: 0
                         for (round in 0 until rounds) {
@@ -2912,11 +2931,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 continueItems = recent
                 movieItems = movies
                 seriesItems = series
-                availableLiveItems = allLive.map { item ->
-                    MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
-                        item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
-                        sourceId = item.sourceId, sourceItemId = item.id)
-                }
                 liveItems = shownLive.map { item ->
                     MosaicMediaEntry("iptv:" + item.sourceId + ":" + item.id, item.title,
                         item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L,
@@ -2946,22 +2960,6 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
             // tamamlandıktan sonra normal, düşük ağ trafiğine sahip yenileme aralığına dön.
             delay(if (catalogRefreshJob.isCompleted) 30_000L else 1_000L)
         }
-    }
-
-    val quickApps = ui.apps.filter { it.kind != Kind.GAME }
-        .sortedWith(compareByDescending<TvApp> { ui.store.counts[it.pkg] ?: 0 }
-            .thenByDescending { ui.store.last[it.pkg] ?: 0L }).take(2)
-    val quickGames = ui.apps.filter { it.kind == Kind.GAME }
-        .sortedWith(compareByDescending<TvApp> { ui.store.counts[it.pkg] ?: 0 }
-            .thenByDescending { ui.store.last[it.pkg] ?: 0L }).take(2)
-    val quickChannels = availableLiveItems.take(2)
-    val quickEntries = buildList {
-        quickApps.getOrNull(0)?.let { add(Triple("app", it, null as MosaicMediaEntry?)) }
-        quickGames.getOrNull(0)?.let { add(Triple("game", it, null as MosaicMediaEntry?)) }
-        quickChannels.getOrNull(0)?.let { add(Triple("channel", null as TvApp?, it)) }
-        quickApps.getOrNull(1)?.let { add(Triple("app", it, null as MosaicMediaEntry?)) }
-        quickGames.getOrNull(1)?.let { add(Triple("game", it, null as MosaicMediaEntry?)) }
-        quickChannels.getOrNull(1)?.let { add(Triple("channel", null as TvApp?, it)) }
     }
 
     fun openHomeMediaEntry(item: MosaicMediaEntry?) {
@@ -3207,7 +3205,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                                             touchContinuePreviewId = null
                                             // Android TV Provider içeriklerinin intent_uri alanı
                                             // doğrudan ilgili film/bölüm detayını açar.
-                                            if (item.intentUri.isNotBlank()) openMosaicContent(context, item)
+                                            if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) openHomeMediaEntry(item)
+                                            else if (item.intentUri.isNotBlank()) openMosaicContent(context, item)
                                             else {
                                                 val resumed = item.kind == "media" && MobileMediaContentRepository.resume(context, item.packageName, item.title)
                                                 val launched = resumed || (item.packageName.isNotBlank() && launchPkg(context, item.packageName))
@@ -3264,75 +3263,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                                     }
                                 }
                             } else {
-                                val entry = quickEntries.getOrNull(cellIndex)
-                                if (entry == null) {
-                                    // Altı hücreli devam alanı her zaman 3x2 görünür;
-                                    // veri yoksa hücreyi gizlemek yerine boş durum kartı göster.
-                                    FocusBox(
-                                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueWidthInset / 2, vertical = continueHeightInset / 2),
-                                        RoundedCornerShape(continueRadius),
-                                        onLongClick = { showContinueAppearance = true }, onClick = { ui.go("notif") }
-                                    ) { focused ->
-                                        Box(
-                                            Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius))
-                                                .background(if (focused) accent.copy(alpha = .18f) else Color(0x771B2738))
-                                                .border(1.dp, if (focused) accent else Color.White.copy(alpha = .10f), RoundedCornerShape(continueRadius)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Icon(Icons.Rounded.PlayArrow, null,
-                                                    tint = accent.copy(alpha = .8f), modifier = Modifier.size(15.dp))
-                                                Text("MEDYA ERİŞİMİ / İZLEME", color = Color.White.copy(alpha = .72f),
-                                                    fontSize = 5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                            }
-                                        }
-                                    }
-                                }
-                                if (entry != null) {
-                                    val type = entry.first
-                                    val app = entry.second
-                                    val mediaEntry = entry.third
-                                    FocusBox(
-                                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueWidthInset / 2, vertical = continueHeightInset / 2),
-                                        RoundedCornerShape(continueRadius),
-                                        onLongClick = { showContinueAppearance = true }, onClick = {
-                                            when (type) {
-                                                "app", "game" -> app?.let { ui.open(it) }
-                                                "channel" -> {
-                                                    mediaEntry?.let { IptvHomeContentRepository.requestOpen(context, it.sourceId, it.sourceItemId) }
-                                                    ui.go("haytv")
-                                                }
-                                            }
-                                        }
-                                    ) { focused ->
-                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius))
-                                            .background(if (focused) accent.copy(alpha = .22f) else Color(0xAA1B2738))
-                                            .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(if (oceanTheme) 11.dp else 8.dp))) {
-                                            when (type) {
-                                                "app", "game" -> if (app != null) {
-                                                    Image(app.icon, app.label, Modifier.align(Alignment.Center).size(38.dp))
-                                                }
-                                                "channel" -> {
-                                                    if (mediaEntry?.artwork?.isNotBlank() == true) {
-                                                        AsyncImage(model = mediaEntry.artwork, contentDescription = mediaEntry.title,
-                                                            modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                                    } else {
-                                                        Icon(Icons.Rounded.LiveTv, null, tint = Color.White.copy(alpha = .8f),
-                                                            modifier = Modifier.align(Alignment.Center).size(30.dp))
-                                                    }
-                                                    if (focused && mediaEntry?.streamUrl?.isNotBlank() == true) {
-                                                        SilentLiveCardPreview(mediaEntry.streamUrl, Modifier.fillMaxSize())
-                                                    }
-                                                }
-                                            }
-                                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
-                                            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp)) {
-                                                Text(when (type) { "game" -> "OYUN"; "channel" -> "CANLI TV"; else -> "UYGULAMA" },
-                                                    color = accent, fontSize = 6.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                                                Text(app?.label ?: mediaEntry?.title.orEmpty(), color = Color.White,
-                                                    fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
+                                FocusBox(Modifier.weight(1f).fillMaxHeight().padding(horizontal=continueWidthInset/2,vertical=continueHeightInset/2),RoundedCornerShape(continueRadius),onLongClick={showContinueAppearance=true},onClick={ui.go("haytv")}) { focused ->
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius)).background(hayalSurfaceBrush(homeTheme,focused)).border(.7.dp,hayalOutline(homeTheme,focused),RoundedCornerShape(continueRadius)),contentAlignment=Alignment.Center) {
+                                        Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                                            Icon(Icons.Rounded.PlayArrow,null,tint=homeFocus(homeTheme),modifier=Modifier.size(15.dp))
+                                            Text("Henüz izlenen içerik yok",color=homeMuted(homeTheme),fontSize=8.sp,maxLines=1)
                                         }
                                     }
                                 }

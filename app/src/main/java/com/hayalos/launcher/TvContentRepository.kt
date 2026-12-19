@@ -117,7 +117,9 @@ data class TvContentItem(
     val lastEngagement: Long,
     val watchNext: Boolean,
     val contentType: String = "",
-    val genres: String = ""
+    val genres: String = "",
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L
 )
 
 /**
@@ -157,6 +159,8 @@ object TvContentRepository {
                 val engagementIndex = cursor.getColumnIndex("last_engagement_time_utc_millis")
                 val typeIndex = cursor.getColumnIndex("type")
                 val genreIndex = cursor.getColumnIndex("canonical_genre")
+                val positionIndex = cursor.getColumnIndex("last_playback_position_millis")
+                val durationIndex = cursor.getColumnIndex("duration_millis")
                 while (cursor.moveToNext()) {
                     val pkg = if (packageIndex >= 0) cursor.getString(packageIndex).orEmpty() else ""
                     val title = if (titleIndex >= 0) cursor.getString(titleIndex).orEmpty() else ""
@@ -181,7 +185,7 @@ object TvContentRepository {
                     // aynı uygulamadaki farklı içeriklere ortak kimlik verilmesi LazyRow'da
                     // içeriklerin tekilleştirme sırasında kaybolmasına neden olur.
                     val stableId = id.takeIf { it.isNotBlank() } ?: key.hashCode().toString()
-                    val item = TvContentItem("$pkg:$stableId:$watchNext", pkg, title, description, poster, intent, engagement, watchNext, contentType, genres)
+                    val item = TvContentItem("$pkg:$stableId:$watchNext", pkg, title, description, poster, intent, engagement, watchNext, contentType, genres, if(positionIndex>=0) cursor.getLong(positionIndex).coerceAtLeast(0L) else 0L, if(durationIndex>=0) cursor.getLong(durationIndex).coerceAtLeast(0L) else 0L)
                     val old = output[key]
                     if (old == null || (item.posterUri.isNotBlank() && old.posterUri.isBlank()) || (item.watchNext && !old.watchNext)) output[key] = item
                 }

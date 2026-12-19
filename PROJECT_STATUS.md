@@ -207,3 +207,7 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 ## 19.12.2026 — Onaylı tematik görseller
 - #6452 başarılı. Ana palet korunur. Onaylanan konseptler ayrı tam ekran Canvas sahneleriyle yeniden yorumlandı; orman/şelale, gül, cami silueti, galaksi, açık dalgalar, devre, boya, safari, stadyum ve tarih haritası. Film afişleri ve kontroller canlıdır; maket ekran görüntüsü gömülmez. Light kategori kontrastı, tema yüzeyleri ve tam ekran sistem çubuğu/tuval davranışı güncellendi. Dört takım ile gün batımı/sahil varyantları korunur. Kaynak sahneleri maketlerin piksel kopyası değildir; yeni CI ve cihaz karşılaştırması açık.
+
+
+## 19.12.2026 — Film/dizi ve izlemeye devam veri akışı
+- #6453 başarılı. Ana ekran katalog yenilemesi kullanıcı kaynaklarının tamamını kapsar; Stremio ana ekran önizlemesi sınırlı ve kaynaklar birbirinden bağımsızdır. HayPlayer gerçek oynatma ve konum bilgisi ayrı metadata geçmişine bağlandı; eski film resume kayıtları katalogda bulunursa taşınır. Devam kartlarında rastgele uygulama/oyun/kanal önerileri yerine gerçek izleme ve Watch Next kayıtları; bölüm açılışı kayıtlı bölüm kimliğine yönlenir. Cinemeta yalnız kurulu Stremio ile gösterilir; üçüncü taraf uygulamaların erişim izinleri ve yayınladığı veri ile sınırlıdır. CI ve cihaz/gerçek kaynak doğrulaması açık.

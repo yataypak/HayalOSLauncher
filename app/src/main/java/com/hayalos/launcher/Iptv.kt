@@ -635,7 +635,7 @@ object IptvHomeContentRepository {
      */
     suspend fun refreshIfEmpty(context: Context) = refreshCatalogsIfStale(context)
 
-    suspend fun refreshCatalogsIfStale(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun refreshCatalogsIfStale(context: Context): Unit = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val preferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val builtin = IptvSource(
@@ -644,62 +644,35 @@ object IptvHomeContentRepository {
             type = "stremio",
             address = BUILTIN_CINEMETA_MANIFEST
         )
-        // Automatically discover video-catalog addons from Stremio's official GitHub index.
-        // Only HTTPS manifests advertising movie/series catalogs enter the home feed.
-        val officialAddonsIndex = "https://raw.githubusercontent.com/Stremio/stremio-official-addons/master/index.json"
-        val discoveredOfficial: List<IptvSource> = runCatching {
-            val index = JSONArray(IptvRepository.downloadText(officialAddonsIndex, builtin))
-            buildList<IptvSource> {
-                for (i in 0 until minOf(index.length(), 120)) {
-                    val descriptor: JSONObject = index.optJSONObject(i) ?: continue
-                    val manifest: JSONObject = descriptor.optJSONObject("manifest") ?: continue
-                    val transportUrl = descriptor.optString("transportUrl").trim()
-                    // Stremio addon transportUrl may be a manifest path or a versioned
-                    // base path (for example /stremio/v1); the protocol appends resources
-                    // to either form, so do not discard valid non-manifest suffixes.
-                    if (!transportUrl.startsWith("https://", true) ||
-                        Uri.parse(transportUrl).host.isNullOrBlank()) continue
-                    val catalogs: JSONArray = manifest.optJSONArray("catalogs") ?: continue
-                    val hasVideoCatalog = (0 until catalogs.length()).any { catalogIndex ->
-                        val catalog: JSONObject = catalogs.optJSONObject(catalogIndex) ?: return@any false
-                        catalog.optString("type") == "movie" || catalog.optString("type") == "series"
-                    }
-                    if (!hasVideoCatalog) continue
-                    val addonId = manifest.optString("id").ifBlank { transportUrl }
-                    if (addonId == "com.linvo.cinemeta") continue
-                    add(IptvSource(
-                        id = "stremio-official-" + addonId.hashCode(),
-                        name = "Stremio • " + manifest.optString("name").ifBlank { "Eklenti" },
-                        type = "stremio",
-                        address = transportUrl
-                    ))
+        // Read every user-configured source, not just Stremio. Home preview does not exhaustively import every catalog.
+        val sources = (listOf(builtin) + IptvVault.load(appContext)).distinctBy { it.id }
+            .filterNot { it.type in setOf("radio-browser","rtsp") }
+        val gate = Semaphore(3)
+        coroutineScope {
+            sources.map { source -> async {
+                gate.withPermit {
+                    val stampKey = KEY_SOURCE_REFRESH_PREFIX + source.id.hashCode()
+                    val successKey = KEY_SOURCE_REFRESH_SUCCESS_PREFIX + source.id.hashCode()
+                    val now = System.currentTimeMillis()
+                    val cachedCount = runCatching { catalogCount(appContext,source.id) }.getOrDefault(0L)
+                    val refreshedAt = preferences.getLong(stampKey,0L)
+                    val wasSuccessful = preferences.getBoolean(successKey,false)
+                    val retryAfter = if(wasSuccessful && cachedCount > 0L) CATALOG_REFRESH_INTERVAL_MS else CATALOG_FAILURE_RETRY_MS
+                    if(refreshedAt > 0L && now-refreshedAt in 0 until retryAfter && (cachedCount > 0L || !wasSuccessful)) return@withPermit
+                    val loaded = try {
+                        if(source.id != BUILTIN_CINEMETA_ID) {
+                            val cached = IptvVault.readCatalog(appContext,source,CATALOG_REFRESH_INTERVAL_MS)
+                            if(cached.isNotEmpty()) cached else if(source.type == "stremio") IptvRepository.loadStremio(source,homePreview=true) else IptvRepository.load(appContext,source)
+                        } else IptvRepository.loadStremio(source,homePreview=true)
+                    } catch(cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                      catch(_: Exception) { emptyList() }
+                    if(loaded.isNotEmpty() && (source.id == BUILTIN_CINEMETA_ID || source.type != "stremio" || cachedCount == 0L || loaded.size.toLong() >= cachedCount)) save(appContext,source,loaded)
+                    preferences.edit().putLong(stampKey,now).putBoolean(successKey,loaded.isNotEmpty()).apply()
                 }
-            }
-        }.getOrDefault(emptyList())
-
-        val sources = buildList {
-            add(builtin)
-            addAll(discoveredOfficial)
-            addAll(IptvVault.load(appContext).filter { it.type.equals("stremio", true) })
-        }.distinctBy { it.id }.take(32)
-        val now = System.currentTimeMillis()
-        for (source in sources) {
-            val stampKey = KEY_SOURCE_REFRESH_PREFIX + source.id.hashCode()
-            val successKey = KEY_SOURCE_REFRESH_SUCCESS_PREFIX + source.id.hashCode()
-            val refreshedAt = preferences.getLong(stampKey, 0L)
-            val wasSuccessful = preferences.getBoolean(successKey, false)
-            val retryAfter = if (wasSuccessful) CATALOG_REFRESH_INTERVAL_MS else CATALOG_FAILURE_RETRY_MS
-            if (refreshedAt > 0L && now - refreshedAt in 0 until retryAfter) continue
-
-            val loaded = runCatching { IptvRepository.load(appContext, source) }.getOrNull()
-            if (!loaded.isNullOrEmpty()) save(appContext, source, loaded)
-            // Failed requests are throttled too, so a disconnected TV does not retry every 30 seconds.
-            preferences.edit()
-                .putLong(stampKey, now)
-                .putBoolean(successKey, !loaded.isNullOrEmpty())
-                .apply()
+            } }.awaitAll()
         }
     }
+
     /**
      * Resolve a single live-card preview from the encrypted source vault.
      * The stream URL is returned only to the focused UI and is never written to the home cache.
@@ -1733,7 +1706,7 @@ internal object IptvRepository {
         return "$clean/$resourcePath" + if (query.isNotBlank()) "?$query" else ""
     }
 
-    private suspend fun loadStremio(source: IptvSource): List<IptvEntry> = coroutineScope {
+    internal suspend fun loadStremio(source: IptvSource, homePreview: Boolean = false): List<IptvEntry> = coroutineScope {
         require(source.address.startsWith("https://", true) || source.address.startsWith("http://", true)) {
             "Stremio manifest adresi http:// veya https:// ile başlamalı."
         }
@@ -1806,7 +1779,7 @@ internal object IptvRepository {
                     }
                 }
                 val genreOptions = (optionsFromCatalog + optionsFromExtra).distinct()
-                val selectedOptions = genreOptions
+                val selectedOptions = if (homePreview) genreOptions.take(3) else genreOptions
 
                 selectedOptions.forEach { genre ->
                     requests += CatalogRequest(
@@ -1843,14 +1816,16 @@ internal object IptvRepository {
         val seenCatalogIds = HashSet<String>()
         // A provider declaring skip is traversed until it returns an empty/repeated page.
         // No fixed item or page count is applied. Surface network failure rather than report a partial import as complete.
-        for (base in requests) {
+        for (base in if (homePreview) requests.sortedBy { it.genre != null } else requests) {
             var skip = 0
             val seenPages = HashSet<List<String>>()
             while (true) {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 val request = base.copy(skip = skip)
-                val response = semaphore.withPermit { withContext(Dispatchers.IO) { jsonRequest(requestUrl(request), source) } }
-                val metas = response.optJSONArray("metas") ?: error("Katalog geçerli metas listesi döndürmedi.")
+                val response = try { semaphore.withPermit { withContext(Dispatchers.IO) { jsonRequest(requestUrl(request), source) } } }
+                catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                catch (e: Exception) { if (homePreview) break else throw e }
+                val metas = response.optJSONArray("metas") ?: if (homePreview) break else error("Katalog geçerli metas listesi döndürmedi.")
                 if (metas.length() == 0) break
                 val pageIds = (0 until metas.length()).map { metas.optJSONObject(it)?.optString("id").orEmpty() }
                 if (!seenPages.add(pageIds)) break
@@ -1892,7 +1867,7 @@ internal object IptvRepository {
                     epgId = contentType
                 ))
             }
-                if (!base.paged) break
+                if (!base.paged || homePreview) break
                 skip = Math.addExact(skip, metas.length())
             }
         }
