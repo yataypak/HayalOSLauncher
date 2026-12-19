@@ -1020,7 +1020,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         onOpenMedia = { uri -> pendingSharedMedia = uri; page = "haytv" }
                     )
                 }
-                "haylife" -> HayalCenterShell(ui, "haylife") { HayLifePage(ui, onBack = { page = "home" }) }
+                "haylife" -> HayalCenterShell(ui, "haylife") { HayFeedPage(ui, onBack = { page = "home" }) }
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "modules" -> ModuleManagerPage(ui) { page = settingsSubpageReturnPage }
