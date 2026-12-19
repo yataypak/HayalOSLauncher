@@ -687,7 +687,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     if(forumPicker) {
         AlertDialog(onDismissRequest={forumPicker=false},title={Text("Yeni konu • forum seç")},text={
             Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                Text("Konu oluşturma seçtiğin forumun resmi sayfasında gerçekleşir. Giriş ve yazma izni forum tarafından yönetilir.",fontSize=12.sp)
+                Text("Forum seç, HayFeed içinde bölüm ve konu oluşturma formunu aç. Site hesabı ve yazma izni gerekir.",fontSize=12.sp)
                 sources.filter{it.enabled && it.kind=="Forumlar" && it.appPackage.isBlank()}.forEach{source->
                     GlassButton(source.name,Icons.Rounded.Forum,Modifier.fillMaxWidth()){forumPicker=false;forumWeb=source}
                 }
@@ -700,7 +700,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         Dialog(onDismissRequest={forumWeb=null},properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=androidx.compose.ui.window.SecureFlagPolicy.SecureOn)){
             Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(10.dp)){
                 GlassButton("Geri",Icons.Rounded.ArrowBack){forumWeb=null}
-                if(root.isNotBlank())HayFeedWebContent(root,Uri.parse(root).host.orEmpty(),Modifier.weight(1f).fillMaxWidth())
+                if(root.isNotBlank())HayFeedNativeTopic(root,Modifier.weight(1f).fillMaxWidth())
             }
         }
     }
@@ -916,7 +916,7 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
     var mastodonText by remember(item.id) { mutableStateOf("") }
     var mastodonBusy by remember(item.id) { mutableStateOf(false) }
     var mastodonStatus by remember(item.id) { mutableStateOf("") }
-    var tab by rememberSaveable(item.id) { mutableStateOf(when(initialTab){"İzle"->if(youtubeId.isNotBlank())"YouTube" else if(item.mediaUrl.startsWith("https://"))"Medya" else if(trustedHost.isNotBlank())"Kaynak" else "İçerik";"Yorumlar"->if(nativeReplies)"Yorumlar" else "İçerik";"Kaynak"->if(trustedHost.isNotBlank())"Kaynak" else "İçerik";"favourite","reply"->if(mastodonHost.isNotBlank())"İçerik" else if(trustedHost.isNotBlank())"Kaynak" else "İçerik";else->"İçerik"}) }
+    var tab by rememberSaveable(item.id) { mutableStateOf(when(initialTab){"İzle"->if(youtubeId.isNotBlank())"YouTube" else if(item.mediaUrl.startsWith("https://"))"Medya" else if(trustedHost.isNotBlank())"Kaynak" else "İçerik";"Yorumlar"->if(nativeReplies)"Yorumlar" else "İçerik";"Kaynak"->if(!publicReader && trustedHost.isNotBlank())"Kaynak" else "İçerik";"favourite","reply"->if(publicReader || mastodonHost.isNotBlank())"İçerik" else if(trustedHost.isNotBlank())"Kaynak" else "İçerik";else->"İçerik"}) }
     var reply by rememberSaveable(item.id) { mutableStateOf("") }
     var chosen by remember(item.id) { mutableStateOf<HayalNotificationListener.Companion.FeedAction?>(null) }
     var message by remember(item.id) { mutableStateOf("") }
@@ -929,7 +929,7 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
             }
         }
     }
-    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=if(isMessenger(item.appPackage) || mastodonHost.isNotBlank()) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit)) {
+    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=if(isMessenger(item.appPackage) || mastodonHost.isNotBlank() || publicReader) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit)) {
         Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 GlassButton("Geri",Icons.Rounded.ArrowBack) { if(tab!="İçerik") tab="İçerik" else onClose() }
@@ -943,7 +943,7 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
                 if(youtubeId.isNotBlank()) item { GlassButton("YouTube izle",Icons.Rounded.PlayArrow,selected=tab=="YouTube") {tab="YouTube"} }
                 if(item.mediaUrl.startsWith("https://") && youtubeId.isBlank()) item { GlassButton("İzle / Dinle",Icons.Rounded.PlayArrow,selected=tab=="Medya") { tab="Medya" } }
                 if(nativeReplies) item { GlassButton("Yorumlar",Icons.Rounded.Forum,selected=tab=="Yorumlar"){tab="Yorumlar"} }
-                if(trustedHost.isNotBlank()) item { GlassButton("Kaynakta etkileşim",Icons.Rounded.Forum,selected=tab=="Kaynak") { tab="Kaynak" } }
+                if(trustedHost.isNotBlank() && !publicReader) item { GlassButton("Kaynakta etkileşim",Icons.Rounded.Forum,selected=tab=="Kaynak") { tab="Kaynak" } }
                 if(!isMessenger(item.appPackage)) item { GlassButton(if(saved) "Kaydedildi" else "Kaydet",Icons.Rounded.Bookmark,selected=saved,onClick=onSave) }
                 if(!isMessenger(item.appPackage)) item { GlassButton(if(followed) "Takip ediliyor" else "Takip et",Icons.Rounded.Star,selected=followed,onClick=onFollow) }
                 if(trustedHost.isNotBlank()) item { GlassButton("Paylaş",Icons.Rounded.Share){hayFeedShare(ctx,item)} }
@@ -954,7 +954,7 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
                 "Medya" -> HayFeedMedia(item.mediaUrl,Modifier.weight(1f).fillMaxWidth())
                 "Yorumlar" -> HayFeedRepliesPanel(item,mastodonHost,Modifier.weight(1f).fillMaxWidth(),onWeb={tab="Kaynak"},onReply={mastodonText="";mastodonAction="reply"})
                 "Kaynak" -> HayFeedWebContent(item.link,trustedHost,Modifier.weight(1f).fillMaxWidth())
-                else -> if(publicReader) HayFeedNativeReader(item,Modifier.weight(1f).fillMaxWidth(),onWeb={tab="Kaynak"}) else LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                else -> if(publicReader) HayFeedNativeReader(item,Modifier.weight(1f).fillMaxWidth(),initialAction=initialTab) else LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     if(item.image.isNotBlank()) item {
                         AsyncImage(model=item.image,contentDescription=item.title,modifier=Modifier.fillMaxWidth().heightIn(max=210.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Fit)
                     }
@@ -1733,7 +1733,7 @@ private object HayFeedArticleReader {
     }
 }
 @Composable
-private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,onWeb:()->Unit){
+private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,initialAction:String){
     val theme=LocalTheme.current
     var address by remember(entry.id){mutableStateOf(entry.link)}
     var previous by remember(entry.id){mutableStateOf(emptyList<String>())}
@@ -1748,6 +1748,7 @@ private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,onWeb:()->U
     var session by remember(origin){mutableStateOf(origin.isNotBlank() && origin in HayFeedSiteSession.enabled)}
     var login by remember(entry.id){mutableStateOf(false)}
     var composeReply by remember(entry.id){mutableStateOf(false)}
+    var pendingReply by remember(entry.id){mutableStateOf(initialAction=="reply")}
     var draft by remember(entry.id){mutableStateOf("")}
     var sending by remember(entry.id){mutableStateOf(false)}
     var result by remember(entry.id){mutableStateOf("")}
@@ -1758,6 +1759,7 @@ private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,onWeb:()->U
         catch(e:Exception){error=e.message.orEmpty().ifBlank{"İçerik alınamadı."}}
         finally{loading=false}
     }
+    LaunchedEffect(page?.replyAvailable,loading,pendingReply){if(pendingReply && !loading){pendingReply=false;if(page?.replyAvailable==true)composeReply=true else result="Yanıt formu erişilebilir değil. Önce site hesabını bağla veya izinleri kontrol et."}}
     val asset=viewing
     if(asset!=null){
         Column(modifier,verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -1925,6 +1927,41 @@ private object HayFeedSiteSession {
         }
         return null
     }
+    fun categories(address:String):List<Pair<String,String>>{
+        val (resolved,html)=read(address)
+        val doc=org.jsoup.Jsoup.parse(html,resolved)
+        return doc.select(".node-title a[href],a.node-title[href],a.forumtitle[href]").mapNotNull{a->
+            val url=resolve(resolved,a.attr("href"));val name=a.text().trim()
+            if(url.isBlank() || name.isBlank() || hayFeedAccountPath(Uri.parse(url)))null else name to url
+        }.distinctBy{it.second}.take(100)
+    }
+    fun topicForm(address:String):Pair<String,Form>{
+        val (base,html)=read(address)
+        val doc=org.jsoup.Jsoup.parse(html,base)
+        val link=doc.select("a[href]").firstOrNull{a-> val path=Uri.parse(resolve(base,a.attr("href"))).path.orEmpty().lowercase();path.endsWith("/post-thread") || path.endsWith("/konu-olustur") || path.endsWith("/konu-ac") }
+            ?: error("Forum yeni konu bağlantısı vermedi.")
+        val target=resolve(base,link.attr("href"));require(target.isNotBlank())
+        val (resolved,body)=read(target)
+        val page=org.jsoup.Jsoup.parse(body,resolved)
+        for(form in page.select("form[method=post]")){
+            val action=resolve(resolved,form.attr("action"));if(action.isBlank() || hayFeedAccountPath(Uri.parse(action)))continue
+            if(form.select("[name*=captcha],iframe[src*=captcha],.h-captcha,.g-recaptcha,.cf-turnstile").isNotEmpty())continue
+            val token=form.selectFirst("input[name=_xfToken]")?.attr("value").orEmpty()
+            if(token.isBlank() || form.selectFirst("input[name=title]")==null || form.selectFirst("textarea[name=message]")==null)continue
+            val fields=linkedMapOf("_xfToken" to token)
+            val prefix=form.selectFirst("select[name=prefix_id]")
+            if(prefix!=null){if(prefix.hasAttr("required"))continue;fields["prefix_id"]="0"}
+            return resolved to Form(action,fields,"message","title")
+        }
+        error("Bu bölüm desteklenen konu formunu vermedi; ek zorunlu alan veya doğrulama gerekebilir.")
+    }
+    fun createTopic(address:String,title:String,body:String):String{
+        require(title.isNotBlank() && title.length<=150 && body.isNotBlank() && body.length<=10000)
+        val (base,form)=topicForm(address)
+        val response=request(form.action,form.fields+mapOf(form.titleField to title,form.messageField to body),base)
+        require(response.code in 200..399){"Site işlemi kabul etmedi (HTTP "+response.code+")."}
+        return "Konu isteği gönderildi. Yayınlandığını forum akışında doğrula; otomatik tekrar gönderilmez."
+    }
     fun reply(address:String,body:String):String{
         require(body.isNotBlank() && body.length<=10000)
         val (resolved,html)=read(address)
@@ -1938,5 +1975,66 @@ private object HayFeedSiteSession {
         val j=runCatching{JSONObject(response.body)}.getOrNull()
         if(j?.optString("status")=="ok")return "Site isteği onayladı. Yayın durumunu yenilenen listede kontrol et."
         return "İstek siteye iletildi; yayın sonucu doğrulanamadı. Tekrar göndermeden önce kontrol et."
+    }
+}
+
+@Composable
+private fun HayFeedNativeTopic(root:String,modifier:Modifier){
+    val theme=LocalTheme.current
+    val scope=rememberCoroutineScope()
+    val origin=remember(root){HayFeedSiteSession.origin(root)}
+    var session by remember(root){mutableStateOf(origin in HayFeedSiteSession.enabled)}
+    var login by remember(root){mutableStateOf(false)}
+    var categories by remember(root){mutableStateOf(emptyList<Pair<String,String>>())}
+    var selected by remember(root){mutableStateOf<Pair<String,String>?>(null)}
+    var title by remember(root){mutableStateOf("")}
+    var message by remember(root){mutableStateOf("")}
+    var status by remember(root){mutableStateOf("")}
+    var busy by remember(root){mutableStateOf(false)}
+    var reload by remember(root){mutableIntStateOf(0)}
+    LaunchedEffect(session,reload){
+        if(session){busy=true;status="";try{categories=withContext(Dispatchers.IO){HayFeedSiteSession.categories(root)}}catch(c:CancellationException){throw c}catch(e:Exception){status=e.message.orEmpty()}finally{busy=false}}
+    }
+    Column(modifier,verticalArrangement=Arrangement.spacedBy(7.dp)){
+        Text("Yeni konu oluştur",color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Bold)
+        if(!session)GlassButton("Site hesabını bağla",Icons.Rounded.Person){login=true}
+        else {
+            GlassButton("Bölümleri yenile",Icons.Rounded.Refresh){reload++}
+            if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+            if(selected==null){
+                if(!busy && categories.isEmpty())Text("Site desteklenen forum bölümlerini vermedi.",color=homeMuted(theme))
+                LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    items(categories,key={it.second}){category->GlassButton(category.first,Icons.Rounded.Forum,Modifier.fillMaxWidth()){selected=category;status=""}}
+                }
+            }else{
+                GlassButton(selected?.first.orEmpty(),Icons.Rounded.ArrowBack){selected=null}
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    val (edit1,g1)=rememberTvKeyboardGate()
+                    OutlinedTextField(title,{title=it.take(150)},readOnly=!edit1,modifier=Modifier.fillMaxWidth().then(g1),label={Text("Konu başlığı")})
+                    TvTextEditActions(title,onValueChange={title=it.take(150)})
+                    val (edit2,g2)=rememberTvKeyboardGate()
+                    OutlinedTextField(message,{message=it.take(10000)},readOnly=!edit2,modifier=Modifier.fillMaxWidth().then(g2),label={Text("Konu içeriği")},minLines=4)
+                    TvTextEditActions(message,onValueChange={message=it.take(10000)})
+                    Button(enabled=!busy && title.isNotBlank() && message.isNotBlank(),onClick={
+                        val category=selected?.second.orEmpty();val subject=title;val body=message
+                        busy=true;scope.launch{
+                            try{status=withContext(Dispatchers.IO){HayFeedSiteSession.createTopic(category,subject,body)};selected=null;title="";message=""}
+                            catch(c:CancellationException){throw c}catch(e:Exception){status=e.message.orEmpty().ifBlank{"İşlem doğrulanamadı."}}
+                            finally{busy=false}
+                        }
+                    }){Text("Konuyu gönder")}
+                }
+            }
+        }
+        if(status.isNotBlank())Text(status,color=homeInk(theme),fontSize=12.sp)
+    }
+    if(login)Dialog(onDismissRequest={login=false},properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=androidx.compose.ui.window.SecureFlagPolicy.SecureOn)){
+        Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(10.dp)){
+            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                GlassButton("İptal",Icons.Rounded.Close){login=false}
+                GlassButton("Oturumu HayFeed'de kullan",Icons.Rounded.Check){android.webkit.CookieManager.getInstance().flush();HayFeedSiteSession.enabled.add(origin);session=true;login=false;reload++}
+            }
+            HayFeedWebContent(root,Uri.parse(origin).host.orEmpty(),Modifier.weight(1f).fillMaxWidth())
+        }
     }
 }
