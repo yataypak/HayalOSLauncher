@@ -17,12 +17,14 @@ class LauncherSettingsAndWidgetStateTest {
         listOf(
             "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
             "advanced", "advanced_remote", "advanced_security", "setup",
-            "modules", "phone_edit", "prayer_settings", "studio", "notif", "games"
+            "modules", "phone_edit", "prayer_settings", "studio", "notif"
         ).forEach { page ->
             assertTrue("$page Ayarlar alt ekranı olarak tanınmadı", isSettingsSubpage(page))
         }
         assertTrue(!isSettingsSubpage("home"))
         assertTrue(!isSettingsSubpage("iptv"))
+        assertTrue(!isSettingsSubpage("haylife"))
+        assertTrue(!isSettingsSubpage("haycast"))
     }
 
     @Test

@@ -4493,7 +4493,15 @@ private fun HayalTopNavItem(
                     else -> label
                 } else label
             }
-            if (iconAppearance.labelVisible && !iconAppearance.iconOnly) Text(displayLabel,
+            if (iconAppearance.labelVisible && !iconAppearance.iconOnly) Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    if (brandIcon != 0 && iconAppearance.customLabel.isBlank() && displayLabel.startsWith("Hay")) {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = if (active) homeFocus(LocalTheme.current) else LocalTheme.current.hues.c))
+                        append("Hay")
+                        pop()
+                        append(displayLabel.removePrefix("Hay"))
+                    } else append(displayLabel)
+                },
                 color = if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else if (active) homeFocus(LocalTheme.current) else homeInk(LocalTheme.current),
                 fontSize = if (ultraCompact) 7.sp else if (compact) 9.sp else 11.sp,
                 fontFamily = when (elementAppearance.font) {

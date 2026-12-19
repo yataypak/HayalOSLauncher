@@ -43,26 +43,16 @@
 - [ ] IPTV ayarlarını tek tek denetle; yalnızca eksik veya çalışmayan ayarları ekle/düzelt. Hedeflenen 100 ayar sayısını göstermelik kontrollerle doldurma.
 - [ ] Farklı IPTV kaynakları ve ağ koşullarında TV/Box/telefon testi yap.
 
-## 4. HayStore — kalan doğrulama ve deneyim
+## 4. HayLife — yaşam merkezi
 
-- [ ] Gerçek katalog verisi, arama, kategori, filtre ve sayfalama davranışını doğrula.
-- [ ] Uygulama detaylarında sürüm, boyut, geliştirici, uyumluluk ve ekran görüntüsü verilerinin doğru kaynaktan geldiğini denetle.
-- [ ] İndirme ilerlemesi, iptal, yeniden deneme, geçmiş ve başarısız indirme durumlarını test et.
-- [ ] APK imzası ve SHA-256 doğrulamasını doğru/yanlış imzalı örneklerle test et.
-- [ ] Doğru imzalı APK'nın Android TV/Box ve telefonda kurulmasını doğrula.
-- [ ] Güncelleme bildirimi ve mevcut sürüm üzerine kurulum akışını test et.
-- [ ] Kumanda odağı ve dokunmatik kullanımda kalan mağaza sorunlarını düzelt.
-- [ ] Mağaza ayarlarını denetle; eksik/çalışmayan ayarları gerçek işlevleriyle tamamla.
+- [ ] 14 mevcut bileşenin TV/telefon erişimini, modül ayarlarını, odak, veri yükleme ve geri dönüşü doğrula.
+- [ ] Dokuz tema ile renk ve kontrast uyumluluğunu doğrula; mevcut ana ekran düzeni ve kullanıcı tercihleri korunur.
 
-## 5. Oyun Merkezi — yeni ekran sonrası kalan geliştirme
+## 5. HayCast — bağlantı ve dosya merkezi
 
-- [ ] Yeni oyun kütüphanesindeki her oyunun gerçekten açıldığını, oynanabildiğini ve geri dönüşün doğru çalıştığını doğrula.
-- [ ] Her oyunu TV kumandası/D-pad, gamepad, fare ve telefon dokunmatiğiyle kontrol edilebilir hale getir; yalnızca kartta görünmesi yeterli değil.
-- [ ] Telefonla katılan oyuncuların kendi kontrol ve oyun görünümünü sağlayan bağlantı/oda sistemini tamamla.
-- [ ] Hazır açık kaynak Android/Android TV oyun projelerini araştır; lisansı uygun ve görsel kalitesi yüksek olanları kaynak koduyla launcher içine doğrudan entegre et.
-- [ ] Retro Oyun Arşivi'nde kullanıcı ROM içe aktarma, desteklenen çekirdekler, kayıt ve kaldığı yerden devam etmeyi doğrula.
-- [ ] Oyunların çözünürlük, en-boy oranı, ses, performans ve TV ekranına uyumunu test et.
-- [ ] Oyun ayarlarını denetle; eksik olanları gerçek işlevle tamamla, yapay biçimde sayı hedefi doldurma.
+- [ ] Android dosya seçicisi ve desteklenen USB sağlayıcıları; video/sesin HayPlayer'a aktarımı, belge açma, izin reddi ve dosya kaldırılması senaryoları.
+- [ ] Kumanda, bağlantı, ekran paylaşımı ve aktarımın fiziksel cihaz testleri; onaylı İmparator tasarımının uygulanması.
+- [ ] HayStore ve yerleşik Oyun Merkezi artık kapsam dışı; yeni geliştirme yapılmaz.
 
 ## 6. Ayarlar — eksik/çalışmayan kontroller
 
@@ -84,7 +74,7 @@
 ## 8. Genel kalite ve uyumluluk
 
 - [ ] Android 8+ sürümlerinde derleme/çalışma uyumluluğunu doğrula.
-- [ ] Android 13 / Xiaomi 22101316I üzerinde açılış, gezinme, oynatıcı, mağaza ve oyun testlerini yap.
+- [ ] Android 13 / Xiaomi 22101316I üzerinde açılış, gezinme, HayPlayer, HayLife ve HayCast testlerini yap.
 - [ ] Android TV/Google TV/TV Box, tablet ve telefon için regresyon testleri uygula.
 - [ ] Çökme, ANR, bellek tüketimi, ilk açılış ve içerik yükleme performansını ölç; sorunları düzelt.
 - [ ] Ağ yok, API hatası, bozuk liste, izin reddi ve depolama dolu senaryolarını test et.
@@ -92,9 +82,9 @@
 
 ## Öncelik
 
-1. Oyun Merkezi: mevcut yeni ekranın gerçek oyun/kontrol testleri ve hazır oyun entegrasyonu.
+1. HayLife ve HayCast: yeni merkezlerin cihaz ve kumanda doğrulaması.
 2. HayTv Player: oynatma, EPG, kumanda/dokunmatik ve gerçek kaynak testleri.
-3. HayStore: indirme/kurulum/imza doğrulaması.
+3. HayCast: yerel medya ve dosya erişimi.
 4. Ana ekran: poster ve uygulama kataloglarının doğruluğu, dock/odak regresyonu.
 5. Ayarlar: eksik ve çalışmayan kontroller.
 6. Güncelleme ve yayın: gerçek cihazda son kurulum doğrulaması.
@@ -104,4 +94,4 @@
 
 Her kapatılan iş için `PROJECT_STATUS.md` içine yalnızca kısa kanıt kaydı ekle: değişiklik, commit SHA, Actions run sonucu, APK/ZIP ve gerçek cihaz testi. Tamamlanan madde bu açık işler listesinden kaldırılır.
 
-- [ ] İsteğe bağlı imzalı ses tanıma ve retro oyun motoru paketlerinin gerçek cihazda kurulum, iptal, kaldırma, yeniden kurulum ve ana APK güncellemesiyle uyumluluğunu doğrula; temel APK'da Vosk/Libretro/OpenVPN yerel kütüphanelerinin kalmadığını ölç.
+- [ ] İsteğe bağlı imzalı ses tanıma paketinin gerçek cihazda kurulum, iptal, kaldırma, yeniden kurulum ve ana APK güncellemesiyle uyumluluğunu doğrula; temel APK'da Vosk/Libretro/OpenVPN yerel kütüphanelerinin kalmadığını ölç.

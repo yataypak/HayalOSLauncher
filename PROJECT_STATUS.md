@@ -148,3 +148,5 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - HayStore ve yerleşik Oyun Merkezi kapsamdan çıkarıldı; kaynak, rotalar, kurulum/rehber ve retro motor CI bağımlılıkları kaldırıldı. Kurulu üçüncü taraf uygulamalar/oyunlar, çocuk profili ve genel kumanda desteği korunur. Eski kullanıcı verileri silinmez.
 - Dokuz tema aynı Mosaic düzenini korur. Üst menü HayPlayer, HayLife, HayCast; HayalOS vektör logo paletinden üç yeni hafif ikon. HayLife mevcut widget'ları yalnız seçili detayda oluşturur. HayCast Android belge/USB seçicisini ve mevcut HayPlayer'ı kullanır.
 - APK derlemesi, yeni ekranların gerçek cihaz testi ve ikonların görsel doğrulaması açık. Önceki HayStore/Oyun Merkezi geliştirme işleri kullanıcı kararıyla iptal; kalan bağımsız görevler korunur.
+
+- Eski mağaza/oyun açık görevleri yol haritasından çıkarıldı; ekran görüntüsü otomasyonu HayLife/HayPlayer/HayCast'e yönlendirildi. Üç yeni menü adının Hay öneki tema vurgusuyla, kalan kısmı ortak yazı stiliyle çizilir.
