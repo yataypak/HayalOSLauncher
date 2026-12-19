@@ -24,4 +24,10 @@ assert "mutableCommands.subscriptionCount.value == 0" in server
 scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
 assert len(scripts) == 1
 Path("/tmp/haycast-inline.js").write_text(scripts[0], encoding="utf-8")
+import json
+worker = Path("cloudflare/haycast-relay/src/index.ts").read_text(encoding="utf-8")
+for constant, filename in (("UI_HTML", "index.html"), ("UI_MANIFEST", "manifest.webmanifest"), ("UI_SW", "sw.js"), ("UI_ICON", "icon.svg")):
+    line = next(line for line in worker.splitlines() if line.startswith("const " + constant + " = "))
+    assert json.loads(line.split(" = ", 1)[1].removesuffix(";")) == (base / filename).read_text(encoding="utf-8"), f"Relay serves stale {filename}"
+assert "beforeinstallprompt" in html and "appinstalled" in html and "updateViaCache" in html
 print(f"Validated {len(buttons)} static controls, numeric keys, permission scopes and matching PWA copies.")

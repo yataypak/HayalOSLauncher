@@ -6,7 +6,7 @@
   "lang": "tr",
   "start_url": "./",
   "scope": "./",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "any",
   "background_color": "#090b0e",
   "theme_color": "#090b0e",
@@ -19,7 +19,13 @@
       "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ],
   "share_target": {
@@ -31,5 +37,9 @@
       "text": "text",
       "url": "url"
     }
-  }
+  },
+  "display_override": [
+    "standalone",
+    "fullscreen"
+  ]
 }

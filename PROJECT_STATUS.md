@@ -168,3 +168,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 ## 19.12.2026 — Onaylanan iki sanat referansının yerleşim ayrımı
 - Başlangıç APK #6438 başarılı. Klasik Altın ve Suluboya için kanal rafına bitişik gerçek uygulama dock'u, tema bazlı uygulama biçimleri, büyük afiş metni/açıklama ve boya-varak katmanı, klasik yan menüde widget kısayolları, raf etiketleri ve kontrast geliştirildi. Mevcut kaynaklar ve rota davranışları korunur; ekran görüntüsü arka plan olarak kullanılmaz.
 - Açık: referansların tam sanat dokuları ve bağımsız ekran kompozisyonları, cihaz karşılaştırması, son derleme. Bu çalışma tam birebir kabulü değildir.
+
+
+## Bildirim, ayarlar ve HayCast PWA düzeltmeleri
+- Bildirim köprüsünde sıralı olay geçmişi, tek heads-up mekanizması, izin/bağlantı durumu, yerel test ve yeniden bağlanma; önceki çift popup kaldırıldı. Android özel erişim onayı kullanıcıya aittir.
+- Ayarlar satırları ve panelleri tema yüzeylerine bağlandı, bildirim merkezi ortak kabukta.
+- PWA kurulum ve güncelleme bildirimi, tam ekran/standalone algısı, elle kontrol, güvenli bağlam, scope bazlı cache ve Worker statik dosyalarının senkronu düzeltildi. ZIP main'de elle tetiklemede de yayınlanabilir. Worker canlı dağıtımı, cihaz testi ve CI doğrulaması açık.

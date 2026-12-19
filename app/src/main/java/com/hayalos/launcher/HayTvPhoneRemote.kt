@@ -167,7 +167,7 @@ internal object HayTvPhoneRemote {
                 }
                 return when {
                     path == "/haycast" || path == "/haycast/" || path == "/haycast/index.html" ||
-                        path == "/haycast/manifest.webmanifest" || path == "/haycast/sw.js" -> {
+                        path == "/haycast/manifest.webmanifest" || path == "/haycast/sw.js" || path == "/haycast/icon.svg" -> {
                         val paired = isExpectedHost(session) && isAuthorized(session)
                         if (!paired) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain; charset=utf-8", "HayCast PWA için önce TV ile eşleşin ve izin verin.")
@@ -175,11 +175,13 @@ internal object HayTvPhoneRemote {
                             val assetName = when (path) {
                                 "/haycast/manifest.webmanifest" -> "haycast/manifest.webmanifest"
                                 "/haycast/sw.js" -> "haycast/sw.js"
+                                "/haycast/icon.svg" -> "haycast/icon.svg"
                                 else -> "haycast/index.html"
                             }
                             val mime = when {
                                 assetName.endsWith(".webmanifest") -> "application/manifest+json; charset=utf-8"
                                 assetName.endsWith(".js") -> "application/javascript; charset=utf-8"
+                                assetName.endsWith(".svg") -> "image/svg+xml"
                                 else -> "text/html; charset=utf-8"
                             }
                             val stream = runCatching { context?.applicationContext?.assets?.open(assetName) }.getOrNull()
