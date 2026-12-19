@@ -68,7 +68,7 @@ import kotlinx.coroutines.withContext
 internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
     "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
     "advanced", "advanced_remote", "advanced_security", "setup",
-    "modules", "phone_edit", "prayer_settings", "studio", "notif", "theme_install"
+    "modules", "phone_edit", "quran", "prayer_settings", "studio", "notif", "theme_install"
 )
 
 class MainActivity : ComponentActivity() {
@@ -228,6 +228,28 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val store = remember { Store(prefs, ctx) }
     val advanced = remember { AdvancedPrefs.get(ctx) }
     val live = remember { Live() }
+    // Tek zamanlayıcı sahibi: ekran değişse de çalışan launcher oturumu boyunca alarm sürer.
+    val timerEnd = live.timerEnd
+    LaunchedEffect(timerEnd) {
+        if (timerEnd > 0L) {
+            val remaining = timerEnd - System.currentTimeMillis()
+            if (remaining > 0L) delay(remaining)
+            if (live.timerEnd == timerEnd) {
+                live.timerEnd = 0L
+                runCatching {
+                    val alarmTone = android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
+                    val toneStarted = alarmTone.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1_500)
+                    if (toneStarted) {
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ alarmTone.release() }, 1_600L)
+                    } else {
+                        alarmTone.release()
+                    }
+                }
+                android.widget.Toast.makeText(ctx, "Zamanlayıcı doldu", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     val feedRepository = remember { HayalFeedRepository(ctx) }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
     LaunchedEffect(theme.id) {
@@ -996,7 +1018,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "haylife" -> HayalCenterShell(ui, "haylife") { HayLifePage(ui, onBack = { page = "home" }) }
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
-                "modules" -> ModuleManagerPage(ui) { page = "settings" }
+                "modules" -> ModuleManagerPage(ui) { page = settingsSubpageReturnPage }
                 "search" -> HayalCenterShell(ui, "search") { SearchPage(ui, visibleApps) { page = "home" } }
                 "notif" -> HayalCenterShell(ui, "notif") { NotifPage(ui) { page = "settings" } }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
@@ -1010,8 +1032,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "setup" -> HayalSetupPage(ui, onFinish = { page = setupReturnPage }, onExit = { page = setupReturnPage })
                 "theme_install" -> ThemeInstallPage(ui) { page = "settings" }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
-                "quran" -> QuranPage(ui) { page = "home" }
-                "prayer_settings" -> PrayerSettingsPage { page = "settings" }
+                "quran" -> QuranPage(ui) { page = settingsSubpageReturnPage }
+                "prayer_settings" -> PrayerSettingsPage { page = settingsSubpageReturnPage }
                 "update" -> UpdateCenterPage(ui) { page = "settings" }
                 "guide" -> HayalGuidePage(ui) { page = "settings" }
                 "about" -> HayalAboutPage { page = "settings" }
