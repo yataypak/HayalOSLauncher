@@ -15,6 +15,9 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('"phone_edit", "haycast" -> PhoneEditCenterPage', main)
         self.assertNotIn("HayStorePage", main)
         self.assertNotIn("GamesPage", main)
+        self.assertFalse((ROOT / "HayStore.kt").exists())
+        self.assertFalse((ROOT / "Games.kt").exists())
+        self.assertFalse((ROOT / "RetroLibraryActivity.kt").exists())
 
     def test_home_layout_backup(self):
         backup = source("Backup.kt")
@@ -34,29 +37,11 @@ class LauncherRegressionGuards(unittest.TestCase):
     def test_no_fresh_catalog_count_eviction(self):
         self.assertNotIn("?.drop(12)?.forEach { it.delete() }", source("Iptv.kt"))
 
-    def test_store_verifies_apk_signature(self):
-        self.assertIn("com.android.apksig.ApkVerifier.Builder(temp)", source("HayStore.kt"))
-        self.assertIn("if (!result.isVerified) return false", source("HayStore.kt"))
-
-    def test_single_game_command_consumer(self):
-        main = source("MainActivity.kt")
-        games = source("Games.kt")
-        self.assertIn('page == "games" && !HayalGameRemoteInput.focusNavigation', main)
-        self.assertNotIn("HayTvPhoneRemote.commands.collect", games)
-        self.assertNotIn("HayTvPhoneRemote.stop()", games)
-
     def test_pending_player_commands_are_queued(self):
         main = source("MainActivity.kt")
         self.assertIn("pendingHayCastActions.firstOrNull()", main)
         self.assertIn("pendingHayCastActions.drop(1)", main)
         self.assertNotIn("var pendingHayCastAction by", main)
-
-    def test_store_download_metadata_and_package_validation(self):
-        store = source("HayStore.kt")
-        self.assertIn('prefs.getString("download.package.$id"', store)
-        self.assertIn("info.packageName != expectedPackage", store)
-        self.assertNotIn("DisposableEffect(context, pendingDownloadId)", store)
-        self.assertIn("withContext(Dispatchers.IO) { verifyTvStoreApk", store)
 
 if __name__ == "__main__":
     unittest.main()

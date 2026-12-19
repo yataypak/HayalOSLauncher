@@ -27,13 +27,9 @@ class HayalOptionalComponentsTest {
     @Test fun installedSameSignerComponentsCanLoad() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("optionalComponents") == "true")
         assertTrue(HayalComponents.isInstalled(context, HayalComponent.SPEECH))
-        assertTrue(HayalComponents.isInstalled(context, HayalComponent.GAME))
         val speech = HayalComponents.speech(context)
-        val game = HayalComponents.game(context)
         assertEquals("com.hayalos.components.speech.VoskEngine", speech.javaClass.name)
-        assertEquals("com.hayalos.components.game.RetroEngine", game.javaClass.name)
         Class.forName("org.vosk.LibVosk", true, speech.javaClass.classLoader)
-        Class.forName("com.swordfish.libretrodroid.GLRetroView", true, game.javaClass.classLoader)
         speech.stop()
     }
 }

@@ -142,3 +142,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - HayCast Player girişinde tek komut yuvası yerine 16 öğelik sıralı kuyruk; oyun kontrolünde tek tüketici ve mevcut HayCast eşleştirmesini koruma. Kaynak regresyon kontrolleri Android CI başlangıcına eklendi. Android derlemesi ve cihaz doğrulaması açık.
 
 - HayStore indirmelerinde kalıcı indirme kimliği/paket/sertifika kaydı, birden fazla indirme, yalnız mağaza indirmelerinin görünmesi, iptal/silme ve açık kullanıcı onayıyla IO üzerinde APK paket+imza doğrulaması eklendi. Derleme ve cihaz testi açık.
+
+
+## Kullanıcı kararı — HayPlayer / HayLife / HayCast
+- HayStore ve yerleşik Oyun Merkezi kapsamdan çıkarıldı; kaynak, rotalar, kurulum/rehber ve retro motor CI bağımlılıkları kaldırıldı. Kurulu üçüncü taraf uygulamalar/oyunlar, çocuk profili ve genel kumanda desteği korunur. Eski kullanıcı verileri silinmez.
+- Dokuz tema aynı Mosaic düzenini korur. Üst menü HayPlayer, HayLife, HayCast; HayalOS vektör logo paletinden üç yeni hafif ikon. HayLife mevcut widget'ları yalnız seçili detayda oluşturur. HayCast Android belge/USB seçicisini ve mevcut HayPlayer'ı kullanır.
+- APK derlemesi, yeni ekranların gerçek cihaz testi ve ikonların görsel doğrulaması açık. Önceki HayStore/Oyun Merkezi geliştirme işleri kullanıcı kararıyla iptal; kalan bağımsız görevler korunur.

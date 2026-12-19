@@ -80,7 +80,7 @@ private val setupChapters = listOf(
     SetupChapter("BİLDİRİMLER", "Gelişmelerden haberdar ol", "Güncellemeler, vakitler ve durum bildirimleri için uygulama bildirimlerini açabilirsin. Başka uygulamaların bildirimlerine erişim ayrı, isteğe bağlı bir izindir.", Icons.Rounded.Notifications, Color(0xFFF5AE6C)),
     SetupChapter("KONUM VE MEDYA", "Yerel bilgilerin ve dosyaların", "Şehir seçimi, hava durumu ve vakitler için konum; kişisel video, ses ve görseller için medya erişimi kullanılır. İzinler olmadan da HayalOS açılır.", Icons.Rounded.FolderOpen, Color(0xFF80BFFF)),
     SetupChapter("BAĞLANTI VE ERİŞİM", "Kontrol sende", "HayCast telefon bağlantısı QR eşleştirmesi ve açık onayla çalışır. Kumanda köprüsü, özel erişimler ve alarm izinlerini yalnızca ihtiyaç duyduğunda aç.", Icons.Rounded.Security, Color(0xFF72DDA3)),
-    SetupChapter("BİLEŞENLER", "Yalnızca istediğini kur", "HayCast, çeviri motoru ve Player hazırdır. Ses tanıma ve retro oyun motoru ayrı imzalı paketlerdir; hiçbirisi iznin olmadan indirilmez.", Icons.Rounded.Extension, Color(0xFFC3A5FF)),
+    SetupChapter("BİLEŞENLER", "Yalnızca istediğini kur", "HayCast, çeviri motoru ve Player hazırdır. Ses tanıma ayrı imzalı bir pakettir; iznin olmadan indirilmez.", Icons.Rounded.Extension, Color(0xFFC3A5FF)),
     SetupChapter("KEŞFET", "Bir tuşla eğlenceye geç", "Üst menüden bilgilerine, raflardan içeriklerine, Dock'tan uygulamalarına ulaş. HayTv canlı TV, film, dizi ve radyo oynatır; HayCast ile telefonundan bağlan.", Icons.Rounded.PlayCircleOutline, Color(0xFF88C8FF)),
     SetupChapter("TAMAMLANDI", "HayalOS seninle hazır", "Ayarlar kaydedildi. İzinleri ve bileşenleri sonradan değiştirebilir, kurulum rehberini yeniden açabilirsin. İyi seyirler!", Icons.Rounded.CheckCircle, Color(0xFF8BE6AF))
 )
@@ -352,7 +352,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 }.getOrDefault(false) }
                                 if (Build.VERSION.SDK_INT >= 31) SetupStatus("Kesin alarm", "Namaz vakti ve zamanlanmış hatırlatmaların zamanında çalışabilmesi için. İsteğe bağlıdır.", if (alarm) "Açık" else "Kapalı", Icons.Rounded.Notifications, chapter.color, "Alarm erişimini yönet") { setupSystem(ctx, Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, true) }
                                 val installAllowed = remember(refresh) { ctx.packageManager.canRequestPackageInstalls() }
-                                SetupStatus("APK yükleme", "HayStore, HayalOS güncellemeleri ve isteğe bağlı bileşenler için. Android her kurulumu ayrıca onaylatır.", if (installAllowed) "Açık" else "İsteğe bağlı", Icons.Rounded.Extension, chapter.color, "Yükleme iznini yönet") { setupSystem(ctx, Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, true) }
+                                SetupStatus("APK yükleme", "HayalOS güncellemeleri ve isteğe bağlı bileşenler için. Android her kurulumu ayrıca onaylatır.", if (installAllowed) "Açık" else "İsteğe bağlı", Icons.Rounded.Extension, chapter.color, "Yükleme iznini yönet") { setupSystem(ctx, Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, true) }
                                 val microphone = remember(refresh) { granted(ctx, Manifest.permission.RECORD_AUDIO) }
                                 SetupStatus("Mikrofon", "Yalnızca mikrofon kullanan sesli işlevler için. Ses tanıma bileşeni ayrıca isteğe bağlıdır.", if (microphone) "Verildi" else "İsteğe bağlı", Icons.Rounded.Mic, chapter.color, "Mikrofon izni") { mic.launch(Manifest.permission.RECORD_AUDIO) }
                                 val battery = remember(refresh) { runCatching { (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName) }.getOrDefault(false) }
@@ -369,9 +369,9 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 GlassButton("Diğer özel erişimler ve yardım", Icons.Rounded.Security) { ui.go("permissions") }
                             }
                             7 -> {
-                                listOf(HayalComponent.SPEECH to Icons.Rounded.Mic, HayalComponent.GAME to Icons.Rounded.SportsEsports).forEach { (component, icon) ->
+                                listOf(HayalComponent.SPEECH to Icons.Rounded.Mic).forEach { (component, icon) ->
                                     val installed = remember(refresh, component) { HayalComponents.isInstalled(ctx, component) }
-                                    SetupStatus(component.title, if (component == HayalComponent.SPEECH) "HayTv'de mikrofondan canlı Türkçe altyazı. Dil modeli ilk kullanımda indirilir." else "Retro konsol oyunlarını çalıştırır. Konsol çekirdekleri oyun seçildiğinde indirilir.",
+                                    SetupStatus(component.title, "HayPlayer'da mikrofondan canlı Türkçe altyazı. Dil modeli ilk kullanımda indirilir.",
                                         if (installed) "Kurulu ve imzası doğrulandı" else "İsteğe bağlı • ayrı indirme", icon, chapter.color, if (installed) "Bileşen bilgisi" else "İndir ve kur") { HayalComponents.openInstaller(ctx, component) }
                                 }
                             }
@@ -388,7 +388,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     }
                                 }
                                 if (practiceSelection >= 0) Text("Seçim başarılı: " + listOf("TV", "Film", "Dizi")[practiceSelection.coerceIn(0, 2)], color = chapter.color, fontSize = 12.sp)
-                                listOf("HAYTV" to "TV, film, dizi ve radyo: OK ile kontrolleri aç; Geri ile paneli kapat. Kaynak merkezinden kendi listenizi ekleyin.", "HAYCAST" to "Telefon bağlantısı: QR kodunu okut ve bağlantıyı açıkça onayla.", "HAYSTORE" to "Uygulama ve oyun kataloğu; indirme ve kurulum Android onayına bağlıdır.", "DOCK" to "Uygulamalarına hızlı erişim; uzun basarak düzenleme seçeneklerini aç.", "ANA EKRAN" to "Bileşenleri, rafları ve üst menü öğelerini görünürlük ve düzenleme ayarlarıyla kişiselleştir.", "TEMALAR" to "Dokuz renk görünümü; aynı ana ekran yerleşimi. Ayarlardan değiştirebilirsin.", "GÜNCELLEME" to "Güncelleme Merkezi sürümü denetler, APK bütünlüğünü ve imzasını doğrular.", "İZİNLER" to "İzin merkezinden verdiğin izinleri ve ayrı bileşenleri her zaman yönetebilirsin.").forEach { (name, desc) ->
+                                listOf("HAYPLAYER" to "TV, film, dizi ve radyo: OK ile kontrolleri aç; Geri ile paneli kapat. Kaynak merkezinden kendi listenizi ekleyin.", "HAYCAST" to "Telefon bağlantısı: QR kodunu okut ve bağlantıyı açıkça onayla.", "HAYLIFE" to "Hava durumu, namaz, takvim, haberler ve günlük yaşam araçları.", "DOCK" to "Uygulamalarına hızlı erişim; uzun basarak düzenleme seçeneklerini aç.", "ANA EKRAN" to "Bileşenleri, rafları ve üst menü öğelerini görünürlük ve düzenleme ayarlarıyla kişiselleştir.", "TEMALAR" to "Dokuz renk görünümü; aynı ana ekran yerleşimi. Ayarlardan değiştirebilirsin.", "GÜNCELLEME" to "Güncelleme Merkezi sürümü denetler, APK bütünlüğünü ve imzasını doğrular.", "İZİNLER" to "İzin merkezinden verdiğin izinleri ve ayrı bileşenleri her zaman yönetebilirsin.").forEach { (name, desc) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .06f)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Text(name, color = chapter.color, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(80.dp))
                                         Text(desc, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -405,8 +405,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     "Konum" to if (granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) || granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)) "Verildi" else "Verilmedi",
                                     "Mikrofon" to if (granted(ctx, Manifest.permission.RECORD_AUDIO)) "Verildi" else "Verilmedi",
                                     "APK yükleme" to if (ctx.packageManager.canRequestPackageInstalls()) "Açık" else "Kapalı",
-                                    "Ses tanıma" to if (HayalComponents.isInstalled(ctx, HayalComponent.SPEECH)) "Kurulu" else "Kurulmadı",
-                                    "Retro oyun motoru" to if (HayalComponents.isInstalled(ctx, HayalComponent.GAME)) "Kurulu" else "Kurulmadı"
+                                    "Ses tanıma" to if (HayalComponents.isInstalled(ctx, HayalComponent.SPEECH)) "Kurulu" else "Kurulmadı"
                                 )
                                 summary.forEach { (name, value) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .06f)).padding(9.dp), horizontalArrangement = Arrangement.SpaceBetween) {

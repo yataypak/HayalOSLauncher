@@ -68,7 +68,7 @@ import kotlinx.coroutines.withContext
 internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
     "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
     "advanced", "advanced_remote", "advanced_security", "setup",
-    "modules", "phone_edit", "prayer_settings", "studio", "notif", "games", "theme_install"
+    "modules", "phone_edit", "prayer_settings", "studio", "notif", "theme_install"
 )
 
 class MainActivity : ComponentActivity() {
@@ -568,9 +568,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 }
             } else if (page == "haytv") {
                 if (action != "open_haytv") enqueueHayCastPlayerAction(action)
-            } else if (page == "games" && !HayalGameRemoteInput.focusNavigation &&
-                action in setOf("up", "down", "left", "right", "ok", "select", "a", "x", "y")) {
-                HayalGameRemoteInput.emit(if (action in setOf("select", "a")) "ok" else action)
             } else {
                 when (action) {
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
@@ -727,7 +724,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 setupReturnPage = page
                 pageStateHolder.removeState("setup")
             }
-            page = p
+            page = when (p) { "store" -> "haylife"; "games" -> "haycast"; else -> p }
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },
         { AppCache.clear(); tick++ }
@@ -977,9 +974,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     onBack = { page = if (page == "phone_edit") settingsSubpageReturnPage else "home" },
                     onOpenMedia = { uri -> pendingSharedMedia = uri; page = "haytv" }
                 )
-                "haylife", "store" -> HayLifePage(ui, onBack = { page = "home" })
+                "haylife" -> HayLifePage(ui, onBack = { page = "home" })
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
-                "games" -> PhoneEditCenterPage(onBack = { page = "home" }, onOpenMedia = { uri -> pendingSharedMedia = uri; page = "haytv" })
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }

@@ -8,7 +8,6 @@ on:
       - "updater/**"
       - "component-api/**"
       - "speechcomponent/**"
-      - "gamecomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -23,7 +22,6 @@ on:
       - "updater/**"
       - "component-api/**"
       - "speechcomponent/**"
-      - "gamecomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -125,12 +123,11 @@ jobs:
           retention-days: 7
 
       # Separate, same-signer component packages are never included in the base APK.
-      - name: Build optional speech and game components
+      - name: Build optional speech component
         run: |
-          gradle --no-daemon --console=plain :speechcomponent:assembleRelease :gamecomponent:assembleRelease
+          gradle --no-daemon --console=plain :speechcomponent:assembleRelease
           mkdir -p "$RUNNER_TEMP/hayalos-components"
           cp speechcomponent/build/outputs/apk/release/speechcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk"
-          cp gamecomponent/build/outputs/apk/release/gamecomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Oyun-Motoru.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
@@ -138,7 +135,6 @@ jobs:
             test "$CERT" = "ca85132dd80239f5bc03e1949e81728773d02ab827dedf1c19dfceb822ef6ba5"
           done
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk" | grep -F "package: name='com.hayalos.launcher.component.speech'"
-          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Oyun-Motoru.apk" | grep -F "package: name='com.hayalos.launcher.component.game'"
           du -h "$RUNNER_TEMP/hayalos-components/"*.apk
 
       - uses: actions/upload-artifact@v4
@@ -156,7 +152,7 @@ jobs:
           set -euo pipefail
           TAG="hayalos-components-v1"
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" "$RUNNER_TEMP/hayalos-components/"*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS İsteğe Bağlı Bileşenler v1" --notes "Ses tanıma ve oyun motoru. Ayrı APK; HayalOS imzası ve ABI sürümü doğrulanır. Yalnızca kullanıcı istediğinde kurulur."
+            gh release create "$TAG" "$RUNNER_TEMP/hayalos-components/"*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS İsteğe Bağlı Bileşenler v1" --notes "Ses tanıma. Ayrı APK; HayalOS imzası ve ABI sürümü doğrulanır. Yalnızca kullanıcı istediğinde kurulur."
           else
             for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
               ASSET="$(basename "$APK")"
@@ -436,4 +432,3 @@ jobs:
           echo "Build geçmişi ve yayımlanmış sürümler otomatik olarak silinmeyecek."
           echo "Eski APK'lar release varlıkları olarak korunur; Actions artifact saklama süresi GitHub repo ayarlarına tabidir."
 
-# Rebuild after enforcing signature verification for every HayStore install.

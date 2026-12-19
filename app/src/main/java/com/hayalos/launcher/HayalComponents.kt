@@ -15,7 +15,6 @@ import androidx.activity.ComponentActivity
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.android.apksig.ApkVerifier
-import com.hayalos.components.api.GameEngine
 import com.hayalos.components.api.SpeechEngine
 import dalvik.system.DexClassLoader
 import kotlinx.coroutines.Dispatchers
@@ -30,8 +29,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
 internal enum class HayalComponent(val pkg: String, val title: String, val asset: String, val entry: String) {
-    SPEECH("com.hayalos.launcher.component.speech", "Ses tanıma", "HayalOS-Ses-Tanima.apk", "com.hayalos.components.speech.VoskEngine"),
-    GAME("com.hayalos.launcher.component.game", "Oyun motoru", "HayalOS-Oyun-Motoru.apk", "com.hayalos.components.game.RetroEngine")
+    SPEECH("com.hayalos.launcher.component.speech", "Ses tanıma", "HayalOS-Ses-Tanima.apk", "com.hayalos.components.speech.VoskEngine")
 }
 
 internal object HayalComponents {
@@ -58,7 +56,6 @@ internal object HayalComponents {
         return Class.forName(component.entry, true, loader).getDeclaredConstructor().newInstance()
     }
     fun speech(context: Context): SpeechEngine = load(context, HayalComponent.SPEECH) as SpeechEngine
-    fun game(context: Context): GameEngine = load(context, HayalComponent.GAME) as GameEngine
 
     fun openInstaller(context: Context, component: HayalComponent) {
         context.startActivity(Intent(context, ComponentInstallActivity::class.java)

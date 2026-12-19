@@ -1597,7 +1597,7 @@ internal val HAYALOS_SETTINGS_GROUPS = listOf(
     "Uygulama yönetimi" to listOf(4),
     "Kumanda ve medya" to listOf(8, 9),
     "Güvenlik ve gizlilik" to listOf(7, 10),
-    "Oyunlar ve eğlence" to listOf(16),
+    "Bağlantı ve aksesuarlar" to listOf(16),
     "Sistem ve bakım" to listOf(12, 13, 14),
     "Cihaz bağlantısı" to listOf(18)
 )
@@ -1616,7 +1616,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         1 to "Görünüm", 2 to "Ana ekran", 3 to "Widget'ler", 4 to "Uygulamalar",
         5 to "Dock", 6 to "Akıllı sahneler", 7 to "Profiller ve güvenlik",
         8 to "Kumanda", 9 to "Ses ve medya", 10 to "Bildirim ve izin merkezi",
-        12 to "Güncellemeler", 13 to "Yedekleme", 14 to "Sistem", 16 to "Oyunlar",
+        12 to "Güncellemeler", 13 to "Yedekleme", 14 to "Sistem", 16 to "Aksesuarlar",
         18 to "HayCast • Sistem Bağlantıları"
     )
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
@@ -2107,7 +2107,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         )
         15 -> emptyList()
         16 -> listOf(
-            SRow("Oyun Merkezi", "Yeni HayalOS Arcade arayüzünü açar. Oyunlar kumanda, gamepad ve dokunmatik kontrolle kullanılabilir.", "Aç") { ui.go("games") },
         )
         14 -> listOf(
             SRow(
@@ -2569,7 +2568,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Afişin sağ ve sol kenarındaki oklar aynı geçişi yapar. Alt bölümdeki küçük göstergeler seçili afişin sırasını belirtir.",
             "Ana ekran raflarında Sol/Sağ ile aynı rafın kartları arasında, Yukarı/Aşağı ile raflar ve üst menü arasında gezin. Odak çerçevesi hangi kartın seçili olduğunu gösterir.",
             "Bir uygulama kartında OK/Enter ile aç; desteklenen kartlarda uzun basma veya MENU tuşuyla favori, Dock, gizleme ve diğer işlemleri aç.",
-            "Üst gezinme alanındaki Ana, Canlı TV, Uygulamalar, HayStore, Oyun ve Ayarlar kısayolları ilgili bölümlere geçiş sağlar. Menü ve odak davranışı cihaz kumandasına göre farklılık gösterebilir."
+            "Üst gezinme alanındaki Ana, HayPlayer, HayLife, HayCast ve Ara kısayolları ilgili bölümlere geçiş sağlar. Menü ve odak davranışı cihaz kumandasına göre farklılık gösterebilir."
         ),
         "Ayarlar kategorileri ve kullanım" to listOf(
             "Ayarlar ekranında TV kumandasıyla kategori listesine ilerle; OK/Enter seçer, BACK önceki ekrana döner. Dar ekranda kategori başlıkları yatay kaydırma şeridinde görünür.",
@@ -2586,7 +2585,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Güncellemeler: Update Center ile sürüm kontrolü ve APK indirme akışını aç.",
             "Yedekleme: desteklenen tercihleri JSON olarak dışa aktar veya geri yükle.",
             "Sistem: varsayılan HOME, modüler özellikler, Performance Lab ve kullanım kılavuzuna ulaş.",
-            "Oyunlar: yerleşik Oyun Merkezi'ni ve uyumlu Bluetooth/USB oyun kumandası bilgisini aç.",
             "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
         ),
         "Temalar, görünüm ve kişiselleştirme" to listOf(
@@ -2603,14 +2601,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Hızlı Ayarlar veya Kontrol Merkezi içindeki Son uygulamalar kısayolu, en son açtığın uygulamaları zaman bilgisi ve açılış sayısıyla listeler. Uygulamayı seçerek yeniden açabilir, uzun basarak seçeneklerine ulaşabilirsin.",
             "Son uygulamalar ekranındaki Geçmişi temizle işlemi HayalOS kullanım sayaçlarını ve son açılış zamanlarını sıfırlar.",
             "Misafir oturumunda kişisel medya geçmişi ve son kullanılan uygulama geçmişi gösterilmez; misafir kullanımı için geçmiş kaydedilmez."
-        ),
-        "Oyun Merkezi" to listOf(
-            "Ana gezinmedeki Oyunlar bölümünden veya Ayarlar → Oyunlar → Oyun Merkezi yolundan oyun listesini aç.",
-            "2048 tek oyunculu bulmacadır: yön tuşlarıyla sayıları kaydırıp birleştir; dokunmatik kullanımda ekrandaki yön düğmelerini kullan. Sıfırla yeni oyun başlatır.",
-            "XOX Arena iki kişiliktir: aynı ekranda X ve O sırayla boş kare seçer. Üç sembolü yatay, dikey veya çapraz dizen oyuncu kazanır.",
-            "Dört Sırada iki kişiliktir: sütun seçerek taş bırak; yatay, dikey veya çapraz dört taşı birleştirmeye çalış.",
-            "Hafıza Kartları tek oyunculudur: kartları açıp sekiz sembol çiftini bul. Yeni oyun kartları yeniden karıştırır.",
-            "Oyunlar çevrim dışı çalışır. İki kişilik oyunlar aynı cihazda sırayla oynanır; çevrim içi çok oyunculu eşleştirme yoktur. Oyun ekranındaki Oyun seç veya BACK ile oyun listesine dön."
         ),
         "Widget ve ana ekran kartları" to listOf(
             "Ana ekrandaki widget kartına dokun veya kumandada basılı tut; açılan pencereden görünüm, ölçü ve içerik ayarlarını düzenle.",
