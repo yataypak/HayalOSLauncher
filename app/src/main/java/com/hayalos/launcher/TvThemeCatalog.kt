@@ -51,7 +51,7 @@ fun homeDockPalette(theme: AppTheme): List<Color> = when (theme.id) {
 }
 fun homeInk(theme: AppTheme): Color = if (theme.light) Color(0xFF172338) else Color(0xFFF2F6FF)
 fun homeMuted(theme: AppTheme): Color = if (theme.light) Color(0xFF42566D) else Color(0xFFB9C9DD)
-fun homeFocus(theme: AppTheme): Color = if (theme.light) Color(0xFF9C6512) else Color(0xFFFFCF66)
+fun homeFocus(theme: AppTheme): Color = if (theme.id == "midnight") Color(0xFF79D4FF) else if (theme.light) Color(0xFF3768A4) else homeCardOutline(theme)
 fun homeCardOutline(theme: AppTheme): Color = when (theme.id) {
     "midnight" -> Color(0xFF33BFFF)
     "aurora" -> Color(0xFFB5C5D9)
@@ -222,3 +222,15 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
         val sizeKeys = setOf("top", "poster", "continue", "dock", "favorite_tv", "favorite_radio", "movies", "series", "channels", "radio")
     }
 }
+
+/** Shared flat visual language. Video overlays stay dark for legibility even in LIGHT. */
+internal fun hayalSurface(theme: AppTheme, video: Boolean = false): Color =
+    if (video && theme.light) Color(0xF01C3047) else if (video) androidx.compose.ui.graphics.lerp(Color(0xFF071321), theme.panelFill, .52f).copy(alpha = .94f) else homePanel(theme)
+
+internal fun hayalSurfaceBrush(theme: AppTheme, selected: Boolean = false, video: Boolean = false, accent: Color = homeCardOutline(theme)): Brush {
+    val base = hayalSurface(theme, video)
+    return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, accent, if (selected) .34f else .12f), base))
+}
+
+internal fun hayalOutline(theme: AppTheme, active: Boolean = false): Color =
+    homeCardOutline(theme).copy(alpha = if (active) .95f else .45f)

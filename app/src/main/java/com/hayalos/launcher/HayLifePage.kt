@@ -30,7 +30,7 @@ internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
     val glyphs = listOf("◷", "☀", "☾", "▤", "▦", "◎", "₺", "▧", "★", "✎", "◴", "◉", "▣", "⚙")
     var selected by rememberSaveable { mutableStateOf("") }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(R.drawable.ic_haylife), "HayLife", tint = Color.Unspecified, modifier = Modifier.size(42.dp))
             Column(Modifier.weight(1f)) {
@@ -46,10 +46,10 @@ internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
                     val index = entries.indexOf(key)
                     val enabled = widgetEnabled(ui.cfg, key)
                     val accent = homePalette(theme)[index % homePalette(theme).size]
-                    val shape = RoundedCornerShape(14.dp)
+                    val shape = RoundedCornerShape(10.dp)
                     FocusBox(Modifier.fillMaxWidth().height(90.dp), shape, onClick = { selected = key }) { focused ->
-                        Column(Modifier.fillMaxSize().background(homePanel(theme), shape)
-                            .border(if (focused) 2.dp else 1.dp, if (focused) homeFocus(theme) else accent.copy(alpha = .65f), shape).padding(10.dp),
+                        Column(Modifier.fillMaxSize().background(hayalSurfaceBrush(theme, focused, accent = accent), shape)
+                            .border(if (focused) 2.dp else 1.dp, hayalOutline(theme, focused), shape).padding(10.dp),
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(glyphs[index], color = accent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             Text(widgetTitle(key), color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.Bold)

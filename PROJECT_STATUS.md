@@ -150,3 +150,6 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - APK derlemesi, yeni ekranların gerçek cihaz testi ve ikonların görsel doğrulaması açık. Önceki HayStore/Oyun Merkezi geliştirme işleri kullanıcı kararıyla iptal; kalan bağımsız görevler korunur.
 
 - Eski mağaza/oyun açık görevleri yol haritasından çıkarıldı; ekran görüntüsü otomasyonu HayLife/HayPlayer/HayCast'e yönlendirildi. Üç yeni menü adının Hay öneki tema vurgusuyla, kalan kısmı ortak yazı stiliyle çizilir.
+
+## Ortak profesyonel arayüz — 19.12.2026
+- Başlangıç 6432 (başarılı). Dokuz temanın ortak yüzey, kenarlık, odak renkleri eklendi. Ana ekran mevcut yerleşim ve kişiselleştirmeyi korur; üst menü, raf ve kategori yüzeyleri sadeleştirildi. HayPlayer tek yatay kanal şeridi, bitişik medya/kategori şeritleri, mat video üstü kontroller; dikey şerit kodu kaldırıldı. Oynatma, kaynak, favoriler, EPG ve diğer işlem callback'leri korunur. HayLife, HayCast, Uygulamalar, Ayarlar, ilk kurulum ortak yüzey/arka plan stillerine geçirildi. Tam görsel eşleşme, cihaz odak/ölçek testleri ve derleme doğrulaması açık; kalan işlevler kapatılmadı.

@@ -10,6 +10,7 @@ import android.widget.Toast
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,6 +64,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Unit = {}) {
     val context = LocalContext.current
+    val theme = LocalTheme.current
     val uiScope = rememberCoroutineScope()
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -153,7 +155,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader("HayCast", "Kumanda, cihazlar, ekran paylaşımı ve dosyalar", onBack)
@@ -164,17 +166,17 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         Text("Yerel ve USB dosyalarını Android dosya seçicisinden aç. Video ve müzik HayPlayer ile oynatılır.", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
             Column(
-                Modifier.weight(1f).background(Color(0xFF121D30), RoundedCornerShape(18.dp)).padding(16.dp),
+                Modifier.weight(1f).background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("HAYCAST EŞLEŞTİRME", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("HAYCAST EŞLEŞTİRME", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (connectionUrl.isBlank()) "Bağlantı kapalı. QR kod oluşturmak için başlat." else "HayCast hazır. Telefon kamerasıyla QR kodu okut.",
-                    color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
+                    color = homeInk(theme), fontSize = 17.sp, fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     "Telefon ve TV aynı Wi-Fi veya yerel Ethernet ağına bağlı olmalı. VPN adresleri eşleştirme için kullanılmaz. QR kodu 10 dakika geçerlidir.",
-                    color = Color(0xFFB5C3D8), fontSize = 12.sp
+                    color = homeMuted(theme), fontSize = 12.sp
                 )
                 if (errorMessage.isNotBlank()) Text(errorMessage, color = Color(0xFFFF9B9B), fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -230,11 +232,11 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             }
         }
         Column(
-            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Text("GÜVENLİ HTTPS • CLOUDFLARE İNTERNET RÖLESİ", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("TV ile telefon farklı Wi-Fi ağlarında veya mobil internetteyken de bağlantı kurabilmek için HTTPS rölesi. QR kodu 10 dakika geçerlidir; her telefon/tablet ayrı istek ve izinlerle eşleştirilir.", color = Color(0xFFB5C3D8), fontSize = 11.sp, lineHeight = 17.sp)
+            Text("GÜVENLİ HTTPS • CLOUDFLARE İNTERNET RÖLESİ", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("TV ile telefon farklı Wi-Fi ağlarında veya mobil internetteyken de bağlantı kurabilmek için HTTPS rölesi. QR kodu 10 dakika geçerlidir; her telefon/tablet ayrı istek ve izinlerle eşleştirilir.", color = homeMuted(theme), fontSize = 11.sp, lineHeight = 17.sp)
             Text(relayStatus, color = if (relayRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
@@ -274,8 +276,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (relayQrBitmap != null) Image(relayQrBitmap.asImageBitmap(), contentDescription = "HayCast HTTPS röle eşleştirme QR kodu", modifier = Modifier.size(150.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("İnternet bağlantısı QR kodu", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(relayUrl, color = Color(0xFFDDEAFF), fontSize = 9.sp, lineHeight = 12.sp)
+                        Text("İnternet bağlantısı QR kodu", color = homeInk(theme), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(relayUrl, color = homeMuted(theme), fontSize = 9.sp, lineHeight = 12.sp)
                         OutlinedButton(onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             clipboard.setPrimaryClip(ClipData.newPlainText("HayCast HTTPS röle", relayUrl))
@@ -284,16 +286,16 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     }
                 }
             }
-            Text("Not: Dosyalar HTTPS üzerinden parça parça aktarılır. DRM koruması, Android izinleri ve desteklenmeyen Bluetooth donanımı aşılamaz; çok yavaş ağlarda uzun aktarımlar kesilebilir.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
+            Text("Not: Dosyalar HTTPS üzerinden parça parça aktarılır. DRM koruması, Android izinleri ve desteklenmeyen Bluetooth donanımı aşılamaz; çok yavaş ağlarda uzun aktarımlar kesilebilir.", color = homeMuted(theme), fontSize = 10.sp, lineHeight = 15.sp)
         }
         Column(
-            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Text("BLUETOOTH • BLE CİHAZ KEŞFİ", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("BLUETOOTH • BLE CİHAZ KEŞFİ", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(
                 "Önce HTTPS rölesini başlat, sonra telefon TV'yi BLE üzerinden keşfedebilir. Bağlantı adresi ve eşleştirme kodu yalnızca Bluetooth üzerinden şifreli eşleştirilmiş telefona verilir. BLE kumanda izni vermez; web oturumu yine TV'de ayrıca onaylanır. TV donanımı BLE peripheral yayınını desteklemelidir.",
-                color = Color(0xFFB5C3D8), fontSize = 11.sp, lineHeight = 17.sp
+                color = homeMuted(theme), fontSize = 11.sp, lineHeight = 17.sp
             )
             Text(bleStatus, color = if (bleRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -313,22 +315,22 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 }, enabled = bleRunning) { Text("BLE'yi Kapat") }
             }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                Text("Bu Android sürümünde BLE izinleri sistem tarafından farklı yönetilir.", color = Color(0xFF9EACC1), fontSize = 10.sp)
+                Text("Bu Android sürümünde BLE izinleri sistem tarafından farklı yönetilir.", color = homeMuted(theme), fontSize = 10.sp)
             }
         }
         Column(
-            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Text("GERÇEK EKRAN KAYDI • MEDIAPROJECTION", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("GERÇEK EKRAN KAYDI • MEDIAPROJECTION", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(
                 "Bu özellik Android'in kendi ekran paylaşımı onay penceresini açar. Onay verildiğinde TV ekranı MP4 olarak kaydedilir. Güvenli/DRM pencereleri Android tarafından siyah gösterilebilir.",
-                color = Color(0xFFB5C3D8), fontSize = 11.sp, lineHeight = 17.sp
+                color = homeMuted(theme), fontSize = 11.sp, lineHeight = 17.sp
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Mikrofon sesini videoya ekle", color = Color.White, fontSize = 13.sp)
-                    Text("Açarsan Android ayrıca mikrofon izni ister.", color = Color(0xFF9EACC1), fontSize = 10.sp)
+                    Text("Mikrofon sesini videoya ekle", color = homeInk(theme), fontSize = 13.sp)
+                    Text("Açarsan Android ayrıca mikrofon izni ister.", color = homeMuted(theme), fontSize = 10.sp)
                 }
                 Switch(checked = microphoneEnabled, onCheckedChange = { enabled ->
                     if (!enabled) {
@@ -342,8 +344,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Desteklenen uygulamaların sistem sesini yakala", color = Color.White, fontSize = 13.sp)
-                    Text("Android 10+; kaynak uygulama ses yakalamaya izin vermelidir. Ayrı WAV dosyası oluşturulur.", color = Color(0xFF9EACC1), fontSize = 10.sp)
+                    Text("Desteklenen uygulamaların sistem sesini yakala", color = homeInk(theme), fontSize = 13.sp)
+                    Text("Android 10+; kaynak uygulama ses yakalamaya izin vermelidir. Ayrı WAV dosyası oluşturulur.", color = homeMuted(theme), fontSize = 10.sp)
                 }
                 Switch(
                     checked = systemAudioEnabled,
@@ -368,33 +370,33 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     captureStatus = "Ekran kaydı durduruldu. Son kayıt: " + HayCastCaptureService.lastRecording(context).substringAfterLast('/')
                 }, enabled = captureRunning) { Text("Kaydı Durdur") }
             }
-            Text("Video MP4, mikrofon sesi seçilirse videoya eklenir. Desteklenen uygulamaların sistem sesi ayrı WAV dosyasına kaydedilir; DRM, telefon görüşmeleri ve ses yakalamayı engelleyen uygulamalar kaydedilemez.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
+            Text("Video MP4, mikrofon sesi seçilirse videoya eklenir. Desteklenen uygulamaların sistem sesi ayrı WAV dosyasına kaydedilir; DRM, telefon görüşmeleri ve ses yakalamayı engelleyen uygulamalar kaydedilemez.", color = homeMuted(theme), fontSize = 10.sp, lineHeight = 15.sp)
         }
         Column(
-            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("HAYCAST GÖRÜNTÜ VE KUMANDA AYARLARI", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("HAYCAST GÖRÜNTÜ VE KUMANDA AYARLARI", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
-                    Text("Canlı ekran önizlemesi", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Telefon panelinde TV ekranının otomatik yenilenmesini sağlar.", color = Color(0xFFB5C3D8), fontSize = 11.sp)
+                    Text("Canlı ekran önizlemesi", color = homeInk(theme), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Telefon panelinde TV ekranının otomatik yenilenmesini sağlar.", color = homeMuted(theme), fontSize = 11.sp)
                 }
                 Switch(checked = allowLivePreview, onCheckedChange = { allowLivePreview = it })
             }
-            Text("Görüntü kalitesi: ${previewQuality.toInt()}%", color = Color.White, fontSize = 12.sp)
+            Text("Görüntü kalitesi: ${previewQuality.toInt()}%", color = homeInk(theme), fontSize = 12.sp)
             Slider(value = previewQuality, onValueChange = { previewQuality = it }, valueRange = 35f..85f, enabled = allowLivePreview)
-            Text("Yenileme aralığı: ${previewInterval.toInt()} sn", color = Color.White, fontSize = 12.sp)
+            Text("Yenileme aralığı: ${previewInterval.toInt()} sn", color = homeInk(theme), fontSize = 12.sp)
             Slider(value = previewInterval, onValueChange = { previewInterval = it }, valueRange = 1f..8f, steps = 6, enabled = allowLivePreview)
-            Text("DRM korumalı içerikler Android tarafından gizlenebilir.", color = Color(0xFF9EACC1), fontSize = 10.sp)
+            Text("DRM korumalı içerikler Android tarafından gizlenebilir.", color = homeMuted(theme), fontSize = 10.sp)
         }
         if (connectionUrl.isNotBlank()) {
             Row(
-                Modifier.fillMaxWidth().background(Color(0xFF17243A), RoundedCornerShape(14.dp)).padding(12.dp),
+                Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(connectionUrl, color = Color(0xFFDDEAFF), fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.weight(1f))
+                Text(connectionUrl, color = homeMuted(theme), fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("HayCast bağlantısı", connectionUrl))
@@ -403,36 +405,36 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             }
         }
         Column(
-            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text("BAĞLANTI İZİNLERİ", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("BAĞLANTI İZİNLERİ", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(
                 "Telefon QR kodunu açtığında TV'de izin onayı görünür. Temel kumanda, ekran görüntüsü, uygulamalar, Player kontrolü, içerik seçimi ve medya aktarımını ayrı ayrı açabilirsin. İzin vermediğin özellikler telefonda kullanılamaz.",
-                color = Color(0xFFD4DFEF), fontSize = 12.sp, lineHeight = 19.sp
+                color = homeMuted(theme), fontSize = 12.sp, lineHeight = 19.sp
             )
             Text(
                 "Güvenlik: Her QR yenilemede eski erişim anahtarı iptal edilir. Bağlantıyı kapatmak aktif oturumu ve erişim izinlerini sonlandırır. Blank Studio bağlantısı bu merkezden bağımsızdır.",
-                color = Color(0xFF9EACC1), fontSize = 11.sp, lineHeight = 17.sp
+                color = homeMuted(theme), fontSize = 11.sp, lineHeight = 17.sp
             )
         }
         Column(
-            Modifier.fillMaxWidth().background(Color(0xFF101A2A), RoundedCornerShape(16.dp)).padding(16.dp),
+            Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("EŞLEŞTİRİLMİŞ CİHAZLAR", color = Color(0xFF8CCBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("EŞLEŞTİRİLMİŞ CİHAZLAR", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (pairedDevices.isEmpty()) {
-                Text("Henüz izin verilmiş telefon veya tablet yok.", color = Color(0xFF9EACC1), fontSize = 12.sp)
+                Text("Henüz izin verilmiş telefon veya tablet yok.", color = homeMuted(theme), fontSize = 12.sp)
             } else {
                 pairedDevices.forEach { device ->
                     Row(
-                        Modifier.fillMaxWidth().background(Color(0xFF17243A), RoundedCornerShape(12.dp)).padding(10.dp),
+                        Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(device.deviceName + if (device.isRelay) " • HTTPS" else " • Yerel ağ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("İzinler: " + device.scopes.sorted().joinToString(", "), color = Color(0xFF9EACC1), fontSize = 10.sp)
+                            Text(device.deviceName + if (device.isRelay) " • HTTPS" else " • Yerel ağ", color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("İzinler: " + device.scopes.sorted().joinToString(", "), color = homeMuted(theme), fontSize = 10.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             TextButton(onClick = { editingDevice = device }) { Text("İzinleri düzenle") }
@@ -444,7 +446,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     }
                 }
             }
-            Text("Bir cihazın iznini kaldırmak yalnızca o cihazın bağlantısını kapatır; diğer eşleştirilmiş cihazlar çalışmaya devam eder.", color = Color(0xFF9EACC1), fontSize = 10.sp, lineHeight = 15.sp)
+            Text("Bir cihazın iznini kaldırmak yalnızca o cihazın bağlantısını kapatır; diğer eşleştirilmiş cihazlar çalışmaya devam eder.", color = homeMuted(theme), fontSize = 10.sp, lineHeight = 15.sp)
         }
         Spacer(Modifier.height(4.dp))
     }

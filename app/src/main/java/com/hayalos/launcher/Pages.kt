@@ -210,8 +210,8 @@ fun PageHeader(title: String, subtitle: String, onBack: () -> Unit, right: @Comp
         HLogo(36.dp)
         Spacer(Modifier.width(8.dp))
         Column {
-            Text(title, color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = Ink.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = homeInk(LocalTheme.current), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = homeMuted(LocalTheme.current), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.weight(1f))
         right()
@@ -506,7 +506,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             runCatching { firstAppFocusRequester.requestFocus() }
         }
     }
-    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(h.a.copy(alpha = .20f), Color(0xFF101522), h.b.copy(alpha = .12f), Color(0xFF090E18)))).padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = if (compactLayout) 7.dp else 14.dp)) {
+    Column(Modifier.fillMaxSize().background(homeBackgroundBrush(LocalTheme.current)).padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = if (compactLayout) 7.dp else 14.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = if (compactLayout) 5.dp else 9.dp)
                 .clip(RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
@@ -1570,8 +1570,8 @@ private fun SettingsCategoryItem(
         val active = selected || focused
         Row(
             Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
-                .background(if (active) Brush.horizontalGradient(listOf(hues.a.copy(alpha = .24f), hues.b.copy(alpha = .10f))) else Brush.horizontalGradient(listOf(Color.White.copy(alpha = .035f), Color.Transparent)))
-                .border(1.dp, if (active) hues.a.copy(alpha = .62f) else Color.White.copy(alpha = .055f), RoundedCornerShape(13.dp))
+                .background(hayalSurfaceBrush(LocalTheme.current, active))
+                .border(1.dp, hayalOutline(LocalTheme.current, active), RoundedCornerShape(13.dp))
                 .padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1583,7 +1583,7 @@ private fun SettingsCategoryItem(
                 Icon(categoryIcon, null, tint = if (active) hues.a else Ink.muted, modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.width(9.dp))
-            Text(label, color = if (active) Ink.text else Ink.muted,
+            Text(label, color = if (active) homeInk(LocalTheme.current) else homeMuted(LocalTheme.current),
                 fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))

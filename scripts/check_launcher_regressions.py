@@ -43,5 +43,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("pendingHayCastActions.drop(1)", main)
         self.assertNotIn("var pendingHayCastAction by", main)
 
+    def test_professional_theme_and_single_player_rail(self):
+        player = source("HayTvPlayer.kt")
+        self.assertNotIn("channelRailVertical", player)
+        self.assertIn("Single horizontal channel rail", player)
+        self.assertIn("hayalSurfaceBrush(LocalTheme.current", player)
+        self.assertIn("PlayerBottomControls(", player)
+        for name in ("TvHome.kt", "HayLifePage.kt", "PhoneEditCenter.kt", "Pages.kt", "Ui.kt"):
+            self.assertIn("hayalSurfaceBrush", source(name))
+
 if __name__ == "__main__":
     unittest.main()

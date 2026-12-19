@@ -2981,7 +2981,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 SideEffect { featuredFocused = focused }
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))
                     .background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), homePanel(homeTheme), tvThemeBackground(homeTheme.id).base)))
-                    .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFFFD36F) else homeCardOutline(homeTheme), RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))) {
+                    .border(if (focused) 2.dp else 1.dp, if (focused) homeFocus(homeTheme) else hayalOutline(homeTheme), RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp))) {
                     if (featured?.artwork?.isNotBlank() == true) {
                         AsyncImage(model = featured.artwork, contentDescription = featured.title,
                             modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -3349,7 +3349,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
     }
 }
 
-private class HayalCategoryRibbonShape : androidx.compose.ui.graphics.Shape {
+internal class HayalCategoryRibbonShape : androidx.compose.ui.graphics.Shape {
     override fun createOutline(
         size: androidx.compose.ui.geometry.Size,
         layoutDirection: androidx.compose.ui.unit.LayoutDirection,
@@ -3709,7 +3709,7 @@ private fun MosaicContentShelf(
                     ) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                 )
                 .border(if (shelfAppearance.outline) 1.dp else 0.dp,
-                    if (shelfAppearance.outline) shelfAccent.copy(alpha = .62f) else Color.Transparent, railShape)
+                    if (shelfAppearance.outline) hayalOutline(homeTheme) else Color.Transparent, railShape)
                 .padding(horizontal = 4.dp, vertical = 5.dp)
         ) {
             // İç çerçeve, dış çerçeveyi bastırmadan derinlik verir.
@@ -3822,12 +3822,7 @@ private fun MosaicContentShelf(
                     categoryElementShape, bareSurface = true, showFocusBorder = false,
                     onLongClick = { categoryAppearanceTarget = categoryElementId to categoryLabel },
                     onClick = { selectedCategory = category }) { focused ->
-                    val activeGradient = if (selected || focused) {
-                        Brush.linearGradient(listOf(categoryColor, categoryColor.copy(alpha = .94f), categoryColor.copy(alpha = .72f), categoryColor.copy(alpha = .72f)))
-                    } else Brush.linearGradient(listOf(
-                        categoryColor.copy(alpha = .88f), categoryColor.copy(alpha = .68f),
-                        categoryColor.copy(alpha = .75f), categoryColor.copy(alpha = .57f)
-                    ))
+                    val activeGradient = hayalSurfaceBrush(homeTheme, selected || focused, accent = categoryColor)
                     Box(
                         Modifier.fillMaxSize()
                             .shadow((categoryAppearance.shadow * 2).dp, categoryElementShape)
@@ -4445,11 +4440,11 @@ private fun HayalTopNavItem(
                 } else Modifier.background(
                     when {
                         suStyle -> Brush.linearGradient(listOf(Color(0xFF16464B), Color(0xFF1B5260), Color(0xFF20264B)))
-                        active -> Brush.linearGradient(listOf(homeFocus(LocalTheme.current).copy(alpha = .18f), Color.Transparent))
+                        active -> hayalSurfaceBrush(LocalTheme.current, selected = true)
                         else -> Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
                     }
                 ))
-                .then(if (focused || selected) Modifier.border(1.2.dp, homeFocus(LocalTheme.current), navShape) else if (iconAppearance.outline && iconAppearance.outlineWidth > 0) Modifier.border(
+                .then(if (focused || selected) Modifier.border(1.2.dp, hayalOutline(LocalTheme.current, true), navShape) else if (iconAppearance.outline && iconAppearance.outlineWidth > 0) Modifier.border(
                     (iconAppearance.outlineWidth * .6f).dp,
                     TopIconAppearancePrefs.outlineColor(context, iconKey, iconAccent),
                     TopIconAppearancePrefs.shape(context, iconKey)

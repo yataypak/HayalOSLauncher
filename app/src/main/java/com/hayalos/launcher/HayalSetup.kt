@@ -148,7 +148,7 @@ private fun SetupThemePicker(ui: UiCtx) {
 
 @Composable
 fun ThemeInstallPage(ui: UiCtx, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF08101E)).padding(18.dp).verticalScroll(rememberScrollState()),
+    Column(Modifier.fillMaxSize().background(homeBackgroundBrush(LocalTheme.current)).padding(18.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         PageHeader("Tema galerisi", "Yalnızca görünümü değiştirir; mevcut izinler ve kurulum sıfırlanmaz.", onBack)
         SetupThemePicker(ui)
@@ -202,7 +202,7 @@ private fun SetupStatus(title: String, description: String, status: String, icon
                 Text(status, color = tone, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Text(description, color = Color(0xFFB5C3D7), fontSize = 12.sp, lineHeight = 17.sp)
+        Text(description, color = homeMuted(LocalTheme.current), fontSize = 12.sp, lineHeight = 17.sp)
         GlassButton(action, icon, onClick = onClick)
     }
 }
@@ -253,7 +253,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
     LaunchedEffect(step) { delay(330); runCatching { nextFocus.requestFocus() } }
     BackHandler { if (step > 0) step-- else if (completedInitially) onExit() else skipDialog = true }
     val current = setupChapters[step]
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF060C18), Color(0xFF101D33), Color(0xFF090F1B))))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(LocalTheme.current))) {
         val wide = maxWidth >= 720.dp && maxHeight >= 350.dp
         val small = maxHeight < 400.dp
         Column(Modifier.fillMaxSize().padding(horizontal = if (wide) 26.dp else 14.dp, vertical = if (small) 7.dp else 14.dp),
@@ -261,7 +261,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("HAYALOS  /  İLK BAŞLANGIÇ", color = Color(0xFFFFCD78), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Text("${step + 1} / ${setupChapters.size}  •  ${current.label}", color = Color(0xFFB7C6DB), fontSize = 10.sp)
+                    Text("${step + 1} / ${setupChapters.size}  •  ${current.label}", color = homeMuted(LocalTheme.current), fontSize = 10.sp)
                 }
                 GlassButton("Daha sonra", Icons.Rounded.Close) { if (completedInitially) onExit() else skipDialog = true }
             }
@@ -282,7 +282,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(chapter.label, color = chapter.color, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
                         Text(chapter.title, color = Color.White, fontSize = if (wide) 30.sp else 25.sp, fontWeight = FontWeight.Black, lineHeight = if (wide) 34.sp else 30.sp)
-                        Text(chapter.description, color = Color(0xFFB7C6DB), fontSize = 13.sp, lineHeight = 20.sp)
+                        Text(chapter.description, color = homeMuted(LocalTheme.current), fontSize = 13.sp, lineHeight = 20.sp)
                         when (active) {
                             0 -> {
                                 Text("KİŞİSEL • GÜVENLİ • ESNEK", color = chapter.color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -302,7 +302,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                         }
                                     }
                                 }
-                                Text("Bu seçim rehber önerilerini belirler; ekran yerleşimi gerçek ekran boyutuna uyum sağlamaya devam eder.", color = Color(0xFFB7C6DB), fontSize = 11.sp)
+                                Text("Bu seçim rehber önerilerini belirler; ekran yerleşimi gerçek ekran boyutuna uyum sağlamaya devam eder.", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
                                 Text("Kullanacağın kontrolü keşfet", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 listOf("Kumanda" to Icons.Rounded.SettingsRemote, "Dokunmatik" to Icons.Rounded.TouchApp, "Gamepad" to Icons.Rounded.SportsEsports, "Fare" to Icons.Rounded.Mouse).forEach { (label, icon) ->
                                     FocusBox(Modifier.fillMaxWidth().height(43.dp), RoundedCornerShape(13.dp), selected = controlChoice == label, onClick = { controlChoice = label }) { focused ->
@@ -377,7 +377,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                             }
                             8 -> {
                                 Text("Kumanda / dokunmatik alıştırması", color = chapter.color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text("Yön tuşlarıyla aşağıdaki kartları seç ve OK ile çalıştır; dokunmatik ekranda karta dokun.", color = Color(0xFFB7C6DB), fontSize = 11.sp)
+                                Text("Yön tuşlarıyla aşağıdaki kartları seç ve OK ile çalıştır; dokunmatik ekranda karta dokun.", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf("TV", "Film", "Dizi").forEachIndexed { index, label ->
                                         FocusBox(Modifier.weight(1f).height(40.dp), RoundedCornerShape(10.dp), selected = practiceSelection == index, onClick = { practiceSelection = index }) { focused ->
@@ -409,7 +409,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 )
                                 summary.forEach { (name, value) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .06f)).padding(9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(name, color = Color(0xFFB7C6DB), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                        Text(name, color = homeMuted(LocalTheme.current), fontSize = 12.sp, modifier = Modifier.weight(1f))
                                         Text(value, color = chapter.color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }

@@ -248,22 +248,14 @@ fun FocusBox(
         focused -> androidx.compose.ui.graphics.Brush.linearGradient(
             listOf(focusTint.copy(alpha = .10f + focusAlpha * .65f), Color(0x66385C82), Color(0x8834465F))
         )
-        selected -> androidx.compose.ui.graphics.Brush.linearGradient(
-            listOf(h.a.copy(alpha = .30f), Color(0xAA34465F), Color(0x883D5270))
-        )
+        selected -> hayalSurfaceBrush(LocalTheme.current, selected = true)
         else -> when (FocusAppearanceState.surface) {
             1 -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
             2 -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(
                 themeColor(Color(0xEE26364B), LocalTheme.current),
                 themeColor(Color(0xEE182638), LocalTheme.current)
             ))
-            else -> androidx.compose.ui.graphics.Brush.linearGradient(
-                listOf(
-                    themeColor(Color(0xAA34465F), LocalTheme.current),
-                    themeColor(Color(0x66202B3D), LocalTheme.current),
-                    themeColor(Color(0x553D5270), LocalTheme.current)
-                )
-            )
+            else -> hayalSurfaceBrush(LocalTheme.current)
         }
     }
     Box(
@@ -289,7 +281,7 @@ fun FocusBox(
                 if (focused) {
                     val focusBorderAlpha = 0.36f + focusIntensity * 0.06f
                     focusTint.copy(alpha = focusBorderAlpha)
-                } else if (selected) h.a.copy(alpha = 0.58f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else if (LocalTheme.current.isBaseVisualTheme()) Ink.line else themeColor(Ink.line, LocalTheme.current),
+                } else if (selected) h.a.copy(alpha = 0.58f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else hayalOutline(LocalTheme.current),
                 surfaceShape
             )
             .drawWithContent {
@@ -411,7 +403,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
                 modifier = Modifier.size(if (mobile) 15.dp else 18.dp))
             Spacer(Modifier.width(if (mobile) 5.dp else 8.dp))
             Text(text,
-                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (focused || selected) Ink.text else Ink.muted,
+                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (focused || selected) homeInk(theme) else homeMuted(theme),
                 fontSize = if (mobile) 10.sp else 12.sp,
                 fontFamily = themeElementFontFamily(appearance),
                 fontWeight = FontWeight.SemiBold, maxLines = 1)
