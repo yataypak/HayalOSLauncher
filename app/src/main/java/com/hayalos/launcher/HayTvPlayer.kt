@@ -4317,14 +4317,15 @@ private fun PlayerTopAction(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(10.dp)
+    val artTheme = LocalTheme.current
+    val shape = if(artTheme.isArtReferenceTheme()) RoundedCornerShape(50) else RoundedCornerShape(10.dp)
     Row(
         modifier.height(if (wide) 34.dp else 27.dp).onFocusChanged { focused = it.isFocused }
             .clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .42f) else HayPanel)
             .border(if (focused) 1.5.dp else .8.dp,
                 if (focused) Color.White else HayPurpleBright.copy(alpha = .42f), shape)
-            .clickable(onClick = onClick)
+            .artFrame(artTheme,focused).clickable(onClick = onClick)
             .padding(horizontal = if (wide) 11.dp else 7.dp),
         horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -4394,17 +4395,18 @@ private fun PlayerTransportButton(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val artTheme = LocalTheme.current
     val size = if (wide) largeSize else compactSize
-    val shape = RoundedCornerShape(8.dp)
+    val shape = if(artTheme.isParchmentTheme()) RoundedCornerShape(50) else RoundedCornerShape(8.dp)
     Box(
         Modifier.size(size)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
             .background(if (focused) Brush.linearGradient(listOf(HayPurple, HayPanel))
-                else Brush.linearGradient(listOf(Color(0x332C2340), Color(0x22101420))))
+                else if(artTheme.isArtReferenceTheme()) hayalSurfaceBrush(artTheme,video=true) else Brush.linearGradient(listOf(Color(0x332C2340), Color(0x22101420))))
             .border(if (focused) 1.6.dp else .6.dp,
                 if (focused) Color.White else Color.White.copy(.10f), shape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .artFrame(artTheme,focused).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, description, tint = Color.White,
@@ -4415,14 +4417,15 @@ private fun PlayerTransportButton(
 @Composable
 private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(8.dp)
+    val artTheme = LocalTheme.current
+    val shape = if(artTheme.isParchmentTheme()) RoundedCornerShape(50) else RoundedCornerShape(8.dp)
     Box(
         Modifier.size(if (wide) 30.dp else 24.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .32f) else Color.Transparent)
             .border(if (focused) 1.4.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .artFrame(artTheme,focused).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
@@ -4434,13 +4437,14 @@ private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit,
 @Composable
 private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     var focused by remember { mutableStateOf(false) }
+    val artTheme = LocalTheme.current
     val size = if (wide) 34.dp else 27.dp
-    val shape = RoundedCornerShape(10.dp)
+    val shape = if(artTheme.isArtReferenceTheme()) RoundedCornerShape(50) else RoundedCornerShape(10.dp)
     Row(
         modifier.height(size).onFocusChanged { focused = it.isFocused }.clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .36f) else Color.White.copy(alpha = .09f))
             .border(if (focused) 1.8.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .14f), shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .artFrame(artTheme,focused).clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = if (wide) 7.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -4462,8 +4466,9 @@ private fun PlayerBottomIcon(
     enabled: Boolean = true
 ) {
     var focused by remember { mutableStateOf(false) }
+    val artTheme = LocalTheme.current
     val size = if (wide) 28.dp else 23.dp
-    val shape = RoundedCornerShape(9.dp)
+    val shape = if(artTheme.isParchmentTheme()) RoundedCornerShape(50) else RoundedCornerShape(9.dp)
     Box(
         modifier.size(size)
             .onFocusChanged { focused = it.isFocused }
@@ -4471,7 +4476,7 @@ private fun PlayerBottomIcon(
             .background(Brush.linearGradient(if (focused) listOf(HayPurple, HayPanel) else listOf(Color.White.copy(.055f), Color.White.copy(.055f))))
             .border(if (focused) 1.3.dp else .6.dp,
                 if (focused) Color.White else HayPurpleBright.copy(.18f), shape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .artFrame(artTheme,focused).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, description, tint = Color.White,

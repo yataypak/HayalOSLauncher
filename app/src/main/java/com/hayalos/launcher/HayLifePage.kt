@@ -44,7 +44,7 @@ internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
     val glyphs = listOf(Icons.Rounded.AccessTime, Icons.Rounded.WbSunny, Icons.Rounded.NightsStay, Icons.Rounded.MenuBook, Icons.Rounded.CalendarMonth, Icons.Rounded.Public, Icons.Rounded.ShowChart, Icons.Rounded.Article, Icons.Rounded.EmojiEvents, Icons.Rounded.EditNote, Icons.Rounded.Timer, Icons.Rounded.WatchLater, Icons.Rounded.Monitor, Icons.Rounded.Tune)
     var selected by rememberSaveable { mutableStateOf("") }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
-    Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().then(if(theme.isArtReferenceTheme()) Modifier else Modifier.background(homeBackgroundBrush(theme))).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(R.drawable.ic_haylife), "HayLife", tint = Color.Unspecified, modifier = Modifier.size(42.dp))
             Column(Modifier.weight(1f)) {
@@ -54,16 +54,16 @@ internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
             GlassButton("Geri", Icons.Rounded.ArrowBack) { if (selected.isNotBlank()) selected = "" else onBack() }
         }
         if (selected.isBlank()) {
-            LazyVerticalGrid(columns = GridCells.Adaptive(145.dp), modifier = Modifier.weight(1f).fillMaxWidth(),
+            LazyVerticalGrid(columns = GridCells.Adaptive(if(theme.isParchmentTheme()) 128.dp else if(theme.isArtReferenceTheme()) 170.dp else 145.dp), modifier = Modifier.weight(1f).fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(entries, key = { it }) { key ->
                     val index = entries.indexOf(key)
                     val enabled = widgetEnabled(ui.cfg, key)
                     val accent = homePalette(theme)[index % homePalette(theme).size]
-                    val shape = RoundedCornerShape(10.dp)
+                    val shape = RoundedCornerShape(if(theme.isParchmentTheme()) 8.dp else if(theme.isArtReferenceTheme()) 14.dp else 10.dp)
                     FocusBox(Modifier.fillMaxWidth().height(90.dp), shape, onClick = { selected = key }) { focused ->
                         Column(Modifier.fillMaxSize().background(hayalSurfaceBrush(theme, focused, accent = accent), shape)
-                            .border(if (focused) 2.dp else 1.dp, hayalOutline(theme, focused), shape).padding(10.dp),
+                            .border(if (focused) 2.dp else 1.dp, hayalOutline(theme, focused), shape).artFrame(theme,focused).padding(10.dp),
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(glyphs[index], contentDescription = null, tint = if (focused) homeFocus(theme) else homeInk(theme), modifier = Modifier.size(28.dp))
                             Text(widgetTitle(key), color = homeInk(theme), fontSize = 12.sp, fontFamily = artTitleFont(theme), fontWeight = FontWeight.Bold)

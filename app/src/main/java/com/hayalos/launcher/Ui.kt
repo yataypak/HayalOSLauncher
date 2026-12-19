@@ -373,9 +373,9 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
     val mobile = LocalConfiguration.current.screenWidthDp < 600
     val elementId = "button.${text.hashCode()}"
     val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 3)
-    val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else RoundedCornerShape(if (mobile) 11.dp else 14.dp)
+    val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else if (theme.isArtReferenceTheme()) RoundedCornerShape(50) else RoundedCornerShape(if (mobile) 11.dp else 14.dp)
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
-    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
+    val customSurface = theme.isArtReferenceTheme() || appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
     FocusBox(
@@ -391,6 +391,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
         val fill = when {
             appearance.backgroundPack > 0 -> themeElementBackgroundBrush(appearance, base, h.a)
             appearance.background != 0x332A3548 -> Brush.linearGradient(listOf(base, base.copy(alpha = .82f)))
+            theme.isArtReferenceTheme() -> hayalSurfaceBrush(theme, focused || selected)
             focused || selected -> Brush.linearGradient(listOf(h.a.copy(alpha = .34f), Color(0xAA34465F), Color(0x66202B3D)))
             else -> Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), theme), themeColor(Color(0x66202B3D), theme), themeColor(Color(0x553D5270), theme)))
         }
@@ -398,11 +399,11 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
         Row(
             Modifier.fillMaxSize()
                 .then(if (customSurface) Modifier.clip(shape).background(fill, shape)
-                    .border(1.dp, border, shape) else Modifier)
+                    .border(1.dp, if (theme.isArtReferenceTheme() && appearance.border == 0x667E9AB8) hayalOutline(theme,focused||selected) else border, shape).artFrame(theme,focused||selected) else Modifier)
                 .padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, null, tint = themeElementIconTint(appearance, if (focused || selected) h.a else Ink.muted, h.a),
+            Icon(icon, null, tint = themeElementIconTint(appearance, if (focused || selected) h.a else if(theme.isArtReferenceTheme()) homeInk(theme) else Ink.muted, h.a),
                 modifier = Modifier.size(if (mobile) 15.dp else 18.dp))
             Spacer(Modifier.width(if (mobile) 5.dp else 8.dp))
             Text(text,

@@ -80,3 +80,13 @@ internal fun ReferenceArtUnderline(theme: AppTheme, modifier: Modifier = Modifie
         else referenceFragment(atlas,160,24,64,10,0f,0f,size.width,size.height)
     }
 }
+
+@Composable
+internal fun ReferenceArtNavIcon(theme: AppTheme, index: Int, modifier: Modifier = Modifier, active: Boolean = false) {
+    val context = LocalContext.current
+    val atlas = remember(context) { BitmapFactory.decodeResource(context.resources, R.drawable.art_reference_nav).asImageBitmap() }
+    Canvas(modifier) {
+        if(index !in 0..5) return@Canvas
+        referenceFragment(atlas,index*32,if(theme.isParchmentTheme()) 0 else 32,32,32,0f,0f,size.width,size.height,if(theme.isParchmentTheme() && !active) .86f else 1f)
+    }
+}

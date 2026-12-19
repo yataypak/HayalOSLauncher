@@ -3265,7 +3265,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
         sections.shelfOrder().forEach { shelfKey ->
             androidx.compose.runtime.key(shelfKey) {
-                Box(Modifier.then(if (homeTheme.isArtReferenceTheme() && sections.visible(shelfKey)) Modifier.bringIntoViewRequester(artAnchors.getValue(shelfKey)) else Modifier)) {
+                Column(Modifier.then(if (homeTheme.isArtReferenceTheme() && sections.visible(shelfKey)) Modifier.bringIntoViewRequester(artAnchors.getValue(shelfKey)) else Modifier)) {
                 when (shelfKey) {
                     "favorite_tv" -> { 
         if (sections.visible("favorite_tv") && favoriteTvItems.isNotEmpty()) {
@@ -4569,7 +4569,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
             MosaicTvHomeCanvas(ui, theme)
         }
         val currentWeather = ui.live.weather
-        WeatherAtmosphereOverlay(currentWeather?.code, currentWeather?.wind ?: 0, Modifier.fillMaxSize())
+        if (!theme.isArtReferenceTheme()) WeatherAtmosphereOverlay(currentWeather?.code, currentWeather?.wind ?: 0, Modifier.fillMaxSize())
     }
 }
 
@@ -4635,7 +4635,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         val compact = maxHeight < 760.dp || narrow
         val glassTheme = false
         Row(Modifier.fillMaxSize()) {
-        if (artSidebar) ArtReferenceSidebar(ui, theme, Modifier.width(artSidebarWidth).fillMaxHeight().padding(5.dp), showWidgets = sections.visible("widgets"), onMenuEdit = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true })
+        if (artSidebar) ArtReferenceSidebar(ui, theme, Modifier.width(artSidebarWidth).fillMaxHeight().padding(5.dp), showWidgets = sections.visible("widgets"), onMenuEdit = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }, onNavigate = { target -> artTarget = target to ((artTarget?.second ?: 0)+1) })
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (sections.visible("top") && theme.isArtReferenceTheme()) {
                 ReferenceArtHeader(ui, theme, compact, narrow, ultraTiny, onEdit = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }, onNavigate = { target -> artTarget = target to ((artTarget?.second ?: 0)+1) })
@@ -4819,51 +4819,66 @@ private fun ReferenceArtHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, nar
 
 /** Art navigation is opt-in; old nine themes and playback paths are unchanged. */
 @Composable
-private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier = Modifier, active: String = "home", showWidgets: Boolean = false, onMenuEdit: (() -> Unit)? = null) {
+private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier = Modifier, active: String = "home", showWidgets: Boolean = false, onMenuEdit: (() -> Unit)? = null, onNavigate: ((String) -> Unit)? = null) {
     val gold = theme.isParchmentTheme()
     val context = LocalContext.current
-    val shape = RoundedCornerShape(if (gold) 12.dp else 8.dp)
-    Column(modifier.then(if (gold) Modifier.clip(shape).background(hayalSurfaceBrush(theme)).border(1.dp, homeCardOutline(theme), shape).artFrame(theme) else Modifier)
-        .padding(4.dp).focusGroup().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        if (gold) Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("H", fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive, fontSize = 39.sp, color = homeFocus(theme)); ReferenceArtUnderline(theme, Modifier.fillMaxWidth(.80f).height(7.dp)) } else Spacer(Modifier.height(70.dp))
-        val entries = listOf(
-            Triple("home", "ANA", Icons.Rounded.Home),
-            Triple("haytv", "HayPlayer", Icons.Rounded.PlayArrow),
-            Triple("haylife", "HayLife", Icons.Rounded.AutoAwesome),
-            Triple("haycast", "HayCast", Icons.Rounded.Tv),
-            Triple("apps", "Uygulamalar", Icons.Rounded.Apps),
-            Triple("search", "Ara", Icons.Rounded.Search),
-            Triple("settings", "Ayarlar", Icons.Rounded.Settings)
-        )
-        entries.forEach { (route,label,icon) ->
-            val pref = when (route) { "haytv" -> "tv"; "home", "haylife", "haycast", "search" -> route; else -> null }
-            if (pref != null && !TopNavButtonPrefs.visible(context, pref)) return@forEach
-            val selected = route == active
-            FocusBox(Modifier.fillMaxWidth().height(if (gold) 38.dp else 33.dp), RoundedCornerShape(50), bareSurface = true, onLongClick = onMenuEdit, onClick = { ui.go(route) }) { focused ->
-                Row(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).then(if (focused || selected || gold) Modifier.background(hayalSurfaceBrush(theme, selected || focused)).border(if (focused) 2.dp else 1.dp, hayalOutline(theme, focused || selected), RoundedCornerShape(50)) else Modifier).artFrame(theme, focused || selected).padding(horizontal = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-                    Box(Modifier.size(if (gold) 26.dp else 24.dp).then(if (gold) Modifier.clip(RoundedCornerShape(50)).background(Brush.radialGradient(listOf(Color(0xFFFFE9B5), Color(0xFFB88636)))).border(1.dp, homeCardOutline(theme), RoundedCornerShape(50)) else Modifier), contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = label, tint = if (gold) homeInk(theme) else if (focused || selected) homeFocus(theme) else homeInk(theme), modifier = Modifier.size(16.dp))
+    val shape = RoundedCornerShape(9.dp)
+    data class Entry(val route: String, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val referenceIndex: Int)
+    val entries = if (gold) listOf(
+        Entry("home","ANA",Icons.Rounded.Home,0), Entry("haytv","CANLI TV",Icons.Rounded.LiveTv,1),
+        Entry("apps","Uygulamalar",Icons.Rounded.ShoppingBag,2), Entry("games","OYUN",Icons.Rounded.SportsEsports,3),
+        Entry("settings","Ayarlar",Icons.Rounded.Settings,4), Entry("search","Ara",Icons.Rounded.Search,5),
+        Entry("haylife","HayLife",Icons.Rounded.AutoAwesome,-1), Entry("haycast","HayCast",Icons.Rounded.Tv,-1)
+    ) else listOf(
+        Entry("home","Ana",Icons.Rounded.Home,0), Entry("movies","Filmler",Icons.Rounded.Movie,1),
+        Entry("series","Diziler",Icons.Rounded.VideoLibrary,2), Entry("channels","Kanallar",Icons.Rounded.LiveTv,3),
+        Entry("apps","Uygulamalar",Icons.Rounded.Apps,4), Entry("settings","Ayarlar",Icons.Rounded.Settings,5),
+        Entry("haylife","HayLife",Icons.Rounded.AutoAwesome,-1), Entry("haycast","HayCast",Icons.Rounded.Tv,-1),
+        Entry("search","Ara",Icons.Rounded.Search,-1)
+    )
+    Column(modifier.focusGroup().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (gold) Column(Modifier.fillMaxWidth().height(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("H", fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive, fontSize = 36.sp, color = homeFocus(theme))
+            ReferenceArtUnderline(theme, Modifier.fillMaxWidth(.85f).height(5.dp))
+        } else Spacer(Modifier.height(72.dp))
+        Column(Modifier.fillMaxWidth().then(if(gold) Modifier.clip(shape).background(hayalSurfaceBrush(theme)).border(1.dp, homeCardOutline(theme), shape).artFrame(theme).padding(4.dp) else Modifier),
+            verticalArrangement = Arrangement.spacedBy(if(gold) 2.dp else 4.dp), horizontalAlignment=Alignment.CenterHorizontally) {
+            entries.forEach { entry ->
+                val pref = when(entry.route) { "haytv" -> "tv"; "home","haylife","haycast","search" -> entry.route; else -> null }
+                if(pref != null && !TopNavButtonPrefs.visible(context,pref)) return@forEach
+                val selected = entry.route == active
+                FocusBox(Modifier.fillMaxWidth().height(if(gold) 31.dp else 29.dp), RoundedCornerShape(50), bareSurface=true, showFocusBorder=false, onLongClick=onMenuEdit,
+                    onClick={
+                        when(entry.route) {
+                            "apps" -> ui.goApps("Tümü")
+                            "games" -> ui.goApps("Oyun")
+                            "movies","series","channels" -> if(onNavigate != null) onNavigate(entry.route) else if(entry.route=="channels") ui.go("haytv") else ui.go("home")
+                            else -> ui.go(entry.route)
+                        }
+                    }) { focused ->
+                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).then(if(gold && (focused || selected)) Modifier.background(Brush.horizontalGradient(listOf(Color(0xFFB17B32),Color(0xFFF1CB7B),Color(0xFFE6BA67)))).artFrame(theme,true) else if(!gold && focused) Modifier.background(Color(0xFF739BAB).copy(alpha=.18f)) else Modifier).padding(horizontal=3.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=if(gold) Arrangement.spacedBy(4.dp) else Arrangement.Center) {
+                        if(entry.referenceIndex>=0) ReferenceArtNavIcon(theme,entry.referenceIndex,Modifier.size(if(gold) 27.dp else 28.dp),selected||focused)
+                        else Icon(entry.icon,entry.label,tint=homeInk(theme),modifier=Modifier.size(19.dp))
+                        if(gold) Text(entry.label,color=homeInk(theme),fontFamily=artTitleFont(theme),fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
-                    if (gold) Text(label, color = homeInk(theme), fontFamily = artTitleFont(theme), fontSize = 10.sp, maxLines = 1)
                 }
             }
         }
-        if (gold && active == "home" && showWidgets) {
-            if (ui.cfg.wWeather.value) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(hayalSurfaceBrush(theme)).artFrame(theme).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Hava Durumu", color = homeInk(theme), fontFamily = artTitleFont(theme), fontSize = 10.sp)
-                    CompactFiveDayWeatherStrip(ui, 91.dp, onClick = { ui.go("haylife") })
+        if(gold && active=="home" && showWidgets) {
+            Column(Modifier.fillMaxWidth().clip(shape).background(hayalSurfaceBrush(theme)).artFrame(theme).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                if(ui.cfg.wWeather.value) {
+                    Text("Hava Durumu",color=homeInk(theme),fontFamily=artTitleFont(theme),fontSize=9.sp)
+                    CompactFiveDayWeatherStrip(ui,91.dp,onClick={ui.go("haylife")})
                 }
-            }
-            if (widgetEnabled(ui.cfg, "exchange")) {
-                FocusBox(Modifier.fillMaxWidth().height(67.dp), RoundedCornerShape(8.dp), onClick = { ui.go("haylife") }, onLongClick = onMenuEdit) { _ ->
-                    StudioWidget("exchange", ui, Modifier.fillMaxSize())
+                if(widgetEnabled(ui.cfg,"exchange")) {
+                    FocusBox(Modifier.fillMaxWidth().height(56.dp),RoundedCornerShape(6.dp),bareSurface=true,onClick={ui.go("haylife")},onLongClick=onMenuEdit) { _ ->
+                        StudioWidget("exchange",ui,Modifier.fillMaxSize())
+                    }
                 }
+                val profilePrefs=context.getSharedPreferences("hayalos_profile",0)
+                ProfileAvatarButton(profilePrefs.getString("image",null),profilePrefs.getString("name","Profilim")?:"Profilim",32.dp,0){ui.go("settings")}
             }
-            val profilePrefs = context.getSharedPreferences("hayalos_profile", 0)
-            ProfileAvatarButton(profilePrefs.getString("image", null), profilePrefs.getString("name", "Profilim") ?: "Profilim", 35.dp, 0) { ui.go("settings") }
         }
     }
 }
@@ -4896,7 +4911,8 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
         Row(Modifier.fillMaxSize()) {
         if (showArtSidebar) ArtReferenceSidebar(ui, theme, Modifier.width(if (theme.isParchmentTheme()) 112.dp else 42.dp).fillMaxHeight().padding(5.dp), active)
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (tiny) 4.dp else 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth().height(if (tiny) 38.dp else 48.dp).clip(RoundedCornerShape(10.dp))
+            if (theme.isArtReferenceTheme()) ReferenceArtHeader(ui, theme, compact, compact, tiny, onEdit = { ui.go("settings") }, onNavigate = { ui.go("home") })
+            else Row(Modifier.fillMaxWidth().height(if (tiny) 38.dp else 48.dp).clip(RoundedCornerShape(10.dp))
                 .background(hayalSurfaceBrush(theme)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp))
                 .padding(horizontal = 5.dp).focusRestorer().focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {

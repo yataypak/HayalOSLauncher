@@ -1045,7 +1045,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
     Panel(modifier, title = title, pad = 7.dp) {
         if (expanded) {
             if (feedItems.isEmpty()) {
-                Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp)
+                Text(snapshot.error ?: "Akış yükleniyor…", color = homeMuted(LocalTheme.current), fontSize = 9.sp)
             } else {
                 LazyColumn(
                     Modifier.fillMaxWidth().weight(1f).focusGroup(),
@@ -1085,7 +1085,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                                     }
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(item.title, color = homeInk(LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -1107,11 +1107,11 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                 )
                 Box(Modifier.width(1.dp).height(15.dp).background(Ink.line))
                 if (tickerText.isBlank()) {
-                    Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp, maxLines = 1)
+                    Text(snapshot.error ?: "Akış yükleniyor…", color = homeMuted(LocalTheme.current), fontSize = 9.sp, maxLines = 1)
                 } else {
                     Text(
                         tickerText,
-                        color = Ink.text,
+                        color = homeInk(LocalTheme.current),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -1125,7 +1125,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                         }
                     )
                 }
-                Text(if (snapshot.error != null) "ÖNB." else "CANLI", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+                Text(if (snapshot.error != null) "ÖNB." else "CANLI", color = homeMuted(LocalTheme.current), fontSize = 7.sp, maxLines = 1)
             }
         }
     }
@@ -1133,7 +1133,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
         Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(themeColor(Color(0xFF101827), LocalTheme.current))) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
+                    Text(item.title, color = homeInk(LocalTheme.current), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
                     GlassButton("Kapat", Icons.Rounded.Stop) { opened = null }
                 }
                 AndroidView(factory = { context -> WebView(context).apply {

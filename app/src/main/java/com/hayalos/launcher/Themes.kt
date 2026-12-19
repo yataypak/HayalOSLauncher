@@ -198,7 +198,7 @@ fun Panel(
     }
     CompositionLocalProvider(LocalTheme provides panelTheme) {
         val cardModifier = run {
-            val surfaceShape = if (panelAppearance.radius != 2) RoundedCornerShape((panelAppearance.radius.coerceIn(0, 5) * 4).dp) else panelTheme.shape()
+            val surfaceShape = if (panelAppearance.radius != 2) RoundedCornerShape((panelAppearance.radius.coerceIn(0, 5) * 4).dp) else if(panelTheme.isParchmentTheme()) RoundedCornerShape(8.dp) else if(panelTheme.isArtReferenceTheme()) RoundedCornerShape(12.dp) else panelTheme.shape()
             val surfaceAlpha = chosenAlpha.coerceIn(0f, 1f)
             val defaultBrush = Brush.linearGradient(
                 listOf(
@@ -231,8 +231,8 @@ fun Panel(
             if (title != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(displayTitle,
-                        color = if (panelAppearance.foreground != 0xFFFFFFFF.toInt()) Color(panelAppearance.foreground) else if (baseTheme.isBaseVisualTheme()) Ink.text else panelTheme.hues.a,
-                        fontSize = 12.sp, fontFamily = themeElementFontFamily(panelAppearance),
+                        color = if (panelAppearance.foreground != 0xFFFFFFFF.toInt()) Color(panelAppearance.foreground) else if (panelTheme.isArtReferenceTheme()) homeInk(panelTheme) else if (baseTheme.isBaseVisualTheme()) Ink.text else panelTheme.hues.a,
+                        fontSize = 12.sp, fontFamily = if(panelTheme.isArtReferenceTheme() && panelAppearance.font == 0) artTitleFont(panelTheme) else themeElementFontFamily(panelAppearance),
                         fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
                     if (actionText != null && onAction != null) {
                         FocusBox(Modifier, RoundedCornerShape(10.dp), onClick = onAction) { focused ->
