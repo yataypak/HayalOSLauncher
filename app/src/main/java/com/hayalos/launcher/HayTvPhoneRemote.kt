@@ -87,6 +87,9 @@ internal object HayTvPhoneRemote {
     @Volatile private var relayStatusText: String = "İnternet rölesi başlatılmadı."
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
+    @Volatile private var pairingPin: String = ""
+    private var pinFailures = 0
+    fun currentPairingPin(): String = if(System.currentTimeMillis() <= sessionExpiresAt) pairingPin else ""
     private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null, @field:Volatile var processing: Boolean = false, var lastRemoteCommandAt: Long = -1000L)
     private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
     private val transferOwners = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -138,6 +141,8 @@ internal object HayTvPhoneRemote {
         transferOwners.clear()
         val token = accessToken
         sessionExpiresAt = System.currentTimeMillis() + SESSION_TTL_MS
+        pairingPin = SecureRandom().nextInt(100_000_000).toString().padStart(8, '0')
+        pinFailures = 0
         val instance = object : NanoHTTPD("0.0.0.0", 0) {
             override fun serve(session: IHTTPSession): Response {
                 val path = session.uri ?: "/"
@@ -169,6 +174,25 @@ internal object HayTvPhoneRemote {
                     }
                 }
                 return when {
+                    path == "/pair" && session.method == Method.GET -> {
+                        if (!isExpectedHost(session)) newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain", "Geçersiz bağlantı.")
+                        else newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", pinPairingPage()).apply {
+                            addHeader("Cache-Control", "no-store")
+                            addHeader("Referrer-Policy", "no-referrer")
+                            addHeader("X-Frame-Options", "DENY")
+                            addHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+                        }
+                    }
+                    path == "/pair" && session.method == Method.POST -> {
+                        if (!isExpectedHost(session) || !isSameOrigin(session) || (session.headers["content-length"]?.toLongOrNull() ?: 0L) !in 1L..512L) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
+                        else try {
+                            val fields=HashMap<String,String>();session.parseBody(fields)
+                            val pin=JSONObject(fields["postData"].orEmpty()).optString("pin")
+                            val pairToken=verifyPairingPin(pin)
+                            if(pairToken==null) newFixedLengthResponse(Response.Status.FORBIDDEN,"application/json",JSONObject().put("ok",false).put("error","PIN yanlış, kilitli veya süresi doldu. TV ekranını kontrol edin.").toString())
+                            else newFixedLengthResponse(Response.Status.OK,"application/json",JSONObject().put("ok",true).put("path","/?token=$pairToken").toString()).apply {addHeader("Cache-Control","no-store");addHeader("Referrer-Policy","no-referrer")}
+                        }catch(_:Exception){newFixedLengthResponse(Response.Status.BAD_REQUEST,"application/json","{\"ok\":false}")}
+                    }
                     path == "/haycast" || path == "/haycast/" || path == "/haycast/index.html" ||
                         path == "/haycast/manifest.webmanifest" || path == "/haycast/sw.js" || path == "/haycast/icon.svg" -> {
                         // Static shell contains no device data. Pending sessions must load the same PWA to request approval.
@@ -698,7 +722,7 @@ internal object HayTvPhoneRemote {
         }
         serverHostAddress = ip
         activeConnectionUrl = "http://$ip:${instance.listeningPort}/?token=$token"
-        context?.applicationContext?.let { enableRelay(it) }
+        context?.applicationContext?.let { HayCastDiscovery.advertise(it, instance.listeningPort) }
         return activeConnectionUrl to token
     }
 
@@ -755,6 +779,10 @@ internal object HayTvPhoneRemote {
 
     @Synchronized
     fun stop() {
+        HayCastDiscovery.stopAdvertising()
+        pairingPin = ""
+        pinFailures = 0
+        transferOwners.clear()
         disableRelay()
         runCatching { server?.stop() }
         server = null
@@ -1182,6 +1210,25 @@ internal object HayTvPhoneRemote {
             .firstOrNull { it.isSiteLocalAddress && !it.isLoopbackAddress && !it.isLinkLocalAddress }
             ?.hostAddress
     }.getOrNull()
+
+    @Synchronized
+    private fun verifyPairingPin(pin:String):String? {
+        val expected=currentPairingPin()
+        if(expected.isBlank() || pinFailures>=8 || accessToken.isBlank())return null
+        if(pin.matches(Regex("[0-9]{8}")) && MessageDigest.isEqual(pin.toByteArray(Charsets.UTF_8),expected.toByteArray(Charsets.UTF_8))) {
+            // Still requires the existing, separate TV approval and per-device scopes.
+            return accessToken
+        }
+        pinFailures++
+        return null
+    }
+
+    private fun pinPairingPage():String = """
+        <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HayCast • Eşleştirme</title>
+        <style>body{background:#142536;color:#e8eef2;font:16px system-ui;margin:24px}main{max-width:420px;margin:8vh auto;background:#1b2b3b;padding:24px;border-radius:12px}input,button{box-sizing:border-box;width:100%;padding:14px;margin:8px 0;border-radius:8px;font:inherit}button{background:#91cddc;color:#142536;border:0}</style></head>
+        <body><main><h1>HayCast</h1><p>TV ekranındaki 8 haneli PIN'i girin. Ardından TV'den bağlantıyı onaylayın.</p><p>Yerel bağlantı HTTP kullanır. Yalnızca güvendiğiniz ağda kullanın.</p><form id="form"><input id="pin" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="off" placeholder="8 haneli PIN" aria-label="Eşleştirme PIN'i"><button id="submit">Eşleştir</button></form><p id="status" role="status"></p></main>
+        <script>document.getElementById('form').addEventListener('submit',async e=>{e.preventDefault();const b=document.getElementById('submit'),s=document.getElementById('status');b.disabled=true;try{const r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:document.getElementById('pin').value})});const d=await r.json();if(!r.ok||!d.ok||typeof d.path!=='string'||!d.path.startsWith('/?token='))throw Error(d.error||'Eşleştirme reddedildi.');location.replace(d.path)}catch(e){s.textContent=e.message||'Bağlantı kurulamadı.';b.disabled=false}})</script></body></html>
+    """.trimIndent()
 
     private fun remotePage(token: String): String = """
         <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
