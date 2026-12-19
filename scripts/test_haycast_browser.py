@@ -40,12 +40,13 @@ try:
         page.on("pageerror",lambda e: errors.append(str(e)))
         page.goto(url)
         page.locator("#shortcuts button").first.wait_for()
+        if page.locator('#haycastInstallNotice').is_visible(): page.locator('#haycastInstallLater').click()
         page.wait_for_function("document.getElementById('remoteFeedback').textContent.includes('Mock TV') || document.getElementById('remoteFeedback').textContent.includes('TV bağlı')")
         assert page.locator("#numbers button").all_text_contents()==["1","2","3","4","5","6","7","8","9","←","0","OK"]
         assert page.locator("#shortcuts button").count()==6
         assert page.locator("#inputFold").is_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        before=page.locator(".v8media").bounding_box()["y"]
+        before=page.locator(".v8media").evaluate('(e) => e.offsetTop')
         page.locator("#inputToggle").click()
         page.locator("#inputFold").wait_for(state="visible")
         page.locator("#row1 button").first.click()
@@ -53,7 +54,7 @@ try:
         page.locator("#sendtext").click()
         page.wait_for_function("document.getElementById('text').value === ''")
         assert any(path=="/text" for path,_ in calls)
-        assert page.locator(".v8media").bounding_box()["y"]>before
+        assert page.locator(".v8media").evaluate("(e) => e.offsetTop")>before
         page.locator("#inputToggle").click()
         assert page.locator("#inputFold").is_hidden()
         page.locator("[data-action=home]").click()

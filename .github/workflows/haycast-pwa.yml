@@ -24,7 +24,7 @@ concurrency:
 jobs:
   package:
     name: HayCast PWA ZIP paketi
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Kaynak kodunu al
         uses: actions/checkout@v4
@@ -36,6 +36,10 @@ jobs:
           python3 scripts/check_haycast_remote.py
           node --check /tmp/haycast-inline.js
           node --check haycast-pwa/sw.js
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Chromium etkileşim testleri
         run: |
