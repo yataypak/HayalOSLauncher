@@ -32,6 +32,18 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertFalse((ROOT / "Games.kt").exists())
         self.assertFalse((ROOT / "RetroLibraryActivity.kt").exists())
 
+    def test_haycast_discovery_does_not_bypass_pairing(self):
+        discovery = source("HayCastDiscovery.kt")
+        remote = source("HayTvPhoneRemote.kt")
+        self.assertIn('"_haycast._tcp."', discovery)
+        self.assertNotIn('setAttribute("token"', discovery)
+        self.assertNotIn('setAttribute("pin"', discovery)
+        self.assertIn("HayCastDiscovery.stopAdvertising()", remote)
+        self.assertIn("pinFailures>=8", remote)
+        self.assertIn("MessageDigest.isEqual", remote)
+        self.assertNotIn("context?.applicationContext?.let { enableRelay(it) }", remote)
+        self.assertIn("HayCastDiscovery.stopScan()", source("PhoneEditCenter.kt"))
+
     def test_home_layout_backup(self):
         backup = source("Backup.kt")
         for name in ("hayalos_unified_home", "hayalos_top_nav_buttons", "hayalos_top_menu_buttons"):
