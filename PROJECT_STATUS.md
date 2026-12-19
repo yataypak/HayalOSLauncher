@@ -189,3 +189,7 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 ## 19.12.2026 — Signature ana tema yeniden tasarımı
 - Başlangıç APK 6446 başarılı. Kullanıcı isteğiyle yalnız midnight ana tema kimliği korundu ve Signature olarak yeniden tasarlandı: grafit/gece mavisi, yumuşak renk paleti, ayrı yatay navigasyon ve durum alanı, büyük hero, yatay raf başlıkları, modern kategori kapsülleri, yeni kart ve dock yüzeyleri, sade odak ve ayar satırları. Mevcut kaynak, izleme, uzun basış ve modül callback'leri korunur. Diğer 10 tema korunması hedeflenir. CI ve TV/telefon görsel testi açık; ayrı HayPlayer/HayLife/HayCast ekranlarının tam Signature yeniden tasarımı henüz açık.
+
+
+## 19.12.2026 — Kullanıcı kararı: tek onaylı mat lacivert arayüz
+- Önceki tema kataloğu yerine tek midnight görünümü. Eski indeksler 0'a taşınır; kullanıcı kaynakları ve kayıtları silinmez. Marka yazısız tek yatay üst menü, hava/saat, iki sütunlu devam kartları, dikey raf başlıkları, her rafın kategori şeridi, eşit kenarlı dock, mat renkler ve ortak Material/panel/ayar yüzeyleri uygulandı. Önceki 6447 Kotlin import hatası giderildi. Eski tasarım kodları uyumluluk için şimdilik erişilemez olarak korunur. Yeni APK, gerçek ekran görüntüsü karşılaştırması ve tüm bağımsız alt ekranların tam görsel denetimi açık.

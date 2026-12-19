@@ -46,7 +46,7 @@
 ## 4. HayLife — yaşam merkezi
 
 - [ ] 14 mevcut bileşenin TV/telefon erişimini, modül ayarlarını, odak, veri yükleme ve geri dönüşü doğrula.
-- [ ] Dokuz tema ile renk ve kontrast uyumluluğunu doğrula; mevcut ana ekran düzeni ve kullanıcı tercihleri korunur.
+- [ ] Tek onaylı mat lacivert görünüm ile renk ve kontrast uyumluluğunu doğrula; mevcut ana ekran düzeni ve kullanıcı tercihleri korunur.
 
 ## 5. HayCast — bağlantı ve dosya merkezi
 

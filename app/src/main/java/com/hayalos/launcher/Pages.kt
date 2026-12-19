@@ -1786,8 +1786,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val rows = when (tab) {
         0 -> emptyList()
         1 -> listOf(
-            SRow("Tema", activeTheme.tagline + " • " + activeTheme.title, activeTheme.title) { c.cycle("theme", c.theme, Themes.size) },
-            SRow("Tema galerisi ve kurulum", "Temaları animasyonlu önizle, hemen uygula ve yeniden başlatmada varsayılan kalacak şekilde kaydet", "Aç") { ui.go("theme_install") },
+            SRow("Ana görünüm", "Tek mat lacivert HayalOS tasarımı. Bileşenleri kişiselleştirebilirsin.", "Önizle") { ui.go("theme_install") },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
             SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) { c.cycle("interfaceScale", c.interfaceScale, 3) },
             SRow("Kompakt ayar kartları", "Ayar satırlarının yüksekliğini ve aralıklarını azaltır", onOff(compactSettingCards)) { toggleSettingsUi("compact_cards", compactSettingCards) },
@@ -2181,7 +2180,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         if (activeTheme.isArtReferenceTheme()) UnifiedHomeBackdrop(activeTheme)
         val compact = maxWidth < 720.dp
         val shortLandscape = maxHeight < 390.dp
-        val artSettingsSidebar = activeTheme.isArtReferenceTheme() && maxWidth >= 720.dp && !shortLandscape
+        val artSettingsSidebar = maxWidth >= 720.dp && !shortLandscape
         val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else 26.dp
         val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
             .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
@@ -2622,8 +2621,8 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
             "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "Tema kataloğundaki renk paletleri ve Cam Etiket teması aynı ana ekran, raf, afiş, kart ve Dock yerleşimini kullanır.",
-            "Tema seçimi renk vurgularını ve arka plan tonlarını değiştirir. Widget görünürlüğü, boyutları, sırası, kartlar ve Dock düzeni tema değişiminde aynı kalır."
+            "Tek mat lacivert görünüm bütün ekranlarda ortaktır.",
+            "Widget görünürlüğü, boyutları, sırası, kartlar ve Dock düzeni kişiselleştirilebilir."
         ),
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
             "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem gibi sekmeleri kullan.",

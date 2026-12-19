@@ -375,7 +375,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
     val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 3)
     val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else if (theme.isArtReferenceTheme()) RoundedCornerShape(50) else RoundedCornerShape(if (mobile) 11.dp else 14.dp)
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
-    val customSurface = theme.isArtReferenceTheme() || appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
+    val customSurface = theme.isSignatureTheme() || theme.isArtReferenceTheme() || appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
     FocusBox(
@@ -391,7 +391,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
         val fill = when {
             appearance.backgroundPack > 0 -> themeElementBackgroundBrush(appearance, base, h.a)
             appearance.background != 0x332A3548 -> Brush.linearGradient(listOf(base, base.copy(alpha = .82f)))
-            theme.isArtReferenceTheme() -> hayalSurfaceBrush(theme, focused || selected)
+            theme.isSignatureTheme() || theme.isArtReferenceTheme() -> hayalSurfaceBrush(theme, focused || selected)
             focused || selected -> Brush.linearGradient(listOf(h.a.copy(alpha = .34f), Color(0xAA34465F), Color(0x66202B3D)))
             else -> Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), theme), themeColor(Color(0x66202B3D), theme), themeColor(Color(0x553D5270), theme)))
         }

@@ -312,7 +312,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         )
         val angledDockTile = shapeKind == 2
         // Ana Mosaic görünümü korunur; tema ve kullanıcı seçimi yalnızca bu uygulama kartına uygulanır.
-        val tileFill = if(activeTheme.isSignatureTheme()) { val tint=tileAccentOverride ?: homePalette(activeTheme)[app.pkg.hashCode().ushr(1)%homePalette(activeTheme).size]; Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(Color(0xFF222A3A),tint,if(focused) .50f else .28f),Color(0xFF171E2A))) } else if (tileAccentOverride != null) Brush.linearGradient(listOf(tileAccentOverride.copy(alpha = if (focused) .98f else .48f), tileAccentOverride.copy(alpha = if (focused) .84f else .26f), Color.White.copy(alpha = if (focused) .12f else .035f))) else if (activeTheme.id == "midnight") {
+        val tileFill = if(activeTheme.isSignatureTheme()) hayalSurfaceBrush(activeTheme,focused,accent=tileAccentOverride ?: homeCardOutline(activeTheme)) else if (tileAccentOverride != null) Brush.linearGradient(listOf(tileAccentOverride.copy(alpha = if (focused) .98f else .48f), tileAccentOverride.copy(alpha = if (focused) .84f else .26f), Color.White.copy(alpha = if (focused) .12f else .035f))) else if (activeTheme.id == "midnight") {
             if (focused) Brush.linearGradient(
                 if (angledDockTile) listOf(Color(0xFFFFD978), Color(0xFF8E6414))
                 else listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232))
@@ -863,7 +863,7 @@ fun StatusIcons(
 @Composable
 fun ThemeChip(ui: UiCtx) {
     val t = LocalTheme.current
-    GlassButton(t.title, Icons.Rounded.Palette) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
+    GlassButton("Görünüm", Icons.Rounded.Palette) { ui.go("settings") }
 }
 
 @Composable

@@ -85,30 +85,13 @@ data class AppTheme(
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
-// Dokuz mevcut görünüm korunur; iki bağımsız sanat teması sona eklenir.
+// 19.12.2026 onaylanan tek mat lacivert görünüm.
 val Themes = listOf(
-    AppTheme("midnight", "HAYALOS • SIGNATURE", "Sinematik grafit, turkuaz ve renkli ipek yüzeyler", Hues("Signature", Color(0xFF73E2D2), Color(0xFF1A2031), Color(0xFFF0C98D)), Color(0xFF1B2231), Color(0xFF7891A7).copy(alpha = .42f), Color(0xFF252E40).copy(alpha = .75f), 14.dp, false, FontWeight.Medium, false, light = false, tile = 0, dockStyle = 2),
-    AppTheme("aurora", "LIGHT", "Açık buz beyazı ve pastel yüzeyler", Hues("Light", Color(0xFFB78020), Color(0xFFC8D7E8), Color(0xFF3768A4)), Color(0xFFDCE7F3), Color(0xFFB78020).copy(alpha = .60f), Color(0xFFC8D7E8).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = true, tile = 2, dockStyle = 2),
-    AppTheme("ember", "SAHİL", "Turkuaz deniz ve kum tonları", Hues("Sahil", Color(0xFF73DDE4), Color(0xFF07576C), Color(0xFFF9D099)), Color(0xFF0B536A), Color(0xFF73DDE4).copy(alpha = .60f), Color(0xFF07576C).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("mosaic-ruby", "MİSTİK", "Mor gece ve altın ince detaylar", Hues("Mistik", Color(0xFFD2A3FF), Color(0xFF28143E), Color(0xFFF4CE8B)), Color(0xFF251B3B), Color(0xFFD2A3FF).copy(alpha = .60f), Color(0xFF28143E).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("mosaic-violet", "İSLAMİ", "Zümrüt yeşili ve altın bezeme", Hues("İslami", Color(0xFFE9C66D), Color(0xFF073F33), Color(0xFFF9E4A4)), Color(0xFF0C392F), Color(0xFFE9C66D).copy(alpha = .60f), Color(0xFF073F33).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("horizon", "AŞK", "Bordo, gül ve romantik ışıklar", Hues("Aşk", Color(0xFFFF9DAF), Color(0xFF59172D), Color(0xFFFFD1B6)), Color(0xFF47182D), Color(0xFFFF9DAF).copy(alpha = .60f), Color(0xFF59172D).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("atlas", "DOĞA", "Orman yeşili, yaprak ve toprak", Hues("Doğa", Color(0xFFA8C76A), Color(0xFF203A1D), Color(0xFFE3CF82)), Color(0xFF263F24), Color(0xFFA8C76A).copy(alpha = .60f), Color(0xFF203A1D).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("sunset", "GÜNBATIMI", "Turuncu, mercan ve sıcak mor", Hues("Günbatımı", Color(0xFFFFAA56), Color(0xFF5B2338), Color(0xFFFFD399)), Color(0xFF502A36), Color(0xFFFFAA56).copy(alpha = .60f), Color(0xFF5B2338).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("orbit", "UZAY", "Nebula, yıldızlar ve kozmik mavi", Hues("Uzay", Color(0xFF75C7FF), Color(0xFF17265C), Color(0xFFE0B1FF)), Color(0xFF141E43), Color(0xFF75C7FF).copy(alpha = .60f), Color(0xFF17265C).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("gold-parchment", "KLASİK ALTIN", "Parşömen, varak ve klasik bezeme", Hues("Klasik Altın", Color(0xFF986024), Color(0xFFEBCFA1), Color(0xFF55351F)), Color(0xFFF6E4C3), Color(0xFFB98B43), Color(0xFFDDC08B), 10.dp, false, FontWeight.Normal, true, light = true, tile = 2, dockStyle = 2),
-    AppTheme("watercolor", "SULUBOYA", "Kırık beyaz kâğıt, lacivert ve sanat fırçası", Hues("Suluboya", Color(0xFF164C75), Color(0xFFF2EDE6), Color(0xFF10243A)), Color(0xFFFAF7F1), Color(0xFFB2C4C8), Color(0xFFC99B58), 12.dp, false, FontWeight.Normal, true, light = true, tile = 2, dockStyle = 2),
+    AppTheme("midnight", "HayalOS", "Mat lacivert • tek birleşik görünüm", Hues("HayalOS", Color(0xFF91CDDC), Color(0xFF142536), Color(0xFFE8D0A0)), Color(0xFF1B2B3B), Color(0xFF718798), Color(0xFF33485C), 9.dp, false, FontWeight.SemiBold, false, light = false, tile = 0, dockStyle = 1),
 )
 
-/** Eski 12 görünümün son üç seçim kaydını yeni eşdeğerlerine taşı.
- * Yeni katalogla kaydedilen 9 ve 10 artık geçerli sanat temalarıdır.
- */
-internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false): Int = if (artCatalog) index.coerceIn(0, Themes.lastIndex) else when (index) {
-    9 -> 1
-    10 -> 8
-    11 -> 0
-    else -> index.coerceIn(0, Themes.lastIndex)
-}
+/** Eski kayıtlar silinmez; bütün tema seçimleri tek geçerli görünüme taşınır. */
+internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false): Int = 0
 
 val HayalMainDockPalette = listOf(
     Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
@@ -211,7 +194,7 @@ fun Panel(
             val panelBrush = when {
                 panelAppearance.backgroundPack > 0 -> themeElementBackgroundBrush(panelAppearance, panelBase, panelTheme.hues.a)
                 panelAppearance.background != 0x332A3548 -> Brush.linearGradient(listOf(panelBase, panelBase.copy(alpha = .82f)))
-                else -> if (panelTheme.isArtReferenceTheme()) hayalSurfaceBrush(panelTheme) else defaultBrush
+                else -> if (panelTheme.isArtReferenceTheme() || panelTheme.isSignatureTheme()) hayalSurfaceBrush(panelTheme) else defaultBrush
             }
             val panelBorderBrush = if (panelAppearance.border != 0x667E9AB8) {
                 Brush.linearGradient(listOf(Color(panelAppearance.border), Color(panelAppearance.border)))
