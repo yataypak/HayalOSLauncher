@@ -467,7 +467,7 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
 }
 
 // ───────────────────────── Uygulama merkezi ─────────────────────────
-val AppTabs = listOf("Tümü", "Klasörler", "Gruplar", "Kullanıcı", "Sistem", "Oyun", "Medya", "Video", "Müzik", "Sosyal", "Haber", "Araçlar", "Fotoğraf", "Harita", "Favoriler", "Son kullanılan", "Son yüklenen", "Gizli")
+val AppTabs = listOf("Tümü", "Video", "Müzik", "Oyun", "Sosyal", "Haber", "Araçlar", "Fotoğraf", "Harita", "Favoriler", "Medya", "Kullanıcı", "Sistem", "Son kullanılan", "Son yüklenen", "Gizli")
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -481,16 +481,29 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     var tab by rememberSaveable(initialTab) { mutableStateOf(if (initialTab in AppTabs || initialTab.startsWith("Klasör:") || initialTab.startsWith("Grup:")) initialTab else "Tümü") }
     var appQuery by rememberSaveable { mutableStateOf("") }
     var showAppSearch by rememberSaveable { mutableStateOf(false) }
-    var categoryDialog by rememberSaveable { mutableStateOf(false) }
-    var folderManagerDialog by rememberSaveable { mutableStateOf(false) }
-    var folderDraft by rememberSaveable { mutableStateOf("") }
-    var folderRenameTarget by rememberSaveable { mutableStateOf("") }
-    var manageContainer by rememberSaveable { mutableStateOf("") }
-    var manageGroup by rememberSaveable { mutableStateOf(false) }
+    var groupPicker by rememberSaveable { mutableStateOf(false) }
+    var groupEditor by rememberSaveable { mutableStateOf(false) }
+    var editTab by rememberSaveable { mutableStateOf("") }
+    var groupDraft by rememberSaveable { mutableStateOf("") }
     var memberQuery by rememberSaveable { mutableStateOf("") }
+    var selectedMembers by remember { mutableStateOf(setOf<String>()) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val folders = (store.appFolderNames + store.appFolders.values).distinct().sorted()
     val groups = store.appGroups.values.distinct().sorted()
-    val containerView = tab == "Klasörler" || tab == "Gruplar"
+    val customTabs = groups.map { "Grup:$it" } + folders.map { "Klasör:$it" }
+    val categoryChoices = AppTabs + customTabs
+    fun openGroupEditor(choice: String = "") {
+        editTab = choice
+        groupDraft = choice.substringAfter(":", "")
+        memberQuery = ""
+        selectedMembers = when {
+            choice.startsWith("Grup:") -> store.appGroups.filterValues { it == groupDraft }.keys.toSet()
+            choice.startsWith("Klasör:") -> store.appFolders.filterValues { it == groupDraft }.keys.toSet()
+            else -> emptySet()
+        }
+        groupPicker = false
+        groupEditor = true
+    }
     val appContext = LocalContext.current
     val androidCategories = remember(appContext, all.map { it.pkg }) {
         all.associate { app -> app.pkg to runCatching { appContext.packageManager.getApplicationInfo(app.pkg, 0).category }.getOrDefault(-1) }
@@ -511,7 +524,6 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         "Araçlar" -> orderApps(visible.filter { androidCategories[it.pkg] == 7 }, cfg, store)
         "Fotoğraf" -> orderApps(visible.filter { androidCategories[it.pkg] == 3 }, cfg, store)
         "Harita" -> orderApps(visible.filter { androidCategories[it.pkg] == 6 }, cfg, store)
-        "Klasörler", "Gruplar" -> emptyList()
         "Favoriler" -> orderApps(visible.filter { it.pkg in store.favorites }, cfg, store)
         "Son kullanılan" -> visible.filter { (store.last[it.pkg] ?: 0L) > 0L }.sortedByDescending { store.last[it.pkg] ?: 0L }
         "Son yüklenen" -> visible.sortedByDescending { it.installed }
@@ -525,15 +537,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val query = appQuery.trim()
     val list = categoryApps.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true) }
     val h = LocalTheme.current.hues
-    val firstAppFocusRequester = remember { FocusRequester() }
-    // Uygulama listesi asenkron yüklendiği için ilk kompozisyonda boş olabilir.
-    // İlk gerçek uygulama geldiğinde odak iste; kategori değişince de ilk karta dön.
-    LaunchedEffect(tab, list.firstOrNull()?.pkg, showAppSearch) {
-        if (list.isNotEmpty() && !showAppSearch) {
-            delay(120)
-            runCatching { firstAppFocusRequester.requestFocus() }
-        }
-    }
+    // Kategori seçildiğinde odağı zorla karta taşıma; kumandada yatay gezinme kesilmesin.
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    LaunchedEffect(tab) { gridState.scrollToItem(0) }
     Column(Modifier.fillMaxSize().background(homeBackgroundBrush(LocalTheme.current)).padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = if (compactLayout) 7.dp else 14.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = if (compactLayout) 5.dp else 9.dp)
@@ -552,26 +558,12 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             Spacer(Modifier.width(if (compactLayout) 8.dp else 13.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("UYGULAMA MERKEZİ", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 20.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .7.sp else 1.7.sp, maxLines = 1)
-                Text("${if (tab == "Klasörler") folders.size else if (tab == "Gruplar") groups.size else list.size} ${if (containerView) "öğe" else "uygulama"}  ·  ${tab.uppercase(TrLocale)}", color = Color(0xFFB5C5D9), fontSize = if (compactLayout) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${list.size} uygulama  ·  ${tab.substringAfter(":").uppercase(TrLocale)}", color = homeMuted(LocalTheme.current), fontSize = if (compactLayout) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FocusBox(Modifier.width(if (compactLayout) 86.dp else 132.dp).height(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { categoryDialog = true }) { focused ->
-                    Row(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                        .background(if (focused) h.a.copy(alpha = .34f) else Color.White.copy(alpha = .07f))
-                        .border(1.dp, if (focused) h.a else Color.White.copy(alpha = .12f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center) {
-                        Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 12.dp else 16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(tab.removePrefix("Grup:").removePrefix("Klasör:"), color = Color.White,
-                            fontSize = if (compactLayout) 7.sp else 9.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Icon(Icons.Rounded.SwapVert, null, tint = Color.White.copy(alpha = .8f), modifier = Modifier.size(12.dp))
-                    }
-                }
-                FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { folderManagerDialog = true }) { focused ->
+                FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { groupPicker = true }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Dashboard, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 14.dp else 18.dp))
+                        Icon(Icons.Rounded.Dashboard, "Grupları yönet", tint = homeInk(LocalTheme.current), modifier = Modifier.size(if (compactLayout) 14.dp else 18.dp))
                     }
                 }
                 FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showAppSearch = !showAppSearch; if (!showAppSearch) appQuery = "" }) { focused ->
@@ -600,35 +592,26 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 label = { Text("Bu kategoride uygulama ara") })
             TvTextEditActions(appQuery, onValueChange = { appQuery = it })
         }
-        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 5.dp)) {
-            items(AppTabs, key = { it }) { choice ->
-                GlassButton(choice, Icons.Rounded.Apps, selected = tab == choice) { tab = choice }
-            }
-        }
-        if (containerView) {
-            val names = (if (tab == "Gruplar") groups else folders).filter { query.isEmpty() || it.contains(query, ignoreCase = true) }
-            LazyVerticalGrid(columns = GridCells.Adaptive(appGridDp), modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (tab == "Klasörler") item { GlassButton("Yeni klasör", Icons.Rounded.Add, Modifier.fillMaxWidth()) { folderManagerDialog = true } }
-                if (tab == "Gruplar") item { GlassButton("Yeni grup", Icons.Rounded.Add, Modifier.fillMaxWidth()) { manageGroup = true; manageContainer = ""; memberQuery = "" } }
-                items(names.size, key = { names[it] }) { index ->
-                    val name = names[index]
-                    val isGroup = tab == "Gruplar"
-                    val members = all.filter { it.pkg !in store.hidden && (if (isGroup) store.appGroups[it.pkg] else store.appFolders[it.pkg]) == name }
-                    FocusBox(Modifier.fillMaxWidth().aspectRatio(1.15f), RoundedCornerShape(14.dp), onClick = { tab = (if (isGroup) "Grup:" else "Klasör:") + name; appQuery = "" }, onLongClick = { manageGroup = isGroup; manageContainer = name; memberQuery = "" }) { focused ->
-                        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(hayalSurfaceBrush(LocalTheme.current, focused)).border(1.dp, hayalOutline(LocalTheme.current, focused), RoundedCornerShape(14.dp)).padding(8.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (members.isEmpty()) Icon(Icons.Rounded.Dashboard, null, tint = h.a, modifier = Modifier.size(30.dp))
-                                else members.take(3).forEach { Image(it.icon, null, Modifier.size(25.dp)) }
-                            }
-                            Text(name, color = homeInk(LocalTheme.current), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${members.size} uygulama", color = homeMuted(LocalTheme.current), fontSize = 9.sp)
-                        }
+        LazyRow(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+            items(categoryChoices, key = { it }) { choice ->
+                val shape = RoundedCornerShape(8.dp)
+                FocusBox(Modifier.height(if (compactLayout) 30.dp else 36.dp), shape,
+                    onClick = { tab = choice }, onLongClick = { if (choice in customTabs) openGroupEditor(choice) }) { focused ->
+                    val active = tab == choice
+                    Box(Modifier.fillMaxHeight().clip(shape)
+                        .background(hayalSurfaceBrush(LocalTheme.current, focused || active))
+                        .border(if (active || focused) 1.5.dp else .7.dp, if (active) homeFocus(LocalTheme.current) else hayalOutline(LocalTheme.current, focused), shape)
+                        .padding(horizontal = if (compactLayout) 10.dp else 14.dp), contentAlignment = Alignment.Center) {
+                        Text(choice.substringAfter(":"), color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 11.sp else 13.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
             }
-        } else {
+            item { GlassButton("Grup ekle", Icons.Rounded.Add) { openGroupEditor() } }
+        }
         if (tab.startsWith("Klasör:") || tab.startsWith("Grup:")) {
-            GlassButton("Uygulama ekle / çıkar", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { manageGroup = tab.startsWith("Grup:"); manageContainer = tab.substringAfter(":"); memberQuery = "" }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlassButton("Grubu düzenle", Icons.Rounded.Edit) { openGroupEditor(tab) }
+            }
         }
         if (list.isEmpty()) {
             val emptyTitle = when {
@@ -686,7 +669,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
         }
         if (list.isNotEmpty()) LazyVerticalGrid(
-            columns = GridCells.Adaptive(appGridDp), modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
+            columns = GridCells.Adaptive(appGridDp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
             contentPadding = PaddingValues(if (compactLayout) 2.dp else 5.dp)
         ) {
             items(list, key = { it.pkg }) { app ->
@@ -702,9 +685,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     else RoundedCornerShape(10.dp)
                 val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
                 FocusBox(
-                    Modifier.fillMaxWidth().aspectRatio(1.08f).then(appScale).then(
-                        if (app.pkg == list.firstOrNull()?.pkg) Modifier.focusRequester(firstAppFocusRequester) else Modifier
-                    ),
+                    Modifier.fillMaxWidth().aspectRatio(1.08f).then(appScale),
                     appShape,
                     onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }
                 ) { f ->
@@ -767,100 +748,76 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
         }
     }
+    if (groupPicker) {
+        AlertDialog(onDismissRequest = { groupPicker = false }, title = { Text("Uygulama grupları") },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlassButton("Yeni grup oluştur", Icons.Rounded.Add, Modifier.fillMaxWidth()) { openGroupEditor() }
+                    customTabs.forEach { choice ->
+                        GlassButton(choice.substringAfter(":"), Icons.Rounded.Edit, Modifier.fillMaxWidth()) { openGroupEditor(choice) }
+                    }
+                }
+            }, confirmButton = { TextButton(onClick = { groupPicker = false }) { Text("Kapat") } })
     }
-    if (manageContainer.isNotBlank() || manageGroup) {
-        var target by remember(manageContainer) { mutableStateOf(manageContainer) }
+    if (groupEditor) {
         val (nameEditing, nameGate) = rememberTvKeyboardGate()
         val (queryEditing, queryGate) = rememberTvKeyboardGate()
-        val name = target.trim().take(if (manageGroup) 28 else 32)
+        val isLegacyGroup = editTab.startsWith("Grup:")
+        val oldName = editTab.substringAfter(":", "")
+        val name = groupDraft.trim().take(if (isLegacyGroup) 28 else 32)
+        val duplicate = customTabs.any { it != editTab && it.substringAfter(":").equals(name, ignoreCase = true) } || AppTabs.any { it.equals(name, ignoreCase = true) }
         val candidates = all.filter { it.pkg !in store.hidden && (memberQuery.isBlank() || it.label.contains(memberQuery, true) || it.pkg.contains(memberQuery, true)) }
-        AlertDialog(onDismissRequest = { manageContainer = ""; manageGroup = false }, title = { Text(if (manageGroup) "Grup uygulamaları" else "Klasör uygulamaları") }, text = {
+        AlertDialog(onDismissRequest = { groupEditor = false }, title = { Text(if (editTab.isBlank()) "Yeni grup oluştur" else "Grubu düzenle") }, text = {
             Column(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (manageContainer.isBlank()) {
-                    OutlinedTextField(target, { target = it.take(28) }, readOnly = !nameEditing, modifier = Modifier.fillMaxWidth().then(nameGate), singleLine = true, label = { Text("Grup adı") })
-                    TvTextEditActions(target, onValueChange = { target = it.take(28) })
-                }
+                OutlinedTextField(groupDraft, { groupDraft = it.take(32) }, readOnly = !nameEditing, modifier = Modifier.fillMaxWidth().then(nameGate), singleLine = true, label = { Text("Grup adı") })
+                TvTextEditActions(groupDraft, onValueChange = { groupDraft = it.take(32) })
                 OutlinedTextField(memberQuery, { memberQuery = it }, readOnly = !queryEditing, modifier = Modifier.fillMaxWidth().then(queryGate), singleLine = true, label = { Text("Uygulama ara") })
                 TvTextEditActions(memberQuery, onValueChange = { memberQuery = it })
-                Text("Uygulamayı seçerek ekle veya çıkar. Başka bir ${if (manageGroup) "gruba" else "klasöre"} atanmışsa yeni konuma taşınır.", color = Ink.muted, fontSize = 10.sp)
+                Text(if (duplicate) "Bu ad zaten kullanılıyor." else "${selectedMembers.size} seçili • Uygulamalara dokun veya OK ile seç.", color = homeMuted(LocalTheme.current), fontSize = 12.sp)
                 LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(candidates, key = { it.pkg }) { app ->
-                        val destination = if (manageGroup) store.appGroups[app.pkg] else store.appFolders[app.pkg]
-                        val selected = name.isNotBlank() && destination == name
-                        GlassButton((if (selected) "✓ " else "") + app.label + (if (!selected && !destination.isNullOrBlank()) " · $destination" else ""), Icons.Rounded.Apps, Modifier.fillMaxWidth(), selected = selected) {
-                            if (name.isNotBlank()) {
-                                if (manageGroup) store.assignAppGroup(app.pkg, if (selected) "" else name)
-                                else store.assignAppFolder(app.pkg, if (selected) "" else name)
-                            }
+                        val checked = app.pkg in selectedMembers
+                        GlassButton((if (checked) "✓ " else "") + app.label, Icons.Rounded.Apps, Modifier.fillMaxWidth(), selected = checked) {
+                            selectedMembers = if (checked) selectedMembers - app.pkg else selectedMembers + app.pkg
                         }
                     }
                 }
             }
-        }, confirmButton = { TextButton(onClick = { manageContainer = ""; manageGroup = false }) { Text("Bitti") } })
-    }
-    if (categoryDialog) {
-        val categoryChoices = AppTabs + store.appGroups.values.distinct().sorted().map { "Grup:$it" } +
-            (store.appFolderNames + store.appFolders.values).distinct().sorted().map { "Klasör:$it" }
-        AlertDialog(
-            onDismissRequest = { categoryDialog = false },
-            title = { Text("Uygulama kategorisi") },
-            text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    categoryChoices.forEach { choice ->
-                        val label = when {
-                            choice.startsWith("Grup:") -> "Grup · " + choice.removePrefix("Grup:")
-                            choice.startsWith("Klasör:") -> "Klasör · " + choice.removePrefix("Klasör:")
-                            else -> choice
-                        }
-                        GlassButton(label, if (choice.startsWith("Klasör:")) Icons.Rounded.Dashboard else Icons.Rounded.Apps,
-                            Modifier.fillMaxWidth(), selected = tab == choice) {
-                            tab = choice
-                            categoryDialog = false
-                        }
-                    }
+        }, confirmButton = {
+            TextButton(enabled = name.isNotBlank() && !duplicate, onClick = {
+                if (isLegacyGroup) {
+                    if (name != oldName) store.renameAppGroup(oldName, name)
+                    store.appGroups.filterValues { it == name }.keys.toList().filterNot { it in selectedMembers }.forEach { store.assignAppGroup(it, "") }
+                    selectedMembers.forEach { store.assignAppGroup(it, name) }
+                    tab = if (selectedMembers.isEmpty()) "Tümü" else "Grup:$name"
+                } else {
+                    if (editTab.isBlank()) store.createAppFolder(name)
+                    else if (name != oldName) store.renameAppFolder(oldName, name)
+                    store.appFolders.filterValues { it == name }.keys.toList().filterNot { it in selectedMembers }.forEach { store.assignAppFolder(it, "") }
+                    selectedMembers.forEach { store.assignAppFolder(it, name) }
+                    tab = "Klasör:$name"
                 }
-            },
-            confirmButton = { TextButton(onClick = { categoryDialog = false }) { Text("Kapat") } }
-        )
+                appQuery = ""
+                groupEditor = false
+            }) { Text("Kaydet") }
+        }, dismissButton = {
+            Row {
+                if (editTab.isNotBlank()) TextButton(onClick = { confirmDelete = true }) { Text("Sil") }
+                TextButton(onClick = { groupEditor = false }) { Text("Vazgeç") }
+            }
+        })
     }
-    if (folderManagerDialog) {
-        val folderContext = LocalContext.current
-        val (folderEditing, folderKeyboardGate) = rememberTvKeyboardGate()
-        AlertDialog(
-            onDismissRequest = { folderManagerDialog = false; folderRenameTarget = ""; folderDraft = "" },
-            title = { Text(if (folderRenameTarget.isBlank()) "Uygulama klasörleri" else "Klasör adını değiştir") },
-            text = {
-                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Yeni klasör oluşturabilir, adını değiştirebilir veya klasörü silebilirsin. Uygulamaları klasöre eklemek için uygulama kartına basılı tut.", color = Ink.muted, fontSize = 10.sp)
-                    OutlinedTextField(
-                        value = folderDraft, onValueChange = { folderDraft = it.take(32) },
-                        readOnly = !folderEditing, singleLine = true,
-                        modifier = Modifier.fillMaxWidth().then(folderKeyboardGate),
-                        label = { Text(if (folderRenameTarget.isBlank()) "Yeni klasör adı" else "Yeni klasör adı") }
-                    )
-                    TvTextEditActions(folderDraft, onValueChange = { folderDraft = it.take(32) })
-                    GlassButton(if (folderRenameTarget.isBlank()) "Klasör oluştur" else "Adı kaydet", Icons.Rounded.Add, Modifier.fillMaxWidth()) {
-                        if (folderDraft.isNotBlank() && folderRenameTarget.isBlank()) {
-                            val created = store.createAppFolder(folderDraft)
-                            if (!created) Toast.makeText(folderContext, "Bu klasör adı zaten kullanılıyor.", Toast.LENGTH_SHORT).show()
-                            else { tab = "Klasör:${folderDraft.trim().take(32)}"; appQuery = ""; folderManagerDialog = false }
-                        } else if (folderDraft.isNotBlank()) {
-                            store.renameAppFolder(folderRenameTarget, folderDraft)
-                            if (tab == "Klasör:$folderRenameTarget") tab = "Klasör:${folderDraft.trim().take(32)}"
-                        }
-                        folderDraft = ""; folderRenameTarget = ""
-                    }
-                    (store.appFolderNames + store.appFolders.values).distinct().sorted().forEach { folder ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(folder, color = Ink.text, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            GlassButton("Adı", Icons.Rounded.Edit) { folderRenameTarget = folder; folderDraft = folder }
-                            GlassButton("Sil", Icons.Rounded.Delete) { store.removeAppFolder(folder); if (tab == "Klasör:$folder") tab = "Tümü" }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { folderManagerDialog = false; folderRenameTarget = ""; folderDraft = "" }) { Text("Bitti") } }
-        )
+    if (confirmDelete) {
+        AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Grubu sil?") },
+            text = { Text("Yalnızca grup kaldırılır. Cihazdaki uygulamalar silinmez.") },
+            confirmButton = { TextButton(onClick = {
+                val name = editTab.substringAfter(":")
+                if (editTab.startsWith("Grup:")) store.appGroups.filterValues { it == name }.keys.toList().forEach { store.assignAppGroup(it, "") }
+                else store.removeAppFolder(name)
+                if (tab == editTab) tab = "Tümü"
+                confirmDelete = false; groupEditor = false
+            }) { Text("Sil") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Vazgeç") } })
     }
 }
 
