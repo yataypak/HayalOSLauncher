@@ -309,3 +309,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Uygulama içi oyun profili yalnız HayalOS ön plandayken Android joystick/key olaylarını iletir; genel Android uygulamalarına sistem çapında sanal HID enjeksiyonu değildir. Dış uygulamalarda erişilebilirlik tabanlı gezinme kullanılabilir.
 - Chromium etkileşim regresyonu sahte TV uç noktasıyla CI kapsamına eklendi. Gerçek Mi Box/Android TV/Fire TV ve yerel/HTTPS cihaz eşleştirmesi ayrı fiziksel doğrulama gerektirir.
 - Açık: yeni APK'nın gerçek cihaz testi, Cloudflare canlı yayın doğrulaması ve üçüncü taraf oyunlarda Android'in izin verdiği kontrol yöntemlerinin cihaz bazında testi.
+
+## HayPlayer — kumanda ve yinelenen kontrol denetimi (20.12.2026)
+- EPG üstte tek giriş; araçlar menüsü ve hızlı menü birleştirildi. Kayıtlar / geçmiş kütüphanede, kalite alt çubukta; mevcut yedekleme, canlı altyazı ve HayCast izinleri araçlarda korunur.
+- Alt çubuk tek yatay kaydırma alanı, odak konturları, kanal kartında tek odak dinleyicisi, diyaloglarda doğrudan HayPlayer pencere yönlendirmesi, gamepad A / OK davranışı ve odak geri dönüşü.
+- Bilgi paneli ölçeği gerçek üst panele uygulanır, favori aşağı taşıma kayıt ayırıcı hatası düzeltildi. Tuş atamasında yön/OK/Geri ve sistem tuşları korunur.
+- Android test kaynağı eklendi; gerçek TV/Box kumanda, ekran taşması, ayar kaydırıcıları ve yayın testleri açık; APK derlemesi ayrıca doğrulanmalıdır.

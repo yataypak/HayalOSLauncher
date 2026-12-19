@@ -132,7 +132,7 @@ internal fun HayTvSourceCenter(
         cursorColor = accent
     )
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    HayTvDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(120); runCatching { firstSectionFocusRequester.requestFocus() } }
         Surface(Modifier.fillMaxSize(), color = Color(0xFF080A12)) {
             Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF17132A), Color(0xFF080A12), Color(0xFF090D17))))) {
@@ -145,7 +145,7 @@ internal fun HayTvSourceCenter(
                         Text("HAYTV KAYNAK MERKEZİ", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                         Text("Hazır yayınlar • Kişisel listeler • Hesaplar", color = muted, fontSize = 11.sp)
                     }
-                    IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
+                    HayTvIconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xB9161925)).border(1.dp, line, RoundedCornerShape(16.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("Kaynaklar" to Icons.Rounded.Layers, "Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Stalker / MAC" to Icons.Rounded.Router, "Enigma2" to Icons.Rounded.Router, "TVHeadend" to Icons.Rounded.Router, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code).forEach { (label, icon) ->
@@ -225,18 +225,18 @@ internal fun HayTvSourceCenter(
                                             Text(item.type.uppercase() + if (item.id == activeSourceId) " • ETKİN" else " • KAYITLI",
                                                 color = if (item.id == activeSourceId) Color(0xFF69D6B3) else muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                         }
-                                        TextButton(onClick = { onSelectSource(item) }, enabled = !loading,
+                                        HayTvTextButton(onClick = { onSelectSource(item) }, enabled = !loading,
                                             modifier = Modifier.onFocusChanged { rowFocused = it.isFocused }) {
                                             Text(if (item.id == activeSourceId) "Açık" else "Seç", color = accent, fontWeight = FontWeight.Bold)
                                         }
                                         if (item.type == "stalker") {
-                                            TextButton(onClick = { onPortalTest(item) }, enabled = !loading) { Text("Test", color = accent) }
+                                            HayTvTextButton(onClick = { onPortalTest(item) }, enabled = !loading) { Text("Test", color = accent) }
                                         }
                                         if (!item.id.startsWith("hayalos-builtin-")) {
-                                            IconButton(onClick = { onEditSource(item) }, enabled = !loading) {
+                                            HayTvIconButton(onClick = { onEditSource(item) }, enabled = !loading) {
                                                 Icon(Icons.Rounded.Edit, "Düzenle", tint = muted)
                                             }
-                                            IconButton(onClick = { onDeleteSource(item) }, enabled = !loading) {
+                                            HayTvIconButton(onClick = { onDeleteSource(item) }, enabled = !loading) {
                                                 Icon(Icons.Rounded.DeleteOutline, "Sil", tint = Color(0xFFFF9292))
                                             }
                                         }
@@ -256,7 +256,7 @@ internal fun HayTvSourceCenter(
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             listOf("Tümü", "Türkiye", "Uluslararası", "Açık içerik").forEach { item ->
-                                FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item, fontSize = 9.sp) },
+                                FilterChip(modifier = Modifier.hayTvFocusOutline(), selected = category == item, onClick = { category = item }, label = { Text(item, fontSize = 9.sp) },
                                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF5C3E9E), selectedLabelColor = Color.White, labelColor = muted))
                             }
                         }
@@ -320,7 +320,7 @@ internal fun HayTvSourceCenter(
                                         "archive" to "ZIP bağlantısı",
                                         "stremio" to "Stremio"
                                     ).forEach { (value, label) ->
-                                        FilterChip(selected = customFormat == value, onClick = { customFormat = value }, label = { Text(label, fontSize = 10.sp) })
+                                        FilterChip(modifier = Modifier.hayTvFocusOutline(), selected = customFormat == value, onClick = { customFormat = value }, label = { Text(label, fontSize = 10.sp) })
                                     }
                                 }
                                 Text(
@@ -378,7 +378,7 @@ internal fun HayTvSourceCenter(
                                 TvTextEditActions(username, onValueChange = { username = it.uppercase() })
                                 HayTvPortalProfileFields(portalProfile, { portalProfile = it }, isTelevisionDevice, keyboardController)
                                 Text("Stalker / Ministra portal uyumluluğu sağlayıcı yetkisine bağlıdır. Yalnızca sağlayıcının verdiği cihaz bilgilerini gir.", color = Color(0xFFB9A7E8), fontSize = 11.sp)
-                                TextButton(onClick = { onPortalTest(IptvSource(id = "portal-test", name = sourceName, type = "stalker", address = address.trim(), username = username.trim(), epgUrl = epg.trim(), portalModel = portalProfile.model, portalSerial = portalProfile.serial, portalDeviceId = portalProfile.deviceId, portalTimeZone = portalProfile.zone)) }, enabled = !loading && address.isNotBlank() && username.isNotBlank()) { Text("Bağlantıyı test et") }
+                                HayTvTextButton(onClick = { onPortalTest(IptvSource(id = "portal-test", name = sourceName, type = "stalker", address = address.trim(), username = username.trim(), epgUrl = epg.trim(), portalModel = portalProfile.model, portalSerial = portalProfile.serial, portalDeviceId = portalProfile.deviceId, portalTimeZone = portalProfile.zone)) }, enabled = !loading && address.isNotBlank() && username.isNotBlank()) { Text("Bağlantıyı test et") }
                             }
                             val (epgEditing, epgGate) = rememberTvKeyboardGate()
                             OutlinedTextField(value = epg, onValueChange = { epg = it }, readOnly = !epgEditing, modifier = Modifier.fillMaxWidth().then(epgGate), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true, colors = fieldColors)
@@ -401,7 +401,7 @@ internal fun HayTvSourceCenter(
     }
 
     pending?.let { item ->
-        AlertDialog(onDismissRequest = { pending = null }, containerColor = Color(0xFF171522),
+        HayTvAlertDialog(onDismissRequest = { pending = null }, containerColor = Color(0xFF171522),
             icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
             title = { Text("Yayın ve telif sorumluluğu", color = Color.White, fontWeight = FontWeight.Bold) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -410,8 +410,8 @@ internal fun HayTvSourceCenter(
                 Text("HayalOS yayınları barındırmaz veya yeniden yayımlamaz; bağlantıyı üçüncü taraf kaynaktan alır. Ücretsiz erişim, her kullanım veya yeniden dağıtım için otomatik telif izni anlamına gelmez. Yalnızca bulunduğun ülkede izleme ve kullanma hakkına sahip olduğun yayınları ekle. Yayın sahibi talebi, bölge kısıtı ve kullanım şartları geçerlidir.", color = Color(0xFFE8DDBF), fontSize = 11.sp)
                 Text("Kaynak: " + item.repository, color = Color(0xFFB9A7E8), fontSize = 10.sp)
             } },
-            confirmButton = { TextButton(onClick = { pending = null; onImport(item.title, item.url, item.type, "", "", "", HayTvPortalProfile()) }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text("Vazgeç", color = Color.White) } })
+            confirmButton = { HayTvTextButton(onClick = { pending = null; onImport(item.title, item.url, item.type, "", "", "", HayTvPortalProfile()) }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
+            dismissButton = { HayTvTextButton(onClick = { pending = null }) { Text("Vazgeç", color = Color.White) } })
     }
     if (customConsent) {
         val type = when (section) {
@@ -430,12 +430,12 @@ internal fun HayTvSourceCenter(
             }
         }
         val url = if (section == "Dosya") selectedFileUri else address.trim()
-        AlertDialog(onDismissRequest = { customConsent = false }, containerColor = Color(0xFF171522),
+        HayTvAlertDialog(onDismissRequest = { customConsent = false }, containerColor = Color(0xFF171522),
             icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
             title = { Text("Kaynak eklemeden önce", color = Color.White) },
             text = { Text("Bu kaynağın yayınlarını kullanma ve izleme hakkına sahip olduğunu onaylamalısın. Üçüncü taraf M3U/JSON dosyaları veya hesaplar telif ihlali içerebilir. HayalOS kaynak sağlayıcısı değildir; izinsiz yayınları doğrulayamaz. Yasal sorumluluk, kaynağı ekleyen ve kullanan kişiye aittir. Yalnızca yetkili olduğun kaynaklarla devam et.", color = Color(0xFFD5D0E3), fontSize = 12.sp) },
-            confirmButton = { TextButton(onClick = { customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, if (type in setOf("xtream", "stalker", "enigma2", "tvheadend")) username.trim() else "", if (type in setOf("xtream", "enigma2", "tvheadend")) password else "", epg.trim(), if (type == "stalker") portalProfile else HayTvPortalProfile()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
-            dismissButton = { TextButton(onClick = { customConsent = false }) { Text("Vazgeç", color = Color.White) } })
+            confirmButton = { HayTvTextButton(onClick = { customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, if (type in setOf("xtream", "stalker", "enigma2", "tvheadend")) username.trim() else "", if (type in setOf("xtream", "enigma2", "tvheadend")) password else "", epg.trim(), if (type == "stalker") portalProfile else HayTvPortalProfile()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
+            dismissButton = { HayTvTextButton(onClick = { customConsent = false }) { Text("Vazgeç", color = Color.White) } })
     }
 }
 
@@ -456,7 +456,7 @@ internal fun HayTvPortalProfileFields(
     Text("Yetkili cihaz profili", color = Color.White, fontSize = 12.sp)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         listOf("MAG250", "MAG254", "MAG256", "MAG322", "MAG324", "MAG420", "MAG424").forEach { model ->
-            FilterChip(selected = profile.model == model, onClick = { onChange(profile.copy(model = model)) }, label = { Text(model) })
+            FilterChip(modifier = Modifier.hayTvFocusOutline(), selected = profile.model == model, onClick = { onChange(profile.copy(model = model)) }, label = { Text(model) })
         }
     }
     OutlinedTextField(value = profile.serial, onValueChange = { onChange(profile.copy(serial = it.trim().take(128))) },
