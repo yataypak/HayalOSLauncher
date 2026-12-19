@@ -77,6 +77,27 @@ internal class HayTvHomeIndex private constructor(context: Context) :
         } finally { db.endTransaction() }
     }
 
+    /** Refresh public movie/series previews without deleting a kind whose request failed. */
+    @Synchronized
+    fun replaceSourceKinds(source: IptvSource, entries: Sequence<IptvEntry>) {
+        val rows = entries.filter { it.kind == "movie" || it.kind == "series" }.toList()
+        if (rows.isEmpty()) return
+        val db = writableDatabase
+        val now = System.currentTimeMillis()
+        db.beginTransaction()
+        try {
+            rows.map { it.kind }.distinct().forEach { kind ->
+                db.delete("catalog", "source_id=? AND kind=?", arrayOf(source.id, kind))
+            }
+            rows.forEachIndexed { i, e ->
+                val item = IptvHomeItem(e.id, source.id, source.name, e.name, e.group, e.logo, e.kind,
+                    e.description, e.genre, e.releaseYear, e.imdbRating, e.imdbId, e.cast)
+                check(db.insertWithOnConflict("catalog", null, values(item, now, i), SQLiteDatabase.CONFLICT_REPLACE) != -1L)
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     @Synchronized
     fun removeSource(sourceId: String) {
         writableDatabase.delete("catalog", "source_id=?", arrayOf(sourceId))
