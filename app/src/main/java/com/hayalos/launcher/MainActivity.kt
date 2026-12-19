@@ -75,6 +75,69 @@ class MainActivity : ComponentActivity() {
     // Only the active HayTv page registers this listener. Other launcher pages retain Android input handling.
     internal var hayTvJoystickHandler: ((android.view.MotionEvent) -> Boolean)? = null
 
+    private val remotePadHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val remotePadAxes = FloatArray(4)
+    private val releaseLeftPad = Runnable { remotePadAxes[0] = 0f; remotePadAxes[1] = 0f; dispatchRemotePadAxes() }
+    private val releaseRightPad = Runnable { remotePadAxes[2] = 0f; remotePadAxes[3] = 0f; dispatchRemotePadAxes() }
+
+    private fun dispatchRemotePadAxes() {
+        if (!hasWindowFocus()) return
+        val properties = android.view.MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = android.view.MotionEvent.TOOL_TYPE_UNKNOWN
+        }
+        val coordinates = android.view.MotionEvent.PointerCoords().apply {
+            x = remotePadAxes[0]
+            y = remotePadAxes[1]
+            setAxisValue(android.view.MotionEvent.AXIS_Z, remotePadAxes[2])
+            setAxisValue(android.view.MotionEvent.AXIS_RZ, remotePadAxes[3])
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        val event = android.view.MotionEvent.obtain(
+            now, now, android.view.MotionEvent.ACTION_MOVE, 1, arrayOf(properties), arrayOf(coordinates),
+            0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_JOYSTICK, 0
+        )
+        try { dispatchGenericMotionEvent(event) } finally { event.recycle() }
+    }
+
+    internal fun dispatchNativeRemoteGamepad(action: String) {
+        if (!hasWindowFocus() || !HayTvPhoneRemote.isNativeGamepadAction(action)) return
+        if (action.startsWith("axis_")) {
+            val parts = action.split('_')
+            val offset = if (parts[1] == "l") 0 else 2
+            remotePadAxes[offset] = parts[2].toInt() / 100f
+            remotePadAxes[offset + 1] = parts[3].toInt() / 100f
+            val reset = if (offset == 0) releaseLeftPad else releaseRightPad
+            remotePadHandler.removeCallbacks(reset)
+            remotePadHandler.postDelayed(reset, 750L)
+            dispatchRemotePadAxes()
+            return
+        }
+        val keyCode = when (action) {
+            "gamepad_a" -> android.view.KeyEvent.KEYCODE_BUTTON_A
+            "gamepad_b" -> android.view.KeyEvent.KEYCODE_BUTTON_B
+            "gamepad_x" -> android.view.KeyEvent.KEYCODE_BUTTON_X
+            "gamepad_y" -> android.view.KeyEvent.KEYCODE_BUTTON_Y
+            "gamepad_l1" -> android.view.KeyEvent.KEYCODE_BUTTON_L1
+            "gamepad_r1" -> android.view.KeyEvent.KEYCODE_BUTTON_R1
+            "gamepad_l2" -> android.view.KeyEvent.KEYCODE_BUTTON_L2
+            "gamepad_r2" -> android.view.KeyEvent.KEYCODE_BUTTON_R2
+            "gamepad_l3" -> android.view.KeyEvent.KEYCODE_BUTTON_THUMBL
+            "gamepad_r3" -> android.view.KeyEvent.KEYCODE_BUTTON_THUMBR
+            "gamepad_start" -> android.view.KeyEvent.KEYCODE_BUTTON_START
+            "gamepad_select" -> android.view.KeyEvent.KEYCODE_BUTTON_SELECT
+            "gamepad_up" -> android.view.KeyEvent.KEYCODE_DPAD_UP
+            "gamepad_down" -> android.view.KeyEvent.KEYCODE_DPAD_DOWN
+            "gamepad_left" -> android.view.KeyEvent.KEYCODE_DPAD_LEFT
+            "gamepad_right" -> android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+            else -> return
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        for (eventAction in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+            dispatchKeyEvent(android.view.KeyEvent(now, now, eventAction, keyCode, 0, 0, 0, 0, 0, android.view.InputDevice.SOURCE_GAMEPAD))
+        }
+    }
+
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
         if (event.actionMasked == android.view.MotionEvent.ACTION_MOVE &&
             (event.source and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK &&
@@ -589,7 +652,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 HayalRemoteAccessibilityService.connected &&
                 HayalRemoteAccessibilityService.foregroundPackageName.isNotBlank() &&
                 HayalRemoteAccessibilityService.foregroundPackageName != ctx.packageName
-            if (externalNavigation) {
+            if (HayTvPhoneRemote.isNativeGamepadAction(action)) {
+                var owner: Context? = ctx
+                while (owner != null && owner !is MainActivity) owner = (owner as? android.content.ContextWrapper)?.baseContext
+                (owner as? MainActivity)?.dispatchNativeRemoteGamepad(action)
+            } else if (externalNavigation) {
                 ctx.sendBroadcast(
                     Intent(HayalRemoteAccessibilityService.ACTION_REMOTE_KEY)
                         .setPackage(ctx.packageName)
@@ -617,6 +684,17 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "open_hayfeed" -> page = "hayfeed"
                 }
                 sheet = null; renaming = null; quick = false
+            } else if (action == "home" || action == "exit") {
+                pendingSharedMedia = ""; page = "home"; sheet = null; renaming = null; quick = false
+            } else if (action == "apps") {
+                pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false
+            } else if (action == "quick_settings") {
+                quick = true
+            } else if (action == "vol_up" || action == "vol_down") {
+                (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    if (action == "vol_up") android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, 0
+                )
             } else if (page == "haytv") {
                 if (action != "open_haytv") enqueueHayCastPlayerAction(action)
             } else {
@@ -667,7 +745,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.appLaunchRequests.collect { packageName ->
-            val launchIntent = runCatching { ctx.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
+            val launchIntent = runCatching { ctx.packageManager.getLeanbackLaunchIntentForPackage(packageName) ?: ctx.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
             if (launchIntent == null) {
                 Toast.makeText(ctx, "Bu uygulama artık başlatılamıyor.", Toast.LENGTH_SHORT).show()
             } else {

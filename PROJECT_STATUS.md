@@ -301,3 +301,11 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 ## HayCast aşama 2 — yerel keşif ve PIN
 - `6c5c423e`, `2736cbea`, `7bb6f73d`, `8381882d`: Android NSD/DNS-SD `_haycast._tcp.` yerel cihaz duyurusu ve keşfi; sadece ad, port, protokol, sürüm. Keşif listesi PIN giriş sayfasını açar, sekiz haneli SecureRandom PIN, on dakika geçerlilik, sekiz yanlış denemeden sonra kilit; TV'nin mevcut ayrı eşleştirme onayı ve cihaz kapsamları korunur. Yerel sunucu açılışında Cloudflare rölesi otomatik başlamaz. QR ve manuel adres korunur. Yerel HTTP şifreli değildir; güvenilir LAN ile sınırlı kullanım uyarısı, TLS ve karşılıklı kimlik doğrulama sonraki aşamada. Cihaz taraması ekrandan çıkınca durur; duyuru bağlantı kapatılınca kaldırılır. KDE Connect ve LocalSend mimari referansı; protokol uyumluluğu iddia edilmez. Önceki 50537208237 run yeni commit nedeniyle iptal durumunda; son derleme ve beş JVM testi henüz doğrulanmadı. Fiziksel LAN/NSD, PIN, QR ve röle testleri açık.
+
+## HayCast V8 Premium — 20.12.2026 denetimi
+
+- Gruplandırılmış V8 kumanda, PWA ayarları, güncelleme merkezi ve yatay kontrolcü korundu.
+- V58: Android TV Leanback uygulama açma, HayTv açıkken ana ekran ve ses yönlendirmesi, metin sınırı, altı sabit düzenlenebilir kısayol, klavye yerleşimi ve yerel oyun kumandası olayları iyileştirildi.
+- Uygulama içi oyun profili yalnız HayalOS ön plandayken Android joystick/key olaylarını iletir; genel Android uygulamalarına sistem çapında sanal HID enjeksiyonu değildir. Dış uygulamalarda erişilebilirlik tabanlı gezinme kullanılabilir.
+- Chromium etkileşim regresyonu sahte TV uç noktasıyla CI kapsamına eklendi. Gerçek Mi Box/Android TV/Fire TV ve yerel/HTTPS cihaz eşleştirmesi ayrı fiziksel doğrulama gerektirir.
+- Açık: yeni APK'nın gerçek cihaz testi, Cloudflare canlı yayın doğrulaması ve üçüncü taraf oyunlarda Android'in izin verdiği kontrol yöntemlerinin cihaz bazında testi.

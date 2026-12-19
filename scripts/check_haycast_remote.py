@@ -38,7 +38,7 @@ for button in ("pwaClose","pwaRemote","pwaFull","pwaShortcuts","pwaUpdate","pwaI
 for preference in ("size","radius","gap","style","theme","background","labels","motion","haptics","layout","padHeight","keyHeight","openInput","longPress","doubleTap","deadzone","repeat","reconnect","autoUpdate","physicalKeys"):
     assert f"'{preference}'," in html, f"Missing settings editor: {preference}"
 assert "localStorage.setItem(prefsKey" in html and "normalizePrefs" in html and "applyPrefs()" in html
-assert "v57" in (base / "sw.js").read_text(encoding="utf-8")
+assert "v58" in (base / "sw.js").read_text(encoding="utf-8")
 print("Validated advanced preferences, local persistence and drawer bindings.")
 
 # V8 groups, keyboard and Android section routes.
@@ -47,5 +47,8 @@ for token in ('v8system','v8main','v8split','v8numbers','v8apps','v8input','v8me
 assert "[1,2,3,4,5,6,7,8,9,'←',0,'OK']" in html
 for action in ('open_haytv','open_hayapps','open_haygame','open_hayfeed'):
     assert action in allowed and action in buttons, action
-assert set(re.findall(r'data-vp="([a-z_]+)"',html)) <= allowed
+assert set(re.findall(r'data-vp="([a-z_0-9]+)"',html)) <= allowed | kotlin_set("NATIVE_GAMEPAD_ACTIONS")
 print("Validated V8 grouping, numeric order, gamepad actions and section shortcuts.")
+
+assert "isNativeGamepadAction" in server and "dispatchNativeRemoteGamepad" in Path("app/src/main/java/com/hayalos/launcher/MainActivity.kt").read_text(encoding="utf-8")
+assert "gamepad_l3" in html and "axis_" in html

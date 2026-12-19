@@ -307,11 +307,11 @@ internal object HayTvPhoneRemote {
                                 session.parseBody(fields)
                                 val packageName = JSONObject(fields["postData"].orEmpty()).optString("packageName").trim()
                                 val validPackage = packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
-                                val launchIntent = if (validPackage) context?.packageManager?.getLaunchIntentForPackage(packageName) else null
+                                val launchIntent = if (validPackage) context?.packageManager?.let { it.getLeanbackLaunchIntentForPackage(packageName) ?: it.getLaunchIntentForPackage(packageName) } else null
                                 when {
                                     !validPackage -> newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Geçersiz uygulama paketi.\"}")
                                     launchIntent == null -> newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", "{\"ok\":false,\"error\":\"Bu uygulama TV’de yüklü veya başlatılabilir değil.\"}")
-                                    !mutableAppLaunchRequests.tryEmit(packageName) -> newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV şu anda meşgul.\"}")
+                                    (mutableAppLaunchRequests.subscriptionCount.value == 0 || !mutableAppLaunchRequests.tryEmit(packageName)) -> newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV şu anda meşgul.\"}")
                                     else -> newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true,\"message\":\"Uygulama TV’ye iletildi.\"}")
                                 }
                             } catch (_: Exception) {
@@ -670,7 +670,7 @@ internal object HayTvPhoneRemote {
                                 val value = JSONObject(files["postData"].orEmpty()).optString("text").take(512)
                                 if (value.isBlank() || value.any { it.code == 0 }) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", "Metin boş veya geçersiz.").toString())
-                                } else if (!mutableTextRequests.tryEmit(value)) {
+                                } else if (mutableTextRequests.subscriptionCount.value == 0 || !mutableTextRequests.tryEmit(value)) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Metin gönderilemiyor.").toString())
                                 } else {
                                     newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("message", "Metin TV'ye iletildi.").toString())
@@ -986,8 +986,16 @@ internal object HayTvPhoneRemote {
         return device.approved && isTokenValid(session) && (requiredScope == null || requiredScope in device.scopes)
     }
 
+    internal fun isNativeGamepadAction(action: String): Boolean {
+        if (action in NATIVE_GAMEPAD_ACTIONS) return true
+        val parts = action.split('_')
+        return parts.size == 4 && parts[0] == "axis" && parts[1] in setOf("l", "r") &&
+            parts[2].toIntOrNull()?.let { it in -100..100 } == true &&
+            parts[3].toIntOrNull()?.let { it in -100..100 } == true && action.length <= 20
+    }
+
     internal fun isAllowedRemoteAction(action: String): Boolean = action in ALLOWED_ACTIONS ||
-        (action.length == 7 && action.startsWith("digit_") && action.last() in '0'..'9')
+        (action.length == 7 && action.startsWith("digit_") && action.last() in '0'..'9') || isNativeGamepadAction(action)
 
     internal fun isPlayerRemoteAction(action: String): Boolean = action in PLAYER_ACTIONS
 
@@ -1344,5 +1352,6 @@ internal object HayTvPhoneRemote {
     private val ALL_SCOPES = setOf(SCOPE_REMOTE, SCOPE_SCREEN, SCOPE_APPS, SCOPE_PLAYER, SCOPE_CONTENT, SCOPE_MEDIA)
     private val APP_ACTIONS = setOf("apps", "recent", "open_hayapps", "open_haygame")
     private val PLAYER_ACTIONS = setOf("epg", "pip", "sources", "tools", "library", "settings", "search", "mute", "play_pause", "prev", "next", "channel_prev", "channel_next", "item_prev", "item_next", "seek_back", "seek_forward", "aspect", "subtitle_toggle", "audio_track", "sleep_timer", "speed", "quality", "lock_controls", "info", "favorite_toggle", "stop", "page_next", "page_prev")
+    private val NATIVE_GAMEPAD_ACTIONS = setOf("gamepad_a", "gamepad_b", "gamepad_x", "gamepad_y", "gamepad_l1", "gamepad_r1", "gamepad_l2", "gamepad_r2", "gamepad_l3", "gamepad_r3", "gamepad_start", "gamepad_select", "gamepad_up", "gamepad_down", "gamepad_left", "gamepad_right")
     private val ALLOWED_ACTIONS = setOf("up", "down", "left", "right", "ok", "back", "menu", "home", "device_home", "apps", "recent", "quick_settings", "power", "epg", "pip", "sources", "tools", "library", "settings", "search", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "channel_prev", "channel_next", "item_prev", "item_next", "seek_back", "seek_forward", "mute", "aspect", "subtitle_toggle", "audio_track", "sleep_timer", "speed", "quality", "lock_controls", "open_haytv", "open_hayapps", "open_haygame", "open_hayfeed", "color_red", "color_green", "color_yellow", "color_blue", "exit", "info", "favorite_toggle", "stop", "page_next", "page_prev")
 }
