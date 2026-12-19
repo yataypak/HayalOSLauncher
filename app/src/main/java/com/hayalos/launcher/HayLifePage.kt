@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.hayalos.launcher.service.HayalNotificationListener
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,8 +40,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-private data class FeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true)
-private data class FeedItem(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long)
+private data class FeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "")
+private data class FeedItem(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "")
 private val feedKinds = listOf("Forumlar", "Videolar", "Sosyal", "Siteler")
 private fun feedIcon(kind: String): ImageVector = when(kind) {
     "Forumlar" -> Icons.Rounded.Forum
@@ -55,12 +56,12 @@ private object HayFeedStore {
     fun sources(ctx: Context): List<FeedSource> = runCatching {
         val a = JSONArray(prefs(ctx).getString("sources", "[]"))
         (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { j ->
-            FeedSource(j.getString("id"), j.getString("name"), j.getString("url"), j.optString("kind", "Siteler"), j.optBoolean("enabled", true))
+            FeedSource(j.getString("id"), j.getString("name"), j.getString("url"), j.optString("kind", "Siteler"), j.optBoolean("enabled", true), j.optString("appPackage"))
         } }
     }.getOrDefault(emptyList())
     fun saveSources(ctx: Context, sources: List<FeedSource>) {
         val a = JSONArray()
-        sources.forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("url",it.url).put("kind",it.kind).put("enabled",it.enabled)) }
+        sources.forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("url",it.url).put("kind",it.kind).put("enabled",it.enabled).put("appPackage",it.appPackage)) }
         prefs(ctx).edit().putString("sources",a.toString()).apply()
     }
     fun set(ctx: Context,key: String) = prefs(ctx).getStringSet(key,emptySet()).orEmpty().toSet()
@@ -180,7 +181,7 @@ private object HayFeedReader {
                         fieldDepth=-1; field=""
                     }
                     if(parser.depth==depth) {
-                        val target=link(base,address.ifBlank { guid })
+                        val target=link(base,address.ifBlank { guid.takeIf { it.startsWith("https://",true) }.orEmpty() }).takeIf { address.isNotBlank() || guid.startsWith("https://",true) }.orEmpty()
                         if(title.isNotBlank() && target.isNotBlank()) result.add(FeedItem(source.id+"|"+target,source.id,title.take(240),target,desc.take(800),link(base,image).takeIf { image.isNotBlank() }.orEmpty(),stamp.take(100),date(stamp)))
                         depth=-1
                     }
@@ -229,6 +230,12 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     var editor by remember { mutableStateOf<FeedSource?>(null) }
     var itemDialog by remember { mutableStateOf<FeedItem?>(null) }
     var deleteSource by remember { mutableStateOf<FeedSource?>(null) }
+    var appPicker by remember { mutableStateOf(false) }
+    var appKind by remember { mutableStateOf("Sosyal") }
+    var appQuery by remember { mutableStateOf("") }
+    var appEntries by remember { mutableStateOf<Map<String,List<FeedItem>>>(emptyMap()) }
+    var appAccess by remember { mutableStateOf(false) }
+    val installedApps=remember(appPicker) { if(appPicker) MediaCardFeedPreferences.installedApps(ctx) else emptyList() }
     fun toggle(key: String,id: String) {
         when(key) {
             "saved" -> { saved=if(id in saved) saved-id else saved+id; HayFeedStore.saveSet(ctx,key,saved) }
@@ -237,20 +244,24 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     }
     fun open(item: FeedItem) {
         read=read+item.id; HayFeedStore.saveSet(ctx,"read",read)
+        if(item.appPackage.isNotBlank()) {
+            if(!HayalNotificationListener.openNotification(item.notificationKey)) launchPkg(ctx,item.appPackage)
+            return
+        }
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { android.widget.Toast.makeText(ctx,"Bağlantıyı açabilecek uygulama bulunamadı.",android.widget.Toast.LENGTH_SHORT).show() }
     }
     fun updateSources(next: List<FeedSource>) { sources=next; HayFeedStore.saveSources(ctx,next) }
     fun addSource(kind: String="Siteler") { editor=FeedSource(UUID.randomUUID().toString(),"","",kind) }
     LaunchedEffect(sources,interval,refresh) {
-        if(sources.none { it.enabled }) { loading=false; return@LaunchedEffect }
+        if(sources.none { it.enabled && it.appPackage.isBlank() }) { loading=false; return@LaunchedEffect }
         do {
             loading=true
             try {
                 // Each source has its own failure state; publish results as they arrive.
                 coroutineScope {
                     val gate=kotlinx.coroutines.sync.Semaphore(3)
-                    sources.filter { it.enabled }.forEach { source ->
+                    sources.filter { it.enabled && it.appPackage.isBlank() }.forEach { source ->
                         launch {
                             gate.acquire()
                             try {
@@ -271,8 +282,19 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
             delay(interval.coerceIn(5,120)*60_000L)
         } while(true)
     }
+    LaunchedEffect(sources) {
+        while(true) {
+            appAccess=HayalNotificationListener.accessAllowed(ctx)
+            val selected=sources.filter { it.enabled && it.appPackage.isNotBlank() }
+            val notices=if(appAccess && selected.isNotEmpty()) HayalNotificationListener.items.toList() else emptyList()
+            appEntries=selected.associate { source -> source.id to notices.filter { it.packageName==source.appPackage && !it.isMediaPlayback }.map { n ->
+                FeedItem(source.id+"|"+n.key+"|"+n.time,source.id,n.title,"",n.body,"","",n.time,n.key,n.packageName)
+            } }
+            delay(5000L)
+        }
+    }
     val sourceMap=sources.associateBy { it.id }
-    val all=sources.filter { it.enabled }.flatMap { cached[it.id].orEmpty() }.distinctBy { it.id }.sortedByDescending { it.time }
+    val all=sources.filter { it.enabled }.flatMap { if(it.appPackage.isNotBlank()) appEntries[it.id].orEmpty() else cached[it.id].orEmpty() }.distinctBy { it.id }.sortedByDescending { it.time }
     val blockedWords=blocked.split(',').map { it.trim() }.filter { it.isNotBlank() }
     val interestWords=interests.split(',').map { it.trim() }.filter { it.isNotBlank() }
     val visible=all.filter { item ->
@@ -324,19 +346,23 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                         item { val (editing,gate)=rememberTvKeyboardGate(); OutlinedTextField(blocked,{blocked=it;HayFeedStore.saveString(ctx,"blocked",it)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Gizlenecek kelimeler (virgülle)")}); TvTextEditActions(blocked,onValueChange={blocked=it;HayFeedStore.saveString(ctx,"blocked",it)}) }
                         item { GlassButton("Tümünü okundu işaretle",Icons.Rounded.DoneAll,Modifier.fillMaxWidth()) { read=read+all.map { it.id };HayFeedStore.saveSet(ctx,"read",read) } }
                         item { GlassButton("Kaynakları yönet",Icons.Rounded.List,Modifier.fillMaxWidth()) { mode="Kaynaklarım" } }
+                        item { GlassButton("Uygulama bildirim izni",Icons.Rounded.Notifications,Modifier.fillMaxWidth()) { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
                         item { Text("Akışlar açık RSS/Atom kaynaklarından alınır. Özel hesaplar ve giriş gerektiren konular için resmi bağlantı gerekir. Otomatik yenileme HayFeed açıkken çalışır.",color=homeMuted(theme),fontSize=12.sp) }
                     }
                 } else if(mode=="Kaynaklarım") {
-                    GlassButton("Yeni kaynak ekle",Icons.Rounded.Add,Modifier.fillMaxWidth()) { addSource() }
+                    LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                        item { GlassButton("Site / RSS ekle",Icons.Rounded.Add) { addSource() } }
+                        item { GlassButton("Uygulama ekle",Icons.Rounded.Apps) { appQuery="";appPicker=true } }
+                    }
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                         items(sources,key={it.id}) { source ->
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(theme)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 Text(source.name,color=homeInk(theme),fontWeight=FontWeight.Bold)
-                                Text(source.kind+" • "+(if(source.enabled) status[source.id] ?: "Hazır" else "Kapalı"),color=homeMuted(theme),fontSize=11.sp)
-                                Text(source.url,color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                Text(source.kind+" • "+(if(!source.enabled) "Kapalı" else if(source.appPackage.isNotBlank()) { if(appAccess) "${appEntries[source.id].orEmpty().size} bildirim" else "Bildirim izni gerekli" } else status[source.id] ?: "Hazır"),color=homeMuted(theme),fontSize=11.sp)
+                                Text(source.appPackage.ifBlank { source.url },color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                     item { GlassButton(if(source.enabled) "Durdur" else "Etkinleştir",Icons.Rounded.PlayArrow) { updateSources(sources.map { if(it.id==source.id) it.copy(enabled=!it.enabled) else it }) } }
-                                    item { GlassButton("Düzenle",Icons.Rounded.Edit) { editor=source } }
+                                    if(source.appPackage.isBlank()) item { GlassButton("Düzenle",Icons.Rounded.Edit) { editor=source } }
                                     item { GlassButton("Sil",Icons.Rounded.Delete) { deleteSource=source } }
                                 }
                             }
@@ -354,7 +380,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                             Icon(Icons.Rounded.RssFeed,null,tint=homeFocus(theme),modifier=Modifier.size(48.dp))
                             Text("Kendi akışını oluştur",color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Bold)
                             Text("Forum, video kanalı, sosyal akış veya site ekle. Yalnızca gerçek kaynaklar gösterilir.",color=homeMuted(theme),fontSize=12.sp)
-                            GlassButton("İlk kaynağı ekle",Icons.Rounded.Add) { addSource() }
+                            GlassButton("İlk kaynağı ekle",Icons.Rounded.Add) { mode="Kaynaklarım" }
                         }
                     } else if(visible.isEmpty()) {
                         Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
@@ -397,6 +423,23 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
             }
         }
     }
+    if(appPicker) {
+        AlertDialog(onDismissRequest={appPicker=false},title={Text("Uygulama akışı ekle")},text={
+            Column(Modifier.heightIn(max=360.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                Text("Yalnızca seçtiğin uygulamanın Android bildirimleri okunur; özel hesabın veya uygulama içi akışın taranmaz. Bildirimler HayFeed önbelleğine yazılmaz.",fontSize=11.sp)
+                if(!appAccess) GlassButton("Bildirim erişimini aç",Icons.Rounded.Notifications,Modifier.fillMaxWidth()) { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                val (editing,gate)=rememberTvKeyboardGate()
+                OutlinedTextField(appQuery,{appQuery=it},readOnly=!editing,singleLine=true,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Uygulama ara")})
+                TvTextEditActions(appQuery,onValueChange={appQuery=it})
+                LazyRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) { items(feedKinds) { k -> GlassButton(k,feedIcon(k),selected=appKind==k) { appKind=k } } }
+                LazyColumn(Modifier.weight(1f,fill=false),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    items(installedApps.filter { it.label.contains(appQuery,true) && sources.none { source -> source.appPackage==it.packageName } },key={it.packageName}) { app ->
+                        GlassButton(app.label,Icons.Rounded.Apps,Modifier.fillMaxWidth()) { updateSources(sources+FeedSource(UUID.randomUUID().toString(),app.label,"",appKind,appPackage=app.packageName)); appPicker=false; mode="Kaynaklarım" }
+                    }
+                }
+            }
+        },confirmButton={TextButton(onClick={appPicker=false}){Text("Kapat")}})
+    }
     editor?.let { original ->
         var name by remember(original.id) { mutableStateOf(original.name) }
         var address by remember(original.id) { mutableStateOf(original.url) }
@@ -428,7 +471,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                 Text(item.description.ifBlank { sourceMap[item.source]?.name.orEmpty() },maxLines=6,overflow=TextOverflow.Ellipsis)
                 GlassButton(if(item.id in saved) "Kaydedilenlerden çıkar" else "Kaydet",Icons.Rounded.Bookmark,Modifier.fillMaxWidth()) { toggle("saved",item.id) }
                 GlassButton(if(item.id in followed) "Takibi bırak" else "Bu konuyu takip et",Icons.Rounded.Star,Modifier.fillMaxWidth()) { toggle("followed",item.id) }
-                Text("Takip edilen içerik kaynak akışında yeniden yayınlanırsa güncellenir. Yeni cevaplar için forumun konu RSS bağlantısını ekleyin.",fontSize=11.sp)
+                Text(if(item.appPackage.isNotBlank()) "Bu kart uygulamanın mevcut Android bildirimidir; uygulama içi özel içerik değildir." else "Takip edilen içerik kaynak akışında yeniden yayınlanırsa güncellenir. Yeni cevaplar için forumun konu RSS bağlantısını ekleyin.",fontSize=11.sp)
             }
         },confirmButton={TextButton(onClick={open(item);itemDialog=null}){Text("Aç")}},dismissButton={TextButton(onClick={itemDialog=null}){Text("Kapat")}})
     }
