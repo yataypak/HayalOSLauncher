@@ -767,7 +767,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 setupReturnPage = page
                 pageStateHolder.removeState("setup")
             }
-            page = when (p) { "store" -> "haylife"; "games" -> "haycast"; else -> p }
+            page = when (p) { "store", "haylife" -> "hayfeed"; "games" -> "haycast"; else -> p }
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },
         { AppCache.clear(); tick++ }
@@ -1020,7 +1020,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         onOpenMedia = { uri -> pendingSharedMedia = uri; page = "haytv" }
                     )
                 }
-                "haylife" -> HayalCenterShell(ui, "haylife") { HayFeedPage(ui, onBack = { page = "home" }) }
+                "hayfeed", "haylife" -> HayFeedPage(ui, onBack = { page = "home" })
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "modules" -> ModuleManagerPage(ui) { page = settingsSubpageReturnPage }
