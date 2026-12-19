@@ -56,6 +56,32 @@ private data class HayFeedEntry(val id: String, val source: String, val title: S
 private val feedKinds = listOf("Forumlar", "Videolar", "Sosyal", "Siteler")
 private val messengerPackages = setOf("org.telegram.messenger","org.telegram.messenger.web","org.thunderdog.challegram","com.whatsapp","com.whatsapp.w4b","org.thoughtcrime.securesms","com.facebook.orca","jp.naver.line.android","com.viber.voip","com.discord")
 private fun isMessenger(pkg:String) = pkg in messengerPackages
+private data class HayFeedService(val name:String,val kind:String,val website:String,val packages:Set<String>,val help:String)
+private val hayFeedServices=listOf(
+    HayFeedService("YouTube","Videolar","https://www.youtube.com/",setOf("com.google.android.youtube","com.google.android.youtube.tv"),"Kanal adresi veya UC kimliği; resmi gömülü oynatıcı."),
+    HayFeedService("Telegram","Mesajlar","https://web.telegram.org/",setOf("org.telegram.messenger","org.telegram.messenger.web","org.thunderdog.challegram"),"Kurulu uygulama bildirimleri veya resmi web istemcisi; tam TDLib bağlantısı henüz yok."),
+    HayFeedService("WhatsApp","Mesajlar","https://web.whatsapp.com/",setOf("com.whatsapp","com.whatsapp.w4b"),"Kurulu uygulama bildirimleri veya desteklenirse resmi bağlı cihaz web oturumu."),
+    HayFeedService("Instagram","Sosyal","https://www.instagram.com/",setOf("com.instagram.android","com.instagram.lite"),"Bildirim bağlantısı veya resmi site; kişisel akış API izni yok."),
+    HayFeedService("Facebook","Sosyal","https://www.facebook.com/",setOf("com.facebook.katana","com.facebook.lite"),"Bildirim bağlantısı veya resmi site; hesap API kaydı gerekli."),
+    HayFeedService("X","Sosyal","https://x.com/",setOf("com.twitter.android"),"Bildirim bağlantısı veya resmi site; API hesabı gerekebilir."),
+    HayFeedService("TikTok","Videolar","https://www.tiktok.com/",setOf("com.zhiliaoapp.musically","com.ss.android.ugc.trill"),"Bildirim bağlantısı veya resmi site; kişisel akış sınırlı."),
+    HayFeedService("Reddit","Forumlar","https://www.reddit.com/",setOf("com.reddit.frontpage"),"Açık topluluk RSS adresi veya resmi site."),
+    HayFeedService("Bluesky","Sosyal","https://bsky.app/",setOf("xyz.blueskyweb.app"),"Açık profil akışı; yerel yazma API yetkisi henüz yok."),
+    HayFeedService("Mastodon","Sosyal","https://mastodon.social/",setOf("org.joinmastodon.android"),"Profil RSS veya resmi OAuth bağlantısı."),
+    HayFeedService("Twitch","Videolar","https://www.twitch.tv/",setOf("tv.twitch.android.app"),"Bildirim bağlantısı veya resmi site."),
+    HayFeedService("Vimeo","Videolar","https://vimeo.com/",setOf("com.vimeo.android.videoapp"),"Açık akış veya resmi site."),
+    HayFeedService("Dailymotion","Videolar","https://www.dailymotion.com/",setOf("com.dailymotion.dailymotion"),"Açık akış veya resmi site.")
+)
+private fun hayFeedYoutubeId(raw:String):String {
+    val u=runCatching{Uri.parse(raw)}.getOrNull() ?: return ""
+    if(u.scheme!="https" || u.userInfo!=null) return ""
+    val id=when(u.host?.lowercase()) {
+        "youtu.be" -> u.pathSegments.firstOrNull().orEmpty()
+        "youtube.com","www.youtube.com","m.youtube.com" -> if(u.path=="/watch") u.getQueryParameter("v").orEmpty() else if(u.pathSegments.firstOrNull() in setOf("shorts","live","embed")) u.pathSegments.getOrNull(1).orEmpty() else ""
+        else -> ""
+    }
+    return id.takeIf{it.matches(Regex("[A-Za-z0-9_-]{11}"))}.orEmpty()
+}
 private fun feedIcon(kind: String): ImageVector = when(kind) {
     "Forumlar" -> Icons.Rounded.Forum
     "Videolar" -> Icons.Rounded.PlayArrow
@@ -111,6 +137,7 @@ private object HayFeedReader {
             val id=u.path.substringAfter("/channel/","").substringBefore('/')
             if(id.matches(Regex("UC[A-Za-z0-9_-]{22}"))) return "https://www.youtube.com/feeds/videos.xml?channel_id="+id
         }
+        if(u.host.lowercase() in setOf("reddit.com","www.reddit.com","old.reddit.com") && u.path.matches(Regex("/r/[A-Za-z0-9_]+/?"))) return "https://www.reddit.com"+u.path.trimEnd('/')+"/.rss"
         if(u.host.equals("bsky.app",true) && u.path.matches(Regex("/profile/[^/]+/?"))) return u.toString().trimEnd('/')
         return u.toString()
     }
@@ -291,7 +318,12 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     var appAccess by remember { mutableStateOf(false) }
     var messageReveal by remember { mutableStateOf(false) }
     var messageConnect by remember { mutableStateOf<MediaFeedApp?>(null) }
-    val messengerApps=remember(appAccess,mode,appPicker) { MediaCardFeedPreferences.installedApps(ctx).filter { isMessenger(it.packageName) } }
+    var serviceWeb by remember { mutableStateOf<HayFeedService?>(null) }
+    var serviceConfirm by remember { mutableStateOf<HayFeedService?>(null) }
+    var servicesOpen by remember { mutableStateOf(false) }
+    var serviceApp by remember { mutableStateOf<Pair<HayFeedService,MediaFeedApp>?>(null) }
+    val serviceApps=remember(appAccess,mode,appPicker,servicesOpen) { MediaCardFeedPreferences.installedApps(ctx) }
+    val messengerApps=serviceApps.filter { isMessenger(it.packageName) }
     val installedApps=remember(appPicker) { if(appPicker) MediaCardFeedPreferences.installedApps(ctx) else emptyList() }
     fun toggle(key: String,id: String) {
         if(sources.any { isMessenger(it.appPackage) && id.startsWith(it.id+"|") }) return
@@ -427,7 +459,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                         }
                     }
                 } else if(mode=="Hesaplar") {
-                    HayFeedAccounts(ctx,Modifier.weight(1f).fillMaxWidth(),messengerApps,sources,appAccess,onMessengerConnect={ messageConnect=it },onMessengerDisconnect={ disconnectMessenger(it) },onConnected={ host ->
+                    HayFeedAccounts(ctx,Modifier.weight(1f).fillMaxWidth(),messengerApps,sources,appAccess,onServices={servicesOpen=true},onMessengerConnect={ messageConnect=it },onMessengerDisconnect={ disconnectMessenger(it) },onConnected={ host ->
                         val accountSource=HayFeedSource("mastodon-home","Mastodon • ana akış",host,"Sosyal",provider="mastodon_home")
                         cached=cached-accountSource.id; HayFeedStore.remove(ctx,accountSource)
                         updateSources(sources.filterNot { it.provider=="mastodon_home" }+accountSource); refresh++
@@ -452,6 +484,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                     }
                 } else if(mode=="Kaynaklarım") {
                     LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                        item { GlassButton("Platform seç",Icons.Rounded.Public) { servicesOpen=true } }
                         item { GlassButton("Site / RSS ekle",Icons.Rounded.Add) { addSource() } }
                         item { GlassButton("Uygulama ekle",Icons.Rounded.Apps) { appQuery="";appPicker=true } }
                     }
@@ -548,6 +581,59 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
             }
         }
     }
+    if(servicesOpen) {
+        Dialog(onDismissRequest={servicesOpen=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
+            Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) { GlassButton("Geri",Icons.Rounded.ArrowBack) {servicesOpen=false};Text("Platform bağlantıları",color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=10.dp)) }
+                Text("Her platformda gerçekten desteklenen bağlantıyı seç. Web oturumu, bildirim bağlantısı ve API akışı farklıdır.",color=homeMuted(theme),fontSize=12.sp)
+                LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    items(hayFeedServices,key={it.name}) { service ->
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                            Text(service.name,color=homeInk(theme),fontWeight=FontWeight.Bold)
+                            Text(service.help,color=homeMuted(theme),fontSize=11.sp)
+                            LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                if(service.kind!="Mesajlar") item { GlassButton("Akış ekle",Icons.Rounded.RssFeed) {
+                                    val sample=when(service.name) {"Reddit"->"https://www.reddit.com/r/";"Bluesky"->"https://bsky.app/profile/";"YouTube"->"";else->service.website}
+                                    editor=HayFeedSource(UUID.randomUUID().toString(),service.name,sample,service.kind);servicesOpen=false
+                                } }
+                                items(serviceApps.filter{it.packageName in service.packages},key={it.packageName}) { app ->
+                                    val linked=sources.any{it.appPackage==app.packageName && it.enabled}
+                                    GlassButton(if(linked) app.label+" • bağlı" else app.label+" • bildirim",Icons.Rounded.Notifications,selected=linked) {
+                                        if(!linked) {servicesOpen=false;if(isMessenger(app.packageName))messageConnect=app else serviceApp=service to app}
+                                        else {servicesOpen=false;mode=if(isMessenger(app.packageName))"Mesajlar" else "Kaynaklarım"}
+                                    }
+                                }
+                                item { GlassButton("Resmi site",Icons.Rounded.Public) { servicesOpen=false;serviceConfirm=service } }
+                                if(service.name=="Mastodon") item { GlassButton("OAuth hesabı",Icons.Rounded.Person) {servicesOpen=false;mode="Hesaplar"} }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    serviceApp?.let { (service,app) ->
+        AlertDialog(onDismissRequest={serviceApp=null},title={Text(app.label+" bildirim bağlantısı")},text={Text("Yalnızca bu cihazdaki uygulama bildirimleri HayFeed'e aktarılır. Bu işlem tam hesap erişimi sağlamaz.")},confirmButton={TextButton(onClick={
+            val existing=sources.firstOrNull{it.appPackage==app.packageName}
+            updateSources(if(existing==null)sources+HayFeedSource(UUID.randomUUID().toString(),app.label,"",service.kind,appPackage=app.packageName) else sources.map{if(it.id==existing.id)it.copy(enabled=true)else it})
+            serviceApp=null;mode="Kaynaklarım"
+            if(!appAccess)runCatching{ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+        }){Text("Bağla")}},dismissButton={TextButton(onClick={serviceApp=null}){Text("Vazgeç")}})
+    }
+    serviceConfirm?.let { service ->
+        AlertDialog(onDismissRequest={serviceConfirm=null},title={Text(service.name+" resmi web görünümü")},text={Text("Yalnızca resmi site açılır. Platform Android WebView veya bu cihazda oturum açmayı desteklemeyebilir. HayFeed parola, SMS kodu veya QR oturum bilgisi toplamaz. Google hesabı gibi harici yetkilendirme gerekiyorsa resmi tarayıcı kullanılmalıdır.")},confirmButton={TextButton(onClick={serviceConfirm=null;serviceWeb=service}){Text("HayFeed içinde aç")}},dismissButton={TextButton(onClick={serviceConfirm=null}){Text("Vazgeç")}})
+    }
+    serviceWeb?.let { service ->
+        Dialog(onDismissRequest={serviceWeb=null},properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
+            Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    GlassButton("Kapat",Icons.Rounded.Close) {serviceWeb=null}
+                    GlassButton("Resmi tarayıcı",Icons.Rounded.OpenInNew) {runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(service.website)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}}
+                }
+                HayFeedWebContent(service.website,Uri.parse(service.website).host.orEmpty(),Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+    }
     if(appPicker) {
         AlertDialog(onDismissRequest={appPicker=false},title={Text("Uygulama akışı ekle")},text={
             Column(Modifier.heightIn(max=360.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -567,7 +653,8 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     }
     messageConnect?.let { app ->
         AlertDialog(onDismissRequest={messageConnect=null},title={Text(app.label+" bağlantısı")},text={Text("HayFeed bu cihazdaki etkin mesaj bildirimlerini yalnızca Mesajlar ekranında, sen göster dediğinde okuyacak. Desteklenen bildirimlere yanıt gönderebilirsin. Sohbet geçmişi veya diğer cihazların mesajları eşitlenmez; mesaj metni HayFeed önbelleğine kaydedilmez.")},confirmButton={TextButton(onClick={
-            if(sources.none { it.appPackage==app.packageName }) updateSources(sources+HayFeedSource(UUID.randomUUID().toString(),app.label,"","Mesajlar",appPackage=app.packageName,provider="messenger_notifications"))
+            val existing=sources.firstOrNull{it.appPackage==app.packageName}
+            updateSources(if(existing==null)sources+HayFeedSource(UUID.randomUUID().toString(),app.label,"","Mesajlar",appPackage=app.packageName,provider="messenger_notifications") else sources.map{if(it.id==existing.id)it.copy(enabled=true,kind="Mesajlar",provider="messenger_notifications")else it})
             messageConnect=null;mode="Mesajlar";messageReveal=false
             if(!appAccess) runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }){Text("Bağla")}},dismissButton={TextButton(onClick={messageConnect=null}){Text("Vazgeç")}})
@@ -630,6 +717,7 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
     val theme=LocalTheme.current
     val ctx=LocalContext.current
     val trustedHost=remember(item.link) { runCatching { URL(item.link).takeIf { it.protocol=="https" && it.userInfo==null }?.host?.lowercase() }.getOrNull().orEmpty() }
+    val youtubeId=remember(item.link){hayFeedYoutubeId(item.link)}
     val scope=rememberCoroutineScope()
     var mastodonAction by remember(item.id) { mutableStateOf("") }
     var mastodonText by remember(item.id) { mutableStateOf("") }
@@ -648,7 +736,7 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
             }
         }
     }
-    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=if(isMessenger(item.appPackage)) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit)) {
         Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 GlassButton("Geri",Icons.Rounded.ArrowBack) { if(tab!="İçerik") tab="İçerik" else onClose() }
@@ -659,13 +747,15 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
             }
             LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                 item { GlassButton("İçerik",Icons.Rounded.Article,selected=tab=="İçerik") { tab="İçerik" } }
-                if(item.mediaUrl.startsWith("https://")) item { GlassButton("İzle / Dinle",Icons.Rounded.PlayArrow,selected=tab=="Medya") { tab="Medya" } }
+                if(youtubeId.isNotBlank()) item { GlassButton("YouTube izle",Icons.Rounded.PlayArrow,selected=tab=="YouTube") {tab="YouTube"} }
+                if(item.mediaUrl.startsWith("https://") && youtubeId.isBlank()) item { GlassButton("İzle / Dinle",Icons.Rounded.PlayArrow,selected=tab=="Medya") { tab="Medya" } }
                 if(trustedHost.isNotBlank()) item { GlassButton("Konu / Yorum / Tepki",Icons.Rounded.Forum,selected=tab=="Kaynak") { tab="Kaynak" } }
                 if(!isMessenger(item.appPackage)) item { GlassButton(if(saved) "Kaydedildi" else "Kaydet",Icons.Rounded.Bookmark,selected=saved,onClick=onSave) }
                 if(!isMessenger(item.appPackage)) item { GlassButton(if(followed) "Takip ediliyor" else "Takip et",Icons.Rounded.Star,selected=followed,onClick=onFollow) }
                 item { GlassButton("Harici aç",Icons.Rounded.OpenInNew,onClick=onExternal) }
             }
             when(tab) {
+                "YouTube" -> HayFeedYoutubePlayer(youtubeId,Modifier.weight(1f).fillMaxWidth())
                 "Medya" -> HayFeedMedia(item.mediaUrl,Modifier.weight(1f).fillMaxWidth())
                 "Kaynak" -> HayFeedWebContent(item.link,trustedHost,Modifier.weight(1f).fillMaxWidth())
                 else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -909,7 +999,7 @@ private object HayFeedMastodon {
 }
 
 @Composable
-private fun HayFeedAccounts(ctx:Context,modifier:Modifier,messengers:List<MediaFeedApp>,sources:List<HayFeedSource>,appAccess:Boolean,onMessengerConnect:(MediaFeedApp)->Unit,onMessengerDisconnect:(String)->Unit,onConnected:(String)->Unit,onDisconnected:()->Unit) {
+private fun HayFeedAccounts(ctx:Context,modifier:Modifier,messengers:List<MediaFeedApp>,sources:List<HayFeedSource>,appAccess:Boolean,onServices:()->Unit,onMessengerConnect:(MediaFeedApp)->Unit,onMessengerDisconnect:(String)->Unit,onConnected:(String)->Unit,onDisconnected:()->Unit) {
     val theme=LocalTheme.current
     val scope=rememberCoroutineScope()
     var account by remember { mutableStateOf(HayFeedMastodon.account(ctx)) }
@@ -919,11 +1009,11 @@ private fun HayFeedAccounts(ctx:Context,modifier:Modifier,messengers:List<MediaF
     var busy by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf("") }
     LazyColumn(modifier,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        item { Text("Bağlı hesaplar",color=homeInk(theme),fontSize=22.sp,fontWeight=FontWeight.Bold) }
+        item { Text("Bağlı hesaplar",color=homeInk(theme),fontSize=22.sp,fontWeight=FontWeight.Bold);GlassButton("Tüm platformlar",Icons.Rounded.Public,Modifier.fillMaxWidth(),onClick=onServices) }
         item { Text("Mesajlaşma uygulamaları",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Telegram, WhatsApp, Signal ve diğer desteklenen kurulu uygulamalar. Android bildirim bağlantısı; hesap geçmişi senkronizasyonu değildir.",color=homeMuted(theme),fontSize=12.sp) }
         if(messengers.isEmpty()) item { Text("Bu cihazda desteklenen mesajlaşma uygulaması bulunamadı.",color=homeMuted(theme)) }
         items(messengers,key={it.packageName}) { app ->
-            val connected=sources.any { it.appPackage==app.packageName }
+            val connected=sources.any { it.appPackage==app.packageName && it.enabled }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(theme)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(app.label,color=homeInk(theme),fontWeight=FontWeight.Bold)
                 Text(if(!connected) "Bağlı değil" else if(appAccess) "Bildirim bağlantısı etkin" else "Bildirim izni gerekli",color=homeMuted(theme),fontSize=12.sp)
@@ -951,5 +1041,40 @@ private fun HayFeedAccounts(ctx:Context,modifier:Modifier,messengers:List<MediaF
         item { Text("Bluesky",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Açık profiller anahtarsız okunur. Hesap yazma yetkisi henüz bağlanmadı.",color=homeMuted(theme)) }
         item { Text("YouTube",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Kanal RSS akışı anahtarsız. Hesap işlemleri için Google OAuth istemci kaydı gerekir.",color=homeMuted(theme)) }
         item { Text("Instagram / Facebook / X / TikTok",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Resmi uygulama kaydı ve platform izinleri gerektirir. Açık kaynaklar veya entegre kaynak görünümü kullanılabilir.",color=homeMuted(theme)) }
+    }
+}
+
+/** Official YouTube embed, not a stream extractor. Keep player branding and controls intact. */
+@Composable
+private fun HayFeedYoutubePlayer(videoId:String,modifier:Modifier=Modifier) {
+    val ctx=LocalContext.current
+    val theme=LocalTheme.current
+    var web by remember(videoId){mutableStateOf<WebView?>(null)}
+    var error by remember(videoId){mutableStateOf("")}
+    DisposableEffect(videoId){onDispose{web?.let{v->v.stopLoading();v.onPause();(v.parent as? android.view.ViewGroup)?.removeView(v);v.destroy()};web=null}}
+    Column(modifier,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text("YouTube • resmi oynatıcı",color=homeInk(theme),fontSize=12.sp)
+        if(error.isNotBlank())Text(error,color=homeMuted(theme),fontSize=12.sp)
+        if(videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) AndroidView(modifier=Modifier.weight(1f).fillMaxWidth(),factory={
+            WebView(ctx).apply {
+                web=this
+                settings.javaScriptEnabled=true;settings.domStorageEnabled=true
+                settings.allowFileAccess=false;settings.allowContentAccess=false
+                settings.mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                settings.javaScriptCanOpenWindowsAutomatically=false;settings.setSupportMultipleWindows(false)
+                settings.mediaPlaybackRequiresUserGesture=true
+                android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this,false)
+                webChromeClient=object:WebChromeClient(){override fun onPermissionRequest(request:android.webkit.PermissionRequest){request.deny()}}
+                webViewClient=object:WebViewClient(){
+                    override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest):Boolean {
+                        if(!request.isForMainFrame)return request.url.scheme!="https"
+                        return request.url.scheme!="https" || request.url.host!="www.youtube.com" || request.url.path!="/embed/"+videoId
+                    }
+                    override fun onReceivedError(view:WebView,request:WebResourceRequest,e:android.webkit.WebResourceError){if(request.isForMainFrame)error="YouTube oynatıcısı açılamadı."}
+                    override fun onReceivedSslError(view:WebView,handler:android.webkit.SslErrorHandler,e:android.net.http.SslError){handler.cancel();error="Güvenli bağlantı kurulamadı."}
+                }
+                loadUrl("https://www.youtube.com/embed/"+videoId+"?autoplay=0&playsinline=1",mapOf("Referer" to "https://"+ctx.packageName))
+            }
+        })
     }
 }
