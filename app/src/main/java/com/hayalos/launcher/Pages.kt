@@ -474,6 +474,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val appIconDp = iconSizes[cfg.appIconSize.intValue.coerceIn(0, iconSizes.lastIndex)].dp
     val appGridDp = gridSizes[cfg.appGridSize.intValue.coerceIn(0, gridSizes.lastIndex)].dp
     var tab by rememberSaveable { mutableStateOf(if (initialTab in AppTabs) initialTab else "Tümü") }
+    var appQuery by rememberSaveable { mutableStateOf("") }
+    var showAppSearch by rememberSaveable { mutableStateOf(false) }
     var categoryDialog by rememberSaveable { mutableStateOf(false) }
     var folderManagerDialog by rememberSaveable { mutableStateOf(false) }
     var folderDraft by rememberSaveable { mutableStateOf("") }
@@ -482,7 +484,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val visible = all.filter { app ->
         app.pkg !in store.hidden && !(tab == "Tümü" && cfg.appHideSystemApps.value && app.system)
     }
-    val list = when (tab) {
+    val categoryApps = when (tab) {
         "Kullanıcı" -> orderApps(visible.filter { !it.system }, cfg, store)
         "Sistem" -> orderApps(visible.filter { it.system }, cfg, store)
         "Oyun" -> orderApps(visible.filter { it.kind == Kind.GAME }, cfg, store)
@@ -497,12 +499,14 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             else -> orderApps(visible, cfg, store)
         }
     }
+    val query = appQuery.trim()
+    val list = categoryApps.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true) }
     val h = LocalTheme.current.hues
     val firstAppFocusRequester = remember { FocusRequester() }
     // Uygulama listesi asenkron yüklendiği için ilk kompozisyonda boş olabilir.
     // İlk gerçek uygulama geldiğinde odak iste; kategori değişince de ilk karta dön.
-    LaunchedEffect(tab, list.firstOrNull()?.pkg) {
-        if (list.isNotEmpty()) {
+    LaunchedEffect(tab, list.firstOrNull()?.pkg, showAppSearch) {
+        if (list.isNotEmpty() && !showAppSearch) {
             delay(120)
             runCatching { firstAppFocusRequester.requestFocus() }
         }
@@ -547,7 +551,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         Icon(Icons.Rounded.Dashboard, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 14.dp else 18.dp))
                     }
                 }
-                FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { ui.go("search") }) { focused ->
+                FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showAppSearch = !showAppSearch; if (!showAppSearch) appQuery = "" }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 15.dp else 19.dp))
                     }
@@ -566,8 +570,16 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 }
             }
         }
+        if (showAppSearch) {
+            val (editing, keyboardGate) = rememberTvKeyboardGate()
+            OutlinedTextField(value = appQuery, onValueChange = { appQuery = it }, singleLine = true,
+                readOnly = !editing, modifier = Modifier.fillMaxWidth().then(keyboardGate),
+                label = { Text("Bu kategoride uygulama ara") })
+            TvTextEditActions(appQuery, onValueChange = { appQuery = it })
+        }
         if (list.isEmpty()) {
             val emptyTitle = when {
+                query.isNotEmpty() -> "Aramana uygun uygulama bulunamadı"
                 tab == "Favoriler" -> "Favori uygulama bulunmuyor"
                 tab == "Son kullanılan" -> "Henüz uygulama açılmadı"
                 tab == "Gizli" -> "Gizli uygulama bulunmuyor"
@@ -576,6 +588,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 else -> "Bu kategoride uygulama yok"
             }
             val emptyHint = when {
+                query.isNotEmpty() -> "Arama metnini değiştir veya başka kategori seç."
                 tab == "Favoriler" -> "Uygulama kartına basılı tutarak favorilerine ekleyebilirsin."
                 tab == "Son kullanılan" -> "Bir uygulama açtığında burada son kullanılanlar listelenecek."
                 tab == "Gizli" -> "Gizlediğin uygulamalar bu alanda listelenir."
