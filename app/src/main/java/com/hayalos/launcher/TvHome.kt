@@ -3979,7 +3979,7 @@ private fun MosaicContentShelf(
                 .pointerInput(categoryType) { detectTapGestures(onLongPress = { showShelfAppearance = true }) }
                 .clip(RoundedCornerShape(9.dp))
                 .background((palette[2]).copy(alpha = .10f)), contentAlignment = Alignment.CenterStart) {
-                Text(if (entries.isEmpty() && categoryType == "live") "Canlı TV kaynaklarında henüz kanal bulunamadı. Kaynaklarını kontrol edip yeniden yükleyebilirsin." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
+                Text(if (entries.isEmpty() && categoryType == "live") "Canlı TV kaynaklarında henüz kanal bulunamadı. Kaynaklarını kontrol edip yeniden yükleyebilirsin." else if (entries.isEmpty() && categoryType in setOf("movie", "series")) "Film/dizi kataloğu yükleniyor veya bağlantı yok. Katalog otomatik yeniden denenecek." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {
@@ -4440,7 +4440,13 @@ private fun MosaicContentShelf(
                             contentAlignment = Alignment.Center) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Icon(Icons.Rounded.PlayArrow, null, tint = Color.White)
-                                Text(if (detailMedia.kind == "live") "KANALI HAYTV PLAYER'DA AÇ" else "SEÇİLİ KAYNAKTAN OYNAT",
+                                Text(when {
+                                    chosenSource.kind == "live" -> "KANALI HAYTV PLAYER'DA AÇ"
+                                    chosenSource.intentUri.startsWith("https://www.justwatch.com/") -> "YAYIN YERİNİ ARA"
+                                    chosenSource.sourceName.contains("Cinemeta", true) -> "STREMIO'DA İÇERİĞİ AÇ"
+                                    chosenSource.intentUri.isBlank() && chosenSource.packageName.isNotBlank() -> "UYGULAMAYI AÇ"
+                                    else -> "SEÇİLİ KAYNAKTAN OYNAT"
+                                },
                                     color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
                             }
                         }
