@@ -36,6 +36,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +85,10 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
     }
     var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
     var errorMessage by remember { mutableStateOf("") }
+    var pairingPin by remember { mutableStateOf(HayTvPhoneRemote.currentPairingPin()) }
+    val discoveredDevices by HayCastDiscovery.peers.collectAsState()
+    val discoveryStatus by HayCastDiscovery.status.collectAsState()
+    DisposableEffect(Unit) { onDispose { HayCastDiscovery.stopScan() } }
     var pendingPairings by remember { mutableStateOf<List<HayCastPairingRequest>>(emptyList()) }
     var pairedDevices by remember { mutableStateOf(HayTvPhoneRemote.pairedDevices()) }
     var editingDevice by remember { mutableStateOf<HayCastPairedDevice?>(null) }
@@ -151,6 +157,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             relayRunning = HayCastRelayClient.isConnected()
             relayStatus = HayTvPhoneRemote.relayStatus()
             connectionUrl = HayTvPhoneRemote.currentConnectionUrl()
+            pairingPin = HayTvPhoneRemote.currentPairingPin()
             relayUrl = HayCastRelayClient.currentPairingUrl()
             delay(1200)
         }
@@ -177,9 +184,15 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     color = homeInk(theme), fontSize = 17.sp, fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Telefon ve TV aynı Wi-Fi veya yerel Ethernet ağına bağlı olmalı. VPN adresleri eşleştirme için kullanılmaz. QR kodu 10 dakika geçerlidir.",
+                    "Telefon ve TV aynı Wi-Fi veya yerel Ethernet ağına bağlı olmalı. VPN adresleri eşleştirme için kullanılmaz. QR ve PIN 10 dakika geçerlidir. İnternet rölesi isteğe bağlıdır.",
                     color = homeMuted(theme), fontSize = 12.sp
                 )
+                if (pairingPin.isNotBlank() && connectionUrl.isNotBlank()) {
+                    Text("Eşleştirme PIN’i", color = homeMuted(theme), fontSize = 11.sp)
+                    Text(pairingPin, color = homeInk(theme), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text(connectionUrl.substringBefore("?").trimEnd('/') + "/pair", color = homeMuted(theme), fontSize = 11.sp)
+                    Text("PIN ve QR 10 dakika geçerlidir. Yerel HTTP şifreli değildir; yalnızca güvenilir ağda kullan.", color = homeMuted(theme), fontSize = 11.sp)
+                }
                 if (errorMessage.isNotBlank()) Text(errorMessage, color = Color(0xFFFF9B9B), fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
@@ -230,6 +243,30 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 } else {
                     Text("QR", color = Color(0xFF25334A), fontSize = if (compact) 25.sp else 42.sp, fontWeight = FontWeight.Black)
                     Text("HayCast başlatılınca burada görünür", color = Color(0xFF52627A), fontSize = 10.sp)
+                }
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text("YEREL AĞ • CİHAZ KEŞFİ", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Aynı ağdaki HayCast cihazlarını ara. Bağlanmak için karşı cihazın PIN’i ve onayı gerekir.", color = homeMuted(theme), fontSize = 12.sp)
+            Text(discoveryStatus, color = homeInk(theme), fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { HayCastDiscovery.scan(context) }) { Text("Cihazları ara") }
+                OutlinedButton(onClick = { HayCastDiscovery.stopScan() }) { Text("Aramayı durdur") }
+            }
+            discoveredDevices.forEach { peer ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(peer.name, color = homeInk(theme), fontWeight = FontWeight.SemiBold)
+                        Text(peer.host + ":" + peer.port, color = homeMuted(theme), fontSize = 11.sp)
+                    }
+                    OutlinedButton(onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(peer.pairingUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { errorMessage = "Eşleştirme sayfasını açacak tarayıcı bulunamadı." }
+                    }) { Text("PIN ile bağlan") }
                 }
             }
         }
