@@ -1833,7 +1833,7 @@ fun WorldClockPanel(modifier: Modifier = Modifier) {
     }
 }
 @Composable
-fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier, fullDetail: Boolean = false) {
     Panel(modifier, "Kişisel not", "Düzenle", { ui.editNote() }) {
         val note = ui.cfg.note.value.trim()
         if (note.isBlank()) {
@@ -1843,7 +1843,11 @@ fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                 GlassButton("Not yaz", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { ui.editNote() }
             }
         } else {
-            Text(note, color = Ink.text, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            if (fullDetail) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Text(note, color = homeInk(LocalTheme.current), fontSize = 16.sp, lineHeight = 23.sp)
+                }
+            } else Text(note, color = Ink.text, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${note.length} karakter", color = Ink.muted, fontSize = 7.sp, modifier = Modifier.weight(1f))
                 GlassButton("Düzenle", Icons.Rounded.Edit) { ui.editNote() }
@@ -1852,9 +1856,8 @@ fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     }
 }
 @Composable
-fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier, fullDetail: Boolean = false) {
     val h = LocalTheme.current.hues
-    val ctx = LocalContext.current
     val now = rememberNow(1_000L)
     val end = ui.live.timerEnd
     Panel(modifier, "Zamanlayıcı") {
@@ -1863,11 +1866,20 @@ fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier) {
             val display = if (seconds >= 3_600L) {
                 "%02d:%02d:%02d".format(seconds / 3_600L, (seconds % 3_600L) / 60L, seconds % 60L)
             } else "%02d:%02d".format(seconds / 60L, seconds % 60L)
-            Text(display, color = h.a, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(display, color = h.a, fontSize = if (fullDetail) 48.sp else 25.sp, fontWeight = FontWeight.Bold)
             Text("Kalan süre", color = Ink.muted, fontSize = 8.sp)
             GlassButton("Zamanlayıcıyı durdur", Icons.Rounded.Stop) { ui.live.timerEnd = 0L }
         } else {
-            Text("Hızlı zamanlayıcı başlat", color = Ink.muted, fontSize = 8.sp)
+            Text("Hızlı zamanlayıcı başlat", color = Ink.muted, fontSize = if (fullDetail) 14.sp else 8.sp)
+            if (fullDetail) {
+                var customMinutes by remember { mutableIntStateOf(10) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlassButton("−", Icons.Rounded.Timer) { customMinutes = (customMinutes - 1).coerceAtLeast(1) }
+                    Text("$customMinutes dk", color = homeInk(LocalTheme.current), fontSize = 18.sp)
+                    GlassButton("+", Icons.Rounded.Timer) { customMinutes = (customMinutes + 1).coerceAtMost(720) }
+                    GlassButton("Başlat", Icons.Rounded.Timer) { ui.live.timerEnd = System.currentTimeMillis() + customMinutes * 60_000L }
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(listOf(1, 3, 5, 10), listOf(15, 30, 45, 60)).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
