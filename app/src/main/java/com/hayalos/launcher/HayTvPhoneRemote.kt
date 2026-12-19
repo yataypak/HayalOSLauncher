@@ -378,8 +378,9 @@ internal object HayTvPhoneRemote {
                             val name = body.optString("name")
                             val type = body.optString("type", "application/octet-stream")
                             val size = body.optLong("size", -1L)
-                            val transfer = store.findResumable(name, size, type) ?: store.begin(name, type, size)
-                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("id", transfer.id).put("offset", transfer.receivedBytes).toString())
+                            val sha256 = body.optString("sha256")
+                            val transfer = store.findResumable(name, size, type, sha256) ?: store.begin(name, type, size, sha256)
+                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("id", transfer.id).put("offset", transfer.receivedBytes).put("integrity", transfer.sha256.isNotBlank()).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım başlatılamadı.").toString()) }
                     }
                     path == "/transfer/chunk" && session.method == Method.POST -> {
