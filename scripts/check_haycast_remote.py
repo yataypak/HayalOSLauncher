@@ -31,3 +31,12 @@ for constant, filename in (("UI_HTML", "index.html"), ("UI_MANIFEST", "manifest.
     assert json.loads(line.split(" = ", 1)[1].removesuffix(";")) == (base / filename).read_text(encoding="utf-8"), f"Relay serves stale {filename}"
 assert "beforeinstallprompt" in html and "appinstalled" in html and "updateViaCache" in html
 print(f"Validated {len(buttons)} static controls, numeric keys, permission scopes and matching PWA copies.")
+
+# PWA settings and drawer controls have concrete bindings, not demo-only callbacks.
+for button in ("pwaClose","pwaRemote","pwaFull","pwaShortcuts","pwaUpdate","pwaInstall","pwaPermissions","pwaAbout","pwaGuide","pwaContact","pwaReport"):
+    assert f'id="{button}"' in html and f"$('{button}').onclick=" in html, f"Unbound drawer button: {button}"
+for preference in ("size","radius","gap","style","theme","background","labels","motion","haptics","layout","padHeight","keyHeight","openInput","longPress","doubleTap","deadzone","repeat","reconnect","autoUpdate","physicalKeys"):
+    assert f"'{preference}'," in html, f"Missing settings editor: {preference}"
+assert "localStorage.setItem(prefsKey" in html and "normalizePrefs" in html and "applyPrefs()" in html
+assert "v56" in (base / "sw.js").read_text(encoding="utf-8")
+print("Validated advanced preferences, local persistence and drawer bindings.")
