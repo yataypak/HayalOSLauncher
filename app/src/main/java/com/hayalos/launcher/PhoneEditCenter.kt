@@ -65,6 +65,7 @@ import kotlinx.coroutines.withContext
 internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Unit = {}) {
     val context = LocalContext.current
     val theme = LocalTheme.current
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     val uiScope = rememberCoroutineScope()
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -149,7 +150,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             pendingPairings = (pendingPairings.filter { it.id in currentPendingIds } + currentPending).distinctBy { it.id }
             relayRunning = HayCastRelayClient.isConnected()
             relayStatus = HayCastRelayClient.status()
-            if (!relayRunning) relayUrl = ""
+            connectionUrl = HayTvPhoneRemote.currentConnectionUrl()
+            relayUrl = HayCastRelayClient.currentPairingUrl()
             delay(1200)
         }
     }
@@ -215,7 +217,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 }
             }
             Column(
-                Modifier.size(220.dp).background(Color.White, RoundedCornerShape(18.dp)).padding(12.dp),
+                Modifier.size(if (compact) 116.dp else 220.dp).background(Color.White, RoundedCornerShape(18.dp)).padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -223,10 +225,10 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     Image(
                         qrBitmap.asImageBitmap(),
                         contentDescription = "HayCast güvenli telefon eşleştirme QR kodu",
-                        modifier = Modifier.size(190.dp)
+                        modifier = Modifier.size(if (compact) 96.dp else 190.dp)
                     )
                 } else {
-                    Text("QR", color = Color(0xFF25334A), fontSize = 42.sp, fontWeight = FontWeight.Black)
+                    Text("QR", color = Color(0xFF25334A), fontSize = if (compact) 25.sp else 42.sp, fontWeight = FontWeight.Black)
                     Text("HayCast başlatılınca burada görünür", color = Color(0xFF52627A), fontSize = 10.sp)
                 }
             }
