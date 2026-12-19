@@ -228,6 +228,44 @@ class HayalNotificationListener : NotificationListenerService() {
             }.getOrDefault(false)
         }
 
+        /** Only explicit, current notification actions; never fabricate a reply or reaction. */
+        data class FeedAction(val index: Int, val title: String, val reply: Boolean)
+        private fun currentNotification(key: String, pkg: String): StatusBarNotification? =
+            runCatching { instance?.activeNotifications?.firstOrNull { it.key == key && it.packageName == pkg } }.getOrNull()
+
+        fun feedActions(context: Context, key: String, pkg: String, timestamp: Long): List<FeedAction> {
+            if (!accessAllowed(context)) return emptyList()
+            val notification = currentNotification(key, pkg)?.takeIf { it.postTime == timestamp }?.notification ?: return emptyList()
+            return notification.actions.orEmpty().mapIndexedNotNull { index, action ->
+                if (action.actionIntent == null) return@mapIndexedNotNull null
+                val inputs = action.remoteInputs.orEmpty()
+                if (inputs.isNotEmpty() && (inputs.size != 1 || !inputs[0].allowFreeFormInput)) return@mapIndexedNotNull null
+                // Expose only direct text reply and reactions expressly supplied by the source.
+                val semantic = if (Build.VERSION.SDK_INT >= 28) action.semanticAction else 0
+                if (inputs.isEmpty() && semantic !in setOf(5, 6)) return@mapIndexedNotNull null
+                FeedAction(index, action.title?.toString().orEmpty().ifBlank { if (inputs.isNotEmpty()) "Yanıtla" else "Tepki ver" }, inputs.isNotEmpty())
+            }
+        }
+
+        fun sendFeedAction(context: Context, key: String, pkg: String, timestamp: Long, chosen: FeedAction, message: String): Boolean = runCatching {
+            if (!feedActions(context, key, pkg, timestamp).contains(chosen)) return false
+            val notification = currentNotification(key, pkg)?.takeIf { it.postTime == timestamp }?.notification ?: return false
+            val action = notification.actions?.getOrNull(chosen.index) ?: return false
+            val pending = action.actionIntent ?: return false
+            if (pending.creatorPackage != pkg) return false
+            if (chosen.reply) {
+                val inputs = action.remoteInputs ?: return false
+                val input = inputs.singleOrNull()?.takeIf { it.allowFreeFormInput } ?: return false
+                val body = message.trim().take(4000)
+                if (body.isBlank()) return false
+                val intent = android.content.Intent()
+                val results = android.os.Bundle().apply { putCharSequence(input.resultKey, body) }
+                android.app.RemoteInput.addResultsToIntent(inputs, intent, results)
+                pending.send(context, 0, intent)
+            } else pending.send()
+            true
+        }.getOrDefault(false)
+
         /** Tek bildirimi HayalOS geçmişinden ve izin varsa Android bildirim çekmecesinden kaldırır. */
         fun dismiss(key: String): Boolean {
             val existed = items.any { it.key == key }
