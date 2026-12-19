@@ -83,6 +83,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var serverHostAddress: String = ""
     @Volatile private var activeConnectionUrl: String = ""
     @Volatile private var relayStartGeneration: Long = 0L
+    @Volatile private var relayEnabled: Boolean = false
     @Volatile private var relayStatusText: String = "İnternet rölesi başlatılmadı."
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
@@ -686,12 +687,20 @@ internal object HayTvPhoneRemote {
         }
         serverHostAddress = ip
         activeConnectionUrl = "http://$ip:${instance.listeningPort}/?token=$token"
-        val relayContext = context?.applicationContext
-        if (relayContext != null) {
+        context?.applicationContext?.let { enableRelay(it) }
+        return activeConnectionUrl to token
+    }
+
+    // Single owner for manual/automatic relay start, stop and reconnect.
+    @Synchronized
+    fun enableRelay(context: Context) {
+        if (server == null || relayEnabled) return
+        relayEnabled = true
+        val relayContext = context.applicationContext
             val generation = ++relayStartGeneration
             Thread({
                 var retryDelayMs = 1_500L
-                while (generation == relayStartGeneration) {
+                while (relayEnabled && generation == relayStartGeneration) {
                     if (HayCastRelayClient.isConnected()) {
                         try {
                             Thread.sleep(2_000L)
@@ -704,7 +713,6 @@ internal object HayTvPhoneRemote {
                         relayStatusText = "Güvenli internet rölesine bağlanılıyor…"
                         HayCastRelayClient.start(relayContext, ::registerRelayPairing, ::handleRelayRpc)
                         if (generation != relayStartGeneration) {
-                            HayCastRelayClient.stop()
                             return@Thread
                         }
                         restoreRelayDevices()
@@ -722,16 +730,21 @@ internal object HayTvPhoneRemote {
                     }
                 }
             }, "HayCast-Relay-Supervisor").apply { isDaemon = true; start() }
-        }
-        return activeConnectionUrl to token
+
     }
 
     @Synchronized
-    fun stop() {
+    fun disableRelay() {
+        relayEnabled = false
         relayStartGeneration += 1L
         HayCastRelayClient.stop()
         HayCastBleBridge.stop()
         relayStatusText = "İnternet rölesi kapalı."
+    }
+
+    @Synchronized
+    fun stop() {
+        disableRelay()
         runCatching { server?.stop() }
         server = null
         serverHostAddress = ""
