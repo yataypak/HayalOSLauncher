@@ -380,7 +380,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
     FocusBox(
-        modifier.then(themeElementMotion(appearance)).graphicsLayer { scaleX = widthScale; scaleY = heightScale },
+        modifier.heightIn(min = if (mobile) 32.dp else 38.dp).then(themeElementMotion(appearance)).graphicsLayer { scaleX = widthScale; scaleY = heightScale },
         shape,
         selected,
         showFocusBorder = true,
@@ -397,10 +397,12 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
             else -> Brush.linearGradient(listOf(themeColor(Color(0xAA34465F), theme), themeColor(Color(0x66202B3D), theme), themeColor(Color(0x553D5270), theme)))
         }
         val border = if (appearance.border != 0x667E9AB8) Color(appearance.border) else if (focused || selected) h.a.copy(alpha = .72f) else Ink.line
+        // Surface follows the measured button; it must not impose the parent's maximum height.
+        if (customSurface) Box(Modifier.matchParentSize().clip(shape).background(fill, shape)
+            .border(1.dp, if ((theme.isArtReferenceTheme() || theme.isSignatureTheme()) && appearance.border == 0x667E9AB8) hayalOutline(theme, focused || selected) else border, shape)
+            .artFrame(theme, focused || selected))
         Row(
-            Modifier.fillMaxSize()
-                .then(if (customSurface) Modifier.clip(shape).background(fill, shape)
-                    .border(1.dp, if ((theme.isArtReferenceTheme() || theme.isSignatureTheme()) && appearance.border == 0x667E9AB8) hayalOutline(theme,focused||selected) else border, shape).artFrame(theme,focused||selected) else Modifier)
+            Modifier.align(Alignment.Center)
                 .padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
