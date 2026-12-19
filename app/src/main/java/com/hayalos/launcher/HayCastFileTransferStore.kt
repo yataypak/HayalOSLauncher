@@ -4,6 +4,9 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.util.Properties
 import java.util.UUID
+import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Private-cache staging area for HayCast uploads.
@@ -24,7 +27,8 @@ internal class HayCastFileTransferStore(
         val mimeType: String,
         val totalBytes: Long,
         val receivedBytes: Long,
-        val createdAt: Long
+        val createdAt: Long,
+        val sha256: String = ""
     ) {
         val isComplete: Boolean get() = receivedBytes == totalBytes
     }
@@ -76,7 +80,9 @@ internal class HayCastFileTransferStore(
     }
 
     @Synchronized
-    fun begin(fileName: String, mimeType: String, totalBytes: Long): Transfer {
+    fun begin(fileName: String, mimeType: String, totalBytes: Long, sha256: String = ""): Transfer {
+        val digest = normalizeHash(sha256)
+        require(root.usableSpace >= totalBytes) { "Cihazda yeterli boş alan yok." }
         require(totalBytes in 1..maxFileBytes) { "Dosya boyutu izin verilen sınırın dışında." }
         require(entries.size < MAX_ACTIVE_TRANSFERS) { "Aynı anda en fazla $MAX_ACTIVE_TRANSFERS aktarım kuyruğa alınabilir." }
         val storedBytes = root.walkTopDown().filter { it.isFile && !it.name.endsWith(".meta") }.sumOf { it.length() }
@@ -99,7 +105,8 @@ internal class HayCastFileTransferStore(
             mimeType = mimeType.substringBefore(';').trim().lowercase().take(120),
             totalBytes = totalBytes,
             receivedBytes = 0L,
-            createdAt = System.currentTimeMillis()
+            createdAt = System.currentTimeMillis(),
+            sha256 = digest
         )
         val entry = Entry(transfer, part, metadata)
         try {
@@ -114,11 +121,13 @@ internal class HayCastFileTransferStore(
     }
 
     @Synchronized
-    fun findResumable(fileName: String, totalBytes: Long, mimeType: String? = null): Transfer? {
+    fun findResumable(fileName: String, totalBytes: Long, mimeType: String? = null, sha256: String = ""): Transfer? {
+        val digest = normalizeHash(sha256)
+        if (digest.isBlank()) return null
         val safeName = runCatching { sanitizeFileName(fileName) }.getOrNull() ?: return null
         val normalizedMime = mimeType?.substringBefore(';')?.trim()?.lowercase()
         return entries.values.firstOrNull {
-            it.transfer.fileName == safeName && it.transfer.totalBytes == totalBytes &&
+            it.transfer.fileName == safeName && it.transfer.totalBytes == totalBytes && it.transfer.sha256 == digest &&
                 (normalizedMime == null || it.transfer.mimeType == normalizedMime) &&
                 it.partFile.isFile && it.partFile.length() == it.transfer.receivedBytes
         }?.transfer
@@ -171,6 +180,10 @@ internal class HayCastFileTransferStore(
         val actualLength = entry.partFile.length()
         require(actualLength == entry.transfer.totalBytes && actualLength == entry.transfer.receivedBytes) {
             "Aktarım tamamlanmadı; ${entry.transfer.totalBytes - actualLength} bayt kaldı."
+        }
+        if (entry.transfer.sha256.isNotBlank() && hash(entry.partFile) != entry.transfer.sha256) {
+            cancel(id)
+            throw IllegalArgumentException("Dosya bütünlüğü doğrulanamadı (SHA-256 uyuşmuyor). Aktarım kaldırıldı.")
         }
         val destination = File(completedDirectory, "$id-${entry.transfer.fileName}")
         check(entry.partFile.renameTo(destination)) { "Tamamlanan dosya güvenli alana taşınamadı." }
@@ -231,8 +244,13 @@ internal class HayCastFileTransferStore(
             setProperty("totalBytes", entry.transfer.totalBytes.toString())
             setProperty("receivedBytes", entry.partFile.length().toString())
             setProperty("createdAt", entry.transfer.createdAt.toString())
+            setProperty("sha256", entry.transfer.sha256)
         }
-        entry.metadataFile.outputStream().use { properties.store(it, "HayCast transfer metadata") }
+        val temp = File(root, entry.transfer.id + ".meta.tmp")
+        try {
+            java.io.FileOutputStream(temp).use { output -> properties.store(output, "HayCast transfer metadata"); output.fd.sync() }
+            Files.move(temp.toPath(), entry.metadataFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally { temp.delete() }
     }
 
     private fun restoreInterruptedTransfers() {
@@ -264,7 +282,8 @@ internal class HayCastFileTransferStore(
                     require(completedBytes + acceptedBytes + total <= maxStoredBytes) {
                         "Geri yüklenen aktarım depolama sınırını aşıyor."
                     }
-                    val transfer = Transfer(id, name, mime, total, actual, created)
+                    val digest = normalizeHash(properties.getProperty("sha256", ""))
+                    val transfer = Transfer(id, name, mime, total, actual, created, digest)
                     entries[id] = Entry(transfer, part, metadata)
                 }.onFailure {
                     metadata.delete()
@@ -273,6 +292,7 @@ internal class HayCastFileTransferStore(
                 }
             }
 
+        root.listFiles { file -> file.isFile && file.name.endsWith(".meta.tmp") }.orEmpty().forEach { it.delete() }
         // A crash or damaged metadata can leave a .part file with no valid
         // resumable entry. Remove those orphans so they cannot consume the
         // private transfer quota indefinitely.
@@ -282,6 +302,21 @@ internal class HayCastFileTransferStore(
                 val id = part.name.removeSuffix(".part")
                 if (id !in entries) part.delete()
             }
+    }
+
+    private fun normalizeHash(raw: String): String {
+        val value=raw.trim().lowercase(java.util.Locale.ROOT)
+        require(value.isBlank() || value.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 biçimi geçersiz." }
+        return value
+    }
+
+    private fun hash(file: File): String {
+        val digest=MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer=ByteArray(64*1024)
+            while(true){val count=input.read(buffer);if(count<0)break;digest.update(buffer,0,count)}
+        }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     private fun sanitizeFileName(raw: String): String {
