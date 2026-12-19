@@ -89,6 +89,7 @@ internal object HayTvPhoneRemote {
     @Volatile private var sessionExpiresAt: Long = 0L
     private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null, @field:Volatile var processing: Boolean = false, var lastRemoteCommandAt: Long = -1000L)
     private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
+    private val transferOwners = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile private var lastCommandAt: Long = 0L
     @Volatile private var nowPlayingTitle: String = ""
     @Volatile private var nowPlayingKind: String = ""
@@ -134,6 +135,7 @@ internal object HayTvPhoneRemote {
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
         accessToken = bytes.joinToString("") { "%02x".format(it) }
         deviceSessions.clear()
+        transferOwners.clear()
         val token = accessToken
         sessionExpiresAt = System.currentTimeMillis() + SESSION_TTL_MS
         val instance = object : NanoHTTPD("0.0.0.0", 0) {
@@ -379,7 +381,13 @@ internal object HayTvPhoneRemote {
                             val type = body.optString("type", "application/octet-stream")
                             val size = body.optLong("size", -1L)
                             val sha256 = body.optString("sha256")
-                            val transfer = store.findResumable(name, size, type, sha256) ?: store.begin(name, type, size, sha256)
+                            val resumeId = body.optString("resumeId")
+                            val owner = browserDeviceSession(session)?.id.orEmpty()
+                            val transfer = if (resumeId.isNotBlank()) {
+                                require(transferOwners[resumeId] == owner && owner.isNotBlank()) { "Aktarım bu cihaz oturumuna ait değil." }
+                                store.activeTransfers().firstOrNull { it.id == resumeId && it.totalBytes == size && it.sha256 == sha256.trim().lowercase(java.util.Locale.ROOT) } ?: throw IllegalArgumentException("Aktarım artık bulunamadı.")
+                            } else store.findResumable(name, size, type, sha256) ?: store.begin(name, type, size, sha256)
+                            transferOwners[transfer.id] = owner
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("id", transfer.id).put("offset", transfer.receivedBytes).put("integrity", transfer.sha256.isNotBlank()).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım başlatılamadı.").toString()) }
                     }
@@ -403,6 +411,7 @@ internal object HayTvPhoneRemote {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val id = JSONObject(fields["postData"].orEmpty()).optString("id")
                             val file = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).complete(id)
+                            transferOwners.remove(id)
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("name", file.name.substringAfter('-')).put("bytes", file.length()).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Dosya tamamlanamadı.").toString()) }
                     }
@@ -412,6 +421,7 @@ internal object HayTvPhoneRemote {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val id = JSONObject(fields["postData"].orEmpty()).optString("id")
                             val removed = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).cancel(id)
+                            transferOwners.remove(id)
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("cancelled", removed).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım iptal edilemedi.").toString()) }
                     }
