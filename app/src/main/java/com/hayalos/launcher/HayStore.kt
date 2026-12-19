@@ -362,9 +362,7 @@ fun HayStorePage(onBack: () -> Unit) {
     var selected by remember { mutableStateOf<HayStoreDetail?>(null) }
     var uploadUri by remember { mutableStateOf<Uri?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var pendingDownloadId by remember { mutableLongStateOf(-1L) }
-    var pendingDownloadSha by remember { mutableStateOf("") }
-    var pendingDownloadApp by remember { mutableStateOf("") }
+    var verifyingDownloadId by remember { mutableLongStateOf(-1L) }
     var downloadRows by remember { mutableStateOf<List<HayStoreDownloadRow>>(emptyList()) }
     var catalogApps by remember { mutableStateOf<List<TvStoreCatalogApp>>(emptyList()) }
     var catalogQuery by rememberSaveable { mutableStateOf("") }
@@ -394,11 +392,21 @@ fun HayStorePage(onBack: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf("TV Kataloğu") }
     var authMode by rememberSaveable { mutableStateOf("Giriş") }
 
+    fun rememberStoreDownload(id: Long, packageName: String, certificate: String) {
+        prefs.edit().putString("download.package.$id", packageName)
+            .putString("download.cert.$id", certificate).apply()
+    }
+
+    fun forgetStoreDownload(id: Long) {
+        prefs.edit().remove("download.package.$id").remove("download.cert.$id").apply()
+    }
+
     LaunchedEffect(context) {
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         while (true) {
-            val rows = mutableListOf<HayStoreDownloadRow>()
-            runCatching {
+            val rows = withContext(Dispatchers.IO) {
+                val result = mutableListOf<HayStoreDownloadRow>()
+                runCatching {
                 manager.query(DownloadManager.Query()).use { cursor ->
                     val idCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
                     val titleCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)
@@ -408,10 +416,14 @@ fun HayStorePage(onBack: () -> Unit) {
                     while (cursor.moveToNext()) {
                         val done = cursor.getLong(doneCol).coerceAtLeast(0L)
                         val total = cursor.getLong(totalCol).coerceAtLeast(0L)
-                        rows.add(HayStoreDownloadRow(cursor.getLong(idCol), cursor.getString(titleCol).orEmpty(),
+                        val id = cursor.getLong(idCol)
+                        if (!prefs.contains("download.package.$id")) continue
+                        result.add(HayStoreDownloadRow(id, cursor.getString(titleCol).orEmpty(),
                             cursor.getInt(statusCol), if (total > 0L) (done.toFloat()/total).coerceIn(0f,1f) else 0f, done, total))
                     }
                 }
+            }
+                result
             }
             downloadRows = rows.sortedByDescending { it.id }
             delay(1000L)
@@ -423,44 +435,44 @@ fun HayStorePage(onBack: () -> Unit) {
         if (uri != null) runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
-    DisposableEffect(context, pendingDownloadId) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent?) {
-                val completedId = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
-                if (completedId != pendingDownloadId || completedId < 0L) return
-                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                val apkUri = runCatching { manager.getUriForDownloadedFile(completedId) }.getOrNull()
-                if (apkUri == null) {
-                    message = "APK indirilemedi. İnternet bağlantısını ve mağaza adresini kontrol et."
-                    pendingDownloadId = -1L
-                    pendingDownloadSha = ""
-                    return
-                }
-                val expectedSha = pendingDownloadSha
-                val verified = runCatching { verifyTvStoreApk(context, apkUri!!, expectedSha) }.getOrDefault(false)
-                if (!verified) {
-                    message = "${pendingDownloadApp.ifBlank { "Uygulama" }} için doğrulanmış geliştirici imzası bulunamadı veya eşleşmedi. Kurulum güvenlik nedeniyle durduruldu."
-                    manager.remove(completedId)
-                    pendingDownloadId = -1L
-                    pendingDownloadSha = ""
-                    pendingDownloadApp = ""
-                    return
-                }
-                val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(apkUri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                runCatching { context.startActivity(installIntent) }
-                    .onFailure { message = "İndirme tamamlandı ancak kurulum ekranı açılamadı: ${it.message}" }
-                pendingDownloadId = -1L
-                pendingDownloadSha = ""
-                pendingDownloadApp = ""
-            }
+    fun installStoreDownload(id: Long) {
+        if (verifyingDownloadId >= 0L) return
+        val expectedPackage = prefs.getString("download.package.$id", "").orEmpty()
+        val expectedCert = prefs.getString("download.cert.$id", "").orEmpty()
+        if (expectedPackage.isBlank() || expectedCert.isBlank()) {
+            catalogMessage = "İndirme doğrulama bilgisi yok. Mağazadan yeniden indir."
+            return
         }
-        ContextCompat.registerReceiver(context, receiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_NOT_EXPORTED)
-        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val uri = runCatching { manager.getUriForDownloadedFile(id) }.getOrNull()
+        if (uri == null) {
+            catalogMessage = "İndirme henüz tamamlanmadı veya dosya silindi."
+            return
+        }
+        verifyingDownloadId = id
+        scope.launch {
+            try {
+                val verified = withContext(Dispatchers.IO) { verifyTvStoreApk(context, uri, expectedCert, expectedPackage) }
+                if (!verified) {
+                    catalogMessage = "APK paket adı veya geliştirici imzası eşleşmedi. Kurulum engellendi."
+                    runCatching { manager.remove(id) }
+                    forgetStoreDownload(id)
+                } else {
+                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    runCatching { context.startActivity(installIntent) }
+                        .onSuccess { catalogMessage = "APK doğrulandı. Android kurulumunu onayla." }
+                        .onFailure { catalogMessage = "Kurulum ekranı açılamadı: " + (it.message ?: "Bilinmeyen hata") }
+                }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                catalogMessage = "APK doğrulama hatası: " + (error.message ?: "Bilinmeyen hata")
+            } finally { verifyingDownloadId = -1L }
+        }
     }
-
 
     fun loadTvCatalog(url: String = catalogSourceUrl) {
         val safeUrl = url.trim()
@@ -577,21 +589,20 @@ fun HayStorePage(onBack: () -> Unit) {
     }
 
     fun queueCatalogDownload(app: TvStoreCatalogApp, apk: TvStoreApk) {
-        if (app.certificateSha256.length != 64) {
+        if (app.packageName.isBlank() || app.certificateSha256.length != 64 || app.certificateSha256.any { it !in "0123456789abcdefABCDEF" }) {
             catalogMessage = "Geliştirici imza bilgisi eksik; güvenli kurulum için indirme engellendi."
             return
         }
         runCatching {
-            val fileName = apk.name.substringAfterLast('/').ifBlank { "haystore-" + app.packageName + ".apk" }
+            val fileName = "haystore-" + UUID.randomUUID() + ".apk"
             val request = DownloadManager.Request(Uri.parse(apk.url))
                 .setTitle(app.name)
                 .setDescription("HayStore • indirme sonrası geliştirici imzası kontrol edilecek")
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
-            pendingDownloadSha = app.certificateSha256
-            pendingDownloadApp = app.name
-            pendingDownloadId = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            val id = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            rememberStoreDownload(id, app.packageName, app.certificateSha256)
             catalogMessage = app.name + " indiriliyor. Kurulumdan önce imza doğrulanacak."
             tab = "İndirilenler"
         }.onFailure { catalogMessage = it.message ?: "İndirme başlatılamadı." }
@@ -785,6 +796,7 @@ fun HayStorePage(onBack: () -> Unit) {
                                 Text("${downloadRows.size} indirme • ilerleme ve durum", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=9.sp)
                             }
                         }
+                        Text(catalogMessage, color = themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize = 10.sp)
                         if (downloadRows.isEmpty()) {
                             Text("Henüz indirme yok. Mağazadan bir uygulama seçip İndir'e bas.", color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=11.sp)
                         } else downloadRows.take(downloadHistoryLimit).forEach { item ->
@@ -810,6 +822,28 @@ fun HayStorePage(onBack: () -> Unit) {
                                 }
                                 Text(if(item.totalBytes>0L) "${item.downloadedBytes/1024/1024} / ${item.totalBytes/1024/1024} MB • ${(item.progress*100).toInt()}%" else "${item.downloadedBytes/1024/1024} MB",
                                     color=themeColor(Color(0xFF9DAFC4), LocalTheme.current), fontSize=8.sp)
+                                if (item.status == DownloadManager.STATUS_SUCCESSFUL) {
+                                    if (verifyingDownloadId == item.id) Text("APK doğrulanıyor…", color = Color.White, fontSize = 10.sp)
+                                    else GlassButton("Doğrula ve kur", Icons.Rounded.Download, onClick = { installStoreDownload(item.id) })
+                                }
+                                if (verifyingDownloadId != item.id) {
+                                    if (item.status in setOf(DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED)) {
+                                        GlassButton("İptal", Icons.Rounded.Close, onClick = {
+                                            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                                            runCatching { manager.remove(item.id) }.onSuccess {
+                                                forgetStoreDownload(item.id)
+                                                downloadRows = downloadRows.filterNot { it.id == item.id }
+                                                catalogMessage = "İndirme iptal edildi."
+                                            }.onFailure { catalogMessage = "İndirme iptal edilemedi." }
+                                        })
+                                    } else GlassButton("Sil", Icons.Rounded.Close, onClick = {
+                                        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                                        runCatching { manager.remove(item.id) }.onSuccess {
+                                            forgetStoreDownload(item.id)
+                                            downloadRows = downloadRows.filterNot { it.id == item.id }
+                                        }.onFailure { catalogMessage = "İndirme silinemedi." }
+                                    })
+                                }
                             }
                         }
                     }
@@ -1266,7 +1300,7 @@ fun HayStorePage(onBack: () -> Unit) {
                                 }
                                 GlassButton("İndir", Icons.Rounded.Download, onClick = {
                                     val expectedSha = apk.certificateSha256
-                                    if (expectedSha.length != 64 || expectedSha.any { it !in "0123456789abcdef" }) {
+                                    if (detail.app.packageName.isBlank() || expectedSha.length != 64 || expectedSha.any { it !in "0123456789abcdefABCDEF" }) {
                                         message = "Bu sürümde geliştiricinin SHA-256 imza parmak izi yayımlanmamış. Güvenli kurulum için indirme engellendi."
                                     } else {
                                         val url = HayStoreApi.downloadUrl(server, apk.fileName)
@@ -1276,11 +1310,11 @@ fun HayStorePage(onBack: () -> Unit) {
                                             .setMimeType("application/vnd.android.package-archive")
                                             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                                             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS,
-                                                apk.fileName.substringAfterLast('/'))
+                                                "haystore-" + UUID.randomUUID() + ".apk")
                                         runCatching {
-                                            pendingDownloadSha = expectedSha
-                                            pendingDownloadApp = detail.app.name
-                                            pendingDownloadId = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                                            val id = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                                            rememberStoreDownload(id, detail.app.packageName, expectedSha)
+                                            tab = "İndirilenler"
                                             Toast.makeText(context, "İndirme başladı. Kurulumdan önce geliştirici imzası doğrulanacak.", Toast.LENGTH_LONG).show()
                                         }.onFailure { message = it.message ?: "İndirme başlatılamadı." }
                                     }
@@ -1359,7 +1393,7 @@ fun HayStorePage(onBack: () -> Unit) {
 }
 
 
-private fun verifyTvStoreApk(context: Context, uri: Uri, expectedSha256: String): Boolean {
+private fun verifyTvStoreApk(context: Context, uri: Uri, expectedSha256: String, expectedPackage: String): Boolean {
     if (expectedSha256.length != 64 || expectedSha256.any { it !in "0123456789abcdefABCDEF" }) return false
     val temp = File.createTempFile("haystore-verify-", ".apk", context.cacheDir)
     try {
@@ -1367,7 +1401,7 @@ private fun verifyTvStoreApk(context: Context, uri: Uri, expectedSha256: String)
             FileOutputStream(temp).use { output -> input.copyTo(output) }
         } ?: return false
         val info = context.packageManager.getPackageArchiveInfo(temp.absolutePath, 0) ?: return false
-        if (info.packageName.isBlank()) return false
+        if (expectedPackage.isBlank() || info.packageName != expectedPackage) return false
         val result = com.android.apksig.ApkVerifier.Builder(temp)
             .setMinCheckedPlatformVersion(android.os.Build.VERSION.SDK_INT)
             .setMaxCheckedPlatformVersion(android.os.Build.VERSION.SDK_INT)

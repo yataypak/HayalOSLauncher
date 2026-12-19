@@ -140,3 +140,5 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Kaynak kontrolü geçti; Android derleme, tam test ve cihaz doğrulaması açık. 141 maddelik planın kalanları kapatılmadı.
 
 - HayCast Player girişinde tek komut yuvası yerine 16 öğelik sıralı kuyruk; oyun kontrolünde tek tüketici ve mevcut HayCast eşleştirmesini koruma. Kaynak regresyon kontrolleri Android CI başlangıcına eklendi. Android derlemesi ve cihaz doğrulaması açık.
+
+- HayStore indirmelerinde kalıcı indirme kimliği/paket/sertifika kaydı, birden fazla indirme, yalnız mağaza indirmelerinin görünmesi, iptal/silme ve açık kullanıcı onayıyla IO üzerinde APK paket+imza doğrulaması eklendi. Derleme ve cihaz testi açık.

@@ -51,5 +51,12 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("pendingHayCastActions.drop(1)", main)
         self.assertNotIn("var pendingHayCastAction by", main)
 
+    def test_store_download_metadata_and_package_validation(self):
+        store = source("HayStore.kt")
+        self.assertIn('prefs.getString("download.package.$id"', store)
+        self.assertIn("info.packageName != expectedPackage", store)
+        self.assertNotIn("DisposableEffect(context, pendingDownloadId)", store)
+        self.assertIn("withContext(Dispatchers.IO) { verifyTvStoreApk", store)
+
 if __name__ == "__main__":
     unittest.main()
