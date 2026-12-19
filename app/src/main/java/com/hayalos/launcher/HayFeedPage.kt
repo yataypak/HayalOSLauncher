@@ -450,6 +450,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))) {
         val compact=maxWidth<720.dp
         val sideWidth=if(compact) 46.dp else 132.dp
+        val dashboardHeight=maxHeight
         val threePanels=maxWidth>=740.dp
         val fourPanels=maxWidth>=1000.dp
         Row(Modifier.fillMaxSize().padding(5.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -576,7 +577,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                                 val detail:(HayFeedEntry,String)->Unit={item,tab->open(item,tab)}
                                 val saveItem:(HayFeedEntry)->Unit={toggle("saved",it.id)}
                                 item {
-                                    val panelHeight=if(threePanels) (maxHeight-165.dp).coerceIn(300.dp,440.dp) else 300.dp
+                                    val panelHeight=if(threePanels) (dashboardHeight-165.dp).coerceIn(300.dp,440.dp) else 300.dp
                                     if(threePanels) {
                                         Row(Modifier.fillMaxWidth().height(panelHeight),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                                             HayFeedFeaturePanel("Videolar","Videolar",videos,density,saved,nameOf,detail,saveItem,{category="Videolar"},{addSource("Videolar")},Modifier.weight(1.15f).fillMaxHeight())
