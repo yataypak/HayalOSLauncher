@@ -329,24 +329,29 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             live.dockOrientation = DockOrientation.HORIZONTAL
         }
     }
-    LaunchedEffect(
-        feedRepository, cfg.feedRefreshMinutes.intValue,
-        cfg.moduleNews.value, cfg.moduleSports.value
-    ) {
-        // Haber ve spor akışları döviz verisinin ilk yüklenmesini geciktirmesin.
+    // Her veri kaynağı kendi yenileme döngüsünde çalışır; bir RSS hatası diğer akışı durdurmaz.
+    LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue, cfg.moduleNews.value) {
         delay(1800)
-        while (cfg.moduleNews.value || cfg.moduleSports.value) {
+        while (cfg.moduleNews.value) {
             try {
-                if (cfg.moduleNews.value) {
-                    live.newsFeed = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
-                }
-                if (cfg.moduleSports.value) {
-                    live.sportsFeed = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
-                }
+                live.newsFeed = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                // Ağ/RSS hataları ana ekranı etkilemez.
+                live.newsFeed = live.newsFeed.copy(error = "Haber kaynağına erişilemedi; yeniden denenecek.")
+            }
+            delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
+        }
+    }
+    LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue, cfg.moduleSports.value) {
+        delay(1800)
+        while (cfg.moduleSports.value) {
+            try {
+                live.sportsFeed = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                live.sportsFeed = live.sportsFeed.copy(error = "Spor kaynağına erişilemedi; yeniden denenecek.")
             }
             delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
         }
@@ -362,7 +367,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel
                 } catch (_: Exception) {
-                    live.exchangeFeed = FeedSnapshot(error = "Döviz verisi alınamadı; yeniden denenecek.")
+                    live.exchangeFeed = live.exchangeFeed.copy(error = "Döviz verisi alınamadı; yeniden denenecek.")
                 }
                 delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
             }
