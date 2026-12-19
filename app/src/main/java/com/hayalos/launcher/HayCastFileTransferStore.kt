@@ -82,7 +82,6 @@ internal class HayCastFileTransferStore(
     @Synchronized
     fun begin(fileName: String, mimeType: String, totalBytes: Long, sha256: String = ""): Transfer {
         val digest = normalizeHash(sha256)
-        require(root.usableSpace >= totalBytes) { "Cihazda yeterli boş alan yok." }
         require(totalBytes in 1..maxFileBytes) { "Dosya boyutu izin verilen sınırın dışında." }
         require(entries.size < MAX_ACTIVE_TRANSFERS) { "Aynı anda en fazla $MAX_ACTIVE_TRANSFERS aktarım kuyruğa alınabilir." }
         val storedBytes = root.walkTopDown().filter { it.isFile && !it.name.endsWith(".meta") }.sumOf { it.length() }
@@ -91,6 +90,7 @@ internal class HayCastFileTransferStore(
         val reservedBytes = entries.values.sumOf { entry ->
             (entry.transfer.totalBytes - entry.partFile.length()).coerceAtLeast(0L)
         }
+        require(root.usableSpace >= reservedBytes + totalBytes) { "Cihazda yeterli boş alan yok." }
         require(storedBytes + reservedBytes + totalBytes <= maxStoredBytes) { "HayCast özel depolama alanı dolu. Önce eski aktarımları temizleyin." }
         val safeName = sanitizeFileName(fileName)
         require(isSupportedMedia(safeName, mimeType)) { "Bu dosya türü HayCast aktarımında desteklenmiyor." }
@@ -131,6 +131,18 @@ internal class HayCastFileTransferStore(
                 (normalizedMime == null || it.transfer.mimeType == normalizedMime) &&
                 it.partFile.isFile && it.partFile.length() == it.transfer.receivedBytes
         }?.transfer
+    }
+
+    @Synchronized
+    fun resumeById(id: String, fileName: String, mimeType: String, totalBytes: Long, sha256: String): Transfer? {
+        val entry = entries[id] ?: return null
+        val safeName = sanitizeFileName(fileName)
+        val mime = mimeType.substringBefore(';').trim().lowercase().take(120)
+        val digest = normalizeHash(sha256)
+        return entry.transfer.takeIf {
+            it.fileName == safeName && it.mimeType == mime && it.totalBytes == totalBytes &&
+                it.sha256 == digest && entry.partFile.isFile && entry.partFile.length() == it.receivedBytes
+        }
     }
 
     @Synchronized
