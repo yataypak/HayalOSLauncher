@@ -3,12 +3,18 @@ package com.hayalos.launcher
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.Window
+import android.view.View
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -20,8 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.nativeKeyEvent
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -51,9 +56,19 @@ internal object HayTvRemoteNavigation {
 internal object HayTvRemoteDialogWindows {
     // Used only on the UI thread by the active player and Compose dialog lifecycles.
     private val windows = linkedSetOf<Window>()
+    private val popups = linkedSetOf<View>()
     fun register(window: Window) { windows.add(window) }
     fun unregister(window: Window) { windows.remove(window) }
+    fun registerPopup(view: View) { popups.add(view) }
+    fun unregisterPopup(view: View) { popups.remove(view) }
     fun send(code: Int): Boolean {
+        val popup = popups.toList().asReversed().firstOrNull { it.isAttachedToWindow && it.hasWindowFocus() }
+        if (popup != null) {
+            val now = SystemClock.uptimeMillis()
+            popup.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+            popup.dispatchKeyEvent(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
+            return true
+        }
         val window = windows.toList().asReversed().firstOrNull { it.decorView.isAttachedToWindow && it.decorView.hasWindowFocus() } ?: return false
         val callback = window.callback ?: return false
         val now = SystemClock.uptimeMillis()
@@ -88,6 +103,18 @@ private fun Modifier.hayTvGamepadDialogKeys(): Modifier = onPreviewKeyEvent { ev
 }
 
 @Composable
+internal fun HayTvDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = Modifier.hayTvGamepadDialogKeys()) {
+        val root = LocalView.current.rootView
+        DisposableEffect(root) {
+            HayTvRemoteDialogWindows.registerPopup(root)
+            onDispose { HayTvRemoteDialogWindows.unregisterPopup(root) }
+        }
+        content()
+    }
+}
+
+@Composable
 internal fun HayTvAlertDialog(
     onDismissRequest: () -> Unit,
     confirmButton: @Composable () -> Unit,
@@ -100,7 +127,10 @@ internal fun HayTvAlertDialog(
     properties: DialogProperties = DialogProperties()
 ) {
     AlertDialog(onDismissRequest = onDismissRequest, modifier = modifier.hayTvGamepadDialogKeys(),
-        confirmButton = { RegisterHayTvDialogWindow(); confirmButton() },
+        confirmButton = {
+            RegisterHayTvDialogWindow()
+            confirmButton()
+        },
         dismissButton = dismissButton, icon = icon, title = title, text = text,
         containerColor = containerColor, properties = properties)
 }

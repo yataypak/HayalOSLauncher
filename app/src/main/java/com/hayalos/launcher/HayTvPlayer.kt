@@ -1821,7 +1821,7 @@ internal fun HayTvPlayerPage(
     val latestJoystickAction = rememberUpdatedState<(String) -> Boolean> { direction ->
         if (!remoteJoystickEnabled) false
         else if (playerModalOpen) HayTvRemoteNavigation.keyCode(direction)?.let(HayTvRemoteDialogWindows::send) ?: false
-        else if (playerControlsLocked) true
+        else if (playerControlsLocked && !controlsVisible) true
         else {
             if (remoteAutoDetect) changeRemoteProfile("gamepad")
             if (controlsVisible) {
@@ -2067,7 +2067,7 @@ internal fun HayTvPlayerPage(
     }
     // Drawer and modal changes are the only automatic focus resets. Ordinary D-pad
     // movement must not be overridden by recomposition or the channel index changing.
-    LaunchedEffect(controlsVisible, playerPanelOpen, epgDialog, toolsDrawer, libraryDialog, playerModalOpen) {
+    LaunchedEffect(controlsVisible, playerPanelOpen, epgDialog, toolsDrawer, libraryDialog, playerModalOpen, shownChannels.isEmpty()) {
         if (libraryDialog) receivedMediaFiles = HayTvPhoneRemote.receivedMediaFiles()
         if (!playerModalOpen) {
             withFrameNanos { }
@@ -2385,7 +2385,7 @@ internal fun HayTvPlayerPage(
                             controlsVisible = true
                         }
                     },
-                    onLongPress = { controlsVisible = true; if (!playerControlsLocked) toolsDrawer = true; libraryDialog = false }
+                    onLongPress = { controlsVisible = true; if (!playerControlsLocked) { toolsDrawer = true; libraryDialog = false; epgDialog = false } }
                 )
             }
     ) {
@@ -2765,7 +2765,7 @@ internal fun HayTvPlayerPage(
                     wide = wide, modifier = Modifier, speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
                     onPip = { if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) { controlsVisible = false; runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." } } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." },
-                    onLibrary = { controlsVisible = true; libraryDialog = true },
+                    onLibrary = { controlsVisible = true; libraryDialog = true; toolsDrawer = false; epgDialog = false },
                     onMultiView = {
                         val liveEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() }
                         if (liveEntries.size >= 2) {
@@ -2789,7 +2789,7 @@ internal fun HayTvPlayerPage(
                     onInfo = { infoDialog = true },
                     locked = playerControlsLocked,
                     onLock = { playerControlsLocked = !playerControlsLocked },
-                    onSettings = { controlsVisible = true; toolsDrawer = true; libraryDialog = false },
+                    onSettings = { controlsVisible = true; toolsDrawer = true; libraryDialog = false; epgDialog = false },
                     live = mediaMode == "live"
                 )
             } else {
@@ -2819,7 +2819,7 @@ internal fun HayTvPlayerPage(
                     wide = wide, modifier = Modifier, speed = playbackSpeed,
                     aspectLabel = "Ekran: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect.coerceIn(0, 2)],
                     onPip = { if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) { controlsVisible = false; runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." } } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." },
-                    onLibrary = { controlsVisible = true; libraryDialog = true },
+                    onLibrary = { controlsVisible = true; libraryDialog = true; toolsDrawer = false; epgDialog = false },
                     onMultiView = { },
                     onFavorite = { currentChannel?.let { favorites = IptvVault.toggleFavorite(context, it.id, it.sourceId) } },
                     onAspect = ::cycleAspectMode,
@@ -2836,7 +2836,7 @@ internal fun HayTvPlayerPage(
                     onInfo = { infoDialog = true },
                     locked = playerControlsLocked,
                     onLock = { playerControlsLocked = !playerControlsLocked },
-                    onSettings = { controlsVisible = true; toolsDrawer = true; libraryDialog = false },
+                    onSettings = { controlsVisible = true; toolsDrawer = true; libraryDialog = false; epgDialog = false },
                     live = false
                 )
             }
@@ -2851,6 +2851,7 @@ internal fun HayTvPlayerPage(
             onDismissRequest = { sourceListDialog = false }, containerColor = HayPanel,
             title = { Text("Kaynak seç", color = Color.White) },
             text = {
+                LaunchedEffect(Unit) { withFrameNanos { }; runCatching { sourceListFocusRequester.requestFocus() } }
                 Column(
                     modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -3854,6 +3855,8 @@ internal fun HayTvPlayerPage(
                     .border(1.dp, Brush.linearGradient(listOf(Color(0x887F9FC4), Color(0x447D8EAA), Color(0x665C79A0))), RoundedCornerShape(24.dp))
                     .padding(horizontal = 22.dp, vertical = 16.dp)
             ) {
+                val settingsFirstFocus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { withFrameNanos { }; runCatching { settingsFirstFocus.requestFocus() } }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("PLAYER AYARLARI", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
@@ -3873,6 +3876,11 @@ internal fun HayTvPlayerPage(
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).onPreviewKeyEvent { event ->
                     val captureAction = keyCaptureAction
+                    val keyCode = event.nativeKeyEvent.keyCode
+                    if (event.type == KeyEventType.KeyUp && keyCode == capturedRemoteKeyCode) {
+                        capturedRemoteKeyCode = -1
+                        return@onPreviewKeyEvent true
+                    }
                     if (remoteTestMode) {
                         val native = event.nativeKeyEvent
                         if (event.type == KeyEventType.KeyDown && (event.key == Key.Back || event.key == Key.Escape)) {
@@ -3885,7 +3893,7 @@ internal fun HayTvPlayerPage(
                         true
                     } else if (event.type == KeyEventType.KeyDown && captureAction != null) {
                         if (event.key == Key.Back || event.key == Key.Escape) { keyCaptureAction = null; HayTvRemoteActionBus.capturingKey = false }
-                        else bindRemoteKey(captureAction, event.nativeKeyEvent.keyCode)
+                        else { capturedRemoteKeyCode = keyCode; bindRemoteKey(captureAction, keyCode) }
                         true
                     } else false
                 },
@@ -3897,7 +3905,7 @@ internal fun HayTvPlayerPage(
                 Text("Akıllı yön tuşları", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 Text("Oynatmada ↑ / ↓ önceki veya sonraki içerik, ← / → desteklenen yayında 10 saniye sarma. OK menüyü açar. Menüde yön tuşları odaklar arasında gezinir. TV/Radyo modunda sayı tuşları liste sırasına göre kanal seçer. Kırmızı: son kanal, yeşil: EPG, sarı: arama, mavi: geçmiş.", color = HayTextMuted, fontSize = 11.sp)
                 Text("Kontrolleri otomatik gizleme: " + if (controlsHideSeconds == 0) "Kapalı" else "$controlsHideSeconds sn", color = Color.White)
-                HayTvSlider(value = controlsHideSeconds.toFloat(), onValueChange = { controlsHideSeconds = it.toInt(); prefs.edit().putInt("controls_hide_seconds", controlsHideSeconds).apply() }, valueRange = 0f..60f, steps = 59)
+                HayTvSlider(value = controlsHideSeconds.toFloat(), modifier = Modifier.focusRequester(settingsFirstFocus), onValueChange = { controlsHideSeconds = it.toInt(); prefs.edit().putInt("controls_hide_seconds", controlsHideSeconds).apply() }, valueRange = 0f..60f, steps = 59)
                 Text("İleri / geri sarma: $seekSeconds saniye", color = Color.White)
                 HayTvSlider(value = seekSeconds.toFloat(), onValueChange = { seekSeconds = it.toInt(); prefs.edit().putInt("seek_seconds", seekSeconds).apply() }, valueRange = 5f..60f, steps = 10)
                 Text("Oynatma tamponu", color = HayPurpleBright, fontWeight = FontWeight.Bold)
@@ -4551,7 +4559,7 @@ internal fun HayTvMultiViewDialog(
     LaunchedEffect(allMuted) {
         multiPrefs.edit().putBoolean("all_muted", allMuted).apply()
     }
-    LaunchedEffect(focusedSlot, maximizedSlot, slotCount) {
+    LaunchedEffect(maximizedSlot, slotCount) {
         val targetSlot = (if (maximizedSlot >= 0) maximizedSlot else focusedSlot).coerceIn(0, slotCount - 1)
         delay(80)
         runCatching { slotFocusRequesters[targetSlot].requestFocus() }
@@ -4632,20 +4640,18 @@ internal fun HayTvMultiViewDialog(
                                 var stalledSamples by remember(entry?.sourceId, entry?.id, entry?.streamUrl) { mutableIntStateOf(0) }
                                 var trackMenuType by remember { mutableIntStateOf(C.TRACK_TYPE_UNKNOWN) }
                                 var swipeDistance by remember { mutableFloatStateOf(0f) }
-                                Column(Modifier.weight(1f).fillMaxHeight().focusGroup().clip(RoundedCornerShape(12.dp))
+                                Column(Modifier.weight(1f).fillMaxHeight().onFocusChanged { state -> if (state.hasFocus) focusedSlot = slotIndex }.focusGroup().clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF151927))
                                     .border(if (slotFocused) 2.dp else 1.dp, if (slotFocused) HayPurpleBright else Color.White.copy(.15f), RoundedCornerShape(12.dp))
                                     .padding(6.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Row(Modifier.weight(1f)
                                             .focusRequester(slotFocusRequesters[slotIndex])
-                                            
-                                            .clickable { focusedSlot = slotIndex; menuOpen = true }
-                                            .focusable()
                                             .onFocusChanged {
                                                 slotFocused = it.isFocused
                                                 if (it.isFocused) focusedSlot = slotIndex
                                             }
+                                            .clickable { focusedSlot = slotIndex; menuOpen = true }
                                             .padding(5.dp),
                                             verticalAlignment = Alignment.CenterVertically) {
                                             Text("${slotIndex + 1}. " + (entry?.let { item ->
@@ -4669,7 +4675,7 @@ internal fun HayTvMultiViewDialog(
                                                 onClick = { focusedSlot = slotIndex; swapMenuOpen = true },
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("⇄", color = Color.White, fontSize = 15.sp) }
-                                            DropdownMenu(expanded = swapMenuOpen, onDismissRequest = { swapMenuOpen = false; slotFocusRequesters[slotIndex].requestFocus() }) {
+                                            HayTvDropdownMenu(expanded = swapMenuOpen, onDismissRequest = { swapMenuOpen = false; slotFocusRequesters[slotIndex].requestFocus() }) {
                                                 (0 until slotCount).filter { it != slotIndex }.forEach { targetSlot ->
                                                     DropdownMenuItem(
                                                         text = { Text("${targetSlot + 1}. pencereyle değiştir") },
@@ -4691,7 +4697,7 @@ internal fun HayTvMultiViewDialog(
                                                 onClick = { focusedSlot = slotIndex; resizeMenuOpen = true },
                                                 contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                             ) { Text("Görünüm", color = if (slotResizeModes[slotIndex] == 0) Color.White else HayPurpleBright, fontSize = 9.sp) }
-                                            DropdownMenu(
+                                            HayTvDropdownMenu(
                                                 expanded = resizeMenuOpen,
                                                 onDismissRequest = { resizeMenuOpen = false; slotFocusRequesters[slotIndex].requestFocus() }
                                             ) {
@@ -4747,7 +4753,7 @@ internal fun HayTvMultiViewDialog(
                                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                                         ) { Text("×", color = Color(0xFFFF8A8A), fontSize = 16.sp) }
                                     }
-                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false; pickerSearch = ""; pickerFavoritesOnly = false; slotFocusRequesters[slotIndex].requestFocus() }) {
+                                    HayTvDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false; pickerSearch = ""; pickerFavoritesOnly = false; slotFocusRequesters[slotIndex].requestFocus() }) {
                                         androidx.compose.material3.OutlinedTextField(
                                             value = pickerSearch,
                                             onValueChange = { pickerSearch = it },
@@ -4758,7 +4764,7 @@ internal fun HayTvMultiViewDialog(
                                         FilterChip(
                                             selected = pickerFavoritesOnly,
                                             onClick = { pickerFavoritesOnly = !pickerFavoritesOnly },
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp).hayTvFocusOutline(),
                                             label = { Text("★ Favoriler (${favoriteEntries.size})") }
                                         )
                                         (if (pickerFavoritesOnly) favoriteEntries else entries).asSequence()
@@ -5036,7 +5042,7 @@ internal fun HayTvMultiViewDialog(
                                                         Spacer(Modifier.width(3.dp))
                                                         Text(label, color = Color.White, fontSize = 9.sp)
                                                     }
-                                                    DropdownMenu(
+                                                    HayTvDropdownMenu(
                                                         expanded = trackMenuType == type,
                                                         onDismissRequest = { trackMenuType = C.TRACK_TYPE_UNKNOWN }
                                                     ) {
