@@ -2823,9 +2823,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
                 fun catalog(kind: String): List<MosaicMediaEntry> {
                     val allowedSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES).map { it.id }.toSet()
-                    val stremioInstalled = ui.apps.any { it.pkg == "com.stremio.one" }
+                    val stremioPackage = MediaCardFeedPreferences.installedApps(context).firstOrNull { app ->
+                        app.packageName.startsWith("com.stremio.") && MediaCardFeedPreferences.includes(context, app.packageName)
+                    }?.packageName.orEmpty()
                     val bySource = snapshot.third.asSequence()
-                        .filter { it.kind == kind && it.title.isNotBlank() && (it.sourceId in allowedSources || (it.sourceId == "builtin-stremio-cinemeta" && stremioInstalled && MediaCardFeedPreferences.includes(context,"com.stremio.one"))) }
+                        .filter { it.kind == kind && it.title.isNotBlank() && (it.sourceId in allowedSources || it.sourceId == "builtin-stremio-cinemeta") }
                         .distinctBy { it.sourceId + "|" + it.id }
                         .groupBy { it.sourceId.ifBlank { it.sourceName } }
                         .toSortedMap()
@@ -2837,7 +2839,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                                 entries.getOrNull(round)?.let { item ->
                                     val builtinStremio = item.sourceId == "builtin-stremio-cinemeta"
                                     val contentId = item.id.substringAfterLast(':')
-                                    val stremioDeepLink = if (builtinStremio && contentId.isNotBlank()) {
+                                    val stremioDeepLink = if (builtinStremio && stremioPackage.isNotBlank() && contentId.matches(Regex("tt[0-9]+"))) {
                                         when (item.kind) {
                                             "movie" -> "stremio:///detail/movie/$contentId/$contentId"
                                             "series" -> "stremio:///detail/series/$contentId"
@@ -2847,12 +2849,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                                     add(MosaicMediaEntry(
                                         id = "iptv:${item.sourceId}:${item.id}",
                                         title = item.title,
-                                        subtitle = item.group.ifBlank { item.sourceName },
+                                        subtitle = if (builtinStremio && stremioPackage.isBlank()) "Keşfet • yayın yeri ara" else item.group.ifBlank { item.sourceName },
                                         artwork = item.logo,
-                                        packageName = if (builtinStremio) "com.stremio.one" else "",
+                                        packageName = if (builtinStremio) stremioPackage else "",
                                         kind = item.kind,
                                         timestamp = 0L,
-                                        intentUri = stremioDeepLink,
+                                        intentUri = if (builtinStremio && stremioDeepLink.isBlank()) "https://www.justwatch.com/tr/arama?q=" + android.net.Uri.encode(item.title) else stremioDeepLink,
                                         sourceId = item.sourceId.takeUnless { builtinStremio }.orEmpty(),
                                         sourceItemId = item.id.takeUnless { builtinStremio }.orEmpty(),
                                         genres = item.genre,
@@ -2860,7 +2862,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                                         releaseYear = item.releaseYear,
                                         rating = item.rating,
                                         imdbId = item.imdbId,
-                                        sourceName = item.sourceName,
+                                        sourceName = if (builtinStremio && stremioPackage.isBlank()) "Cinemeta • katalog önerisi" else item.sourceName,
                                         cast = item.cast
                                     ))
                                 }
@@ -2888,12 +2890,16 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                         timestamp = 0L, intentUri = card.targetUrl
                     )
                 }
-                val movies = (catalog("movie") + publishedMovies + customCards.filter { it.kind == "movie" })
-                    .distinctBy { it.id }
-                    .sortedByDescending { it.timestamp }.take(100)
-                val series = (catalog("series") + publishedSeries + customCards.filter { it.kind == "series" })
-                    .distinctBy { it.id }
-                    .sortedByDescending { it.timestamp }.take(100)
+                fun mergeShelf(kind: String, published: List<MosaicMediaEntry>): List<MosaicMediaEntry> {
+                    val known = catalog(kind)
+                    val direct = (published + customCards.filter { it.kind == kind } + known.filterNot { it.id.startsWith("iptv:builtin-stremio-cinemeta:") })
+                        .distinctBy { it.id }.sortedByDescending { it.timestamp }
+                    val suggestions = known.filter { it.id.startsWith("iptv:builtin-stremio-cinemeta:") }
+                    val seen = direct.map { it.title.trim().lowercase(Locale.ROOT) }.toMutableSet()
+                    return (direct + suggestions.filter { seen.add(it.title.trim().lowercase(Locale.ROOT)) }).take(100)
+                }
+                val movies = mergeShelf("movie", publishedMovies)
+                val series = mergeShelf("series", publishedSeries)
                 val radioSourceId = HAYALOS_BUILTIN_IPTV_SOURCES.last().id
                 val allLive = snapshot.third.filter {
                     it.kind == "live" && it.title.isNotBlank() &&
@@ -3550,9 +3556,8 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
         val launched = runCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         if (launched) return
     }
-    if (item.packageName.isNotBlank()) {
-        launchPkg(context, item.packageName)
-    }
+    if (item.packageName.isNotBlank() && launchPkg(context, item.packageName)) return
+    android.widget.Toast.makeText(context, "İçerik bağlantısını açacak uygulama bulunamadı.", android.widget.Toast.LENGTH_SHORT).show()
 }
 
 @Composable
@@ -4225,7 +4230,7 @@ private fun MosaicContentShelf(
         val detailAccent = LocalTheme.current.hues.a
         val catalogMatches = remember(media.id, media.kind, media.title) {
             IptvHomeContentRepository.read(shelfContext)
-                .filter { it.kind == media.kind && it.title.trim().equals(media.title.trim(), ignoreCase = true) }
+                .filter { it.sourceId != "builtin-stremio-cinemeta" && it.kind == media.kind && it.title.trim().equals(media.title.trim(), ignoreCase = true) }
                 .distinctBy { item -> if (item.sourceId.isNotBlank()) "source:${item.sourceId}" else "item:${item.sourceName}:${item.id}:${item.title}" }
                 .map { item ->
                     media.copy(
