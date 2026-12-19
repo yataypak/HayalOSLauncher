@@ -391,6 +391,11 @@ fun AppSheet(
                     val (groupEditing, groupKeyboardGate) = rememberTvKeyboardGate()
                     OutlinedTextField(value = customGroupName, onValueChange = { customGroupName = it.take(28) }, readOnly = !groupEditing, modifier = Modifier.fillMaxWidth().then(groupKeyboardGate), singleLine = true, label = { Text("Grup adı") })
                     TvTextEditActions(customGroupName, onValueChange = { customGroupName = it.take(28) })
+                     if (!editingWholeGroup) store.appGroups.values.distinct().sorted().forEach { existing ->
+                         GlassButton(existing, Icons.Rounded.Apps, Modifier.fillMaxWidth(), selected = store.appGroups[app.pkg] == existing) {
+                             store.assignAppGroup(app.pkg, existing); customGroupDialog = false; onDismiss()
+                         }
+                     }
                 }
             },
             confirmButton = {
@@ -462,7 +467,7 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
 }
 
 // ───────────────────────── Uygulama merkezi ─────────────────────────
-val AppTabs = listOf("Tümü", "Kullanıcı", "Sistem", "Oyun", "Medya", "Favoriler", "Son kullanılan", "Son yüklenen", "Gizli")
+val AppTabs = listOf("Tümü", "Klasörler", "Gruplar", "Kullanıcı", "Sistem", "Oyun", "Medya", "Video", "Müzik", "Sosyal", "Haber", "Araçlar", "Fotoğraf", "Harita", "Favoriler", "Son kullanılan", "Son yüklenen", "Gizli")
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -480,6 +485,16 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     var folderManagerDialog by rememberSaveable { mutableStateOf(false) }
     var folderDraft by rememberSaveable { mutableStateOf("") }
     var folderRenameTarget by rememberSaveable { mutableStateOf("") }
+    var manageContainer by rememberSaveable { mutableStateOf("") }
+    var manageGroup by rememberSaveable { mutableStateOf(false) }
+    var memberQuery by rememberSaveable { mutableStateOf("") }
+    val folders = (store.appFolderNames + store.appFolders.values).distinct().sorted()
+    val groups = store.appGroups.values.distinct().sorted()
+    val containerView = tab == "Klasörler" || tab == "Gruplar"
+    val appContext = LocalContext.current
+    val androidCategories = remember(appContext, all.map { it.pkg }) {
+        all.associate { app -> app.pkg to runCatching { appContext.packageManager.getApplicationInfo(app.pkg, 0).category }.getOrDefault(-1) }
+    }
     val sortNames = listOf("A–Z", "En çok kullanılan", "Son kullanılan", "Z–A", "Yeni yüklenen", "Eski yüklenen", "En az kullanılan")
     val visible = all.filter { app ->
         app.pkg !in store.hidden && !(tab == "Tümü" && cfg.appHideSystemApps.value && app.system)
@@ -489,6 +504,14 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         "Sistem" -> orderApps(visible.filter { it.system }, cfg, store)
         "Oyun" -> orderApps(visible.filter { it.kind == Kind.GAME }, cfg, store)
         "Medya" -> orderApps(visible.filter { it.kind == Kind.VIDEO || it.kind == Kind.MUSIC }, cfg, store)
+        "Video" -> orderApps(visible.filter { it.kind == Kind.VIDEO }, cfg, store)
+        "Müzik" -> orderApps(visible.filter { it.kind == Kind.MUSIC }, cfg, store)
+        "Sosyal" -> orderApps(visible.filter { androidCategories[it.pkg] == 4 }, cfg, store)
+        "Haber" -> orderApps(visible.filter { androidCategories[it.pkg] == 5 }, cfg, store)
+        "Araçlar" -> orderApps(visible.filter { androidCategories[it.pkg] == 7 }, cfg, store)
+        "Fotoğraf" -> orderApps(visible.filter { androidCategories[it.pkg] == 3 }, cfg, store)
+        "Harita" -> orderApps(visible.filter { androidCategories[it.pkg] == 6 }, cfg, store)
+        "Klasörler", "Gruplar" -> emptyList()
         "Favoriler" -> orderApps(visible.filter { it.pkg in store.favorites }, cfg, store)
         "Son kullanılan" -> visible.filter { (store.last[it.pkg] ?: 0L) > 0L }.sortedByDescending { store.last[it.pkg] ?: 0L }
         "Son yüklenen" -> visible.sortedByDescending { it.installed }
@@ -577,6 +600,36 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 label = { Text("Bu kategoride uygulama ara") })
             TvTextEditActions(appQuery, onValueChange = { appQuery = it })
         }
+        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 5.dp)) {
+            items(AppTabs, key = { it }) { choice ->
+                GlassButton(choice, Icons.Rounded.Apps, selected = tab == choice) { tab = choice }
+            }
+        }
+        if (containerView) {
+            val names = (if (tab == "Gruplar") groups else folders).filter { query.isEmpty() || it.contains(query, ignoreCase = true) }
+            LazyVerticalGrid(columns = GridCells.Adaptive(appGridDp), modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (tab == "Klasörler") item { GlassButton("Yeni klasör", Icons.Rounded.Add, Modifier.fillMaxWidth()) { folderManagerDialog = true } }
+                if (tab == "Gruplar") item { GlassButton("Yeni grup", Icons.Rounded.Add, Modifier.fillMaxWidth()) { manageGroup = true; manageContainer = ""; memberQuery = "" } }
+                items(names.size, key = { names[it] }) { index ->
+                    val name = names[index]
+                    val isGroup = tab == "Gruplar"
+                    val members = all.filter { it.pkg !in store.hidden && (if (isGroup) store.appGroups[it.pkg] else store.appFolders[it.pkg]) == name }
+                    FocusBox(Modifier.fillMaxWidth().aspectRatio(1.15f), RoundedCornerShape(14.dp), onClick = { tab = (if (isGroup) "Grup:" else "Klasör:") + name; appQuery = "" }, onLongClick = { manageGroup = isGroup; manageContainer = name; memberQuery = "" }) { focused ->
+                        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(hayalSurfaceBrush(LocalTheme.current, focused)).border(1.dp, hayalOutline(LocalTheme.current, focused), RoundedCornerShape(14.dp)).padding(8.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (members.isEmpty()) Icon(Icons.Rounded.Dashboard, null, tint = h.a, modifier = Modifier.size(30.dp))
+                                else members.take(3).forEach { Image(it.icon, null, Modifier.size(25.dp)) }
+                            }
+                            Text(name, color = homeInk(LocalTheme.current), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${members.size} uygulama", color = homeMuted(LocalTheme.current), fontSize = 9.sp)
+                        }
+                    }
+                }
+            }
+        } else {
+        if (tab.startsWith("Klasör:") || tab.startsWith("Grup:")) {
+            GlassButton("Uygulama ekle / çıkar", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { manageGroup = tab.startsWith("Grup:"); manageContainer = tab.substringAfter(":"); memberQuery = "" }
+        }
         if (list.isEmpty()) {
             val emptyTitle = when {
                 query.isNotEmpty() -> "Aramana uygun uygulama bulunamadı"
@@ -632,8 +685,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 }
             }
         }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(appGridDp), modifier = Modifier.focusRestorer(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
+        if (list.isNotEmpty()) LazyVerticalGrid(
+            columns = GridCells.Adaptive(appGridDp), modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
             contentPadding = PaddingValues(if (compactLayout) 2.dp else 5.dp)
         ) {
             items(list, key = { it.pkg }) { app ->
@@ -714,6 +767,37 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
         }
     }
+    }
+    if (manageContainer.isNotBlank() || manageGroup) {
+        var target by remember(manageContainer) { mutableStateOf(manageContainer) }
+        val (nameEditing, nameGate) = rememberTvKeyboardGate()
+        val (queryEditing, queryGate) = rememberTvKeyboardGate()
+        val name = target.trim().take(28)
+        val candidates = all.filter { it.pkg !in store.hidden && (memberQuery.isBlank() || it.label.contains(memberQuery, true) || it.pkg.contains(memberQuery, true)) }
+        AlertDialog(onDismissRequest = { manageContainer = ""; manageGroup = false }, title = { Text(if (manageGroup) "Grup uygulamaları" else "Klasör uygulamaları") }, text = {
+            Column(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (manageContainer.isBlank()) {
+                    OutlinedTextField(target, { target = it.take(28) }, readOnly = !nameEditing, modifier = Modifier.fillMaxWidth().then(nameGate), singleLine = true, label = { Text("Grup adı") })
+                    TvTextEditActions(target, onValueChange = { target = it.take(28) })
+                }
+                OutlinedTextField(memberQuery, { memberQuery = it }, readOnly = !queryEditing, modifier = Modifier.fillMaxWidth().then(queryGate), singleLine = true, label = { Text("Uygulama ara") })
+                TvTextEditActions(memberQuery, onValueChange = { memberQuery = it })
+                Text("Uygulamayı seçerek ekle veya çıkar. Başka bir ${if (manageGroup) "gruba" else "klasöre"} atanmışsa yeni konuma taşınır.", color = Ink.muted, fontSize = 10.sp)
+                LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(candidates, key = { it.pkg }) { app ->
+                        val destination = if (manageGroup) store.appGroups[app.pkg] else store.appFolders[app.pkg]
+                        val selected = name.isNotBlank() && destination == name
+                        GlassButton((if (selected) "✓ " else "") + app.label + (if (!selected && !destination.isNullOrBlank()) " · $destination" else ""), Icons.Rounded.Apps, Modifier.fillMaxWidth(), selected = selected) {
+                            if (name.isNotBlank()) {
+                                if (manageGroup) store.assignAppGroup(app.pkg, if (selected) "" else name)
+                                else store.assignAppFolder(app.pkg, if (selected) "" else name)
+                            }
+                        }
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { manageContainer = ""; manageGroup = false }) { Text("Bitti") } })
+    }
     if (categoryDialog) {
         val categoryChoices = AppTabs + store.appGroups.values.distinct().sorted().map { "Grup:$it" } +
             (store.appFolderNames + store.appFolders.values).distinct().sorted().map { "Klasör:$it" }
@@ -759,7 +843,11 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         if (folderDraft.isNotBlank() && folderRenameTarget.isBlank()) {
                             val created = store.createAppFolder(folderDraft)
                             if (!created) Toast.makeText(folderContext, "Bu klasör adı zaten kullanılıyor.", Toast.LENGTH_SHORT).show()
-                        } else if (folderDraft.isNotBlank()) store.renameAppFolder(folderRenameTarget, folderDraft)
+                            else { tab = "Klasör:${folderDraft.trim().take(32)}"; appQuery = ""; folderManagerDialog = false }
+                        } else if (folderDraft.isNotBlank()) {
+                            store.renameAppFolder(folderRenameTarget, folderDraft)
+                            if (tab == "Klasör:$folderRenameTarget") tab = "Klasör:${folderDraft.trim().take(32)}"
+                        }
                         folderDraft = ""; folderRenameTarget = ""
                     }
                     (store.appFolderNames + store.appFolders.values).distinct().sorted().forEach { folder ->
