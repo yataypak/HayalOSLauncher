@@ -35,12 +35,12 @@ val TvThemeBackgrounds = listOf(
     TvThemeBackground("orbit", Color(0xFF080C28), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF17265C)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF141E43)))),
 )
 internal fun AppTheme.isArtReferenceTheme() = id == "gold-parchment" || id == "watercolor"
-internal fun AppTheme.isSignatureTheme() = id == "midnight"
+internal fun AppTheme.isSignatureTheme() = id == "midnight" || id in SignatureSkins
 internal fun AppTheme.isParchmentTheme() = id == "gold-parchment"
 internal fun artTitleFont(theme: AppTheme): androidx.compose.ui.text.font.FontFamily =
     if (theme.isArtReferenceTheme()) androidx.compose.ui.text.font.FontFamily.Serif else androidx.compose.ui.text.font.FontFamily.Default
 
-fun tvThemeBackground(id: String): TvThemeBackground = TvThemeBackgrounds.firstOrNull { it.id == id } ?: TvThemeBackgrounds.first()
+fun tvThemeBackground(id: String): TvThemeBackground = SignatureSkins[id]?.let { TvThemeBackground(id,it.base,emptyList()) } ?: TvThemeBackgrounds.firstOrNull { it.id == id } ?: TvThemeBackgrounds.first()
 
 private val unifiedPalettes = mapOf(
     "midnight" to listOf(Color(0xFF547A8C), Color(0xFF3D6194), Color(0xFF367E92), Color(0xFF397D67), Color(0xFF867744), Color(0xFF925E57), Color(0xFF8C507A), Color(0xFF60558D), Color(0xFF39788F), Color(0xFF427D7E)),
@@ -55,7 +55,7 @@ private val unifiedPalettes = mapOf(
     "watercolor" to listOf(0xFF164C75,0xFF214767,0xFF3E8896,0xFF87B6BB,0xFFC99B58,0xFFBD795B,0xFF375D70,0xFFB5A49B,0xFF29677C,0xFFDEC5A4).map { Color(it) },
     "orbit" to listOf(Color(0xFFA12DE0), Color(0xFF215BDC), Color(0xFF009BBC), Color(0xFF0C9D67), Color(0xFFD6A125), Color(0xFFDF672D), Color(0xFFDD2E64), Color(0xFFC53CCB), Color(0xFF435EE5), Color(0xFF249CB2)),
 )
-fun homePalette(theme: AppTheme): List<Color> = unifiedPalettes[theme.id] ?: unifiedPalettes.getValue("midnight")
+fun homePalette(theme: AppTheme): List<Color> = SignatureSkins[theme.id]?.palette ?: unifiedPalettes[theme.id] ?: unifiedPalettes.getValue("midnight")
 fun homeDockPalette(theme: AppTheme): List<Color> = when (theme.id) {
     "mosaic-violet" -> listOf(0xFF16735F, 0xFF1D5745, 0xFF35765A, 0xFF1D6251, 0xFF8F7838, 0xFF28796E, 0xFF38634F, 0xFF637B65).map { Color(it) }
     "atlas" -> listOf(0xFF926342, 0xFF677A40, 0xFF345B3C, 0xFF637E3B, 0xFF9B783C, 0xFF366C58, 0xFF526348, 0xFF777B63).map { Color(it) }
@@ -64,8 +64,8 @@ fun homeDockPalette(theme: AppTheme): List<Color> = when (theme.id) {
 }
 fun homeInk(theme: AppTheme): Color = when (theme.id) { "gold-parchment" -> Color(0xFF55351F); "watercolor" -> Color(0xFF10243A); else -> if (theme.light) Color(0xFF172338) else Color(0xFFF2F6FF) }
 fun homeMuted(theme: AppTheme): Color = when (theme.id) { "gold-parchment" -> Color(0xFF785C3A); "watercolor" -> Color(0xFF52616B); else -> if (theme.light) Color(0xFF42566D) else Color(0xFFB9C9DD) }
-fun homeFocus(theme: AppTheme): Color = if (theme.isArtReferenceTheme()) theme.hues.a else if (theme.id == "midnight") Color(0xFF9ED5E2) else if (theme.light) Color(0xFF3768A4) else homeCardOutline(theme)
-fun homeCardOutline(theme: AppTheme): Color = when (theme.id) {
+fun homeFocus(theme: AppTheme): Color = if (theme.isArtReferenceTheme()) theme.hues.a else if (theme.id == "midnight") Color(0xFF9ED5E2) else if (theme.id in SignatureSkins) theme.hues.a else if (theme.light) Color(0xFF3768A4) else homeCardOutline(theme)
+fun homeCardOutline(theme: AppTheme): Color = if (theme.id in SignatureSkins) theme.border1 else when (theme.id) {
     "gold-parchment" -> Color(0xFFB88A48)
     "watercolor" -> Color(0xFF547C90)
     "midnight" -> Color(0xFF718A9D)
@@ -80,7 +80,7 @@ fun homeCardOutline(theme: AppTheme): Color = when (theme.id) {
     else -> theme.hues.a
 }
 fun homePanel(theme: AppTheme): Color = theme.panelFill
-fun homeBackgroundBrush(theme: AppTheme): Brush = Brush.verticalGradient(when (theme.id) {
+fun homeBackgroundBrush(theme: AppTheme): Brush = Brush.verticalGradient(SignatureSkins[theme.id]?.let { listOf(androidx.compose.ui.graphics.lerp(it.base,theme.panelFill,.55f),it.base,androidx.compose.ui.graphics.lerp(it.base,theme.hues.a,.07f)) } ?: when (theme.id) {
     "gold-parchment" -> listOf(Color(0xFFF8EDD4), Color(0xFFEBCFA1), Color(0xFFF5E5C7))
     "watercolor" -> listOf(Color(0xFFFAF7F1), Color(0xFFF2EDE6), Color(0xFFFAF7F1))
     "midnight" -> listOf(Color(0xFF142334), Color(0xFF0B1725), Color(0xFF091522))
@@ -162,6 +162,72 @@ fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
         val tint = theme.hues.a
         drawRect(homeBackgroundBrush(theme))
         when (theme.id) {
+            "skin-nature","skin-sea","skin-sunset" -> {
+                if(theme.id=="skin-sunset") drawCircle(theme.hues.c.copy(alpha=.14f),h*.20f,Offset(w*.80f,h*.23f))
+                repeat(6) { i ->
+                    val wave=Path().apply { moveTo(0f,h*(.48f+i*.075f)); cubicTo(w*.24f,h*(.19f+i*.09f),w*.66f,h*(.89f+i*.02f),w,h*(.30f+i*.09f)); lineTo(w,h); lineTo(0f,h); close() }
+                    drawPath(wave,homePalette(theme)[i].copy(alpha=.075f))
+                }
+                if(theme.id=="skin-nature") repeat(12) { i ->
+                    val x=w*(.76f+(i%4)*.07f); val y=h*(.03f+i*.08f)
+                    val leaf=Path().apply { moveTo(x,y); cubicTo(x-w*.10f,y-h*.07f,x-w*.13f,y+h*.04f,x-w*.09f,y+h*.06f); cubicTo(x-w*.02f,y+h*.07f,x,y+h*.03f,x,y); close() }
+                    drawPath(leaf,theme.hues.a.copy(alpha=.09f))
+                }
+            }
+            "skin-love" -> repeat(7) { i ->
+                val x=w*(.08f+(i%3)*.42f); val y=h*(.12f+i*.135f); val r=h*(.05f+(i%3)*.025f)
+                val heart=Path().apply { moveTo(x,y+r*.9f); cubicTo(x-r*2,y-r*.6f,x-r*.7f,y-r*1.5f,x,y-r*.45f); cubicTo(x+r*.7f,y-r*1.5f,x+r*2,y-r*.6f,x,y+r*.9f); close() }
+                drawPath(heart,theme.hues.a.copy(alpha=.08f)); drawPath(heart,theme.hues.c.copy(alpha=.09f),style=Stroke(1f))
+            }
+            "skin-islamic" -> {
+                val step=(h*.17f).coerceAtLeast(24f)
+                repeat((w/step).toInt()+1) { ix -> repeat((h/step).toInt()+1) { iy ->
+                    val star=Path().apply { repeat(16) { n ->
+                        val a=n*kotlin.math.PI/8; val r=step*(if(n%2==0) .47f else .24f)
+                        val x=ix*step+kotlin.math.cos(a).toFloat()*r; val y=iy*step+kotlin.math.sin(a).toFloat()*r
+                        if(n==0) moveTo(x,y) else lineTo(x,y)
+                    }; close() }
+                    drawPath(star,theme.hues.c.copy(alpha=.12f),style=Stroke(1f))
+                } }
+            }
+            "skin-space" -> {
+                themeStars.forEach { (x,y,r) -> drawCircle(theme.hues.a.copy(alpha=.12f+r*.30f),.4f+r*1.5f,Offset(x*w,y*h)) }
+                val planet=Offset(w*.80f,h*.28f)
+                drawCircle(Brush.radialGradient(listOf(theme.hues.a.copy(alpha=.20f),Color.Transparent),planet,h*.42f),h*.42f,planet)
+                drawCircle(theme.hues.a.copy(alpha=.12f),h*.18f,planet,style=Stroke(1.4f))
+                repeat(3) { i -> drawOval(theme.hues.c.copy(alpha=.12f),Offset(planet.x-h*(.26f+i*.045f),planet.y-h*(.07f+i*.025f)),Size(h*(.52f+i*.09f),h*(.14f+i*.05f)),style=Stroke(1f)) }
+            }
+            "skin-light" -> repeat(4) { i -> drawCircle(theme.hues.a.copy(alpha=.04f),h*(.35f+i*.13f),Offset(w*.91f,h*.12f),style=Stroke(2f)) }
+            "skin-tech" -> repeat(18) { i ->
+                val y=h*(i+1)/19f; val x=w*(.12f+(i%5)*.17f); val end=Offset(x+h*.09f,y-h*.07f)
+                val line=Path().apply { moveTo(0f,y); lineTo(x,y); lineTo(end.x,end.y); lineTo(w,end.y) }
+                drawPath(line,theme.hues.a.copy(alpha=.075f),style=Stroke(1f)); drawCircle(theme.hues.c.copy(alpha=.17f),2.5f,end)
+            }
+            "skin-art" -> repeat(18) { i ->
+                val c=Offset(w*((i*37%97)/97f),h*((i*23%91)/91f)); val r=h*(.11f+i%4*.04f)
+                drawCircle(Brush.radialGradient(listOf(homePalette(theme)[i%10].copy(alpha=.21f),Color.Transparent),c,r),r,c)
+            }
+            "skin-animals" -> repeat(14) { i ->
+                val c=Offset(w*((i*37%97)/97f),h*((i*23%91)/91f)); val r=h*.025f
+                drawOval(theme.hues.a.copy(alpha=.09f),Offset(c.x-r,c.y),Size(r*2,r*1.5f))
+                repeat(4) { j -> drawCircle(theme.hues.c.copy(alpha=.10f),r*.34f,Offset(c.x+(j-1.5f)*r*.62f,c.y-r*(if(j==1||j==2) .75f else .30f))) }
+            }
+            "skin-history" -> {
+                artGrain.forEach { (x,y,r) -> drawCircle(theme.hues.c.copy(alpha=.025f+r*.035f),.4f+r,Offset(w*x,h*y)) }
+                repeat(6) { i ->
+                    val x=w*(.08f+i*.17f)
+                    val arch=Path().apply { moveTo(x-w*.06f,h); lineTo(x-w*.06f,h*.37f); cubicTo(x-w*.06f,h*.12f,x+w*.06f,h*.12f,x+w*.06f,h*.37f); lineTo(x+w*.06f,h) }
+                    drawPath(arch,theme.hues.c.copy(alpha=.085f),style=Stroke(h*.006f))
+                }
+            }
+            "skin-gs","skin-fb","skin-bjk","skin-ts" -> {
+                repeat(8) { i ->
+                    val x=w*(i-2)*.20f
+                    val stripe=Path().apply { moveTo(x,0f); lineTo(x+w*.11f,0f); lineTo(x+w*.47f,h); lineTo(x+w*.36f,h); close() }
+                    drawPath(stripe,(if(i%2==0) theme.hues.a else theme.hues.c).copy(alpha=.075f))
+                }
+                drawCircle(theme.hues.a.copy(alpha=.12f),h*.26f,Offset(w*.5f,h*.5f),style=Stroke(1.5f))
+            }
             "gold-parchment" -> {
                 // Sabit, düşük maliyetli kağıt tanecikleri ve zarif varak kıvrımları.
                 artGrain.forEach { (x,y,r) -> drawCircle(if(r>.55f) Color(0xFF996D3C).copy(alpha=.025f+r*.055f) else Color.White.copy(alpha=.10f), .4f+r*1.8f, Offset(x*w,y*h)) }
@@ -294,7 +360,8 @@ fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
 }
 
 
-internal class UnifiedHomeSections(private val context: android.content.Context, private val themeId: String) {
+internal class UnifiedHomeSections(private val context: android.content.Context, themeId: String) {
+    private val themeId = signatureLayoutId(themeId)
     private val prefs = context.getSharedPreferences("hayalos_unified_home", 0)
     fun visible(key: String): Boolean {
         revision.intValue
@@ -363,12 +430,12 @@ internal fun hayalSurfaceBrush(theme: AppTheme, selected: Boolean = false, video
 }
 
 internal fun hayalOutline(theme: AppTheme, active: Boolean = false): Color =
-    if(theme.isSignatureTheme()) (if(active) homeFocus(theme) else Color(0xFF8798AB)).copy(alpha=if(active) .92f else .24f) else homeCardOutline(theme).copy(alpha = if (active) .95f else .45f)
+    if(theme.isSignatureTheme()) (if(active) homeFocus(theme) else if(theme.id == "midnight") Color(0xFF8798AB) else theme.border1).copy(alpha=if(active) .92f else .24f) else homeCardOutline(theme).copy(alpha = if (active) .95f else .45f)
 
 /** Saturated but matte connected ribbon; distinct from neutral panels. */
 internal fun hayalRibbonBrush(theme: AppTheme, accent: Color, active: Boolean, video: Boolean = false): Brush {
     val base = hayalSurface(theme, video = true)
-    if (theme.isSignatureTheme()) return Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.lerp(Color(0xFF182B3B),accent,if(active) .76f else .50f),androidx.compose.ui.graphics.lerp(Color(0xFF182B3B),accent,if(active) .64f else .43f)))
+    if (theme.isSignatureTheme()) { val ribbonBase = if(theme.id == "midnight") Color(0xFF182B3B) else if(theme.light || video) Color(0xFF1D3248) else theme.panelFill; return Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.lerp(ribbonBase,accent,if(active) .76f else .50f),androidx.compose.ui.graphics.lerp(ribbonBase,accent,if(active) .64f else .43f))) }
     if (theme.isArtReferenceTheme()) return hayalSurfaceBrush(theme, selected = active, video = video)
     return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, accent, if (active) .86f else .69f), androidx.compose.ui.graphics.lerp(base, accent, if (active) .68f else .47f)))
 }
@@ -376,7 +443,9 @@ internal fun hayalRibbonBrush(theme: AppTheme, accent: Color, active: Boolean, v
 @Composable
 internal fun ArtMaterialScope(theme: AppTheme, video: Boolean, content: @Composable () -> Unit) {
     if (theme.isSignatureTheme()) {
-        androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary=homeFocus(theme),onPrimary=Color(0xFF102332),secondary=theme.hues.c,onSecondary=Color(0xFF192331),background=Color(0xFF091522),onBackground=homeInk(theme),surface=homePanel(theme),onSurface=homeInk(theme),surfaceVariant=Color(0xFF243749),onSurfaceVariant=homeMuted(theme),outline=homeCardOutline(theme),outlineVariant=Color(0xFF354B5D)),content=content)
+        val scheme = if (theme.light && !video) androidx.compose.material3.lightColorScheme(primary=homeFocus(theme),onPrimary=Color.White,secondary=theme.hues.c,onSecondary=Color.White,background=tvThemeBackground(theme.id).base,onBackground=homeInk(theme),surface=homePanel(theme),onSurface=homeInk(theme),surfaceVariant=tvThemeBackground(theme.id).base,onSurfaceVariant=homeMuted(theme),outline=homeCardOutline(theme),outlineVariant=theme.border2)
+        else androidx.compose.material3.darkColorScheme(primary=if(theme.light) Color(0xFFB8DCF5) else homeFocus(theme),onPrimary=Color(0xFF102332),secondary=theme.hues.c,onSecondary=Color(0xFF192331),background=if(video) Color.Black else tvThemeBackground(theme.id).base,onBackground=if(video) Color.White else homeInk(theme),surface=hayalSurface(theme,video),onSurface=if(video) Color.White else homeInk(theme),surfaceVariant=hayalSurface(theme,video),onSurfaceVariant=if(video) Color(0xFFD0DCE7) else homeMuted(theme),outline=homeCardOutline(theme),outlineVariant=theme.border2)
+        androidx.compose.material3.MaterialTheme(colorScheme=scheme,content=content)
         return
     }
     if (!theme.isArtReferenceTheme()) { content(); return }

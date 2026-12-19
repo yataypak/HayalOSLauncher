@@ -199,3 +199,7 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 ## 19.12.2026 — Dock düzeltmesi
 - Kullanıcı isteğiyle yatay dock içindeki Ayarlar düğmesi ve ayrılan alan kaldırıldı; tek tema yatay dock genişliği %100, uygulama kartları gerçek satır genişliğine göre dağıtılır, dar ekranda yatay kaydırma korunur. Tümü ve uzun basış düzenleme çalışmaya devam edecek şekilde kod korundu. Ayarlar erişimi saat/profil panelinde kalır. #6449 derleme hatası eksik Favorite importu; önceki c427908 commitinde giderilmişti. Yeni CI ve cihaz doğrulaması açık.
+
+
+## 19.12.2026 — Signature tema ailesi
+- #6451 başarılı: tam genişlik ve Ayarlar düğmesiz dock. Ana temaya 15 yeni görsel varyant eklendi: Doğa, Aşk, İslami, Uzay, Light, Teknoloji, Sanat, Hayvanlar, Tarih, Galatasaray, Fenerbahçe, Beşiktaş, Trabzonspor, Gün Batımı, Sahil. Ortak yerleşim, raf, dock ve widget düzeni; renk paletleri ve çizimli arka planlar tema bazlıdır. Takım görselleri resmi logo olmadan renklerle yorumlandı. Yeni seçimler kalıcıdır; eski indeksler ana temaya döner. Derleme ve cihaz karşılaştırması açık.

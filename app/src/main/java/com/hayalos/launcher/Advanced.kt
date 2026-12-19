@@ -220,8 +220,8 @@ class AdvancedPrefs(context: Context) {
         saveValue("dock_rows", dockRows)
     }
 
-    fun dockRowsFor(themeId: String): Int = themeDockRows.getOrPut(themeId) { (dataStoreValues["dock_rows." + themeId] as? Int ?: p.getInt("dock_rows." + themeId, dockRows )).coerceIn(1, 3) }
-    fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 3); themeDockRows[themeId] = next; saveValue("dock_rows." + themeId, next) }
+    fun dockRowsFor(themeId: String): Int = signatureLayoutId(themeId).let { id -> themeDockRows.getOrPut(id) { (dataStoreValues["dock_rows." + id] as? Int ?: p.getInt("dock_rows." + id, dockRows )).coerceIn(1, 3) } }
+    fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 3); val id = signatureLayoutId(themeId); themeDockRows[id] = next; saveValue("dock_rows." + id, next) }
 
     private fun safeSoundProfile(profile: String): String =
         profile.takeIf { it in supportedSoundProfiles } ?: "standard"

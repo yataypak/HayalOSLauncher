@@ -49,14 +49,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("pendingHayCastActions.drop(1)", main)
         self.assertNotIn("var pendingHayCastAction by", main)
 
-    def test_single_approved_theme(self):
+    def test_signature_skin_catalog(self):
         themes = source("Themes.kt")
-        catalog = themes.split("val Themes = listOf(", 1)[1].split("val HayalMainDockPalette", 1)[0]
-        self.assertEqual(catalog.count('AppTheme("'), 1)
-        self.assertIn('AppTheme("midnight"', catalog)
-        self.assertIn("Int = 0", catalog)
+        self.assertEqual(themes.count('    signatureSkin("skin-'), 15)
+        self.assertIn('val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map', themes)
+        self.assertIn('mainSignatureTheme.copy(', themes)
+        self.assertIn('signatureLayoutId(themeId)', source("TvThemeCatalog.kt"))
+        self.assertIn('signatureSkinCatalogV1', source("Model.kt"))
         home = source("TvHome.kt")
-        self.assertIn("SignatureHomeHeader", home)
         self.assertIn("rotationZ=-90f", home)
         self.assertIn('val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) 2', home)
 

@@ -26,7 +26,7 @@
 ## 2. Tema ve görsel tutarlılık — yalnızca kalan farklar
 
 - [ ] Ana tema ve diğer temalarda dock renk paletinin kart, çerçeve, poster, raf ve kategori yüzeyleriyle tutarlılığını kontrol et; uyumsuz kalan alanları düzelt.
-- [ ] Cam Etiket temasının renk canlılığını ve okunabilirliğini son tasarım hedefiyle karşılaştır.
+- [ ] 15 yeni Signature varyantını ana tema ile TV/telefon ekran görüntüsü ve kontrast açısından karşılaştır; Light ve dört takım rengini ayrıca doğrula.
 - [ ] Tüm temalarda kumanda odak görünürlüğü, kontrast ve erişilebilirliği denetle.
 - [ ] Tema değişiminde renklerin/tercihlerin kaydedilmesini ve yeniden açılışta korunmasını test et.
 

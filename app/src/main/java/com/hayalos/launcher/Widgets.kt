@@ -369,7 +369,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             )
             if (label) Text(
                 app.label,
-                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (activeTheme.isArtReferenceTheme()) (labelColorOverride ?: homeInk(activeTheme)) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
+                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (activeTheme.isArtReferenceTheme()) (labelColorOverride ?: homeInk(activeTheme)) else if (activeTheme.light) homeInk(activeTheme) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
                 fontSize = if (angledDockTile) 7.sp else labelSize,
                 fontFamily = themeElementFontFamily(appearance),
                 maxLines = 1,
@@ -863,7 +863,7 @@ fun StatusIcons(
 @Composable
 fun ThemeChip(ui: UiCtx) {
     val t = LocalTheme.current
-    GlassButton("Görünüm", Icons.Rounded.Palette) { ui.go("settings") }
+    GlassButton("Temalar", Icons.Rounded.Palette) { ui.go("theme_install") }
 }
 
 @Composable
@@ -1429,9 +1429,9 @@ private fun DockAllAppsButton(onLongClick: () -> Unit, onClick: () -> Unit) {
             .background(hayalSurfaceBrush(theme,focused))
             .border(if (focused) 1.5.dp else 1.dp, if (focused) Color.White else theme.hues.a.copy(alpha = .55f), RoundedCornerShape(11.dp))
             .padding(horizontal = 5.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(14.dp))
+            Icon(Icons.Rounded.Apps, null, tint = homeInk(theme), modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(3.dp))
-            Text("Tümü", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("Tümü", color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

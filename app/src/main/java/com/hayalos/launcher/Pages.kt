@@ -1786,7 +1786,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     val rows = when (tab) {
         0 -> emptyList()
         1 -> listOf(
-            SRow("Ana görünüm", "Tek mat lacivert HayalOS tasarımı. Bileşenleri kişiselleştirebilirsin.", "Önizle") { ui.go("theme_install") },
+            SRow("Tema galerisi", "Ana yerleşim aynı kalır; renk, stil ve arka plan değişir.", activeTheme.title) { ui.go("theme_install") },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
             SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) { c.cycle("interfaceScale", c.interfaceScale, 3) },
             SRow("Kompakt ayar kartları", "Ayar satırlarının yüksekliğini ve aralıklarını azaltır", onOff(compactSettingCards)) { toggleSettingsUi("compact_cards", compactSettingCards) },
@@ -2617,11 +2617,11 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
         ),
         "Temalar, görünüm ve kişiselleştirme" to listOf(
-            "Ayarlar → Görünüm bölümünden renk paletlerinden birini veya Cam Etiket temasını seçebilirsin. Cam Etiket ana tema görünümünü korur; kart kategori adlarını cam efektli mini etiketlerle gösterir.",
+            "Ayarlar → Görünüm bölümündeki Tema galerisi üzerinden temaları önizleyip seçebilirsin.",
             "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
             "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
             "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "Tek mat lacivert görünüm bütün ekranlarda ortaktır.",
+            "Bütün temalarda ana ekran yerleşimi, raflar ve Dock ortaktır.",
             "Widget görünürlüğü, boyutları, sırası, kartlar ve Dock düzeni kişiselleştirilebilir."
         ),
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(

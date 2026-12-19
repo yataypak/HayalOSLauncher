@@ -8,14 +8,19 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UnifiedHomeThemeTest {
-    @Test fun singleApprovedThemeAndOldIndices() {
-        assertEquals(1, Themes.size)
-        assertEquals("midnight", Themes.single().id)
-        assertEquals(10, homePalette(Themes.single()).size)
-        assertFalse(Themes.single().light)
-        for (old in -1..20) {
-            assertEquals(0, unifiedThemeIndex(old))
-            assertEquals(0, unifiedThemeIndex(old, true))
+    @Test fun signatureSkinsPreserveGeometryAndOldIndices() {
+        assertEquals(16, Themes.size)
+        assertEquals("midnight", Themes.first().id)
+        assertEquals(16, Themes.map { it.id }.toSet().size)
+        assertEquals(1, Themes.count { it.light })
+        Themes.forEachIndexed { i, theme ->
+            assertTrue(theme.isSignatureTheme())
+            assertEquals(10, homePalette(theme).size)
+            assertEquals(Themes.first().corner, theme.corner)
+            assertEquals(Themes.first().dockStyle, theme.dockStyle)
+            assertEquals("midnight", signatureLayoutId(theme.id))
+            assertEquals(0, unifiedThemeIndex(i))
+            assertEquals(i, unifiedThemeIndex(i,true))
         }
     }
     @Test fun shelfOrderPersistsAndResetsWithoutDuplicates() {

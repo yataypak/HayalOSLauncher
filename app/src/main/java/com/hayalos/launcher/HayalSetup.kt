@@ -75,7 +75,7 @@ private data class SetupChapter(val label: String, val title: String, val descri
 private val setupChapters = listOf(
     SetupChapter("HOŞ GELDİN", "Ev eğlencenin yeni dünyası", "HayalOS; TV, film, dizi, radyo, kişiselleştirme ve telefon bağlantısını tek bir ana ekranda buluşturur.", Icons.Rounded.Home, Color(0xFFFFCD78)),
     SetupChapter("CİHAZ VE KONTROL", "Sana uygun deneyim", "HayalOS ekran boyutuna kendisi uyum sağlar. Kumanda ile yön tuşlarını ve OK'yi, telefonda dokunmayı kullan. Geri tuşu açık paneli kapatır.", Icons.Rounded.Tv, Color(0xFF77C8FF)),
-    SetupChapter("GÖRÜNÜM", "Kendi dünyanı renklendir", "Tek HayalOS görünümü kullanılır. Bileşenleri Ayarlar bölümünden kişiselleştirebilirsin.", Icons.Rounded.Palette, Color(0xFFB79BFF)),
+    SetupChapter("GÖRÜNÜM", "Kendi dünyanı renklendir", "HayalOS ana düzenini koruyan temalardan birini seç. Bileşenler Ayarlar bölümünden kişiselleştirilebilir.", Icons.Rounded.Palette, Color(0xFFB79BFF)),
     SetupChapter("ANA EKRAN", "HayalOS ile başla", "HayalOS'u varsayılan ana ekran olarak seçersen cihazın Home tuşu desteklenen cihazlarda HayalOS'a döner. Android seçimini sen onaylarsın.", Icons.Rounded.Dashboard, Color(0xFF7CDDD0)),
     SetupChapter("BİLDİRİMLER", "Gelişmelerden haberdar ol", "Güncellemeler, vakitler ve durum bildirimleri için uygulama bildirimlerini açabilirsin. Başka uygulamaların bildirimlerine erişim ayrı, isteğe bağlı bir izindir.", Icons.Rounded.Notifications, Color(0xFFF5AE6C)),
     SetupChapter("KONUM VE MEDYA", "Yerel bilgilerin ve dosyaların", "Şehir seçimi, hava durumu ve vakitler için konum; kişisel video, ses ve görseller için medya erişimi kullanılır. İzinler olmadan da HayalOS açılır.", Icons.Rounded.FolderOpen, Color(0xFF80BFFF)),
@@ -169,7 +169,7 @@ private fun SetupThemePicker(ui: UiCtx) {
 fun ThemeInstallPage(ui: UiCtx, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(homeBackgroundBrush(LocalTheme.current)).padding(18.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        PageHeader("Ana görünüm", "Tek birleşik tema; mevcut izinler ve kurulum korunur.", onBack)
+        PageHeader("Tema galerisi", "Aynı düzen, farklı renk ve arka planlar. İzinler ve kurulum korunur.", onBack)
         SetupThemePicker(ui)
         GlassButton("Tamam", Icons.Rounded.CheckCircle, onClick = onBack)
     }
@@ -407,7 +407,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     }
                                 }
                                 if (practiceSelection >= 0) Text("Seçim başarılı: " + listOf("TV", "Film", "Dizi")[practiceSelection.coerceIn(0, 2)], color = chapter.color, fontSize = 12.sp)
-                                listOf("HAYPLAYER" to "TV, film, dizi ve radyo: OK ile kontrolleri aç; Geri ile paneli kapat. Kaynak merkezinden kendi listenizi ekleyin.", "HAYCAST" to "Telefon bağlantısı: QR kodunu okut ve bağlantıyı açıkça onayla.", "HAYLIFE" to "Hava durumu, namaz, takvim, haberler ve günlük yaşam araçları.", "DOCK" to "Uygulamalarına hızlı erişim; uzun basarak düzenleme seçeneklerini aç.", "ANA EKRAN" to "Bileşenleri, rafları ve üst menü öğelerini görünürlük ve düzenleme ayarlarıyla kişiselleştir.", "TEMALAR" to "Tek mat lacivert görünüm; bütün bölümlerde ortak tasarım.", "GÜNCELLEME" to "Güncelleme Merkezi sürümü denetler, APK bütünlüğünü ve imzasını doğrular.", "İZİNLER" to "İzin merkezinden verdiğin izinleri ve ayrı bileşenleri her zaman yönetebilirsin.").forEach { (name, desc) ->
+                                listOf("HAYPLAYER" to "TV, film, dizi ve radyo: OK ile kontrolleri aç; Geri ile paneli kapat. Kaynak merkezinden kendi listenizi ekleyin.", "HAYCAST" to "Telefon bağlantısı: QR kodunu okut ve bağlantıyı açıkça onayla.", "HAYLIFE" to "Hava durumu, namaz, takvim, haberler ve günlük yaşam araçları.", "DOCK" to "Uygulamalarına hızlı erişim; uzun basarak düzenleme seçeneklerini aç.", "ANA EKRAN" to "Bileşenleri, rafları ve üst menü öğelerini görünürlük ve düzenleme ayarlarıyla kişiselleştir.", "TEMALAR" to "Tema galerisi: aynı düzen, farklı renkler ve arka planlar.", "GÜNCELLEME" to "Güncelleme Merkezi sürümü denetler, APK bütünlüğünü ve imzasını doğrular.", "İZİNLER" to "İzin merkezinden verdiğin izinleri ve ayrı bileşenleri her zaman yönetebilirsin.").forEach { (name, desc) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .06f)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Text(name, color = chapter.color, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(80.dp))
                                         Text(desc, color = if (LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))

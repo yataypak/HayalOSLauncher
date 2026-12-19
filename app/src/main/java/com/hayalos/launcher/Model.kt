@@ -52,7 +52,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     private var persistedValues: Map<String, Any> = emptyMap()
     init { p.edit().remove("orbitCount").remove("curve").remove("iconSize").remove("sceneColors").remove("scene").apply() }
     private fun persist(key: String, value: Any, scopedKey: String? = null) {
-        if (key == "theme" && value is Int) p.edit().putBoolean("artThemeCatalog11", true).apply()
+        if (key == "theme" && value is Int) p.edit().putBoolean("signatureSkinCatalogV1", true).apply()
         when (value) {
             is Int -> p.edit().putInt(key, value).apply()
             is Boolean -> p.edit().putBoolean(key, value).apply()
@@ -75,7 +75,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         persistedValues = values
         fun int(key: String, state: MutableIntState) { (values[key] as? Int)?.let { state.intValue = it } }
         fun bool(key: String, state: MutableState<Boolean>) { (values[key] as? Boolean)?.let { state.value = it } }
-        int("palette", palette); int("bg", bg); int("sort", sort); (values["theme"] as? Int)?.let { theme.intValue = unifiedThemeIndex(it, p.getBoolean("artThemeCatalog11", false)) }; int("city", city)
+        int("palette", palette); int("bg", bg); int("sort", sort); (values["theme"] as? Int)?.let { theme.intValue = unifiedThemeIndex(it, p.getBoolean("signatureSkinCatalogV1", false)) }; int("city", city)
         int("glass", glass); int("focusGrow", focusGrow); int("interfaceScale", interfaceScale); int("motionSpeed", motionSpeed); int("feedRefreshMinutes", feedRefreshMinutes)
         int("appIconSize", appIconSize); int("appGridSize", appGridSize)
         bool("anim", anim); bool("boot", boot); bool("clock24", clock24)
@@ -106,7 +106,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     val showDate = mutableStateOf(p.getBoolean("showDate", true))
     val showStats = mutableStateOf(p.getBoolean("showStats", true))
     val favFirst = mutableStateOf(p.getBoolean("favFirst", true))
-    val theme = mutableIntStateOf(unifiedThemeIndex(p.getInt("theme", 0), p.getBoolean("artThemeCatalog11", false)))
+    val theme = mutableIntStateOf(unifiedThemeIndex(p.getInt("theme", 0), p.getBoolean("signatureSkinCatalogV1", false)))
     val city = mutableIntStateOf(p.getInt("city", 0))
     val glass = mutableIntStateOf(p.getInt("glass", 1))
     val focusGrow = mutableIntStateOf(p.getInt("focusGrow", 1))

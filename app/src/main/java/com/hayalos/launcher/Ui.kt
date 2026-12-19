@@ -79,6 +79,7 @@ data class Hues(val name: String, val a: Color, val b: Color, val c: Color)
 /** Ana tema dışındaki arayüz renklerini seçili temanın tek renk ailesine dönüştürür. */
 fun themeColor(source: Color, theme: AppTheme): Color {
     if (theme.isBaseVisualTheme() || source.alpha <= 0.001f) return source
+    if (theme.light && theme.isSignatureTheme()) { val lum = .2126f*source.red + .7152f*source.green + .0722f*source.blue; return (if(lum > .62f) homeInk(theme) else androidx.compose.ui.graphics.lerp(theme.panelFill,theme.hues.a,.10f+lum*.25f)).copy(alpha=source.alpha) }
     val luminance = (0.2126f * source.red + 0.7152f * source.green + 0.0722f * source.blue).coerceIn(0f, 1f)
     val saturation = maxOf(source.red, source.green, source.blue) - minOf(source.red, source.green, source.blue)
     if (luminance > 0.90f && saturation < 0.12f && source.alpha > 0.80f) return source

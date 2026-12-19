@@ -142,7 +142,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 )
                 Text(
                     notice.title,
-                    color = if (theme.isArtReferenceTheme()) homeInk(theme) else Color.White,
+                    color = if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) homeInk(theme) else Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -162,7 +162,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 current = null
             }) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, "Bildirimi kapat", tint = if (theme.isArtReferenceTheme()) homeInk(theme) else Color.White, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Close, "Bildirimi kapat", tint = if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) homeInk(theme) else Color.White, modifier = Modifier.size(15.dp))
                 }
             }
             FocusBox(Modifier.size(34.dp), RoundedCornerShape(11.dp), onClick = {

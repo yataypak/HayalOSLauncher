@@ -495,7 +495,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         onNameChange = { profileName = it; context.getSharedPreferences("hayalos_profile", 0).edit().putString("name", it).apply() },
         onQuickSettings = { showProfilePanel = false; showQuickSettings = true },
         onDisplay = { showProfilePanel = false; ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
-        onTheme = { showProfilePanel = false; ui.go("settings") },
+        onTheme = { showProfilePanel = false; ui.go("theme_install") },
         onRecent = { showProfilePanel = false; ui.go("recent") },
         onSettings = { showProfilePanel = false; ui.go("settings") },
         onNotifications = { showProfilePanel = false; showNotifications = true },
@@ -3118,9 +3118,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                             color = if (homeTheme.isArtReferenceTheme()) homeMuted(homeTheme) else Color(0xFFE8EAF0), fontSize = 8.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
-                        if ((homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) && !featured?.description.isNullOrBlank()) Text(featured?.description.orEmpty(), color = homeInk(homeTheme), fontSize = if (compact) 9.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if ((homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) && !featured?.description.isNullOrBlank()) Text(featured?.description.orEmpty(), color = if(homeTheme.isSignatureTheme()) Color.White else homeInk(homeTheme), fontSize = if (compact) 9.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(7.dp))
-                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else if (homeTheme.id == "watercolor") Brush.linearGradient(listOf(Color(0xFF102F53), Color(0xFF164C75))) else if(homeTheme.isSignatureTheme()) Brush.horizontalGradient(listOf(Color(0xFFF1E1BF),Color(0xFFE6C993))) else Brush.linearGradient(listOf(Color(0xFFFFD36F), Color(0xFFF2B32F))))
+                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else if (homeTheme.id == "watercolor") Brush.linearGradient(listOf(Color(0xFF102F53), Color(0xFF164C75))) else if(homeTheme.isSignatureTheme()) Brush.horizontalGradient(if(homeTheme.id == "midnight" || homeTheme.light) listOf(Color(0xFFF1E1BF),Color(0xFFE6C993)) else listOf(homeTheme.hues.c,androidx.compose.ui.graphics.lerp(homeTheme.hues.c,homeTheme.hues.a,.20f))) else Brush.linearGradient(listOf(Color(0xFFFFD36F), Color(0xFFF2B32F))))
                             .border(1.dp, if (themedGlass) accent.copy(alpha = .85f) else Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -4143,7 +4143,7 @@ private fun MosaicContentShelf(
                                     !shelfAppearance.cardOutline && !borderWidthCustomized && !borderColorCustomized -> Color.Transparent
                                     borderColorCustomized -> Color(itemAppearance.border)
                                     focused -> homeFocus(homeTheme)
-                                    homeTheme.isSignatureTheme() -> Color(0xFF8296AC).copy(alpha=.30f)
+                                    homeTheme.isSignatureTheme() -> (if(homeTheme.id == "midnight") Color(0xFF8296AC) else homeTheme.border1).copy(alpha=.30f)
                                     homeTheme.isParchmentTheme() -> homeCardOutline(homeTheme)
                                      else -> cardAccent.copy(alpha = .40f)
                                 }, cardAccent),
@@ -4927,7 +4927,7 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
                     val selected=active==key || (key=="tv" && active=="haytv")
                     val itemShape=RoundedCornerShape(7.dp)
                     FocusBox(Modifier.weight(if(key=="apps" && !tiny) 1.2f else 1f).fillMaxHeight(),itemShape,bareSurface=true,showFocusBorder=false,onLongClick={if(key=="home" && onHomeEdit!=null) onHomeEdit() else onEdit(when(key){"home"->"nav_ana";"tv"->"nav_hayplayer";"search"->"search";"apps"->"nav_ana";else->"nav_"+key})},onClick={if(key=="apps") ui.goApps("Tümü") else ui.go(if(key=="tv") "haytv" else key)}) { focused ->
-                        Row(Modifier.fillMaxSize().clip(itemShape).background(if(focused||selected) Color(0xFF34576B) else Color.Transparent).border(if(focused||selected) .8.dp else 0.dp,if(focused||selected) homeFocus(theme) else Color.Transparent,itemShape).padding(horizontal=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterHorizontally)) {
+                        Row(Modifier.fillMaxSize().clip(itemShape).background(if(focused||selected) { if(theme.id == "midnight") Color(0xFF34576B) else androidx.compose.ui.graphics.lerp(theme.panelFill,theme.hues.a,.22f) } else Color.Transparent).border(if(focused||selected) .8.dp else 0.dp,if(focused||selected) homeFocus(theme) else Color.Transparent,itemShape).padding(horizontal=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterHorizontally)) {
                             Icon(icon,label,tint=if(focused||selected) homeFocus(theme) else homeInk(theme),modifier=Modifier.size(if(tiny) 14.dp else 18.dp))
                             if(!tiny) Text(label,color=homeInk(theme),fontSize=if(compact) 10.sp else 14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                         }
@@ -5070,7 +5070,7 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
         val tiny = maxWidth < 500.dp
         val compact = maxWidth < 900.dp
         val showArtSidebar = theme.isArtReferenceTheme() && maxWidth > maxHeight && maxWidth >= 640.dp
-        if (theme.isArtReferenceTheme()) UnifiedHomeBackdrop(theme)
+        if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) UnifiedHomeBackdrop(theme)
         Row(Modifier.fillMaxSize()) {
         if (showArtSidebar) ArtReferenceSidebar(ui, theme, Modifier.width(if (theme.isParchmentTheme()) 112.dp else 42.dp).fillMaxHeight().padding(5.dp), active)
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (tiny) 4.dp else 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
