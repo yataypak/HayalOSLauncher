@@ -53,7 +53,7 @@ import java.net.URL
 import java.util.UUID
 
 private data class HayFeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "", val provider: String = "")
-private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "", val mediaUrl: String = "", val remoteId: String = "", val likes:Long = -1, val replies:Long = -1, val shares:Long = -1)
+private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "", val mediaUrl: String = "", val remoteId: String = "", val likes:Long = -1, val replies:Long = -1, val shares:Long = -1, val localArt:android.graphics.Bitmap? = null, val tvPublished:Boolean=false, val mediaSession:Boolean=false)
 private data class HayFeedReply(val id:String,val author:String,val text:String,val date:String,val depth:Int=0,val likes:Long=-1)
 private val feedKinds = listOf("Forumlar", "Videolar", "Sosyal", "Siteler")
 private val messengerPackages = setOf("org.telegram.messenger","org.telegram.messenger.web","org.thunderdog.challegram","com.whatsapp","com.whatsapp.w4b","org.thoughtcrime.securesms","com.facebook.orca","jp.naver.line.android","com.viber.voip","com.discord")
@@ -463,9 +463,21 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
             val ordinary=selected.filterNot { isMessenger(it.appPackage) }
             val notices=if(appAccess && ordinary.isNotEmpty()) HayalNotificationListener.items.toList().filterNot { isMessenger(it.packageName) } else emptyList()
             val messages=if(appAccess && mode=="Mesajlar" && messageReveal) HayalNotificationListener.activeFeedMessages(ctx,selected.filter { isMessenger(it.appPackage) }.map { it.appPackage }.toSet()) else emptyList()
-            appEntries=selected.associate { source -> source.id to (notices+messages).filter { it.packageName==source.appPackage && !it.isMediaPlayback }.map { n ->
-                HayFeedEntry(source.id+"|"+n.key+"|"+n.time,source.id,n.title,"",n.body,"","",n.time,n.key,n.packageName)
-            } }
+            val videoPackages=ordinary.filter{it.kind=="Videolar"}.map{it.appPackage}.toSet()
+            val published=if(videoPackages.isNotEmpty())withContext(Dispatchers.IO){TvContentRepository.readPublishedPrograms(ctx).filter{it.packageName in videoPackages}}else emptyList()
+            val media=if(appAccess && videoPackages.isNotEmpty())withContext(Dispatchers.IO){HayFeedAppMedia.read(ctx,videoPackages)}else emptyList()
+            appEntries=selected.associate { source ->
+                val notificationCards=(notices+messages).filter { it.packageName==source.appPackage && !it.isMediaPlayback }.map { n ->
+                    HayFeedEntry(source.id+"|"+n.key+"|"+n.time,source.id,n.title,"",n.body,"","",n.time,n.key,n.packageName,localArt=n.image)
+                }
+                val activeCards=media.filter{it.pkg==source.appPackage}.map{m->
+                    HayFeedEntry(source.id+"|session|"+m.id,source.id,m.title,"",m.subtitle,m.image,"",m.time,appPackage=m.pkg,remoteId=m.id,localArt=m.bitmap,mediaSession=true)
+                }
+                val tvCards=published.filter{it.packageName==source.appPackage && it.title.isNotBlank() && activeCards.none{m->m.title.equals(it.title,true)}}.map{m->
+                    HayFeedEntry(source.id+"|tv|"+m.id,source.id,m.title,"",m.description,m.posterUri.takeIf{it.startsWith("https://")}.orEmpty(),"",m.lastEngagement,appPackage=m.packageName,tvPublished=true)
+                }
+                source.id to (activeCards+notificationCards+tvCards).distinctBy{it.id}
+            }
             delay(5000L)
         }
     }
@@ -516,9 +528,9 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                     GlassButton("Geri",Icons.Rounded.ArrowBack,onClick=onBack)
                 }
                 if(search) {
-                    val (editing,gate)=rememberTvKeyboardGate()
+                    val (editing,gate)=rememberHayFeedKeyboardGate()
                     OutlinedTextField(query,{query=it},readOnly=!editing,singleLine=true,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Akışlarda ara")})
-                    TvTextEditActions(query,onValueChange={query=it})
+                    HayFeedTvTextActions(query,onValueChange={query=it})
                 }
                 if(mode=="Mesajlar") {
                     val connected=sources.filter { it.enabled && isMessenger(it.appPackage) }
@@ -552,8 +564,8 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                         item { GlassButton(if(showActivity)"Haber ve durum paneli açık" else "Haber ve durum paneli kapalı",Icons.Rounded.Article,selected=showActivity){showActivity=!showActivity;HayFeedStore.saveNumber(ctx,"dashboard_activity",if(showActivity)1 else 0)} }
                         item { Text("Otomatik yenileme",color=homeInk(theme)); LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) { items(listOf(0,5,15,30,60,120)) { v -> GlassButton(if(v==0) "Elle" else "$v dk",Icons.Rounded.Timer,selected=interval==v) { interval=v;HayFeedStore.saveNumber(ctx,"interval",v) } } } }
                         item { Text("Panel başına kart sayısı",color=homeInk(theme)); Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf(2,3,4,6).forEach { v -> GlassButton(v.toString(),Icons.Rounded.Apps,selected=density==v) { density=v;HayFeedStore.saveNumber(ctx,"density",v) } } } }
-                        item { val (editing,gate)=rememberTvKeyboardGate(); OutlinedTextField(interests,{interests=it;HayFeedStore.saveString(ctx,"interests",it)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("İlgi alanları (virgülle)")}); TvTextEditActions(interests,onValueChange={interests=it;HayFeedStore.saveString(ctx,"interests",it)}) }
-                        item { val (editing,gate)=rememberTvKeyboardGate(); OutlinedTextField(blocked,{blocked=it;HayFeedStore.saveString(ctx,"blocked",it)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Gizlenecek kelimeler (virgülle)")}); TvTextEditActions(blocked,onValueChange={blocked=it;HayFeedStore.saveString(ctx,"blocked",it)}) }
+                        item { val (editing,gate)=rememberHayFeedKeyboardGate(); OutlinedTextField(interests,{interests=it;HayFeedStore.saveString(ctx,"interests",it)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("İlgi alanları (virgülle)")}); HayFeedTvTextActions(interests,onValueChange={interests=it;HayFeedStore.saveString(ctx,"interests",it)}) }
+                        item { val (editing,gate)=rememberHayFeedKeyboardGate(); OutlinedTextField(blocked,{blocked=it;HayFeedStore.saveString(ctx,"blocked",it)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Gizlenecek kelimeler (virgülle)")}); HayFeedTvTextActions(blocked,onValueChange={blocked=it;HayFeedStore.saveString(ctx,"blocked",it)}) }
                         item { GlassButton("Tümünü okundu işaretle",Icons.Rounded.DoneAll,Modifier.fillMaxWidth()) { read=read+all.map { it.id };HayFeedStore.saveSet(ctx,"read",read) } }
                         item { GlassButton("Kaynakları yönet",Icons.Rounded.List,Modifier.fillMaxWidth()) { mode="Kaynaklarım" } }
                         item { GlassButton("Bağlı hesaplar",Icons.Rounded.Person,Modifier.fillMaxWidth()) { mode="Hesaplar" } }
@@ -565,13 +577,13 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                         item { GlassButton("Platform seç",Icons.Rounded.Public) { servicesOpen=true } }
                         item { GlassButton("Hazır akış sistemleri",Icons.Rounded.Public) { bridgeOpen=true } }
                         item { GlassButton("Site / RSS ekle",Icons.Rounded.Add) { addSource() } }
-                        item { GlassButton("Uygulama ekle",Icons.Rounded.Apps) { appQuery="";appPicker=true } }
+                        item { GlassButton("Uygulama içe aktar",Icons.Rounded.Apps) { appQuery="";appPicker=true } }
                     }
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                         items(sources,key={it.id}) { source ->
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(theme)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 Text(source.name,color=homeInk(theme),fontWeight=FontWeight.Bold)
-                                Text(source.kind+" • "+(if(!source.enabled) "Kapalı" else if(source.appPackage.isNotBlank()) { if(appAccess) (if(isMessenger(source.appPackage)) "Mesaj bağlantısı etkin" else "${appEntries[source.id].orEmpty().size} bildirim") else "Bildirim izni gerekli" } else status[source.id] ?: "Hazır"),color=homeMuted(theme),fontSize=11.sp)
+                                Text(source.kind+" • "+(if(!source.enabled) "Kapalı" else if(source.appPackage.isNotBlank()) { if(appAccess || source.kind=="Videolar") (if(isMessenger(source.appPackage)) "Mesaj bağlantısı etkin" else "${appEntries[source.id].orEmpty().size} Android içeriği") else "Bildirim izni gerekli" } else status[source.id] ?: "Hazır"),color=homeMuted(theme),fontSize=11.sp)
                                 Text(source.appPackage.ifBlank { source.url },color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                     item { GlassButton(if(source.enabled) "Durdur" else "Etkinleştir",Icons.Rounded.PlayArrow) { updateSources(sources.map { if(it.id==source.id) it.copy(enabled=!it.enabled) else it }) } }
@@ -825,17 +837,17 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         }
     }
     if(appPicker) {
-        AlertDialog(onDismissRequest={appPicker=false},title={Text("Uygulama akışı ekle")},text={
+        AlertDialog(onDismissRequest={appPicker=false},title={Text("Uygulama içe aktar")},text={
             Column(Modifier.heightIn(max=360.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                Text("Yalnızca seçtiğin uygulamanın Android bildirimleri okunur; özel hesabın veya uygulama içi akışın taranmaz. Bildirimler HayFeed önbelleğine yazılmaz.",fontSize=11.sp)
+                Text("Cihazda kurulu uygulamayı seç. İzinli paylaşım ve yorum bildirimleri, görseller, video kategorisinde etkin medya oturumları ve Android TV kartları otomatik aktarılır. Uygulamanın özel hesabı taranmaz; içerikler HayFeed disk önbelleğine yazılmaz.",fontSize=11.sp)
                 if(!appAccess) GlassButton("Bildirim erişimini aç",Icons.Rounded.Notifications,Modifier.fillMaxWidth()) { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                val (editing,gate)=rememberTvKeyboardGate()
+                val (editing,gate)=rememberHayFeedKeyboardGate()
                 OutlinedTextField(appQuery,{appQuery=it},readOnly=!editing,singleLine=true,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Uygulama ara")})
-                TvTextEditActions(appQuery,onValueChange={appQuery=it})
+                HayFeedTvTextActions(appQuery,onValueChange={appQuery=it})
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) { items(feedKinds) { k -> GlassButton(k,feedIcon(k),selected=appKind==k) { appKind=k } } }
                 LazyColumn(Modifier.weight(1f,fill=false),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    items(installedApps.filter { it.label.contains(appQuery,true) && sources.none { source -> source.appPackage==it.packageName } },key={it.packageName}) { app ->
-                        GlassButton(app.label,Icons.Rounded.Apps,Modifier.fillMaxWidth()) { if(isMessenger(app.packageName)) { appPicker=false;messageConnect=app } else { updateSources(sources+HayFeedSource(UUID.randomUUID().toString(),app.label,"",appKind,appPackage=app.packageName)); appPicker=false; mode="Kaynaklarım" } }
+                    items(installedApps.filter { (it.label.contains(appQuery,true) || it.packageName.contains(appQuery,true)) && sources.none { source -> source.appPackage==it.packageName && source.enabled } },key={it.packageName}) { app ->
+                        GlassButton(app.label,Icons.Rounded.Apps,Modifier.fillMaxWidth()) { if(isMessenger(app.packageName)) { appPicker=false;messageConnect=app } else { val existing=sources.firstOrNull{it.appPackage==app.packageName};val kind=hayFeedServices.firstOrNull{app.packageName in it.packages}?.kind?.takeIf{it in feedKinds} ?: appKind;updateSources(if(existing==null)sources+HayFeedSource(UUID.randomUUID().toString(),app.label,"",kind,appPackage=app.packageName)else sources.map{if(it.id==existing.id)it.copy(enabled=true,kind=kind)else it}); appPicker=false; mode="Kaynaklarım";if(!appAccess)runCatching{ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))} } }
                     }
                 }
             }
@@ -854,13 +866,20 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         var address by remember(original.id) { mutableStateOf(original.url) }
         var kind by remember(original.id) { mutableStateOf(original.kind) }
         var error by remember(original.id) { mutableStateOf("") }
-        AlertDialog(onDismissRequest={editor=null},title={Text("Akış kaynağı")},text={
+        AlertDialog(onDismissRequest={editor=null},title={Text("Kaynak ekle / düzenle")},text={
             Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                val (ne,ng)=rememberTvKeyboardGate(); val (ae,ag)=rememberTvKeyboardGate()
+                if(sources.none{it.id==original.id}){
+                    LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        item{GlassButton("URL / RSS",Icons.Rounded.Link,selected=true){}}
+                        item{GlassButton("Uygulama içe aktar",Icons.Rounded.Apps){appKind=kind;appQuery="";editor=null;appPicker=true}}
+                        item{GlassButton("Hazır akış",Icons.Rounded.RssFeed){editor=null;bridgeOpen=true}}
+                    }
+                }
+                val (ne,ng)=rememberHayFeedKeyboardGate(); val (ae,ag)=rememberHayFeedKeyboardGate()
                 OutlinedTextField(name,{name=it.take(80)},readOnly=!ne,singleLine=true,modifier=Modifier.fillMaxWidth().then(ng),label={Text("Kaynak adı")})
-                TvTextEditActions(name,onValueChange={name=it.take(80)})
+                HayFeedTvTextActions(name,onValueChange={name=it.take(80)})
                 OutlinedTextField(address,{address=it.take(2048)},readOnly=!ae,singleLine=true,modifier=Modifier.fillMaxWidth().then(ag),label={Text("HTTPS site / RSS / YouTube kanal ID")})
-                TvTextEditActions(address,onValueChange={address=it.take(2048)})
+                HayFeedTvTextActions(address,onValueChange={address=it.take(2048)})
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) { items(feedKinds) { k -> GlassButton(k,feedIcon(k),selected=kind==k) { kind=k } } }
                 Text("Forum/site adresi, RSS/Atom, YouTube kanal bağlantısı veya UC kimliği, Bluesky profil bağlantısı ya da Mastodon profil adresi ekle. Anahtar gerekmez.",fontSize=11.sp)
                 if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
@@ -888,7 +907,8 @@ private fun HayFeedCard(item: HayFeedEntry,source: String,saved: Boolean,read: B
     val theme=LocalTheme.current
     FocusBox(Modifier.fillMaxWidth().heightIn(min=68.dp),RoundedCornerShape(8.dp),onClick=onOpen,onLongClick=onEdit) { focused ->
         Row(Modifier.fillMaxWidth().padding(7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-            if(item.image.isNotBlank()) AsyncImage(model=item.image,contentDescription=null,modifier=Modifier.size(76.dp,52.dp).clip(RoundedCornerShape(6.dp)),contentScale=ContentScale.Crop)
+            if(item.localArt!=null) androidx.compose.foundation.Image(item.localArt.asImageBitmap(),contentDescription=null,modifier=Modifier.size(76.dp,52.dp).clip(RoundedCornerShape(6.dp)),contentScale=ContentScale.Crop)
+            else if(item.image.isNotBlank()) AsyncImage(model=item.image,contentDescription=null,modifier=Modifier.size(76.dp,52.dp).clip(RoundedCornerShape(6.dp)),contentScale=ContentScale.Crop)
             else Icon(Icons.Rounded.Article,null,tint=homeFocus(theme),modifier=Modifier.size(24.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                 Text(item.title,color=homeInk(theme),fontWeight=if(read) FontWeight.Normal else FontWeight.Bold,fontSize=13.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
@@ -955,7 +975,9 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
                 "Yorumlar" -> HayFeedRepliesPanel(item,mastodonHost,Modifier.weight(1f).fillMaxWidth(),onWeb={tab="Kaynak"},onReply={mastodonText="";mastodonAction="reply"})
                 "Kaynak" -> HayFeedWebContent(item.link,trustedHost,Modifier.weight(1f).fillMaxWidth())
                 else -> if(publicReader) HayFeedNativeReader(item,Modifier.weight(1f).fillMaxWidth(),initialAction=initialTab) else LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    if(item.image.isNotBlank()) item {
+                    if(item.localArt!=null) item {
+                        androidx.compose.foundation.Image(item.localArt.asImageBitmap(),contentDescription=item.title,modifier=Modifier.fillMaxWidth().heightIn(max=240.dp),contentScale=ContentScale.Fit)
+                    } else if(item.image.isNotBlank()) item {
                         AsyncImage(model=item.image,contentDescription=item.title,modifier=Modifier.fillMaxWidth().heightIn(max=210.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Fit)
                     }
                     item { HayFeedMetrics(item) }
@@ -972,7 +994,9 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
                         }
                         if(mastodonStatus.isNotBlank()) Text(mastodonStatus,color=homeInk(theme),fontSize=12.sp)
                     }
-                    if(item.appPackage.isNotBlank()) {
+                    if(item.mediaSession) item { HayFeedAppMediaControls(item) }
+                    if(item.tvPublished) item { Text("Android TV içerik kartı • Kaynak doğrudan video adresi sunmuyor.",color=homeMuted(theme),fontSize=12.sp) }
+                    if(item.appPackage.isNotBlank() && !item.mediaSession && !item.tvPublished) {
                         items(actions,key={it.index}) { action ->
                             GlassButton(action.title,if(action.reply) Icons.Rounded.Forum else Icons.Rounded.Favorite,Modifier.fillMaxWidth()) { reply="";chosen=action }
                         }
@@ -983,16 +1007,16 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
             }
         }
         if(mastodonAction.isNotBlank()) AlertDialog(onDismissRequest={if(!mastodonBusy) mastodonAction=""},title={Text("Mastodon • "+when(mastodonAction){"reply"->"Yanıtla";"favourite"->"Beğen";else->"Beğeniyi kaldır"})},text={
-            Column { Text(item.title,maxLines=2); if(mastodonAction=="reply") { val (editing,gate)=rememberTvKeyboardGate(); OutlinedTextField(mastodonText,{mastodonText=it.take(500)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Yanıt")});TvTextEditActions(mastodonText,onValueChange={mastodonText=it.take(500)}) } }
+            Column { Text(item.title,maxLines=2); if(mastodonAction=="reply") { val (editing,gate)=rememberHayFeedKeyboardGate(); OutlinedTextField(mastodonText,{mastodonText=it.take(500)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Yanıt")});HayFeedTvTextActions(mastodonText,onValueChange={mastodonText=it.take(500)}) } }
         },confirmButton={TextButton(enabled=!mastodonBusy && (mastodonAction!="reply" || mastodonText.isNotBlank()),onClick={ val action=mastodonAction; val body=mastodonText; mastodonBusy=true; scope.launch { try { withContext(Dispatchers.IO) { HayFeedMastodon.action(ctx,mastodonHost,item.remoteId,action,body) };mastodonStatus="İşlem sunucu tarafından onaylandı.";mastodonAction="" } catch(c: CancellationException){throw c} catch(e: Exception){mastodonStatus=e.message.orEmpty();mastodonAction=""} finally{mastodonBusy=false} } }){Text(if(mastodonBusy) "Gönderiliyor…" else "Onayla")}},dismissButton={TextButton(enabled=!mastodonBusy,onClick={mastodonAction=""}){Text("Vazgeç")}})
         chosen?.let { action ->
             AlertDialog(onDismissRequest={chosen=null},title={Text(action.title+" • "+source)},text={
                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(item.title,maxLines=2,overflow=TextOverflow.Ellipsis)
                     if(action.reply) {
-                        val (editing,gate)=rememberTvKeyboardGate()
+                        val (editing,gate)=rememberHayFeedKeyboardGate()
                         OutlinedTextField(reply,{reply=it.take(4000)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Yanıtın")})
-                        TvTextEditActions(reply,onValueChange={reply=it.take(4000)})
+                        HayFeedTvTextActions(reply,onValueChange={reply=it.take(4000)})
                     }
                     Text("İşlem seçili uygulamanın kendi bildirim eylemine iletilecek.",fontSize=12.sp)
                 }
@@ -1242,14 +1266,14 @@ private fun HayFeedAccounts(ctx:Context,modifier:Modifier,messengers:List<MediaF
             GlassButton("Bağlantıyı kaldır",Icons.Rounded.Close) { HayFeedMastodon.disconnect(ctx);account=null;pending=null;onDisconnected() }
             Text("Hesap erişimini sunucunun yetkili uygulamalar sayfasından da iptal edebilirsin.",color=homeMuted(theme),fontSize=11.sp)
         } else item {
-            val (editing,gate)=rememberTvKeyboardGate()
+            val (editing,gate)=rememberHayFeedKeyboardGate()
             OutlinedTextField(host,{host=it},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Mastodon sunucusu (örn. mastodon.social)")},singleLine=true)
-            TvTextEditActions(host,onValueChange={host=it})
+            HayFeedTvTextActions(host,onValueChange={host=it})
             Button(enabled=!busy && host.isNotBlank(),onClick={busy=true;scope.launch {try { val p=withContext(Dispatchers.IO){HayFeedMastodon.begin(host)};pending=p;ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(p.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));info="Tarayıcıda yetki verip gösterilen kodu gir." }catch(c:CancellationException){throw c}catch(e:Exception){info=e.message.orEmpty()}finally{busy=false}}}){Text("Hesabı bağla")}
             if(pending!=null) {
-                val (ce,cg)=rememberTvKeyboardGate()
+                val (ce,cg)=rememberHayFeedKeyboardGate()
                 OutlinedTextField(code,{code=it.take(512)},readOnly=!ce,modifier=Modifier.fillMaxWidth().then(cg),label={Text("Yetkilendirme kodu")},singleLine=true)
-                TvTextEditActions(code,onValueChange={code=it.take(512)})
+                HayFeedTvTextActions(code,onValueChange={code=it.take(512)})
                 Button(enabled=!busy && code.isNotBlank(),onClick={val p=pending?:return@Button;busy=true;scope.launch{try{val a=withContext(Dispatchers.IO){HayFeedMastodon.finish(ctx,p,code)};account=a;pending=null;code="";onConnected(a.host);info="Hesap bağlandı."}catch(c:CancellationException){throw c}catch(e:Exception){info=e.message.orEmpty()}finally{busy=false}}}){Text("Bağlantıyı tamamla")}
             }
         }
@@ -1388,9 +1412,9 @@ private fun HayFeedYoutubeConnect(onClose:()->Unit,onAdd:(String,String)->Unit) 
                         if(setupQr!=null) androidx.compose.foundation.Image(setupQr.asImageBitmap(),contentDescription="Google Cloud kurulum QR",modifier=Modifier.size(100.dp))
                         GlassButton("Google Cloud Console",Icons.Rounded.OpenInNew){runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://console.cloud.google.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}}
                     }
-                    val (edit1,gate1)=rememberTvKeyboardGate()
+                    val (edit1,gate1)=rememberHayFeedKeyboardGate()
                     OutlinedTextField(client,{client=it.take(512)},readOnly=!edit1,modifier=Modifier.fillMaxWidth().then(gate1),singleLine=true,label={Text("Kendi OAuth Client ID")})
-                    TvTextEditActions(client,onValueChange={client=it.take(512)})
+                    HayFeedTvTextActions(client,onValueChange={client=it.take(512)})
                     // Secret uses the system keyboard only; no custom text-edit/copy actions.
                     OutlinedTextField(secret,{secret=it.take(512)},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Kendi OAuth Client Secret")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Password))
                     Text("Google hesabının parolasını girme. İstemci bilgileri ve erişim tokenı diske kaydedilmez; yalnızca seçtiğin kanal RSS kaynakları saklanır.",color=homeMuted(theme),fontSize=11.sp)
@@ -1443,17 +1467,17 @@ private fun HayFeedBridgeDialog(onClose:()->Unit,onAdd:(String,String,String)->U
                     runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
                 }
                 Text("Bu hizmetler ayrı sunucularda çalışır. HayalOS hiçbir örneği zorunlu tutmaz. Yalnızca güvendiğin sunucuyu seç; parola, özel oturum çerezi veya kişisel mesaj adresi girme. Hizmetin kullanılabilirliği ve izinleri kendi sağlayıcısına bağlıdır.",color=homeMuted(theme),fontSize=12.sp)
-                val (ed1,g1)=rememberTvKeyboardGate()
+                val (ed1,g1)=rememberHayFeedKeyboardGate()
                 OutlinedTextField(instance,{instance=it.take(2048)},readOnly=!ed1,modifier=Modifier.fillMaxWidth().then(g1),singleLine=true,label={Text(if(choice=="RSSHub")"RSSHub HTTPS sunucu adresi" else "Tam açık akış adresi")})
-                TvTextEditActions(instance,onValueChange={instance=it.take(2048)})
+                HayFeedTvTextActions(instance,onValueChange={instance=it.take(2048)})
                 if(choice=="RSSHub"){
-                    val (ed2,g2)=rememberTvKeyboardGate()
+                    val (ed2,g2)=rememberHayFeedKeyboardGate()
                     OutlinedTextField(route,{route=it.take(1024)},readOnly=!ed2,modifier=Modifier.fillMaxWidth().then(g2),singleLine=true,label={Text("Belgelenmiş RSSHub rotası")})
-                    TvTextEditActions(route,onValueChange={route=it.take(1024)})
+                    HayFeedTvTextActions(route,onValueChange={route=it.take(1024)})
                 }
-                val (ed3,g3)=rememberTvKeyboardGate()
+                val (ed3,g3)=rememberHayFeedKeyboardGate()
                 OutlinedTextField(label,{label=it.take(80)},readOnly=!ed3,modifier=Modifier.fillMaxWidth().then(g3),singleLine=true,label={Text("Kaynak adı")})
-                TvTextEditActions(label,onValueChange={label=it.take(80)})
+                HayFeedTvTextActions(label,onValueChange={label=it.take(80)})
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){items(feedKinds){k->GlassButton(k,Icons.Rounded.Public,selected=kind==k){kind=k}}}
                 if(error.isNotBlank())Text(error,color=homeInk(theme))
                 GlassButton("Akışı ekle",Icons.Rounded.Add,Modifier.fillMaxWidth()){
@@ -1505,9 +1529,10 @@ private fun HayFeedPanelHeader(title:String,icon:ImageVector,onAll:()->Unit){
 private fun HayFeedCover(entry:HayFeedEntry,modifier:Modifier){
     val theme=LocalTheme.current
     Box(modifier.clip(RoundedCornerShape(8.dp)).background(homeFocus(theme).copy(alpha=.12f)),contentAlignment=Alignment.Center){
-        if(entry.image.isNotBlank())AsyncImage(model=entry.image,contentDescription=null,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        if(entry.localArt!=null) androidx.compose.foundation.Image(entry.localArt.asImageBitmap(),contentDescription=null,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        else if(entry.image.isNotBlank())AsyncImage(model=entry.image,contentDescription=null,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         if(hayFeedYoutubeId(entry.link).isNotBlank() || entry.mediaUrl.isNotBlank())Icon(Icons.Rounded.PlayCircle,"Oynat",tint=androidx.compose.ui.graphics.Color.White,modifier=Modifier.size(34.dp))
-        else if(entry.image.isBlank())Icon(Icons.Rounded.Article,null,tint=homeFocus(theme),modifier=Modifier.size(30.dp))
+        else if(entry.image.isBlank() && entry.localArt==null)Icon(Icons.Rounded.Article,null,tint=homeFocus(theme),modifier=Modifier.size(30.dp))
     }
 }
 @Composable
@@ -1533,7 +1558,7 @@ private fun HayFeedFeaturePanel(title:String,kind:String,entries:List<HayFeedEnt
             Text(nameOf(selected),color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
             HayFeedMetrics(selected)
             LazyRow(horizontalArrangement=Arrangement.spacedBy(2.dp)){
-                if(kind=="Videolar")item{HayFeedSmallAction("İzle",Icons.Rounded.PlayArrow){onDetail(selected,"İzle")}}
+                if(kind=="Videolar")item{HayFeedSmallAction(if(selected.mediaSession)"Medya kontrolü" else if(selected.tvPublished)"Ayrıntılar" else "İzle",Icons.Rounded.PlayArrow){onDetail(selected,"İzle")}}
                 if(selected.link.startsWith("https://")){
                     item{HayFeedSmallAction("Yorum",Icons.Rounded.Forum){onDetail(selected,"Yorumlar")}}
                     item{HayFeedSmallAction("Yanıt",Icons.Rounded.Reply){onDetail(selected,"reply")}}
@@ -1830,9 +1855,9 @@ private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,initialActi
     if(composeReply)AlertDialog(onDismissRequest={if(!sending)composeReply=false},title={Text("HayFeed • yanıt yaz")},text={
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(entry.title,maxLines=2,overflow=TextOverflow.Ellipsis)
-            val (editing,gate)=rememberTvKeyboardGate()
+            val (editing,gate)=rememberHayFeedKeyboardGate()
             OutlinedTextField(draft,{draft=it.take(10000)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Yanıtın")},minLines=3)
-            TvTextEditActions(draft,onValueChange={draft=it.take(10000)})
+            HayFeedTvTextActions(draft,onValueChange={draft=it.take(10000)})
             Text("Mesaj seçili siteye kendi hesabınla gönderilir. Gönderim belirsiz kalırsa tekrar göndermeden önce konuyu yenile.",fontSize=11.sp)
         }
     },confirmButton={TextButton(enabled=!sending && draft.isNotBlank() && session,onClick={
@@ -2033,12 +2058,12 @@ private fun HayFeedNativeTopic(root:String,modifier:Modifier){
             }else{
                 GlassButton(selected?.first.orEmpty(),Icons.Rounded.ArrowBack){selected=null}
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    val (edit1,g1)=rememberTvKeyboardGate()
+                    val (edit1,g1)=rememberHayFeedKeyboardGate()
                     OutlinedTextField(title,{title=it.take(150)},readOnly=!edit1,modifier=Modifier.fillMaxWidth().then(g1),label={Text("Konu başlığı")})
-                    TvTextEditActions(title,onValueChange={title=it.take(150)})
-                    val (edit2,g2)=rememberTvKeyboardGate()
+                    HayFeedTvTextActions(title,onValueChange={title=it.take(150)})
+                    val (edit2,g2)=rememberHayFeedKeyboardGate()
                     OutlinedTextField(message,{message=it.take(10000)},readOnly=!edit2,modifier=Modifier.fillMaxWidth().then(g2),label={Text("Konu içeriği")},minLines=4)
-                    TvTextEditActions(message,onValueChange={message=it.take(10000)})
+                    HayFeedTvTextActions(message,onValueChange={message=it.take(10000)})
                     Button(enabled=!busy && title.isNotBlank() && message.isNotBlank(),onClick={
                         val category=selected?.second.orEmpty();val subject=title;val body=message
                         busy=true;scope.launch{
@@ -2060,5 +2085,94 @@ private fun HayFeedNativeTopic(root:String,modifier:Modifier){
             }
             HayFeedWebContent(root,Uri.parse(origin).host.orEmpty(),Modifier.weight(1f).fillMaxWidth())
         }
+    }
+}
+
+/** Touch devices use normal Compose IME; preserve deliberate D-pad text editing on televisions. */
+@Composable
+private fun hayFeedIsTv():Boolean {
+    val config=androidx.compose.ui.platform.LocalConfiguration.current
+    val ctx=LocalContext.current
+    return (config.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK)==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+        (ctx.packageManager.hasSystemFeature("android.software.leanback") && !ctx.packageManager.hasSystemFeature("android.hardware.touchscreen"))
+}
+@Composable
+private fun rememberHayFeedKeyboardGate():Pair<Boolean,Modifier> {
+    return if(hayFeedIsTv())rememberTvKeyboardGate() else true to Modifier
+}
+@Composable
+private fun HayFeedTvTextActions(value:String,onValueChange:(String)->Unit){
+    if(hayFeedIsTv())TvTextEditActions(value,onValueChange=onValueChange)
+}
+
+/** Only Android-published active session metadata and supported transport controls. */
+private object HayFeedAppMedia {
+    data class Snapshot(val pkg:String,val id:String,val title:String,val subtitle:String,val image:String,val bitmap:android.graphics.Bitmap?,val time:Long)
+    private fun controllers(ctx:Context):List<android.media.session.MediaController>{
+        if(!HayalNotificationListener.accessAllowed(ctx))return emptyList()
+        return runCatching{
+            val manager=ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+            manager.getActiveSessions(android.content.ComponentName(ctx,HayalNotificationListener::class.java))
+        }.getOrDefault(emptyList())
+    }
+    private fun identity(c:android.media.session.MediaController):Pair<String,String>? {
+        val m=c.metadata ?: return null
+        val title=m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).orEmpty().ifBlank{m.description?.title?.toString().orEmpty()}
+        if(title.isBlank())return null
+        val id=c.sessionToken.hashCode().toString()+"|"+m.getString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID).orEmpty()+"|"+title
+        return id to title
+    }
+    fun read(ctx:Context,packages:Set<String>):List<Snapshot> = controllers(ctx).filter{it.packageName in packages}.mapNotNull{c->
+        runCatching{
+            val (id,title)=identity(c) ?:return@mapNotNull null
+            val m=c.metadata ?:return@mapNotNull null
+            val image=m.description?.iconUri?.toString().orEmpty().takeIf{it.startsWith("https://")}.orEmpty()
+            val bitmap=m.description?.iconBitmap?.let{b->val scale=minOf(1f,480f/maxOf(b.width,b.height));if(scale<1f)android.graphics.Bitmap.createScaledBitmap(b,(b.width*scale).toInt().coerceAtLeast(1),(b.height*scale).toInt().coerceAtLeast(1),true)else b}
+            Snapshot(c.packageName,id,title,m.description?.subtitle?.toString().orEmpty(),image,bitmap,System.currentTimeMillis())
+        }.getOrNull()
+    }.take(24)
+    private fun find(ctx:Context,item:HayFeedEntry)=controllers(ctx).firstOrNull{it.packageName==item.appPackage && runCatching{identity(it)?.first==item.remoteId}.getOrDefault(false)}
+    data class State(val actions:Long,val playing:Boolean)
+    fun state(ctx:Context,item:HayFeedEntry):State?{
+        val p=find(ctx,item)?.playbackState ?:return null
+        return State(p.actions,p.state==android.media.session.PlaybackState.STATE_PLAYING)
+    }
+    fun control(ctx:Context,item:HayFeedEntry,action:Long):Boolean=runCatching{
+        val c=find(ctx,item) ?:return false
+        val p=c.playbackState ?:return false
+        if((p.actions and action)==0L)return false
+        when(action){
+            android.media.session.PlaybackState.ACTION_PLAY->c.transportControls.play()
+            android.media.session.PlaybackState.ACTION_PAUSE->c.transportControls.pause()
+            android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT->c.transportControls.skipToNext()
+            android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS->c.transportControls.skipToPrevious()
+            else->return false
+        }
+        true
+    }.getOrDefault(false)
+}
+@Composable
+private fun HayFeedAppMediaControls(entry:HayFeedEntry){
+    val ctx=LocalContext.current
+    val theme=LocalTheme.current
+    val scope=rememberCoroutineScope()
+    var state by remember(entry.id){mutableStateOf<HayFeedAppMedia.State?>(null)}
+    var info by remember(entry.id){mutableStateOf("")}
+    LaunchedEffect(entry.id){while(true){state=withContext(Dispatchers.IO){HayFeedAppMedia.state(ctx,entry)};delay(1500L)}}
+    HayFeedPanel(Modifier.fillMaxWidth()){
+        Text("Etkin medya oturumu",color=homeInk(theme),fontWeight=FontWeight.Bold)
+        Text("Kaynak uygulamanın oynatıcısı kontrol edilir. Video görüntüsü HayFeed'e aktarılmaz.",color=homeMuted(theme),fontSize=12.sp)
+        val current=state
+        if(current==null)Text("Oturum sona erdi veya içerik değişti.",color=homeMuted(theme))
+        else{
+            Text(if(current.playing)"Oynatılıyor" else "Oynatılmıyor",color=homeInk(theme))
+            val options=listOf("Oynat" to android.media.session.PlaybackState.ACTION_PLAY,"Duraklat" to android.media.session.PlaybackState.ACTION_PAUSE,"Önceki" to android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS,"Sonraki" to android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)
+            LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                items(options.filter{(current.actions and it.second)!=0L}){(label,action)->
+                    GlassButton(label,Icons.Rounded.PlayArrow){scope.launch{val ok=withContext(Dispatchers.IO){HayFeedAppMedia.control(ctx,entry,action)};info=if(ok)"Komut iletildi." else "Oturum komutu desteklemiyor."}}
+                }
+            }
+        }
+        if(info.isNotBlank())Text(info,color=homeMuted(theme),fontSize=12.sp)
     }
 }
