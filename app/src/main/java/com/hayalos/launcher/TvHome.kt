@@ -2763,8 +2763,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
     var touchContinuePreviewId by remember { mutableStateOf<String?>(null) }
     ContinueShelfPrefs.load(context)
 
-    LaunchedEffect(context) {
-        delay(500L)
+    LaunchedEffect(context, tvListingsGranted) {
+        delay(250L)
         // Katalogları arka planda yenile; ilk açılışta önbellekteki kartları bekletme.
         val catalogRefreshJob = launch(Dispatchers.IO) {
             runCatching { IptvHomeContentRepository.refreshIfEmpty(context) }
@@ -2773,7 +2773,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
         // 12 saatlik önbellek süresi dolmadıysa yeni HTTP isteği yapılmaz.
         launch(Dispatchers.IO) {
             while (true) {
-                delay(15L * 60L * 1000L)
+                delay(2L * 60L * 1000L)
                 runCatching { IptvHomeContentRepository.refreshCatalogsIfStale(context) }
             }
         }
@@ -2781,11 +2781,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
             try {
                 val snapshot = withContext(Dispatchers.IO) {
                     val mobile = runCatching { MobileMediaContentRepository.refresh(context) }.getOrNull()
-                    val tv = runCatching {
-                        if (context.checkSelfPermission("android.permission.READ_TV_LISTINGS") == PackageManager.PERMISSION_GRANTED) {
-                            TvContentRepository.readPublishedPrograms(context)
-                        } else emptyList()
-                    }.getOrDefault(emptyList())
+                    val tv = runCatching { TvContentRepository.readPublishedPrograms(context) }.getOrDefault(emptyList())
                     val iptv = runCatching { IptvHomeContentRepository.read(context) }.getOrDefault(emptyList())
                     Triple(mobile?.items.orEmpty(), tv, iptv)
                 }
