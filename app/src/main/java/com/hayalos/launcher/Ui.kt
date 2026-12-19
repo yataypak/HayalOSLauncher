@@ -241,6 +241,7 @@ fun FocusBox(
     val focusBorderWidth = listOf(0.8f, 0.95f, 1.5f)[FocusAppearanceState.borderThickness]
     val fillBrush = when {
         bareSurface -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+        focused && focusStyle != 0 && LocalTheme.current.isArtReferenceTheme() -> hayalSurfaceBrush(LocalTheme.current, selected = true)
         focused && focusStyle == 0 -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
         focused && focusStyle == 1 -> androidx.compose.ui.graphics.Brush.linearGradient(
             listOf(focusTint.copy(alpha = .24f + focusAlpha), Color(0xAA385C82).copy(alpha = .48f + focusAlpha), Color(0xCC34465F).copy(alpha = .54f + focusAlpha))

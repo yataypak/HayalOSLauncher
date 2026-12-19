@@ -85,7 +85,7 @@ data class AppTheme(
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
-// Tek yerleşim, dokuz görünüm. İlk yedi eski kayıt kimliği veri uyumu için korunur.
+// Dokuz mevcut görünüm korunur; iki bağımsız sanat teması sona eklenir.
 val Themes = listOf(
     AppTheme("midnight", "RENKLİ • DARK", "Onaylanan ana görünüm", Hues("Renkli", Color(0xFFF9C650), Color(0xFF101B32), Color(0xFF72C9FF)), Color(0xFF18243A), Color(0xFFF9C650).copy(alpha = .60f), Color(0xFF101B32).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("aurora", "LIGHT", "Açık buz beyazı ve pastel yüzeyler", Hues("Light", Color(0xFFB78020), Color(0xFFC8D7E8), Color(0xFF3768A4)), Color(0xFFDCE7F3), Color(0xFFB78020).copy(alpha = .60f), Color(0xFFC8D7E8).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = true, tile = 2, dockStyle = 2),
@@ -96,10 +96,14 @@ val Themes = listOf(
     AppTheme("atlas", "DOĞA", "Orman yeşili, yaprak ve toprak", Hues("Doğa", Color(0xFFA8C76A), Color(0xFF203A1D), Color(0xFFE3CF82)), Color(0xFF263F24), Color(0xFFA8C76A).copy(alpha = .60f), Color(0xFF203A1D).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("sunset", "GÜNBATIMI", "Turuncu, mercan ve sıcak mor", Hues("Günbatımı", Color(0xFFFFAA56), Color(0xFF5B2338), Color(0xFFFFD399)), Color(0xFF502A36), Color(0xFFFFAA56).copy(alpha = .60f), Color(0xFF5B2338).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("orbit", "UZAY", "Nebula, yıldızlar ve kozmik mavi", Hues("Uzay", Color(0xFF75C7FF), Color(0xFF17265C), Color(0xFFE0B1FF)), Color(0xFF141E43), Color(0xFF75C7FF).copy(alpha = .60f), Color(0xFF17265C).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("gold-parchment", "KLASİK ALTIN", "Parşömen, varak ve klasik bezeme", Hues("Klasik Altın", Color(0xFF986024), Color(0xFFEBCFA1), Color(0xFF55351F)), Color(0xFFF6E4C3), Color(0xFFB98B43), Color(0xFFDDC08B), 10.dp, false, FontWeight.Normal, true, light = true, tile = 2, dockStyle = 2),
+    AppTheme("watercolor", "SULUBOYA", "Kırık beyaz kâğıt, lacivert ve sanat fırçası", Hues("Suluboya", Color(0xFF164C75), Color(0xFFF2EDE6), Color(0xFF10243A)), Color(0xFFFAF7F1), Color(0xFFB2C4C8), Color(0xFFC99B58), 12.dp, false, FontWeight.Normal, true, light = true, tile = 2, dockStyle = 2),
 )
 
-/** Eski 12 görünümün son üç seçim kaydını yeni eşdeğerlerine taşı. */
-internal fun unifiedThemeIndex(index: Int): Int = when (index) {
+/** Eski 12 görünümün son üç seçim kaydını yeni eşdeğerlerine taşı.
+ * Yeni katalogla kaydedilen 9 ve 10 artık geçerli sanat temalarıdır.
+ */
+internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false): Int = if (artCatalog) index.coerceIn(0, Themes.lastIndex) else when (index) {
     9 -> 1
     10 -> 8
     11 -> 0
@@ -329,6 +333,7 @@ fun ThemeBackground(theme: AppTheme, animate: Boolean, motionSpeed: Int = 1) {
 /** Temaya özel canlı arka plan çizimi. */
 @Composable
 private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed: Int) {
+    if (theme.isArtReferenceTheme()) { UnifiedHomeBackdrop(theme); return }
     val transition = rememberInfiniteTransition(label = "tvThemeGlow")
     val animated = if (animate) {
         transition.animateFloat(

@@ -48,7 +48,7 @@ internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(R.drawable.ic_haylife), "HayLife", tint = Color.Unspecified, modifier = Modifier.size(42.dp))
             Column(Modifier.weight(1f)) {
-                Text("HayLife", color = homeInk(theme), fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text("HayLife", color = homeInk(theme), fontSize = 24.sp, fontFamily = artTitleFont(theme), fontWeight = if (theme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black)
                 Text("Yaşam merkezi", color = homeMuted(theme), fontSize = 12.sp)
             }
             GlassButton("Geri", Icons.Rounded.ArrowBack) { if (selected.isNotBlank()) selected = "" else onBack() }

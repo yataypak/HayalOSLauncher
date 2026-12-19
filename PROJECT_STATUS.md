@@ -155,3 +155,8 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Başlangıç 6432 (başarılı). Dokuz temanın ortak yüzey, kenarlık, odak renkleri eklendi. Ana ekran mevcut yerleşim ve kişiselleştirmeyi korur; üst menü, raf ve kategori yüzeyleri sadeleştirildi. HayPlayer tek yatay kanal şeridi, bitişik medya/kategori şeritleri, mat video üstü kontroller; dikey şerit kodu kaldırıldı. Oynatma, kaynak, favoriler, EPG ve diğer işlem callback'leri korunur. HayLife, HayCast, Uygulamalar, Ayarlar, ilk kurulum ortak yüzey/arka plan stillerine geçirildi. Tam görsel eşleşme, cihaz odak/ölçek testleri ve derleme doğrulaması açık; kalan işlevler kapatılmadı.
 
 - Afiş/Devam paneli oranı yaklaşık 49/51; kategori şeridi renkleri mat ve doygun; ana ekran, HayLife, HayCast, uygulamalar, ayarlar ve arama ortak navigasyon kullanır. HayPlayer tam ekran bağımsız kalır. Dar Player medya şeridi yatay kaydırılabilir. Üç marka ikonu tek renk düz vektör. Görsel ve cihaz doğrulaması açık.
+
+
+## 19.12.2026 — Klasik Altın ve Suluboya (ilk uygulama)
+- Dokuz mevcut tema korunarak iki sanat teması eklendi. Katalog, eski seçim göçü, ortak renk/yüzey/odak, kodla çizilen parşömen ve boya dekoru, temaya özel yatay ekran yan navigasyonu, afiş oranı/yazısı, raf başlıkları ve kategori kapsülleri güncellendi. Mevcut HayPlayer/HayLife/HayCast/uygulama/ayar rotaları korunur.
+- Açık: referansların tam kompozisyonu, dekoratif gerçek doku ve tüm ekranların ayrı görsel düzenleri, tema galerisinin birebir önizlemesi, kullanıcı tercihleriyle regresyon, derleme ve cihaz karşılaştırması. İlk uygulama piksel eşleşmesi olarak kapatılmadı.
