@@ -53,7 +53,7 @@ import java.net.URL
 import java.util.UUID
 
 private data class HayFeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "", val provider: String = "")
-private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "", val mediaUrl: String = "", val remoteId: String = "")
+private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "", val mediaUrl: String = "", val remoteId: String = "", val likes:Long = -1, val replies:Long = -1, val shares:Long = -1)
 private val feedKinds = listOf("Forumlar", "Videolar", "Sosyal", "Siteler")
 private val messengerPackages = setOf("org.telegram.messenger","org.telegram.messenger.web","org.thunderdog.challegram","com.whatsapp","com.whatsapp.w4b","org.thoughtcrime.securesms","com.facebook.orca","jp.naver.line.android","com.viber.voip","com.discord")
 private fun isMessenger(pkg:String) = pkg in messengerPackages
@@ -113,12 +113,12 @@ private object HayFeedStore {
     fun cached(ctx: Context,source: HayFeedSource): List<HayFeedEntry> = runCatching {
         val a = JSONArray(prefs(ctx).getString("cache_"+source.id,"[]"))
         (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { j ->
-            HayFeedEntry(j.getString("id"),source.id,j.getString("title"),j.getString("link"),j.optString("description"),j.optString("image"),j.optString("date"),j.optLong("time"),mediaUrl=j.optString("mediaUrl"),remoteId=j.optString("remoteId"))
+            HayFeedEntry(j.getString("id"),source.id,j.getString("title"),j.getString("link"),j.optString("description"),j.optString("image"),j.optString("date"),j.optLong("time"),mediaUrl=j.optString("mediaUrl"),remoteId=j.optString("remoteId"),likes=j.optLong("likes",-1),replies=j.optLong("replies",-1),shares=j.optLong("shares",-1))
         } }
     }.getOrDefault(emptyList())
     fun cache(ctx: Context,source: HayFeedSource,items: List<HayFeedEntry>) {
         val a = JSONArray()
-        items.take(200).forEach { a.put(JSONObject().put("id",it.id).put("title",it.title).put("link",it.link).put("description",it.description).put("image",it.image).put("date",it.date).put("time",it.time).put("mediaUrl",it.mediaUrl).put("remoteId",it.remoteId)) }
+        items.take(200).forEach { a.put(JSONObject().put("id",it.id).put("title",it.title).put("link",it.link).put("description",it.description).put("image",it.image).put("date",it.date).put("time",it.time).put("mediaUrl",it.mediaUrl).put("remoteId",it.remoteId).put("likes",it.likes).put("replies",it.replies).put("shares",it.shares)) }
         prefs(ctx).edit().putString("cache_"+source.id,a.toString()).apply()
     }
     fun remove(ctx: Context,source: HayFeedSource) { prefs(ctx).edit().remove("cache_"+source.id).apply() }
@@ -279,7 +279,7 @@ private object HayFeedReader {
             val embed=post.optJSONObject("embed")
             val img=embed?.optJSONArray("images")?.optJSONObject(0)?.optString("thumb").orEmpty()
                 .ifBlank { embed?.optJSONObject("external")?.optString("thumb").orEmpty() }
-            HayFeedEntry(source.id+"|"+target,source.id,bodyText.lineSequence().firstOrNull().orEmpty().take(160).ifBlank { author.optString("handle") },target,bodyText,img.takeIf { it.startsWith("https://") }.orEmpty(),stamp,date(stamp))
+            HayFeedEntry(source.id+"|"+target,source.id,bodyText.lineSequence().firstOrNull().orEmpty().take(160).ifBlank { author.optString("handle") },target,bodyText,img.takeIf { it.startsWith("https://") }.orEmpty(),stamp,date(stamp),likes=post.optLong("likeCount",-1),replies=post.optLong("replyCount",-1),shares=post.optLong("repostCount",-1))
         }.distinctBy { it.id }
     }
     fun load(source: HayFeedSource, context: Context? = null): List<HayFeedEntry> {
@@ -854,6 +854,7 @@ private fun HayFeedCard(item: HayFeedEntry,source: String,saved: Boolean,read: B
                 Text(item.title,color=homeInk(theme),fontWeight=if(read) FontWeight.Normal else FontWeight.Bold,fontSize=13.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                 Text(source+if(item.time>0) " • "+java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(item.time)) else "",color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 if(item.description.isNotBlank()) Text(item.description,color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                HayFeedMetrics(item)
             }
             if(saved) Icon(Icons.Rounded.Bookmark,"Kaydedildi",tint=homeFocus(theme),modifier=Modifier.size(16.dp))
             FocusBox(Modifier.size(30.dp),RoundedCornerShape(7.dp),onClick=onEdit) { Icon(Icons.Rounded.MoreVert,"İçerik seçenekleri",tint=homeInk(theme),modifier=Modifier.align(Alignment.Center).size(18.dp)) }
@@ -913,6 +914,7 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
                     if(item.image.isNotBlank()) item {
                         AsyncImage(model=item.image,contentDescription=item.title,modifier=Modifier.fillMaxWidth().heightIn(max=210.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Fit)
                     }
+                    item { HayFeedMetrics(item) }
                     item { Text(item.description.ifBlank { "Kaynak bu içerik için ayrıntı paylaşmamış." },color=homeInk(theme),fontSize=15.sp,lineHeight=22.sp) }
                     if(item.appPackage.isBlank() && trustedHost.isNotBlank()) item {
                         Text("Akışın sunduğu metin burada gösterilir. Konunun tamamı, yorumlar, yanıtlar ve tepkiler için kaynak görünümünü kullan; site oturumu ve izinleri geçerlidir.",color=homeMuted(theme),fontSize=12.sp)
@@ -1129,7 +1131,7 @@ private object HayFeedMastodon {
             val image=if(sensitive) "" else attachment?.optString("preview_url").orEmpty()
             val media=if(!sensitive && attachment?.optString("type") in setOf("video","audio","gifv")) attachment?.optString("url").orEmpty() else ""
             val date=post.optString("created_at")
-            HayFeedEntry(source.id+"|"+id,source.id,if(sensitive) warning.ifBlank{"Hassas içerik"} else body.lineSequence().firstOrNull().orEmpty().take(160).ifBlank{"Mastodon paylaşımı"},url,if(sensitive) "İçerik uyarısı: "+warning+" • Kaynak görünümünde aç." else body,image.takeIf{it.startsWith("https://")}.orEmpty(),date,runCatching{java.time.Instant.parse(date).toEpochMilli()}.getOrDefault(0),mediaUrl=media.takeIf{it.startsWith("https://")}.orEmpty(),remoteId=id)
+            HayFeedEntry(source.id+"|"+id,source.id,if(sensitive) warning.ifBlank{"Hassas içerik"} else body.lineSequence().firstOrNull().orEmpty().take(160).ifBlank{"Mastodon paylaşımı"},url,if(sensitive) "İçerik uyarısı: "+warning+" • Kaynak görünümünde aç." else body,image.takeIf{it.startsWith("https://")}.orEmpty(),date,runCatching{java.time.Instant.parse(date).toEpochMilli()}.getOrDefault(0),mediaUrl=media.takeIf{it.startsWith("https://")}.orEmpty(),remoteId=id,likes=post.optLong("favourites_count",-1),replies=post.optLong("replies_count",-1),shares=post.optLong("reblogs_count",-1))
         }.distinctBy{it.id}
     }
     fun action(ctx:Context,host:String,id:String,action:String,body:String) {
@@ -1471,6 +1473,7 @@ private fun HayFeedFeaturePanel(title:String,kind:String,entries:List<HayFeedEnt
             }
             Text(selected.title,color=homeInk(theme),fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
             Text(nameOf(selected),color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            HayFeedMetrics(selected)
             LazyRow(horizontalArrangement=Arrangement.spacedBy(2.dp)){
                 if(kind=="Videolar")item{HayFeedSmallAction("İzle",Icons.Rounded.PlayArrow){onDetail(selected,"İzle")}}
                 if(selected.link.startsWith("https://")){
@@ -1545,4 +1548,11 @@ private fun HayFeedHeaderStatus(ui:UiCtx){
             Text(date,color=homeMuted(theme),fontSize=9.sp)
         }
     }
+}
+
+@Composable
+private fun HayFeedMetrics(entry:HayFeedEntry){
+    val theme=LocalTheme.current
+    val values=listOf(entry.likes to "beğeni",entry.replies to "yanıt",entry.shares to "paylaşım").filter{it.first>=0}
+    if(values.isNotEmpty())Text(values.joinToString(" • "){(count,label)->java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr","TR")).format(count)+" "+label},color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
 }
