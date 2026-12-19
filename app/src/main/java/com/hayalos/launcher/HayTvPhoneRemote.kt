@@ -117,7 +117,7 @@ internal object HayTvPhoneRemote {
     fun deleteReceivedMediaFile(fileName: String): Boolean =
         transferStore?.deleteCompletedFile(fileName) ?: false
 
-    fun currentConnectionUrl(): String = HayCastRelayClient.currentPairingUrl().ifBlank { activeConnectionUrl }
+    fun currentConnectionUrl(): String = activeConnectionUrl
 
     fun relayStatus(): String = relayStatusText
 
@@ -168,8 +168,8 @@ internal object HayTvPhoneRemote {
                 return when {
                     path == "/haycast" || path == "/haycast/" || path == "/haycast/index.html" ||
                         path == "/haycast/manifest.webmanifest" || path == "/haycast/sw.js" || path == "/haycast/icon.svg" -> {
-                        val paired = isExpectedHost(session) && isAuthorized(session)
-                        if (!paired) {
+                        // Static shell contains no device data. Pending sessions must load the same PWA to request approval.
+                        if (!isExpectedHost(session) || session.method != Method.GET) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain; charset=utf-8", "HayCast PWA için önce TV ile eşleşin ve izin verin.")
                         } else {
                             val assetName = when (path) {
@@ -224,13 +224,13 @@ internal object HayTvPhoneRemote {
                             if (path == "/") {
                                 newFixedLengthResponse(Response.Status.REDIRECT, "text/plain; charset=utf-8", "HayCast tam ekran kumanda açılıyor.").apply {
                                     addHeader("Location", "/haycast/?token=$token")
-                                    if (existing == null) addHeader("Set-Cookie", "haycast_session=\${device.cookie}; HttpOnly; SameSite=Strict; Path=/")
+                                    if (existing == null) addHeader("Set-Cookie", "haycast_session=${device.cookie}; HttpOnly; SameSite=Strict; Path=/")
                                     addHeader("Cache-Control", "no-store")
                                     addHeader("Referrer-Policy", "no-referrer")
                                 }
                             } else {
                                 newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
-                                    if (existing == null) addHeader("Set-Cookie", "haycast_session=\${device.cookie}; HttpOnly; SameSite=Strict; Path=/")
+                                    if (existing == null) addHeader("Set-Cookie", "haycast_session=${device.cookie}; HttpOnly; SameSite=Strict; Path=/")
                                     addHeader("Cache-Control", "no-store")
                                     addHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
                                     addHeader("X-Content-Type-Options", "nosniff")
@@ -866,7 +866,7 @@ internal object HayTvPhoneRemote {
             .filter { device ->
                 when {
                     device.approved && device.isRelay -> false
-                    device.approved -> now > sessionExpiresAt
+                    device.approved -> now - device.createdAt >= 24L * 60 * 60 * 1000
                     else -> isPendingSessionExpired(device.createdAt, now)
                 }
             }
@@ -912,7 +912,8 @@ internal object HayTvPhoneRemote {
         val supplied = session.parameters["token"]?.firstOrNull().orEmpty()
         val device = browserDeviceSession(session)
         val relaySession = device?.isRelay == true && device.approved && !device.relayTokenHash.isNullOrBlank()
-        if (expected.isBlank() || (!relaySession && System.currentTimeMillis() > sessionExpiresAt) || supplied.isBlank()) return false
+        val approvedLocal = device?.approved == true && !device.isRelay && System.currentTimeMillis() - device.createdAt < 24L * 60 * 60 * 1000
+        if (expected.isBlank() || (!relaySession && !approvedLocal && System.currentTimeMillis() > sessionExpiresAt) || supplied.isBlank()) return false
         return MessageDigest.isEqual(
             supplied.toByteArray(Charsets.UTF_8),
             expected.toByteArray(Charsets.UTF_8)
@@ -990,7 +991,7 @@ internal object HayTvPhoneRemote {
     }
 
     fun pairedDevices(): List<HayCastPairedDevice> = deviceSessions.values
-        .filter { it.approved && (it.isRelay || System.currentTimeMillis() <= sessionExpiresAt) }
+        .filter { it.approved && (it.isRelay || System.currentTimeMillis() - it.createdAt < 24L * 60 * 60 * 1000) }
         .sortedByDescending { it.createdAt }
         .map { HayCastPairedDevice(it.id, it.deviceName, it.scopes, it.createdAt, it.isRelay) }
 
