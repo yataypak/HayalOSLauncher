@@ -413,7 +413,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     }
     fun open(item: HayFeedEntry, start:String="İçerik") {
         if(!isMessenger(item.appPackage)) { read=read+item.id; HayFeedStore.saveSet(ctx,"read",read) }
-        detailStart=start;itemDialog=item
+        detailStart=if(start=="İçerik" && (hayFeedYoutubeId(item.link).isNotBlank() || item.mediaUrl.startsWith("https://"))) "İzle" else start;itemDialog=item
     }
     fun updateSources(next: List<HayFeedSource>) { sources=next; HayFeedStore.saveSources(ctx,next) }
     fun disconnectMessenger(pkg:String) {
