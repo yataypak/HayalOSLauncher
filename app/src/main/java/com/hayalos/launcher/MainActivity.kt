@@ -954,9 +954,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
                 "phone_edit" -> PhoneEditCenterPage(onBack = { page = "settings" })
-                "store" -> HayalComingSoonPage(isGames = false) { page = "home" }
+                "store" -> HayStorePage { page = "home" }
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
-                "games" -> HayalComingSoonPage(isGames = true) { page = "settings" }
+                "games" -> GamesPage { page = "home" }
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }

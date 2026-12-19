@@ -131,3 +131,10 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - `cf379e6`: raf sıralaması ve 5.001 kayıt regresyon testleri, EPG kenara yaslanan tam yükseklik, hız ölçümü düzeltmesi.
 - Kurulum rehberine kumanda/dokunmatik seçim alıştırması eklendi; yeni ana APK push derlemeleri main ile sınırlandı.
 - Açık: önceki onaylı asıl görsel referanslarla piksel/görünüm doğrulaması, tam bağımsız öğe konumu/ölçek, gerçek Android TV kumanda/izin/kurulum testi, büyük oynatılabilir katalog için tam SQLite/Paging ve akış JSON; zamanlanmış kayıt/USB, gelişmiş kanal/profil, AV senkron, ağ medya sunucuları, HayCast cihaz testi ve eski dalların güvenli silinmesi. Bu işler tamamlanmış sayılmamalı.
+
+
+## 19.12.2026 — genel denetim düzeltmeleri
+- HayStore ve Oyun Merkezi rotaları ve erken dönüş engelleri kaldırıldı; mevcut modüller geri erişilebilir. HayStore gerçek APK imza doğrulaması apksig ile güçlendirildi.
+- Dock yatay genişliği kullanılabilir alana göre, dikey genişliği ölçekle değişir; düzenleyici için alan ayrılır. Ana ekran ve üst menü tercih dosyaları görünüm yedeğine eklendi.
+- Player PIN, bilgi, geçmiş, yedek ve altyazı pencereleri açıkken otomatik gizleme zamanlayıcısı durur. IPTV kaynak önbelleğinde 12 dosya sınırı yerine 30 günlük süre kullanılır.
+- Kaynak kontrolü geçti; Android derleme, tam test ve cihaz doğrulaması açık. 141 maddelik planın kalanları kapatılmadı.

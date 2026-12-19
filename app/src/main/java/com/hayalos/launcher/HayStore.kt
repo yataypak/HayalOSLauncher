@@ -345,8 +345,6 @@ fun HayStorePage(onBack: () -> Unit) {
     val context = LocalContext.current
     val screenWidth = LocalConfiguration.current.screenWidthDp
     val tvLayout = screenWidth >= 900
-    HayalComingSoonPage(isGames = false, onBack = onBack)
-    return
     val prefs = remember(context) { context.getSharedPreferences("haystore", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     var server by rememberSaveable { mutableStateOf(prefs.getString("server", "").orEmpty()) }
@@ -1368,20 +1366,17 @@ private fun verifyTvStoreApk(context: Context, uri: Uri, expectedSha256: String)
         context.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(temp).use { output -> input.copyTo(output) }
         } ?: return false
-        val flags = if (android.os.Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else {
-            @Suppress("DEPRECATION")
-            PackageManager.GET_SIGNATURES
-        }
-        val info = context.packageManager.getPackageArchiveInfo(temp.absolutePath, flags) ?: return false
-        val signatures = (if (android.os.Build.VERSION.SDK_INT >= 28) {
-            info.signingInfo?.apkContentsSigners
-        } else {
-            @Suppress("DEPRECATION")
-            info.signatures
-        }) ?: return false
-        return signatures.any { signature ->
-            val digest = MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
-                .joinToString("") { byte -> "%02x".format(byte) }
+        val info = context.packageManager.getPackageArchiveInfo(temp.absolutePath, 0) ?: return false
+        if (info.packageName.isBlank()) return false
+        val result = com.android.apksig.ApkVerifier.Builder(temp)
+            .setMinCheckedPlatformVersion(android.os.Build.VERSION.SDK_INT)
+            .setMaxCheckedPlatformVersion(android.os.Build.VERSION.SDK_INT)
+            .build().verify()
+        if (!result.isVerified) return false
+        val signers = result.signerCertificates
+        return signers.isNotEmpty() && signers.all { certificate ->
+            val digest = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+                .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
             digest.equals(expectedSha256, ignoreCase = true)
         }
     } finally { temp.delete() }

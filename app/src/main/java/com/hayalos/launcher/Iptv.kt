@@ -932,8 +932,10 @@ internal object IptvVault {
                 writer.flush()
                 file.finishWrite(stream)
             } catch (e: Exception) { file.failWrite(stream); throw e }
-            file.baseFile.parentFile?.listFiles()?.filter { it.name.endsWith(".cache") }
-                ?.sortedByDescending { it.lastModified() }?.drop(12)?.forEach { it.delete() }
+            // Keep all fresh source caches, regardless of the number of configured sources.
+            val cutoff = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L
+            file.baseFile.parentFile?.listFiles()?.filter { it.name.endsWith(".cache") && it.lastModified() < cutoff }
+                ?.forEach { it.delete() }
         }
     }
 

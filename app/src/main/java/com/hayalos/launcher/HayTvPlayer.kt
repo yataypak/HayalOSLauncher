@@ -539,9 +539,10 @@ internal fun HayTvPlayerPage(
     var youtubeIsPlaying by remember { mutableStateOf(false) }
     var youtubeCurrentSecond by remember { mutableFloatStateOf(0f) }
     var youtubePlaybackError by remember { mutableStateOf("") }
-    LaunchedEffect(controlsVisible, browseChannelIndex, remoteNavigationPulse, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog, controlsHideSeconds, playbackStatsDialog, fullGuideDialog, recordingsDialog) {
+    LaunchedEffect(controlsVisible, browseChannelIndex, remoteNavigationPulse, toolsDrawer, libraryDialog, sourceListDialog, searchDialog, epgDialog, settingsDialog, quickMenuDialog, multiViewDialog, categoryDialog, sourceCenterVisible, sourceDialog, controlsHideSeconds, playbackStatsDialog, fullGuideDialog, recordingsDialog, pinDialog, pinSetupDialog, infoDialog, historyDialog, backupDialog, captionDialog) {
         if (controlsVisible && !toolsDrawer && !libraryDialog && !sourceListDialog && !searchDialog && !categoryDialog && !sourceCenterVisible && !sourceDialog &&
-            !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog && !playbackStatsDialog && !fullGuideDialog && !recordingsDialog) {
+            !epgDialog && !settingsDialog && !quickMenuDialog && !multiViewDialog && !playbackStatsDialog && !fullGuideDialog && !recordingsDialog &&
+            !pinDialog && !pinSetupDialog && !infoDialog && !historyDialog && !backupDialog && !captionDialog) {
             if (controlsHideSeconds > 0) {
                 delay(controlsHideSeconds * 1000L)
                 controlsVisible = false

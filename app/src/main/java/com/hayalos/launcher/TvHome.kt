@@ -4676,15 +4676,20 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 val showDock = sections.visible("dock") && c.wDock.value && !LocalHideDock.current
                 val dockHeight = (48 * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 4).dp * sections.sizeScale("dock")
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
+                val verticalDockWidth = 58.dp * sections.sizeScale("dock")
+                val verticalDockSpace = verticalDockWidth + 8.dp
+                val dockAvailableWidth = (canvasWidth - (if (ultraTiny) 8.dp else if (narrow) 16.dp else 28.dp)).coerceAtLeast(1.dp)
+                val horizontalDockWidth = (dockAvailableWidth * (.86f * sections.sizeScale("dock")))
+                    .coerceAtMost((dockAvailableWidth - 100.dp).coerceAtLeast(1.dp))
                 MosaicMediaPanels(ui, compact, theme.hues.a,
-                    (canvasWidth - (if (ultraTiny) 8.dp else if (narrow) 16.dp else 28.dp) - (if (verticalDock) 66.dp else 0.dp)).coerceAtLeast(1.dp),
+                    (dockAvailableWidth - (if (verticalDock) verticalDockSpace else 0.dp)).coerceAtLeast(1.dp),
                     Modifier.fillMaxSize().padding(
-                        start = if (verticalDock) 66.dp else 0.dp,
+                        start = if (verticalDock) verticalDockSpace else 0.dp,
                         bottom = if (showDock && !verticalDock) dockHeight + 6.dp else 40.dp
                     ))
                 if (showDock && !verticalDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomStart)
-                        .fillMaxWidth((.86f * sections.sizeScale("dock")).coerceIn(.60f, .86f)).height(dockHeight)
+                        .width(horizontalDockWidth).height(dockHeight)
                         .clip(dockContainerShape)
                         .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
                         .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape)
@@ -4699,7 +4704,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     }
                 if (verticalDock) {
                     DockRail(ui, Modifier.align(Alignment.CenterStart)
-                        .width(58.dp).fillMaxHeight().padding(vertical = 10.dp)
+                        .width(verticalDockWidth).fillMaxHeight().padding(vertical = 10.dp)
                         , 38.dp)
                 }
             }
