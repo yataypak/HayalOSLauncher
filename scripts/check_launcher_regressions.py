@@ -13,12 +13,15 @@ class LauncherRegressionGuards(unittest.TestCase):
         main = source("MainActivity.kt")
         self.assertIn("HayFeedPage(ui", main)
         self.assertNotIn("HayLifePage(ui", main)
-        feed = source("HayLifePage.kt")
+        feed = source("HayFeedPage.kt")
         self.assertIn("fun HayFeedPage(", feed)
         self.assertIn('"Ayarlar" to Icons.Rounded.Settings', feed)
         self.assertIn("HayFeedReader.load(source,ctx)", feed)
         self.assertIn("HayalNotificationListener.accessAllowed(ctx)", feed)
-        self.assertIn('HayalCenterShell(ui, "haylife")', main)
+        self.assertIn('"hayfeed", "haylife" -> HayFeedPage(ui', main)
+        self.assertIn("HayFeedFeaturePanel(", feed)
+        self.assertIn("HayFeedForumPanel(", feed)
+        self.assertIn("HayFeedActivityPanel(", feed)
         self.assertIn('"phone_edit", "haycast" -> HayalCenterShell', main)
         self.assertNotIn("HayStorePage", main)
         self.assertNotIn("GamesPage", main)
@@ -89,7 +92,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("Single horizontal channel rail", player)
         self.assertIn("hayalSurfaceBrush(LocalTheme.current", player)
         self.assertIn("PlayerBottomControls(", player)
-        for name in ("TvHome.kt", "HayLifePage.kt", "PhoneEditCenter.kt", "Pages.kt", "Ui.kt"):
+        for name in ("TvHome.kt", "HayFeedPage.kt", "PhoneEditCenter.kt", "Pages.kt", "Ui.kt"):
             self.assertIn("hayalSurfaceBrush", source(name))
 
 if __name__ == "__main__":
