@@ -237,7 +237,7 @@ function command(action){
  commandTail=task.catch(()=>false);return task;
 }
 async function sendGesture(path,payload){const r=await api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok){let message='Dokunmatik komut gönderilemedi';try{const d=await r.json();message=d.error||message}catch{}throw Error(message)}}
-let pairingBusy=false;
+let pairingBusy=false,lastAppsSync=0;
 function stopConnectionStreams(){stopMirror();stopPhoneScreenShare(false);closeSignalSocket()}
 function setDisconnected(message){const hadSession=approved;approved=false;grantedScopes.clear();if(hadSession)stopConnectionStreams();applyGrantedScopes();setNow(message);commandFeedback(message,true)}
 function normalizeConnectionAddress(raw){
@@ -277,11 +277,12 @@ async function connect(manual=true){
   if(!before||previous!==[...grantedScopes].sort().join(',')){
    setNow('HayCast bağlantısı hazır');commandFeedback('TV bağlı • kumanda hazır');status('Bağlantı ve izinler eşitlendi');refreshInstalledApps()
   }
-  refreshStatus()
+  refreshStatus();if(grantedScopes.has('apps')&&Date.now()-lastAppsSync>15000){lastAppsSync=Date.now();refreshInstalledApps()}
  }catch(e){setDisconnected(e.name==='AbortError'?'TV yanıt vermiyor':'TV bağlantısı kesildi • yeniden deneniyor')}
  finally{clearTimeout(timeout);pairingBusy=false}
 }
-async function refreshStatus(){if(!grantedScopes.has('player'))return;try{const r=await api('/status');if(r.ok){const s=await r.json();setNow([s.title,s.program,s.playing?'Oynatılıyor':''].filter(Boolean).join(' • ')||'Bağlı • Beklemede')}}catch{}}
+let statusBusy=false;
+async function refreshStatus(){if(!approved||!grantedScopes.has('player')||statusBusy)return;statusBusy=true;const target=base,session=token,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);try{const r=await api('/status',{signal:controller.signal});if(target!==base||session!==token||!approved)return;if(r.ok){const s=await r.json();setNow([s.title,s.program,s.title?(s.playing?'Oynatılıyor':'Duraklatıldı'):''].filter(Boolean).join(' • ')||'Bağlı • Beklemede')}}catch{}finally{clearTimeout(timeout);statusBusy=false}}
 async function refreshInstalledApps(){
   const strip=$('shortcuts');if(!strip||!approved||!grantedScopes.has('apps'))return;
   try{
