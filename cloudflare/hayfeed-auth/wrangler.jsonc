@@ -1,0 +1,27 @@
+{
+  "name": "hayfeed-auth",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "observability": {
+    "enabled": false
+  },
+  "ratelimits": [
+    {
+      "name": "START_LIMIT",
+      "namespace_id": "26011901",
+      "simple": {
+        "limit": 6,
+        "period": 60
+      }
+    },
+    {
+      "name": "POLL_LIMIT",
+      "namespace_id": "26011902",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    }
+  ]
+}
