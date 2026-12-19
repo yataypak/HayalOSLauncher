@@ -366,6 +366,17 @@ private fun CompactStatusChip(
 private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit, onLongClick: () -> Unit = {}) {
     val weather = ui.live.weather
     val days = weather?.days.orEmpty().take(5)
+    val artTheme = LocalTheme.current
+    if(artTheme.isArtReferenceTheme()) {
+        FocusBox(Modifier.width(width).height(38.dp),RoundedCornerShape(8.dp),bareSurface=true,showFocusBorder=false,onLongClick=onLongClick,onClick=onClick) { focused ->
+            Row(Modifier.fillMaxSize().artUtilitySurface(artTheme,focused).padding(2.dp),horizontalArrangement=Arrangement.spacedBy(1.dp),verticalAlignment=Alignment.CenterVertically) {
+                if(weather==null) Text(if(ui.live.weatherFailed) "Veri yok" else "Yükleniyor",color=homeMuted(artTheme),fontSize=8.sp)
+                else if(days.isEmpty()) { ArtWeatherGlyph(artTheme,weather.code,Modifier.size(18.dp)); Text("${weather.temp}°",color=homeInk(artTheme),fontFamily=artTitleFont(artTheme),fontSize=13.sp) }
+                else days.forEach { day -> Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) { ArtWeatherGlyph(artTheme,day.code,Modifier.size(12.dp)); Text("${day.max}°",color=homeInk(artTheme),fontFamily=artTitleFont(artTheme),fontSize=8.sp); Text(day.label.take(3),color=homeMuted(artTheme),fontSize=5.sp,maxLines=1) } }
+            }
+        }
+        return
+    }
     val glassTheme = LocalTheme.current.id == "glass-label"
     val hues = LocalTheme.current.hues
     val context = LocalContext.current
@@ -649,6 +660,68 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                 }
             }
         }
+    }
+    val artTheme = LocalTheme.current
+    if (artTheme.isArtReferenceTheme()) {
+        val gold = artTheme.isParchmentTheme()
+        val statusWidth = if (ultraCompact) 200.dp else 248.dp
+        val timeText = SimpleDateFormat(if(ui.cfg.clock24.value) "HH:mm" else "h:mm", Locale("tr")).format(Date(now))
+        val dateText = SimpleDateFormat("EEE, d MMM", Locale("tr")).format(Date(now))
+        Column(Modifier.width(statusWidth).height(52.dp), verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth().height(27.dp).then(if(gold) Modifier.artUtilitySurface(artTheme) else Modifier),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+                if(TopMenuButtonPrefs.visible(context,"clock") && widgetEnabled(ui.cfg,"clock")) {
+                    FocusBox(Modifier.width(53.dp).fillMaxHeight(),RoundedCornerShape(6.dp),bareSurface=true,showFocusBorder=false,onClick={showClockAppearance=true},onLongClick={topButtonConfigKey="clock"}) { focused ->
+                        ArtClockFace(artTheme,timeText,if(ui.cfg.showDate.value) dateText else null,false,Modifier.fillMaxSize().then(if(focused) Modifier.artUtilitySurface(artTheme,true) else Modifier))
+                    }
+                }
+                if(TopMenuButtonPrefs.visible(context,"weather") && widgetEnabled(ui.cfg,"weather")) {
+                    FocusBox(Modifier.width(43.dp).fillMaxHeight(),RoundedCornerShape(6.dp),bareSurface=true,showFocusBorder=false,onClick={showWeatherForecast=true},onLongClick={topButtonConfigKey="weather"}) { focused ->
+                        Row(Modifier.fillMaxSize().then(if(focused) Modifier.artUtilitySurface(artTheme,true) else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+                            ArtWeatherGlyph(artTheme,weather?.code ?: 3,Modifier.size(16.dp),windy=(weather?.wind ?: 0)>=25)
+                            Text(weather?.let{"${it.temp}°"} ?: "—",color=homeInk(artTheme),fontFamily=artTitleFont(artTheme),fontSize=11.sp,maxLines=1)
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                FocusBox(Modifier.size(18.dp),RoundedCornerShape(6.dp),bareSurface=true,onClick={showQuickSettings=true},onLongClick={topButtonConfigKey="wifi"}) { _ -> Icon(Icons.Rounded.Wifi,"Wi-Fi",tint=homeInk(artTheme),modifier=Modifier.align(Alignment.Center).size(13.dp)) }
+                FocusBox(Modifier.size(18.dp),RoundedCornerShape(6.dp),bareSurface=true,onClick={showQuickSettings=true},onLongClick={topButtonConfigKey="sound"}) { _ -> Icon(if(ui.live.muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,"Ses",tint=homeInk(artTheme),modifier=Modifier.align(Alignment.Center).size(13.dp)) }
+                FocusBox(Modifier.size(19.dp),RoundedCornerShape(6.dp),bareSurface=true,onClick={showNotifications=true},onLongClick={topButtonConfigKey="notifications"}) { _ ->
+                    Icon(Icons.Rounded.Notifications,"Bildirimler",tint=homeInk(artTheme),modifier=Modifier.align(Alignment.Center).size(14.dp))
+                    if(ui.live.notifCount>0) Box(Modifier.align(Alignment.TopEnd).size(5.dp).clip(RoundedCornerShape(50)).background(Color(0xFFBD6D38)))
+                }
+                ProfileAvatarButton(profileImage,profileName,20.dp,0) { hayCastPanelUrl=HayTvPhoneRemote.currentConnectionUrl(); showProfilePanel=true }
+            }
+            Row(Modifier.fillMaxWidth().height(23.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                if(TopMenuButtonPrefs.visible(context,"prayer") && widgetEnabled(ui.cfg,"prayer")) {
+                    FocusBox(Modifier.weight(1f).fillMaxHeight(),RoundedCornerShape(8.dp),bareSurface=true,showFocusBorder=false,onClick={ui.go("prayer_settings")},onLongClick={topButtonConfigKey="prayer"}) { focused ->
+                        Row(Modifier.fillMaxSize().artUtilitySurface(artTheme,focused).padding(horizontal=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                            ArtPrayerGlyph(artTheme,Modifier.size(19.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Namaz • "+(nextPrayer?.name ?: "Vakit"),color=homeInk(artTheme),fontFamily=artTitleFont(artTheme),fontSize=8.sp,maxLines=1)
+                                val imsak=prayerTimesToday.firstOrNull{it.name.equals("İmsak",true)}
+                                Text((nextPrayer?.let{Prayer.fmt(it.millis)} ?: "—")+"  •  İmsak "+(imsak?.let{Prayer.fmt(it.millis)} ?: "—"),color=homeMuted(artTheme),fontSize=6.5.sp,maxLines=1)
+                            }
+                        }
+                    }
+                    if(TopMenuButtonPrefs.visible(context,"adhan")) FocusBox(Modifier.size(23.dp),RoundedCornerShape(50),bareSurface=true,onLongClick={topButtonConfigKey="adhan"},onClick={
+                        val enabled=!PrayerPrefs.enabled(context); PrayerPrefs.setEnabled(context,enabled); adhanEnabled=enabled
+                        if(!enabled && adhanPlaying) {
+                            val stop=Intent(context,AdhanPlaybackService::class.java).apply{action=AdhanPlaybackService.ACTION_STOP}
+                            if(android.os.Build.VERSION.SDK_INT>=26) context.startForegroundService(stop) else context.startService(stop)
+                        }
+                    }) { focused ->
+                        Box(Modifier.fillMaxSize().artUtilitySurface(artTheme,focused),contentAlignment=Alignment.Center) {
+                            Icon(if(adhanEnabled||adhanPlaying) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,if(adhanEnabled) "Ezanı kapat" else "Ezanı aç",tint=if(adhanEnabled) homeInk(artTheme) else homeMuted(artTheme),modifier=Modifier.size(12.dp))
+                        }
+                    }
+                } else Spacer(Modifier.weight(1f))
+                if(TopMenuButtonPrefs.visible(context,"qr")) FocusBox(Modifier.width(30.dp).fillMaxHeight(),RoundedCornerShape(6.dp),bareSurface=true,onLongClick={topButtonConfigKey="qr"},onClick={ui.go("haycast")}) { focused ->
+                    Box(Modifier.fillMaxSize().artUtilitySurface(artTheme,focused),contentAlignment=Alignment.Center) { Text("QR",color=homeInk(artTheme),fontFamily=artTitleFont(artTheme),fontSize=9.sp) }
+                }
+            }
+        }
+        return
     }
     val topButtonKeys = listOf("weather", "prayer", "clock", "qr")
     val topButtonWidths = if (ultraCompact) mapOf("weather" to 27.dp, "prayer" to 100.dp, "clock" to 42.dp, "qr" to 27.dp)
@@ -1047,6 +1120,18 @@ private fun TopMenuButtonSettingsDialog(
 @Composable
 private fun ProfileAvatarButton(imageUri: String?, name: String, size: androidx.compose.ui.unit.Dp, count: Int, onClick: () -> Unit) {
     val theme = LocalTheme.current
+    if(theme.isArtReferenceTheme()) {
+        FocusBox(Modifier.size(size+4.dp),RoundedCornerShape(50),bareSurface=true,showFocusBorder=false,onClick=onClick) { focused ->
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(if(theme.isParchmentTheme()) Brush.linearGradient(listOf(Color(0xFFFFE6AC),Color(0xFF9A682A),Color(0xFFF4D18B))) else Brush.linearGradient(listOf(Color(0xFF4C8C9C),Color(0xFFF7E6CB),Color(0xFFC48955)))).padding(1.5.dp),contentAlignment=Alignment.Center) {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(homePanel(theme)).border(if(focused) 1.5.dp else .5.dp,homeFocus(theme),RoundedCornerShape(50)),contentAlignment=Alignment.Center) {
+                    if(!imageUri.isNullOrBlank()) AsyncImage(model=imageUri,contentDescription="Profil fotoğrafı",modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                    else Icon(Icons.Rounded.Person,"Profil",tint=homeInk(theme),modifier=Modifier.size(size*.65f))
+                }
+                if(count>0) Box(Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(Color(0xFFBD6D38)).padding(2.dp)) { Text(count.coerceAtMost(99).toString(),color=Color.White,fontSize=6.sp) }
+            }
+        }
+        return
+    }
     val angle by rememberInfiniteTransition(label = "profile-ring").animateFloat(0f, 360f,
         animationSpec = infiniteRepeatable(tween(4600, easing = androidx.compose.animation.core.LinearEasing)), label = "profile-angle")
     FocusBox(Modifier.size(size + 4.dp), androidx.compose.foundation.shape.CircleShape, onClick = onClick) {
@@ -1088,15 +1173,15 @@ private fun ProfileControlPanel(
                 Modifier.fillMaxWidth(if (compact) .97f else .72f).widthIn(max = 470.dp)
                     .heightIn(max = maxHeight * .92f)
                     .clip(RoundedCornerShape(if (compact) 13.dp else 19.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xF51C293D), Color(0xF5101828))))
+                    .background(if(theme.isArtReferenceTheme()) hayalSurfaceBrush(theme) else Brush.linearGradient(listOf(Color(0xF51C293D), Color(0xF5101828)))).artFrame(theme)
                     .border(1.dp, Brush.linearGradient(listOf(theme.hues.a, theme.hues.b.copy(alpha = .5f))), RoundedCornerShape(if (compact) 13.dp else 19.dp))
                     .padding(pad).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 8.dp)
             ) {
                 Row(Modifier.fillMaxWidth().height(if (compact) 23.dp else 42.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(if (compact) 27.dp else 38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF26364D)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(if (compact) 27.dp else 38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if(theme.isArtReferenceTheme()) homePanel(theme) else Color(0xFF26364D)), contentAlignment = Alignment.Center) {
                         if (!imageUri.isNullOrBlank()) AsyncImage(model = imageUri, contentDescription = "Profil", modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                        else Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(if (compact) 17.dp else 23.dp))
+                        else Icon(Icons.Rounded.Person, null, tint = if(theme.isArtReferenceTheme()) homeInk(theme) else Color.White, modifier = Modifier.size(if (compact) 17.dp else 23.dp))
                     }
                     androidx.compose.foundation.text.BasicTextField(
                         value = editedName, onValueChange = { editedName = it },
@@ -1105,9 +1190,9 @@ private fun ProfileControlPanel(
                             .border(1.dp, theme.hues.a.copy(alpha = .35f), RoundedCornerShape(7.dp))
                             .padding(horizontal = 7.dp, vertical = if (compact) 6.dp else 9.dp),
                         singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = if (compact) 9.sp else 11.sp),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = if(theme.isArtReferenceTheme()) homeInk(theme) else Color.White, fontSize = if (compact) 9.sp else 11.sp),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(theme.hues.a),
-                        decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { if (editedName.isBlank()) Text("Profil adı", color = Color(0xFF9EACC0), fontSize = 9.sp); inner() } }
+                        decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { if (editedName.isBlank()) Text("Profil adı", color = if(theme.isArtReferenceTheme()) homeMuted(theme) else Color(0xFF9EACC0), fontSize = 9.sp); inner() } }
                     )
                     ProfilePanelButton("Fotoğraf", Icons.Rounded.Person, Modifier.width(if (compact) 57.dp else 86.dp), onPickImage, compact)
                     FocusBox(Modifier.size(if (compact) 25.dp else 31.dp), RoundedCornerShape(7.dp), onClick = onDismiss) { focused ->
@@ -1134,7 +1219,7 @@ private fun ProfileControlPanel(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("HAYCAST • TV BAĞLANTISI", color = theme.hues.a, fontSize = if (compact) 7.sp else 9.sp, fontWeight = FontWeight.Black)
                             Text("Telefon kamerasıyla QR kodu okut. Eşleştirme isteğini TV'de onayla.", color = Color(0xFFD1DCEB), fontSize = if (compact) 6.sp else 8.sp, lineHeight = if (compact) 9.sp else 12.sp)
-                            Text("Aynı ağda olman önerilir. QR, bu TV'nin bağlantı adresidir.", color = Color(0xFF9EACC0), fontSize = if (compact) 5.sp else 7.sp)
+                            Text("Aynı ağda olman önerilir. QR, bu TV'nin bağlantı adresidir.", color = if(theme.isArtReferenceTheme()) homeMuted(theme) else Color(0xFF9EACC0), fontSize = if (compact) 5.sp else 7.sp)
                         }
                     }
                 }
@@ -1146,7 +1231,7 @@ private fun ProfileControlPanel(
                 }
                 Row(Modifier.fillMaxWidth().height(if (compact) 10.dp else 17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.VolumeUp, null, tint = theme.hues.a, modifier = Modifier.size(if (compact) 9.dp else 17.dp))
-                    Text("SES", color = Color.White, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold)
+                    Text("SES", color = if(theme.isArtReferenceTheme()) homeInk(theme) else Color.White, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold)
                     Text("${(volume.toInt() * 100 / maxVolume)}%", color = theme.hues.a, fontSize = if (compact) 6.sp else 8.sp, fontWeight = FontWeight.Bold)
                 }
                 Slider(value = volume.coerceIn(0f, maxVolume.toFloat()), onValueChange = {
@@ -1161,7 +1246,7 @@ private fun ProfileControlPanel(
                 FocusBox(Modifier.fillMaxWidth().height(if (compact) 18.dp else 30.dp), RoundedCornerShape(7.dp),
                     onClick = { onNameChange(editedName.ifBlank { "Profilim" }); onDismiss() }) { focused ->
                     Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .35f else .18f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
-                        Text("PROFİLİ KAYDET", color = Color.White, fontSize = if (compact) 7.sp else 8.sp, fontWeight = FontWeight.Bold)
+                        Text("PROFİLİ KAYDET", color = if(theme.isArtReferenceTheme()) homeInk(theme) else Color.White, fontSize = if (compact) 7.sp else 8.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

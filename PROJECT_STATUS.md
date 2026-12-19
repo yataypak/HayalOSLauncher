@@ -182,3 +182,6 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Atlas düşük çözünürlüklü kaynak parçalarıdır; nihai tam çözünürlüklü sanat paketi, bütün ekranların tek tek özgün yerleşimi, başarılı derleme ve görsel cihaz karşılaştırması henüz açık. Piksel eşleşmesi doğrulanmadı.
 
 - Orijinal referanslardan 12 navigasyon simgesi ayrı bitmap atlasına alındı. Altın menü ve widget paneli ayrıldı; Suluboya navigasyon film/dizi/kanal raflarına bağlandı. Ortak buton, panel, HayLife, HayCast ve Player kontrol yüzeyleri tema bazlı şekil ve çerçevelere bağlandı. HayStore örneği gerçek kurulu uygulama merkezine, Oyun gerçek oyun filtresine bağlı; kaldırılmış mağaza rotası geri getirilmedi. Cihazdaki nihai görsel benzerlik ve tam ekran kapsamı doğrulanmadı.
+
+
+- Klasik Altın/Suluboya için ayrı üst durum yerleşimi, gerçek saat/tarih, özel çizilen hava ve cami simgeleri, namaz/imsak satırı, ezan kontrolü, profil çerçevesi, bildirim ve hızlı ayar erişimi; hava/namaz widget içeriğinde tema tipografisi ve okunabilir yüzeyler. Mevcut dokuz tema için eski yollar korunur. Görsel cihaz testi ve derleme açık; referansta bulunmayan namaz bileşenleri temanın görsel diliyle tasarlandı. Tam piksel eşleşmesi iddiası yok.

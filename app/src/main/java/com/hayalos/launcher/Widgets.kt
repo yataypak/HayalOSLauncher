@@ -432,6 +432,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
         else -> themeColor(Color(0xFFE4E85B), LocalTheme.current)
     }
     val clockStyle = ClockAppearancePrefs.style.intValue.coerceIn(0, 49)
+    val artTheme = LocalTheme.current
     val now = rememberNow(if (clockStyle in 10..39 || clockStyle == 40) 1_000L else 10_000L)
     val d = Date(now)
     val rawTime = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
@@ -460,6 +461,10 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
         else -> rawTime
     }
     val date = if (compactDate) SimpleDateFormat("EEEE", trLocale).format(d).replaceFirstChar { it.uppercase(trLocale) } + " • " + SimpleDateFormat("d MMMM", trLocale).format(d) else SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
+    if(artTheme.isArtReferenceTheme() && clockStyle == 0) {
+        WidgetLongPressHost("clock",ui,modifier,editable) { ArtClockFace(artTheme,rawTime,if(ui.cfg.showDate.value||forceDate) date else null,size.value>=20f,Modifier.wrapContentWidth()) }
+        return
+    }
     val st = if (shadow) TextStyle(shadow = Shadow(themeColor(Color(0x99000000), LocalTheme.current), Offset(0f, 2f), 8f)) else TextStyle.Default
     val offsetX = if (compactDate) 0.dp else when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
     WidgetLongPressHost("clock", ui, modifier.offset(x = offsetX).wrapContentWidth(), editable) {
@@ -524,6 +529,8 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
 // ───────────────────────── Hava durumu ─────────────────────────
 @Composable
 fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, windy: Boolean = false) {
+    val artTheme=LocalTheme.current
+    if(artTheme.isArtReferenceTheme()) { ArtWeatherGlyph(artTheme,code,modifier.size(46.dp),windy); return }
     val transition = rememberInfiniteTransition(label = "weather-motion")
     val phase by transition.animateFloat(0f, 1f, animationSpec = infiniteRepeatable(tween(1400), repeatMode = RepeatMode.Restart), label = "weather-phase")
     val isSnow = code in setOf(71, 73, 75, 77, 85, 86)
@@ -570,6 +577,8 @@ fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, 
 
 @Composable
 fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, forecastDays: Int = 5, editable: Boolean = true, title: String? = null, accentOverride: Color? = null) {
+    val theme = LocalTheme.current
+    val art = theme.isArtReferenceTheme()
     WidgetLongPressHost("weather", ui, modifier, editable) {
         val weatherAccent = accentOverride ?: LocalTheme.current.hues.a
         val w = ui.live.weather
@@ -578,11 +587,11 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
             Panel(Modifier.fillMaxSize(), title?.takeIf { it.isNotBlank() }) {
             if (w == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Public, null, tint = Ink.muted, modifier = Modifier.size(if (narrow) 20.dp else 28.dp))
+                    Icon(Icons.Rounded.Public, null, tint = if(art) homeMuted(theme) else Ink.muted, modifier = Modifier.size(if (narrow) 20.dp else 28.dp))
                     Spacer(Modifier.width(if (narrow) 4.dp else 8.dp))
                     Column {
-                        Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = Ink.text, fontSize = if (narrow) 9.sp else 12.sp, fontWeight = FontWeight.SemiBold)
-                        Text(ui.city.name + " • internet gerekir", color = Ink.muted, fontSize = if (narrow) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = if(art) homeInk(theme) else Ink.text, fontSize = if (narrow) 9.sp else 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(ui.city.name + " • internet gerekir", color = if(art) homeMuted(theme) else Ink.muted, fontSize = if (narrow) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             } else {
@@ -590,9 +599,9 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                     AnimatedWeatherGlyph(w.code, weatherAccent, Modifier.size(if (narrow) 25.dp else 38.dp), windy = w.wind >= 25)
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text(w.temp.toString() + "°C", color = Ink.text, fontSize = if (narrow) 17.sp else 24.sp, fontWeight = FontWeight.Bold)
-                        Text(wxText(w.code), color = Ink.text, fontSize = if (narrow) 8.sp else 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind.toString() + " km/sa", color = Ink.muted, fontSize = if (narrow) 6.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(w.temp.toString() + "°C", color = if(art) homeInk(theme) else Ink.text, fontSize = if (narrow) 17.sp else if(art) 32.sp else 24.sp, fontFamily = artTitleFont(theme), fontWeight = if(art) FontWeight.Normal else FontWeight.Bold)
+                        Text(wxText(w.code), color = if(art) homeInk(theme) else Ink.text, fontSize = if (narrow) 8.sp else 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind.toString() + " km/sa", color = if(art) homeMuted(theme) else Ink.muted, fontSize = if (narrow) 6.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 val updatedMinutes = ((System.currentTimeMillis() - w.fetchedAt).coerceAtLeast(0L) / 60_000L).toInt()
@@ -602,7 +611,7 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                         updatedMinutes == 1 -> "1 dakika önce güncellendi"
                         else -> updatedMinutes.toString() + " dakika önce güncellendi"
                     },
-                    color = Ink.muted, fontSize = 7.sp, maxLines = 1
+                    color = if(art) homeMuted(theme) else Ink.muted, fontSize = 7.sp, maxLines = 1
                 )
                 if (forecast && w.days.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
@@ -611,15 +620,15 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                             Column(
                                 Modifier.width(if (forecastDays <= 5) 62.dp else 48.dp)
                                     .clip(RoundedCornerShape(11.dp))
-                                    .background(Color.White.copy(alpha = .045f))
+                                    .then(if(art) Modifier.artUtilitySurface(theme) else Modifier.background(Color.White.copy(alpha = .045f)))
                                     .padding(vertical = 7.dp, horizontal = 3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Text(d.label.replaceFirstChar { it.uppercase(Locale("tr")) }, color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                                Text(d.label.replaceFirstChar { it.uppercase(Locale("tr")) }, color = if(art) homeMuted(theme) else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
                                 AnimatedWeatherGlyph(d.code, weatherAccent, Modifier.size(if (forecastDays <= 5) 25.dp else 20.dp), windy = w.wind >= 25)
-                                Text(d.max.toString() + "°", color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text(d.min.toString() + "°", color = Ink.muted, fontSize = 8.sp)
+                                Text(d.max.toString() + "°", color = if(art) homeInk(theme) else Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(d.min.toString() + "°", color = if(art) homeMuted(theme) else Ink.muted, fontSize = 8.sp)
                             }
                         }
                     }
