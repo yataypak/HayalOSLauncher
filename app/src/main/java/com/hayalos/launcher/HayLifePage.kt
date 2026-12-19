@@ -51,8 +51,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-private data class HayFeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "")
-private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "", val mediaUrl: String = "")
+private data class HayFeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "", val provider: String = "")
+private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "", val mediaUrl: String = "", val remoteId: String = "")
 private val feedKinds = listOf("Forumlar", "Videolar", "Sosyal", "Siteler")
 private fun feedIcon(kind: String): ImageVector = when(kind) {
     "Forumlar" -> Icons.Rounded.Forum
@@ -67,12 +67,12 @@ private object HayFeedStore {
     fun sources(ctx: Context): List<HayFeedSource> = runCatching {
         val a = JSONArray(prefs(ctx).getString("sources", "[]"))
         (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { j ->
-            HayFeedSource(j.getString("id"), j.getString("name"), j.getString("url"), j.optString("kind", "Siteler"), j.optBoolean("enabled", true), j.optString("appPackage"))
+            HayFeedSource(j.getString("id"), j.getString("name"), j.getString("url"), j.optString("kind", "Siteler"), j.optBoolean("enabled", true), j.optString("appPackage"), j.optString("provider"))
         } }
     }.getOrDefault(emptyList())
     fun saveSources(ctx: Context, sources: List<HayFeedSource>) {
         val a = JSONArray()
-        sources.forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("url",it.url).put("kind",it.kind).put("enabled",it.enabled).put("appPackage",it.appPackage)) }
+        sources.forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("url",it.url).put("kind",it.kind).put("enabled",it.enabled).put("appPackage",it.appPackage).put("provider",it.provider)) }
         prefs(ctx).edit().putString("sources",a.toString()).apply()
     }
     fun set(ctx: Context,key: String) = prefs(ctx).getStringSet(key,emptySet()).orEmpty().toSet()
@@ -84,12 +84,12 @@ private object HayFeedStore {
     fun cached(ctx: Context,source: HayFeedSource): List<HayFeedEntry> = runCatching {
         val a = JSONArray(prefs(ctx).getString("cache_"+source.id,"[]"))
         (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { j ->
-            HayFeedEntry(j.getString("id"),source.id,j.getString("title"),j.getString("link"),j.optString("description"),j.optString("image"),j.optString("date"),j.optLong("time"),mediaUrl=j.optString("mediaUrl"))
+            HayFeedEntry(j.getString("id"),source.id,j.getString("title"),j.getString("link"),j.optString("description"),j.optString("image"),j.optString("date"),j.optLong("time"),mediaUrl=j.optString("mediaUrl"),remoteId=j.optString("remoteId"))
         } }
     }.getOrDefault(emptyList())
     fun cache(ctx: Context,source: HayFeedSource,items: List<HayFeedEntry>) {
         val a = JSONArray()
-        items.take(200).forEach { a.put(JSONObject().put("id",it.id).put("title",it.title).put("link",it.link).put("description",it.description).put("image",it.image).put("date",it.date).put("time",it.time).put("mediaUrl",it.mediaUrl)) }
+        items.take(200).forEach { a.put(JSONObject().put("id",it.id).put("title",it.title).put("link",it.link).put("description",it.description).put("image",it.image).put("date",it.date).put("time",it.time).put("mediaUrl",it.mediaUrl).put("remoteId",it.remoteId)) }
         prefs(ctx).edit().putString("cache_"+source.id,a.toString()).apply()
     }
     fun remove(ctx: Context,source: HayFeedSource) { prefs(ctx).edit().remove("cache_"+source.id).apply() }
@@ -104,11 +104,12 @@ private object HayFeedReader {
     fun normalize(raw: String): String {
         val v=raw.trim()
         if(v.matches(Regex("UC[A-Za-z0-9_-]{22}"))) return "https://www.youtube.com/feeds/videos.xml?channel_id="+v
-        val u=https(v)
+        val u=https(if(v.contains("://")) v else "https://"+v)
         if(u.host.lowercase() in setOf("youtube.com","www.youtube.com","m.youtube.com")) {
             val id=u.path.substringAfter("/channel/","").substringBefore('/')
             if(id.matches(Regex("UC[A-Za-z0-9_-]{22}"))) return "https://www.youtube.com/feeds/videos.xml?channel_id="+id
         }
+        if(u.host.equals("bsky.app",true) && u.path.matches(Regex("/profile/[^/]+/?"))) return u.toString().trimEnd('/')
         return u.toString()
     }
     private fun download(address: String): Pair<String,String> {
@@ -118,7 +119,7 @@ private object HayFeedReader {
             c.instanceFollowRedirects=false
             c.connectTimeout=8000; c.readTimeout=10000
             c.setRequestProperty("User-Agent","HayalOS-HayFeed/1.0")
-            c.setRequestProperty("Accept","application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8")
+            c.setRequestProperty("Accept","application/rss+xml, application/atom+xml, application/xml, text/xml, application/json, text/html;q=0.8")
             try {
                 val code=c.responseCode
                 if(code in 300..399) {
@@ -206,14 +207,51 @@ private object HayFeedReader {
         require(feed) { "RSS veya Atom akışı bulunamadı." }
         return result.distinctBy { it.id }
     }
-    fun load(source: HayFeedSource): List<HayFeedEntry> {
-        val (base,body)=download(normalize(source.url))
+    private fun bluesky(source: HayFeedSource,actor: String): List<HayFeedEntry> {
+        require(actor.matches(Regex("[A-Za-z0-9.:%_-]{3,250}")) && !actor.contains('/')) { "Bluesky profil adresi geçersiz." }
+        val (_,body)=download("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor="+Uri.encode(actor)+"&limit=50")
+        val feed=JSONObject(body).optJSONArray("feed") ?: error("Bluesky akışı alınamadı.")
+        return (0 until feed.length()).mapNotNull { i ->
+            val post=feed.optJSONObject(i)?.optJSONObject("post") ?: return@mapNotNull null
+            val author=post.optJSONObject("author") ?: return@mapNotNull null
+            val record=post.optJSONObject("record") ?: return@mapNotNull null
+            val did=author.optString("did")
+            val key=post.optString("uri").substringAfterLast('/')
+            if(did.isBlank() || key.isBlank()) return@mapNotNull null
+            val target="https://bsky.app/profile/"+Uri.encode(did)+"/post/"+Uri.encode(key)
+            val bodyText=record.optString("text")
+            val stamp=record.optString("createdAt")
+            val embed=post.optJSONObject("embed")
+            val img=embed?.optJSONArray("images")?.optJSONObject(0)?.optString("thumb").orEmpty()
+                .ifBlank { embed?.optJSONObject("external")?.optString("thumb").orEmpty() }
+            HayFeedEntry(source.id+"|"+target,source.id,bodyText.lineSequence().firstOrNull().orEmpty().take(160).ifBlank { author.optString("handle") },target,bodyText,img.takeIf { it.startsWith("https://") }.orEmpty(),stamp,date(stamp))
+        }.distinctBy { it.id }
+    }
+    fun load(source: HayFeedSource, context: Context? = null): List<HayFeedEntry> {
+        if(source.provider=="mastodon_home") return HayFeedMastodon.timeline(requireNotNull(context),source)
+        val normalized=normalize(source.url)
+        val u=URL(normalized)
+        if(u.host.equals("bsky.app",true) && u.path.startsWith("/profile/")) return bluesky(source,u.path.removePrefix("/profile/").trimEnd('/'))
+        if(source.kind=="Sosyal" && u.path.matches(Regex("/@[^/]+/?"))) {
+            val rss=runCatching { download(normalized.trimEnd('/')+".rss") }.getOrNull()
+            if(rss!=null) runCatching { parse(source,rss.first,rss.second) }.getOrNull()?.let { return it }
+        }
+        val (base,body)=download(normalized)
         if(!body.contains("<html",true) && !body.contains("<!doctype html",true)) return parse(source,base,body)
         // Standard RSS/Atom autodiscovery; no private page scraping or login bypass.
         val tags=Regex("<link\\b[^>]{1,2500}>",RegexOption.IGNORE_CASE).findAll(body)
         fun attr(tag: String,name: String): String = Regex("\\b"+name+"\\s*=\\s*[\"']([^\"']+)[\"']",RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1).orEmpty()
         val found=tags.map { it.value }.firstOrNull { attr(it,"rel").contains("alternate",true) && (attr(it,"type").contains("rss",true) || attr(it,"type").contains("atom",true)) }
-            ?: error("Site RSS/Atom adresi yayınlamıyor. Doğrudan akış bağlantısı ekleyin.")
+        if(found==null) {
+            val root=URL(base)
+            val candidates=if(source.kind=="Forumlar") listOf(base.trimEnd('/')+".rss",URL(root,"/latest.rss").toString(),URL(root,"/forums/-/index.rss").toString(),URL(root,"/index.php?forums/-/index.rss").toString()) else listOf(URL(root,"/feed/").toString(),URL(root,"/rss.xml").toString())
+            for(candidate in candidates.distinct()) {
+                val response=runCatching { download(candidate) }.getOrNull() ?: continue
+                val entries=runCatching { parse(source,response.first,response.second) }.getOrNull()
+                if(entries!=null) return entries
+            }
+            error("Açık RSS/Atom akışı bulunamadı. Doğrudan akış bağlantısı ekleyin.")
+        }
         val feed=link(base,attr(found,"href").replace("&amp;","&"))
         require(feed.isNotBlank()) { "Geçersiz akış bağlantısı." }
         val (resolved,xml)=download(feed)
@@ -284,7 +322,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                             gate.acquire()
                             try {
                                 status=status+(source.id to "Yenileniyor…")
-                                val items=withContext(Dispatchers.IO) { HayFeedReader.load(source) }
+                                val items=withContext(Dispatchers.IO) { HayFeedReader.load(source,ctx) }
                                 val merged=(items+cached[source.id].orEmpty().filter { it.id in saved || it.id in followed }).distinctBy { it.id }.take(200)
                                 cached=cached+(source.id to merged)
                                 withContext(Dispatchers.IO) { HayFeedStore.cache(ctx,source,merged) }
@@ -323,13 +361,13 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         (mode!="İlgi alanlarım" || interestWords.any { text.contains(it,true) }) &&
         (query.isBlank() || text.contains(query.trim(),true)) && blockedWords.none { text.contains(it,true) }
     }
-    BackHandler { if(search) { search=false; query="" } else if(mode=="Ayarlar" || mode=="Kaynaklarım") mode="Yeni" else onBack() }
+    BackHandler { if(search) { search=false; query="" } else if(mode=="Ayarlar" || mode=="Kaynaklarım" || mode=="Hesaplar") mode="Yeni" else onBack() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact=maxWidth<720.dp
         val sideWidth=if(compact) 46.dp else 142.dp
         Row(Modifier.fillMaxSize().padding(5.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Column(Modifier.width(sideWidth).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp,hayalOutline(theme),RoundedCornerShape(12.dp)).padding(4.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                val nav=listOf("Yeni" to Icons.Rounded.AutoAwesome,"Okunmamış" to Icons.Rounded.MarkEmailUnread,"Kaydedilen" to Icons.Rounded.Bookmark,"İlgi alanlarım" to Icons.Rounded.Star,"Kaynaklarım" to Icons.Rounded.List,"Ayarlar" to Icons.Rounded.Settings)
+                val nav=listOf("Yeni" to Icons.Rounded.AutoAwesome,"Okunmamış" to Icons.Rounded.MarkEmailUnread,"Kaydedilen" to Icons.Rounded.Bookmark,"İlgi alanlarım" to Icons.Rounded.Star,"Kaynaklarım" to Icons.Rounded.List,"Hesaplar" to Icons.Rounded.Person,"Ayarlar" to Icons.Rounded.Settings)
                 nav.forEach { (label,icon) ->
                     FocusBox(Modifier.fillMaxWidth().height(if(compact) 42.dp else 38.dp),RoundedCornerShape(8.dp),selected=mode==label,onClick={mode=label;category="Tümü";query=""}) { focused ->
                         Row(Modifier.fillMaxSize().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=if(compact) Arrangement.Center else Arrangement.Start) {
@@ -355,7 +393,16 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                     OutlinedTextField(query,{query=it},readOnly=!editing,singleLine=true,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Akışlarda ara")})
                     TvTextEditActions(query,onValueChange={query=it})
                 }
-                if(mode=="Ayarlar") {
+                if(mode=="Hesaplar") {
+                    HayFeedAccounts(ctx,Modifier.weight(1f).fillMaxWidth(),onConnected={ host ->
+                        val accountSource=HayFeedSource("mastodon-home","Mastodon • ana akış",host,"Sosyal",provider="mastodon_home")
+                        cached=cached-accountSource.id; HayFeedStore.remove(ctx,accountSource)
+                        updateSources(sources.filterNot { it.provider=="mastodon_home" }+accountSource); refresh++
+                    },onDisconnected={
+                        sources.filter { it.provider=="mastodon_home" }.forEach { HayFeedStore.remove(ctx,it);cached=cached-it.id }
+                        updateSources(sources.filterNot { it.provider=="mastodon_home" })
+                    })
+                } else if(mode=="Ayarlar") {
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         item { Text("HayFeed ayarları",color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Bold) }
                         item { Text("Otomatik yenileme",color=homeInk(theme)); LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) { items(listOf(0,5,15,30,60,120)) { v -> GlassButton(if(v==0) "Elle" else "$v dk",Icons.Rounded.Timer,selected=interval==v) { interval=v;HayFeedStore.saveNumber(ctx,"interval",v) } } } }
@@ -364,6 +411,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                         item { val (editing,gate)=rememberTvKeyboardGate(); OutlinedTextField(blocked,{blocked=it;HayFeedStore.saveString(ctx,"blocked",it)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Gizlenecek kelimeler (virgülle)")}); TvTextEditActions(blocked,onValueChange={blocked=it;HayFeedStore.saveString(ctx,"blocked",it)}) }
                         item { GlassButton("Tümünü okundu işaretle",Icons.Rounded.DoneAll,Modifier.fillMaxWidth()) { read=read+all.map { it.id };HayFeedStore.saveSet(ctx,"read",read) } }
                         item { GlassButton("Kaynakları yönet",Icons.Rounded.List,Modifier.fillMaxWidth()) { mode="Kaynaklarım" } }
+                        item { GlassButton("Bağlı hesaplar",Icons.Rounded.Person,Modifier.fillMaxWidth()) { mode="Hesaplar" } }
                         item { GlassButton("Uygulama bildirim izni",Icons.Rounded.Notifications,Modifier.fillMaxWidth()) { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
                         item { Text("Akışlar açık RSS/Atom kaynaklarından alınır. Özel hesaplar ve giriş gerektiren konular için resmi bağlantı gerekir. Otomatik yenileme HayFeed açıkken çalışır.",color=homeMuted(theme),fontSize=12.sp) }
                     }
@@ -380,7 +428,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                                 Text(source.appPackage.ifBlank { source.url },color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                     item { GlassButton(if(source.enabled) "Durdur" else "Etkinleştir",Icons.Rounded.PlayArrow) { updateSources(sources.map { if(it.id==source.id) it.copy(enabled=!it.enabled) else it }) } }
-                                    if(source.appPackage.isBlank()) item { GlassButton("Düzenle",Icons.Rounded.Edit) { editor=source } }
+                                    if(source.appPackage.isBlank() && source.provider.isBlank()) item { GlassButton("Düzenle",Icons.Rounded.Edit) { editor=source } }
                                     item { GlassButton("Sil",Icons.Rounded.Delete) { deleteSource=source } }
                                 }
                             }
@@ -495,7 +543,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                 OutlinedTextField(address,{address=it.take(2048)},readOnly=!ae,singleLine=true,modifier=Modifier.fillMaxWidth().then(ag),label={Text("HTTPS site / RSS / YouTube kanal ID")})
                 TvTextEditActions(address,onValueChange={address=it.take(2048)})
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) { items(feedKinds) { k -> GlassButton(k,feedIcon(k),selected=kind==k) { kind=k } } }
-                Text("Forum için RSS veya konu akışı; YouTube için kanal bağlantısı/UC kimliği; sosyal için açık Atom/RSS. Kaydedince kaynak doğrulanır.",fontSize=11.sp)
+                Text("Forum/site adresi, RSS/Atom, YouTube kanal bağlantısı veya UC kimliği, Bluesky profil bağlantısı ya da Mastodon profil adresi ekle. Anahtar gerekmez.",fontSize=11.sp)
                 if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
             }
         },confirmButton={TextButton(onClick={
@@ -508,7 +556,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         }) { Text("Kaydet") }},dismissButton={TextButton(onClick={editor=null}){Text("Vazgeç")}})
     }
     itemDialog?.let { item ->
-        HayFeedDetail(item,sourceMap[item.source]?.name.orEmpty(),item.id in saved,item.id in followed,
+        HayFeedDetail(item,sourceMap[item.source]?.name.orEmpty(),item.id in saved,item.id in followed,sourceMap[item.source]?.takeIf { it.provider=="mastodon_home" }?.url.orEmpty(),
             onSave={toggle("saved",item.id)},onFollow={toggle("followed",item.id)},onExternal={openExternal(item)},onClose={itemDialog=null})
     }
     deleteSource?.let { source ->
@@ -536,10 +584,15 @@ private fun HayFeedCard(item: HayFeedEntry,source: String,saved: Boolean,read: B
 
 /** The feed reader is the default; the user explicitly opens the original site's interactive view. */
 @Composable
-private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, followed: Boolean, onSave: ()->Unit, onFollow: ()->Unit, onExternal: ()->Unit, onClose: ()->Unit) {
+private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, followed: Boolean, mastodonHost: String, onSave: ()->Unit, onFollow: ()->Unit, onExternal: ()->Unit, onClose: ()->Unit) {
     val theme=LocalTheme.current
     val ctx=LocalContext.current
     val trustedHost=remember(item.link) { runCatching { URL(item.link).takeIf { it.protocol=="https" && it.userInfo==null }?.host?.lowercase() }.getOrNull().orEmpty() }
+    val scope=rememberCoroutineScope()
+    var mastodonAction by remember(item.id) { mutableStateOf("") }
+    var mastodonText by remember(item.id) { mutableStateOf("") }
+    var mastodonBusy by remember(item.id) { mutableStateOf(false) }
+    var mastodonStatus by remember(item.id) { mutableStateOf("") }
     var tab by rememberSaveable(item.id) { mutableStateOf("İçerik") }
     var reply by rememberSaveable(item.id) { mutableStateOf("") }
     var chosen by remember(item.id) { mutableStateOf<HayalNotificationListener.Companion.FeedAction?>(null) }
@@ -582,6 +635,14 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
                         Text("Akışın sunduğu metin burada gösterilir. Konunun tamamı, yorumlar, yanıtlar ve tepkiler için kaynak görünümünü kullan; site oturumu ve izinleri geçerlidir.",color=homeMuted(theme),fontSize=12.sp)
                         GlassButton("HayFeed içinde konuyu aç",Icons.Rounded.Forum,Modifier.fillMaxWidth()) { tab="Kaynak" }
                     }
+                    if(mastodonHost.isNotBlank() && item.remoteId.isNotBlank()) item {
+                        LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                            item { GlassButton("Beğen",Icons.Rounded.Favorite) { mastodonAction="favourite" } }
+                            item { GlassButton("Beğeniyi kaldır",Icons.Rounded.FavoriteBorder) { mastodonAction="unfavourite" } }
+                            item { GlassButton("Yanıtla",Icons.Rounded.Forum) { mastodonText=""; mastodonAction="reply" } }
+                        }
+                        if(mastodonStatus.isNotBlank()) Text(mastodonStatus,color=homeInk(theme),fontSize=12.sp)
+                    }
                     if(item.appPackage.isNotBlank()) {
                         items(actions,key={it.index}) { action ->
                             GlassButton(action.title,if(action.reply) Icons.Rounded.Forum else Icons.Rounded.Favorite,Modifier.fillMaxWidth()) { reply="";chosen=action }
@@ -592,6 +653,9 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
                 }
             }
         }
+        if(mastodonAction.isNotBlank()) AlertDialog(onDismissRequest={if(!mastodonBusy) mastodonAction=""},title={Text("Mastodon • "+when(mastodonAction){"reply"->"Yanıtla";"favourite"->"Beğen";else->"Beğeniyi kaldır"})},text={
+            Column { Text(item.title,maxLines=2); if(mastodonAction=="reply") { val (editing,gate)=rememberTvKeyboardGate(); OutlinedTextField(mastodonText,{mastodonText=it.take(500)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Yanıt")});TvTextEditActions(mastodonText,onValueChange={mastodonText=it.take(500)}) } }
+        },confirmButton={TextButton(enabled=!mastodonBusy && (mastodonAction!="reply" || mastodonText.isNotBlank()),onClick={ val action=mastodonAction; val body=mastodonText; mastodonBusy=true; scope.launch { try { withContext(Dispatchers.IO) { HayFeedMastodon.action(ctx,mastodonHost,item.remoteId,action,body) };mastodonStatus="İşlem sunucu tarafından onaylandı.";mastodonAction="" } catch(c: CancellationException){throw c} catch(e: Exception){mastodonStatus=e.message.orEmpty();mastodonAction=""} finally{mastodonBusy=false} } }){Text(if(mastodonBusy) "Gönderiliyor…" else "Onayla")}},dismissButton={TextButton(enabled=!mastodonBusy,onClick={mastodonAction=""}){Text("Vazgeç")}})
         chosen?.let { action ->
             AlertDialog(onDismissRequest={chosen=null},title={Text(action.title+" • "+source)},text={
                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -689,5 +753,149 @@ private fun HayFeedMedia(address: String,modifier: Modifier=Modifier) {
     Column(modifier) {
         if(error.isNotBlank()) Text(error,color=homeInk(LocalTheme.current))
         AndroidView(modifier=Modifier.weight(1f).fillMaxWidth(),factory={PlayerView(it).apply { this.player=player;useController=true }})
+    }
+}
+
+/** Mastodon native account connection: dynamic registration, OAuth authorization code + PKCE.
+ * No shared application secret, no token in source settings/cache, no cross-origin redirects. */
+private object HayFeedMastodon {
+    private const val REDIRECT="urn:ietf:wg:oauth:2.0:oob"
+    private const val SCOPES="read:accounts read:statuses write:statuses write:favourites"
+    private const val ALIAS="hayfeed_mastodon_token_v1"
+    data class Pending(val host:String,val client:String,val secret:String,val verifier:String,val state:String,val url:String)
+    data class Account(val host:String,val token:String,val label:String)
+    private fun origin(raw:String):String {
+        val u=URL(if(raw.trim().contains("://")) raw.trim() else "https://"+raw.trim())
+        require(u.protocol=="https" && u.userInfo==null && u.host.isNotBlank() && (u.port==-1 || u.port==443) && (u.path.isBlank() || u.path=="/") && u.query==null && u.ref==null) {"Yalnızca HTTPS sunucu adı girin."}
+        return "https://"+u.host.lowercase()
+    }
+    private fun encode(values:Map<String,String>)=values.entries.joinToString("&"){Uri.encode(it.key)+"="+Uri.encode(it.value)}
+    private fun request(host:String,path:String,token:String="",form:Map<String,String>?=null):String {
+        val base=origin(host)
+        require(path.startsWith("/") && !path.startsWith("//"))
+        val c=URL(base+path).openConnection() as HttpURLConnection
+        c.instanceFollowRedirects=false;c.connectTimeout=10000;c.readTimeout=12000
+        c.setRequestProperty("Accept","application/json")
+        if(token.isNotBlank()) c.setRequestProperty("Authorization","Bearer "+token)
+        try {
+            if(form!=null){c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");c.outputStream.use{it.write(encode(form).toByteArray(Charsets.UTF_8))}}
+            require(c.responseCode in 200..299) {"Mastodon işlemi başarısız (HTTP "+c.responseCode+")."}
+            val out=ByteArrayOutputStream()
+            c.inputStream.use { input -> val buf=ByteArray(8192);while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=2*1024*1024){"Yanıt çok büyük."};out.write(buf,0,n)} }
+            return out.toString("UTF-8")
+        } finally { c.disconnect() }
+    }
+    private fun random():String = android.util.Base64.encodeToString(ByteArray(32).also { java.security.SecureRandom().nextBytes(it) },android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+    fun begin(raw:String):Pending {
+        val host=origin(raw)
+        val app=JSONObject(request(host,"/api/v1/apps",form=mapOf("client_name" to "HayalOS HayFeed","redirect_uris" to REDIRECT,"scopes" to SCOPES)))
+        val client=app.getString("client_id");val secret=app.optString("client_secret")
+        val verifier=random();val state=random()
+        val challenge=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)),android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+        val url=host+"/oauth/authorize?"+encode(mapOf("client_id" to client,"redirect_uri" to REDIRECT,"response_type" to "code","scope" to SCOPES,"state" to state,"code_challenge" to challenge,"code_challenge_method" to "S256"))
+        return Pending(host,client,secret,verifier,state,url)
+    }
+    fun finish(ctx:Context,p:Pending,code:String):Account {
+        val result=JSONObject(request(p.host,"/oauth/token",form=mapOf("grant_type" to "authorization_code","client_id" to p.client,"client_secret" to p.secret,"redirect_uri" to REDIRECT,"code" to code.trim(),"code_verifier" to p.verifier)))
+        val token=result.getString("access_token")
+        val profile=JSONObject(request(p.host,"/api/v1/accounts/verify_credentials",token))
+        val account=Account(p.host,token,profile.optString("acct"))
+        save(ctx,account)
+        return account
+    }
+    private fun key():javax.crypto.SecretKey {
+        val ks=java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
+        (ks.getKey(ALIAS,null) as? javax.crypto.SecretKey)?.let{return it}
+        val gen=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore")
+        gen.init(android.security.keystore.KeyGenParameterSpec.Builder(ALIAS,android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        return gen.generateKey()
+    }
+    private fun save(ctx:Context,a:Account) {
+        val cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,key())
+        val data=JSONObject().put("host",a.host).put("token",a.token).put("label",a.label).toString().toByteArray(Charsets.UTF_8)
+        val encoded=android.util.Base64.encodeToString(cipher.iv+cipher.doFinal(data),android.util.Base64.NO_WRAP)
+        check(ctx.getSharedPreferences("hayfeed_auth",0).edit().putString("mastodon",encoded).commit()) {"Hesap güvenli biçimde kaydedilemedi."}
+    }
+    fun account(ctx:Context):Account? = runCatching {
+        val raw=ctx.getSharedPreferences("hayfeed_auth",0).getString("mastodon",null) ?: return null
+        val bytes=android.util.Base64.decode(raw,android.util.Base64.NO_WRAP)
+        val cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.DECRYPT_MODE,key(),javax.crypto.spec.GCMParameterSpec(128,bytes.copyOfRange(0,12)))
+        val j=JSONObject(String(cipher.doFinal(bytes.copyOfRange(12,bytes.size)),Charsets.UTF_8))
+        Account(j.getString("host"),j.getString("token"),j.getString("label"))
+    }.getOrNull()
+    fun disconnect(ctx:Context) { ctx.getSharedPreferences("hayfeed_auth",0).edit().remove("mastodon").apply() }
+    fun timeline(ctx:Context,source:HayFeedSource):List<HayFeedEntry> {
+        val a=account(ctx)?.takeIf{it.host==source.url} ?: error("Mastodon hesabını yeniden bağla.")
+        val rows=JSONArray(request(a.host,"/api/v1/timelines/home?limit=40",a.token))
+        return (0 until rows.length()).mapNotNull { i ->
+            val outer=rows.optJSONObject(i) ?: return@mapNotNull null
+            val post=outer.optJSONObject("reblog") ?: outer
+            val id=post.optString("id")
+            val url=post.optString("url").ifBlank { post.optString("uri") }
+            if(id.isBlank() || !url.startsWith("https://"))return@mapNotNull null
+            val body=android.text.Html.fromHtml(post.optString("content"),android.text.Html.FROM_HTML_MODE_LEGACY).toString()
+            val warning=post.optString("spoiler_text")
+            val sensitive=post.optBoolean("sensitive") || warning.isNotBlank()
+            val attachment=post.optJSONArray("media_attachments")?.optJSONObject(0)
+            val image=if(sensitive) "" else attachment?.optString("preview_url").orEmpty()
+            val media=if(!sensitive && attachment?.optString("type") in setOf("video","audio","gifv")) attachment?.optString("url").orEmpty() else ""
+            val date=post.optString("created_at")
+            HayFeedEntry(source.id+"|"+id,source.id,if(sensitive) warning.ifBlank{"Hassas içerik"} else body.lineSequence().firstOrNull().orEmpty().take(160).ifBlank{"Mastodon paylaşımı"},url,if(sensitive) "İçerik uyarısı: "+warning+" • Kaynak görünümünde aç." else body,image.takeIf{it.startsWith("https://")}.orEmpty(),date,runCatching{java.time.Instant.parse(date).toEpochMilli()}.getOrDefault(0),mediaUrl=media.takeIf{it.startsWith("https://")}.orEmpty(),remoteId=id)
+        }.distinctBy{it.id}
+    }
+    fun action(ctx:Context,host:String,id:String,action:String,body:String) {
+        val a=account(ctx)?.takeIf{it.host==host} ?: error("Hesap bağlı değil.")
+        require(id.matches(Regex("[0-9]{1,40}")))
+        if(action=="reply") {
+            require(body.isNotBlank())
+            // Preserve the original audience (never broaden private/unlisted visibility).
+            val parent=JSONObject(request(a.host,"/api/v1/statuses/"+id,a.token))
+            val visibility=parent.optString("visibility").takeIf{it in setOf("public","unlisted","private","direct")} ?: error("Gönderi görünürlüğü doğrulanamadı.")
+            val author=parent.optJSONObject("account")?.optString("acct").orEmpty()
+            val text=if(author.isNotBlank() && !body.contains("@"+author)) "@"+author+" "+body else body
+            val posted=JSONObject(request(a.host,"/api/v1/statuses",a.token,mapOf("status" to text,"in_reply_to_id" to id,"visibility" to visibility)))
+            require(posted.optString("id").isNotBlank()){"Yanıt doğrulanamadı."}
+        } else {
+            require(action in setOf("favourite","unfavourite"))
+            val result=JSONObject(request(a.host,"/api/v1/statuses/"+id+"/"+action,a.token,emptyMap()))
+            require(result.optBoolean("favourited")==(action=="favourite")){"Tepki doğrulanamadı."}
+        }
+    }
+}
+
+@Composable
+private fun HayFeedAccounts(ctx:Context,modifier:Modifier,onConnected:(String)->Unit,onDisconnected:()->Unit) {
+    val theme=LocalTheme.current
+    val scope=rememberCoroutineScope()
+    var account by remember { mutableStateOf(HayFeedMastodon.account(ctx)) }
+    var host by rememberSaveable { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf<HayFeedMastodon.Pending?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf("") }
+    LazyColumn(modifier,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        item { Text("Bağlı hesaplar",color=homeInk(theme),fontSize=22.sp,fontWeight=FontWeight.Bold) }
+        item { Text("Mastodon • resmi OAuth",color=homeInk(theme),fontWeight=FontWeight.Bold) }
+        if(account!=null) item {
+            Text(account?.label.orEmpty()+" • "+account?.host.orEmpty(),color=homeInk(theme))
+            GlassButton("Bağlantıyı kaldır",Icons.Rounded.Close) { HayFeedMastodon.disconnect(ctx);account=null;pending=null;onDisconnected() }
+            Text("Hesap erişimini sunucunun yetkili uygulamalar sayfasından da iptal edebilirsin.",color=homeMuted(theme),fontSize=11.sp)
+        } else item {
+            val (editing,gate)=rememberTvKeyboardGate()
+            OutlinedTextField(host,{host=it},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Mastodon sunucusu (örn. mastodon.social)")},singleLine=true)
+            TvTextEditActions(host,onValueChange={host=it})
+            Button(enabled=!busy && host.isNotBlank(),onClick={busy=true;scope.launch {try { val p=withContext(Dispatchers.IO){HayFeedMastodon.begin(host)};pending=p;ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(p.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));info="Tarayıcıda yetki verip gösterilen kodu gir." }catch(c:CancellationException){throw c}catch(e:Exception){info=e.message.orEmpty()}finally{busy=false}}}){Text("Hesabı bağla")}
+            if(pending!=null) {
+                val (ce,cg)=rememberTvKeyboardGate()
+                OutlinedTextField(code,{code=it.take(512)},readOnly=!ce,modifier=Modifier.fillMaxWidth().then(cg),label={Text("Yetkilendirme kodu")},singleLine=true)
+                TvTextEditActions(code,onValueChange={code=it.take(512)})
+                Button(enabled=!busy && code.isNotBlank(),onClick={val p=pending?:return@Button;busy=true;scope.launch{try{val a=withContext(Dispatchers.IO){HayFeedMastodon.finish(ctx,p,code)};account=a;pending=null;code="";onConnected(a.host);info="Hesap bağlandı."}catch(c:CancellationException){throw c}catch(e:Exception){info=e.message.orEmpty()}finally{busy=false}}}){Text("Bağlantıyı tamamla")}
+            }
+        }
+        if(info.isNotBlank()) item { Text(info,color=homeInk(theme),fontSize=12.sp) }
+        item { Text("Bluesky",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Açık profiller anahtarsız okunur. Hesap yazma yetkisi henüz bağlanmadı.",color=homeMuted(theme)) }
+        item { Text("YouTube",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Kanal RSS akışı anahtarsız. Hesap işlemleri için Google OAuth istemci kaydı gerekir.",color=homeMuted(theme)) }
+        item { Text("Instagram / Facebook / X / TikTok",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Resmi uygulama kaydı ve platform izinleri gerektirir. Açık kaynaklar veya entegre kaynak görünümü kullanılabilir.",color=homeMuted(theme)) }
     }
 }
