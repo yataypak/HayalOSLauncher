@@ -153,3 +153,5 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 ## Ortak profesyonel arayüz — 19.12.2026
 - Başlangıç 6432 (başarılı). Dokuz temanın ortak yüzey, kenarlık, odak renkleri eklendi. Ana ekran mevcut yerleşim ve kişiselleştirmeyi korur; üst menü, raf ve kategori yüzeyleri sadeleştirildi. HayPlayer tek yatay kanal şeridi, bitişik medya/kategori şeritleri, mat video üstü kontroller; dikey şerit kodu kaldırıldı. Oynatma, kaynak, favoriler, EPG ve diğer işlem callback'leri korunur. HayLife, HayCast, Uygulamalar, Ayarlar, ilk kurulum ortak yüzey/arka plan stillerine geçirildi. Tam görsel eşleşme, cihaz odak/ölçek testleri ve derleme doğrulaması açık; kalan işlevler kapatılmadı.
+
+- Afiş/Devam paneli oranı yaklaşık 49/51; kategori şeridi renkleri mat ve doygun; ana ekran, HayLife, HayCast, uygulamalar, ayarlar ve arama ortak navigasyon kullanır. HayPlayer tam ekran bağımsız kalır. Dar Player medya şeridi yatay kaydırılabilir. Üç marka ikonu tek renk düz vektör. Görsel ve cihaz doğrulaması açık.

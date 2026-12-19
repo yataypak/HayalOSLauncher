@@ -2618,15 +2618,16 @@ internal fun HayTvPlayerPage(
                 .clip(RoundedCornerShape(16.dp))
                 .background(hayalSurfaceBrush(LocalTheme.current, video = true))
                 .border(1.dp, Color.White.copy(.20f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 7.dp, vertical = 5.dp),
+                .padding(horizontal = 5.dp, vertical = 2.dp)
+                .then(if (compactPortrait || maxWidth < 500.dp) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             MediaModePill("TV", Icons.Rounded.LiveTv, modeCounts[0], mediaMode == "live",
-                modeCounts[0] > 0, wide, 0.88f, Modifier.weight(1f)) { setMediaMode("live") }
+                modeCounts[0] > 0, wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) { setMediaMode("live") }
             MediaModePill("DİZİ", Icons.Rounded.Theaters,
                 modeCounts[1], mediaMode == "series",
-                modeCounts[1] > 0, wide, 0.88f, Modifier.weight(1f)) {
+                modeCounts[1] > 0, wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) {
                 if (selectedSeries != null) {
                     channels = allEntries.filter { it.kind == "series" }
                     selectedSeries = null
@@ -2636,14 +2637,14 @@ internal fun HayTvPlayerPage(
                 } else setMediaMode("series")
             }
             MediaModePill("FİLM", Icons.Rounded.Movie, modeCounts[2], mediaMode == "movie",
-                modeCounts[2] > 0, wide, 0.88f, Modifier.weight(1f)) { setMediaMode("movie") }
+                modeCounts[2] > 0, wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) { setMediaMode("movie") }
             MediaModePill("RADYO", Icons.Rounded.Radio, modeCounts[3], mediaMode == "radio",
-                sources.any { it.type == "radio-browser" } || modeCounts[3] > 0, wide, 0.88f, Modifier.weight(1f)) { setMediaMode("radio") }
+                sources.any { it.type == "radio-browser" } || modeCounts[3] > 0, wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) { setMediaMode("radio") }
             MediaModePill("FAVORİ TV", Icons.Rounded.Star,
                 modeCounts[4],
                 mediaMode == "live" && category == "Favori TV",
                 modeCounts[4] > 0,
-                wide, 0.88f, Modifier.weight(1f)) {
+                wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) {
                 setMediaMode("live")
                 category = "Favori TV"
             }
@@ -2651,7 +2652,7 @@ internal fun HayTvPlayerPage(
                 modeCounts[5],
                 mediaMode == "radio" && category == "Favori Radyo",
                 modeCounts[5] > 0,
-                wide, 0.88f, Modifier.weight(1f)) {
+                wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) {
                 setMediaMode("radio")
                 category = "Favori Radyo"
             }
@@ -2679,7 +2680,7 @@ internal fun HayTvPlayerPage(
                     Row(
                         Modifier.onFocusChanged { categoryFocused = it.isFocused }
                             .clip(HayalCategoryRibbonShape())
-                            .background(hayalSurfaceBrush(LocalTheme.current, selected || categoryFocused, video = true, accent = categoryTone))
+                            .background(hayalRibbonBrush(LocalTheme.current, categoryTone, selected || categoryFocused))
                             .border(if (categoryFocused) 2.dp else if (selected) 1.2.dp else .6.dp,
                                 if (categoryFocused) Color.White else if (selected) categoryTone else Color.White.copy(.14f), HayalCategoryRibbonShape())
                             .clickable {
@@ -4263,7 +4264,7 @@ private fun MediaModePill(
     Row(
         modifier.then(Modifier.onFocusChanged { remoteFocused = it.isFocused })
             .clip(RoundedCornerShape(14.dp))
-            .background(hayalSurfaceBrush(LocalTheme.current, selected || remoteFocused, video = true, accent = tone))
+            .background(hayalRibbonBrush(LocalTheme.current, tone, selected || remoteFocused))
             .border(if (remoteFocused) 2.dp else if (selected) 1.4.dp else .7.dp,
                 if (remoteFocused) Color.White else if (selected) tone else tone.copy(alpha = .42f), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)

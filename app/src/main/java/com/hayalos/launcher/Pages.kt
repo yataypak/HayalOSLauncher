@@ -281,10 +281,10 @@ fun SettingsList(
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(r.title, color = Ink.text, fontSize = if (compactCards) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold,
+                        Text(r.title, color = homeInk(LocalTheme.current), fontSize = if (compactCards) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (showDescriptions && r.desc.isNotBlank()) {
-                            Text(r.desc, color = Ink.muted, fontSize = 9.sp, maxLines = if (compactCards) 1 else 2, overflow = TextOverflow.Ellipsis)
+                            Text(r.desc, color = homeMuted(LocalTheme.current), fontSize = 9.sp, maxLines = if (compactCards) 1 else 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Spacer(Modifier.width(8.dp))
@@ -510,7 +510,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         Row(
             Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = if (compactLayout) 5.dp else 9.dp)
                 .clip(RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
-                .background(Brush.linearGradient(listOf(h.a.copy(alpha = .25f), Color(0xE51A2638), h.b.copy(alpha = .16f), Color(0xD90D1523))))
+                .background(hayalSurfaceBrush(LocalTheme.current))
                 .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = .72f), Color.White.copy(alpha = .12f), h.b.copy(alpha = .55f))), RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
                 .padding(horizontal = if (compactLayout) 9.dp else 17.dp, vertical = if (compactLayout) 7.dp else 13.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -523,7 +523,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             ) { Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 18.dp else 25.dp)) }
             Spacer(Modifier.width(if (compactLayout) 8.dp else 13.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("UYGULAMA MERKEZİ", color = Color.White, fontSize = if (compactLayout) 12.sp else 20.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .7.sp else 1.7.sp, maxLines = 1)
+                Text("UYGULAMA MERKEZİ", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 20.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .7.sp else 1.7.sp, maxLines = 1)
                 Text("${list.size} uygulama  ·  ${tab.uppercase(TrLocale)}", color = Color(0xFFB5C5D9), fontSize = if (compactLayout) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -632,7 +632,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     appearanceContext, appearanceTheme.id, "app.${app.pkg}"
                 )
                 val appShape = if (appCustomized) RoundedCornerShape((appAppearance.radius.coerceIn(0, 5) * 4).dp)
-                    else RoundedCornerShape(21.dp)
+                    else RoundedCornerShape(10.dp)
                 val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
                 FocusBox(
                     Modifier.fillMaxWidth().aspectRatio(1.08f).then(appScale).then(
@@ -644,13 +644,11 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     Box(Modifier.fillMaxSize().clip(appShape)
                         .background(
                             if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), h.a)
-                            else Brush.linearGradient(if (f)
-                                listOf(h.a.copy(alpha = .42f), Color(0xFF253A55), Color(0xFF101B2B))
-                            else listOf(Color(0xE51A293D), Color(0xE6101928), h.b.copy(alpha = .18f), Color(0xF00B121E)))
+                            else hayalSurfaceBrush(LocalTheme.current, f)
                         )
                         .border(
                             if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else if (f) 1.8.dp else 1.dp,
-                            if (appCustomized) Color(appAppearance.border) else if (f) h.a else Color.White.copy(alpha = .10f),
+                            if (appCustomized) Color(appAppearance.border) else hayalOutline(LocalTheme.current, f),
                             appShape
                         )
                     ) {
@@ -680,14 +678,14 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 if (cfg.appShowLabels.value) {
-                                    Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else Color(0xFFF0F5FC),
+                                    Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else homeInk(LocalTheme.current),
                                         fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                         fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     if (cfg.appShowUsageCount.value) {
-                                        Text("${store.counts[app.pkg] ?: 0} kez açıldı", color = if (appCustomized) Color(appAppearance.foreground).copy(alpha = .72f) else Color(0xFF9EADC1), fontSize = 7.sp, maxLines = 1)
+                                        Text("${store.counts[app.pkg] ?: 0} kez açıldı", color = if (appCustomized) Color(appAppearance.foreground).copy(alpha = .72f) else homeMuted(LocalTheme.current), fontSize = 7.sp, maxLines = 1)
                                     }
                                     Spacer(Modifier.weight(1f))
                                     Icon(Icons.Rounded.ChevronRight, null, tint = if (f) Color.White else h.a.copy(alpha = .8f), modifier = Modifier.size(14.dp))

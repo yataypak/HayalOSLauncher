@@ -234,3 +234,9 @@ internal fun hayalSurfaceBrush(theme: AppTheme, selected: Boolean = false, video
 
 internal fun hayalOutline(theme: AppTheme, active: Boolean = false): Color =
     homeCardOutline(theme).copy(alpha = if (active) .95f else .45f)
+
+/** Saturated but matte connected ribbon; distinct from neutral panels. */
+internal fun hayalRibbonBrush(theme: AppTheme, accent: Color, active: Boolean): Brush {
+    val base = hayalSurface(theme, video = true)
+    return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, accent, if (active) .86f else .69f), androidx.compose.ui.graphics.lerp(base, accent, if (active) .68f else .47f)))
+}

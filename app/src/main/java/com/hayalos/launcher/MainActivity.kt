@@ -966,19 +966,21 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             WallpaperLayer()
             pageStateHolder.SaveableStateProvider(page) {
                 when (page) {
-                "apps" -> AppsPage(ui, visibleApps, appsTab) { page = "home" }
+                "apps" -> HayalCenterShell(ui, "apps") { AppsPage(ui, visibleApps, appsTab) { page = "home" } }
                 "recent" -> RecentAppsPage(ui) { page = recentReturnPage }
                 "control" -> ControlCenterPage(ui) { page = "home" }
-                "settings" -> SettingsPage(ui, apps) { page = "home" }
-                "phone_edit", "haycast" -> PhoneEditCenterPage(
-                    onBack = { page = if (page == "phone_edit") settingsSubpageReturnPage else "home" },
-                    onOpenMedia = { uri -> pendingSharedMedia = uri; page = "haytv" }
-                )
-                "haylife" -> HayLifePage(ui, onBack = { page = "home" })
+                "settings" -> HayalCenterShell(ui, "settings") { SettingsPage(ui, apps) { page = "home" } }
+                "phone_edit", "haycast" -> HayalCenterShell(ui, "haycast") {
+                    PhoneEditCenterPage(
+                        onBack = { page = if (page == "phone_edit") settingsSubpageReturnPage else "home" },
+                        onOpenMedia = { uri -> pendingSharedMedia = uri; page = "haytv" }
+                    )
+                }
+                "haylife" -> HayalCenterShell(ui, "haylife") { HayLifePage(ui, onBack = { page = "home" }) }
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
-                "search" -> SearchPage(ui, visibleApps) { page = "home" }
+                "search" -> HayalCenterShell(ui, "search") { SearchPage(ui, visibleApps) { page = "home" } }
                 "notif" -> NotifPage(ui) { page = "settings" }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "haytv" -> HayTvPlayerPage(

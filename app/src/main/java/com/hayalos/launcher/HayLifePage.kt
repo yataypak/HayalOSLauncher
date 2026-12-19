@@ -9,6 +9,20 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Monitor
+import androidx.compose.material.icons.rounded.WatchLater
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Article
+import androidx.compose.material.icons.rounded.ShowChart
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -27,7 +41,7 @@ import androidx.compose.ui.unit.sp
 internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
     val theme = LocalTheme.current
     val entries = listOf("clock", "weather", "prayer", "quran", "calendar", "world", "exchange", "news", "sports", "notes", "timer", "analog", "system", "quick")
-    val glyphs = listOf("◷", "☀", "☾", "▤", "▦", "◎", "₺", "▧", "★", "✎", "◴", "◉", "▣", "⚙")
+    val glyphs = listOf(Icons.Rounded.AccessTime, Icons.Rounded.WbSunny, Icons.Rounded.NightsStay, Icons.Rounded.MenuBook, Icons.Rounded.CalendarMonth, Icons.Rounded.Public, Icons.Rounded.ShowChart, Icons.Rounded.Article, Icons.Rounded.EmojiEvents, Icons.Rounded.EditNote, Icons.Rounded.Timer, Icons.Rounded.WatchLater, Icons.Rounded.Monitor, Icons.Rounded.Tune)
     var selected by rememberSaveable { mutableStateOf("") }
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
     Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -51,7 +65,7 @@ internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
                         Column(Modifier.fillMaxSize().background(hayalSurfaceBrush(theme, focused, accent = accent), shape)
                             .border(if (focused) 2.dp else 1.dp, hayalOutline(theme, focused), shape).padding(10.dp),
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(glyphs[index], color = accent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            Icon(glyphs[index], contentDescription = null, tint = if (focused) homeFocus(theme) else homeInk(theme), modifier = Modifier.size(28.dp))
                             Text(widgetTitle(key), color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             if (!enabled) Text("Kapalı", color = homeMuted(theme), fontSize = 10.sp)
                         }

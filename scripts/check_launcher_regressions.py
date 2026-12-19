@@ -12,7 +12,8 @@ class LauncherRegressionGuards(unittest.TestCase):
     def test_three_centers_replace_store_and_games(self):
         main = source("MainActivity.kt")
         self.assertIn("HayLifePage(ui", main)
-        self.assertIn('"phone_edit", "haycast" -> PhoneEditCenterPage', main)
+        self.assertIn('HayalCenterShell(ui, "haylife")', main)
+        self.assertIn('"phone_edit", "haycast" -> HayalCenterShell', main)
         self.assertNotIn("HayStorePage", main)
         self.assertNotIn("GamesPage", main)
         self.assertFalse((ROOT / "HayStore.kt").exists())

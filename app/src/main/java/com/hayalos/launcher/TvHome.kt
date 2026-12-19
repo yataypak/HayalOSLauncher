@@ -3041,7 +3041,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 }
             }
 
-            if (showContinue) Column(Modifier.weight(1.94f * continueSize).fillMaxHeight((continueSize / mediaRowSize).coerceIn(0f, 1f)).clip(RoundedCornerShape(13.dp)).background(homePanel(homeTheme)).border(1.dp, homeCardOutline(homeTheme), RoundedCornerShape(13.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (showContinue) Column(Modifier.weight(1.05f * continueSize).fillMaxHeight((continueSize / mediaRowSize).coerceIn(0f, 1f)).clip(RoundedCornerShape(13.dp)).background(hayalSurfaceBrush(homeTheme)).border(1.dp, hayalOutline(homeTheme), RoundedCornerShape(13.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.PlayArrow, "İzlemeye devam et", tint = homeInk(homeTheme), modifier = Modifier.size(17.dp))
                     val headingBackgrounds = listOf(Color.Transparent, Color(0xFF17243A), Color(0xFF263B59), Color(0xFF7657FF), Color(0xFF0C756B), Color(0xFF9A5420), Color(0xFF8C2945), Color(0xFF101010))
@@ -3822,7 +3822,7 @@ private fun MosaicContentShelf(
                     categoryElementShape, bareSurface = true, showFocusBorder = false,
                     onLongClick = { categoryAppearanceTarget = categoryElementId to categoryLabel },
                     onClick = { selectedCategory = category }) { focused ->
-                    val activeGradient = hayalSurfaceBrush(homeTheme, selected || focused, accent = categoryColor)
+                    val activeGradient = hayalRibbonBrush(homeTheme, categoryColor, selected || focused)
                     Box(
                         Modifier.fillMaxSize()
                             .shadow((categoryAppearance.shadow * 2).dp, categoryElementShape)
@@ -4470,7 +4470,7 @@ private fun HayalTopNavItem(
                         fontSize = (if (ultraCompact) 16 else if (compact) 18 else 21).sp * iconScale)
                 } else if (brandIcon != 0) Icon(
                     painter = androidx.compose.ui.res.painterResource(brandIcon), contentDescription = label,
-                    tint = Color.Unspecified, modifier = Modifier.size((if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp) * iconScale)
+                    tint = TopIconAppearancePrefs.tint(context, iconKey, if (active) homeFocus(LocalTheme.current) else homeInk(LocalTheme.current)), modifier = Modifier.size((if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp) * iconScale)
                         .rotate(iconAppearance.rotation.toFloat())
                 ) else Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
                     tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) homeFocus(LocalTheme.current) else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, homeInk(LocalTheme.current)), iconAccent),
@@ -4579,7 +4579,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF),
         Color(0xFF65D6C4), Color(0xFFFFB86B), Color.White)
     val frameBase = if (frameAppearance.backgroundColor == 0) homePanel(theme) else frameColors[frameAppearance.backgroundColor]
-    val frameBorder = if (frameAppearance.outlineColor == 0) theme.hues.a.copy(alpha = .55f) else frameColors[frameAppearance.outlineColor]
+    val frameBorder = if (frameAppearance.outlineColor == 0) hayalOutline(theme) else frameColors[frameAppearance.outlineColor]
     val frameWidths = listOf(.80f, .85f, .90f, .95f, 1f)
     val frameHeights = listOf(.90f, .95f, 1f, 1.10f, 1.20f)
     val topMenuImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -4634,7 +4634,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     Image(androidx.compose.ui.res.painterResource(R.drawable.ic_hayalos), contentDescription = "HayalOS", modifier = Modifier.size(if (compact) 20.dp else 26.dp))
                     Spacer(Modifier.width(3.dp))
                     Text("Hayal", color = homeInk(theme), fontSize = if (compact) 17.sp else 22.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                    Text("OS", color = Color(0xFFDDA62E), fontSize = if (compact) 17.sp else 22.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                    Text("OS", color = homeInk(theme), fontSize = if (compact) 17.sp else 22.sp, fontWeight = FontWeight.Black, maxLines = 1)
                     Spacer(Modifier.width(6.dp))
                     Box(Modifier.width(1.dp).height(22.dp).background(homeInk(theme).copy(alpha = .35f)))
                 }
@@ -4736,5 +4736,30 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
             title = "Dock menüsü • Genel görünüm",
             onDismiss = { showDockContainerAppearance = false }
         )
+    }
+}
+/** Shared navigation for the main launcher destinations; HayPlayer remains immersive. */
+@Composable
+internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable () -> Unit) {
+    val theme = LocalTheme.current
+    val context = LocalContext.current
+    BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))) {
+        val tiny = maxWidth < 500.dp
+        val compact = maxWidth < 900.dp
+        Column(Modifier.fillMaxSize().padding(horizontal = if (tiny) 4.dp else 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth().height(if (tiny) 38.dp else 48.dp).clip(RoundedCornerShape(10.dp))
+                .background(hayalSurfaceBrush(theme)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp))
+                .padding(horizontal = 5.dp).focusRestorer().focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!tiny) Text("HayalOS", color = homeInk(theme), fontSize = if (compact) 16.sp else 22.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                if (TopNavButtonPrefs.visible(context, "home")) HayalTopNavItem("ANA", Icons.Rounded.Home, selected = active == "home", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("home") }
+                if (TopNavButtonPrefs.visible(context, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haytv") }
+                if (TopNavButtonPrefs.visible(context, "haylife")) HayalTopNavItem("HayLife", Icons.Rounded.AutoAwesome, selected = active == "haylife", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haylife") }
+                if (TopNavButtonPrefs.visible(context, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, selected = active == "haycast", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haycast") }
+                if (TopNavButtonPrefs.visible(context, "search")) HayalTopNavItem("ARA", Icons.Rounded.Search, selected = active == "search", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(.7f)) { ui.go("search") }
+                if (!tiny) CompactStatusStrip(ui, compact = compact, narrow = compact, ultraCompact = false)
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        }
     }
 }
