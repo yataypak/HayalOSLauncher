@@ -114,13 +114,15 @@ private object HayFeedReader {
     }
     fun normalize(raw: String): String {
         val v=raw.trim()
+        require(v.isNotBlank()){"Kaynak adresini gir."}
         if(v.matches(Regex("UC[A-Za-z0-9_-]{22}"))) return "https://www.youtube.com/feeds/videos.xml?channel_id="+v
         val u=https(if(v.contains("://")) v else "https://"+v)
         if(u.host.lowercase() in setOf("youtube.com","www.youtube.com","m.youtube.com")) {
             val id=u.path.substringAfter("/channel/","").substringBefore('/')
             if(id.matches(Regex("UC[A-Za-z0-9_-]{22}"))) return "https://www.youtube.com/feeds/videos.xml?channel_id="+id
         }
-        if(u.host.lowercase() in setOf("reddit.com","www.reddit.com","old.reddit.com") && u.path.matches(Regex("/r/[A-Za-z0-9_]+/?"))) return "https://www.reddit.com"+u.path.trimEnd('/')+"/.rss"
+        if(u.host.lowercase() in setOf("reddit.com","www.reddit.com","old.reddit.com") && u.path.matches(Regex("/(r|u|user)/[A-Za-z0-9_-]+/?"))) return "https://www.reddit.com"+u.path.trimEnd('/')+"/.rss"
+        if(u.host.equals("t.me",true) && u.path.matches(Regex("/[A-Za-z0-9_]{5,32}/?"))) return "https://t.me/s/"+u.path.trim('/')
         if(u.host.equals("bsky.app",true) && u.path.matches(Regex("/profile/[^/]+/?"))) return u.toString().trimEnd('/')
         return u.toString()
     }
@@ -238,7 +240,7 @@ private object HayFeedReader {
                         fieldDepth=-1; field=""
                     }
                     if(parser.depth==depth) {
-                        val target=hayFeedContentAddress(base,address.ifBlank { guid.takeIf { it.startsWith("https://",true) }.orEmpty() },guid)
+                        val target=hayFeedContentAddress(base,address.ifBlank { guid.takeIf { it.startsWith("https://",true) || it.startsWith("http://",true) }.orEmpty() },guid)
                         if(title.isNotBlank() && target.isNotBlank()) result.add(HayFeedEntry(source.id+"|"+target,source.id,title.take(240),target,desc.take(12000),link(base,image).takeIf { image.isNotBlank() }.orEmpty(),stamp.take(100),date(stamp),mediaUrl=media))
                         depth=-1
                     }
@@ -310,8 +312,28 @@ private object HayFeedReader {
             if(rss!=null) runCatching { parse(source,rss.first,rss.second) }.getOrNull()?.let { return it }
         }
         val (base,body)=download(normalized)
-        if(!body.contains("<html",true) && !body.contains("<!doctype html",true)) return parse(source,base,body)
+        val trimmed=body.trimStart().removePrefix("\uFEFF").trimStart()
+        if(trimmed.startsWith("{") || trimmed.startsWith("<?xml",true) || trimmed.startsWith("<rss",true) || trimmed.startsWith("<feed",true) || trimmed.startsWith("<rdf:",true))return parse(source,base,body)
         val doc=org.jsoup.Jsoup.parse(body,base)
+        if(u.host.lowercase() in setOf("youtube.com","www.youtube.com","m.youtube.com")){
+            val id=doc.selectFirst("meta[itemprop=channelId]")?.attr("content").orEmpty().ifBlank{doc.selectFirst("link[rel=canonical]")?.attr("href").orEmpty().substringAfter("/channel/","").substringBefore('/')}
+            if(id.matches(Regex("UC[A-Za-z0-9_-]{22}"))){val feed=download("https://www.youtube.com/feeds/videos.xml?channel_id="+id);return parse(source,feed.first,feed.second)}
+        }
+        if(u.host.equals("t.me",true) && u.path.startsWith("/s/")){
+            val posts=doc.select(".tgme_widget_message").takeLast(100).mapNotNull{row->
+                val target=hayFeedContentAddress(base,row.selectFirst("a.tgme_widget_message_date")?.absUrl("href").orEmpty(),"")
+                if(target.isBlank())return@mapNotNull null
+                val text=row.selectFirst(".tgme_widget_message_text")?.text().orEmpty()
+                val style=row.selectFirst(".tgme_widget_message_photo_wrap")?.attr("style").orEmpty()
+                val raw=style.substringAfter("url(","").substringBefore(")").trim().trim('\'','"')
+                val img=link(base,raw)
+                val media=link(base,row.selectFirst("video[src],video source[src]")?.attr("src").orEmpty())
+                val stamp=row.selectFirst("time[datetime]")?.attr("datetime").orEmpty()
+                if(text.isBlank() && img.isBlank() && media.isBlank())return@mapNotNull null
+                HayFeedEntry(source.id+"|"+target,source.id,text.take(150).ifBlank{"Kanal paylaşımı"},target,text.take(12000),img,stamp,date(stamp),mediaUrl=media)
+            }.distinctBy{it.id}.sortedByDescending{it.time}
+            if(posts.isNotEmpty())return posts
+        }
         val discovered=doc.select("link[rel=alternate][href]").filter{e->e.attr("type").lowercase().let{it.contains("rss")||it.contains("atom")||it.contains("feed+json")}}.map{it.absUrl("href")}
         val root=URL(base)
         val candidates=discovered+when(source.kind){
@@ -336,6 +358,15 @@ private object HayFeedReader {
             HayFeedEntry(source.id+"|"+target,source.id,title.take(240),target,desc.take(12000),img,stamp,date(stamp))
         }.distinctBy{it.id}.take(100)
         if(items.isNotEmpty() || empty)return items
+        val article=doc.selectFirst("article .entry-content,article[itemprop=articleBody],article .message-body,.article-body,.entry-content")
+        if(article!=null){
+            val title=doc.selectFirst("h1")?.text().orEmpty().ifBlank{doc.title()}
+            val bodyText=article.text()
+            if(title.isNotBlank() && bodyText.isNotBlank() && !hayFeedAccountPath(Uri.parse(base))){
+                val image=link(base,article.selectFirst("img[src]")?.attr("src").orEmpty())
+                return listOf(HayFeedEntry(source.id+"|"+base,source.id,title.take(240),base,bodyText.take(12000),image,"",0L))
+            }
+        }
         error("Açık akış bulunamadı. RSS/Atom/JSON Feed adresini kontrol et.")
     }
 }
