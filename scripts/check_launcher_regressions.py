@@ -9,12 +9,12 @@ def source(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
 class LauncherRegressionGuards(unittest.TestCase):
-    def test_store_and_games_reachable(self):
+    def test_three_centers_replace_store_and_games(self):
         main = source("MainActivity.kt")
-        self.assertIn('"store" -> HayStorePage', main)
-        self.assertIn('"games" -> GamesPage', main)
-        self.assertNotIn("HayalComingSoonPage(isGames = false, onBack = onBack)\n    return", source("HayStore.kt"))
-        self.assertNotIn("HayalComingSoonPage(isGames = true, onBack = onBack)\n    return", source("Games.kt"))
+        self.assertIn("HayLifePage(ui", main)
+        self.assertIn('"phone_edit", "haycast" -> PhoneEditCenterPage', main)
+        self.assertNotIn("HayStorePage", main)
+        self.assertNotIn("GamesPage", main)
 
     def test_home_layout_backup(self):
         backup = source("Backup.kt")

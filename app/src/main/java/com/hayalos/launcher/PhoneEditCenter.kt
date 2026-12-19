@@ -61,9 +61,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun PhoneEditCenterPage(onBack: () -> Unit) {
+internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Unit = {}) {
     val context = LocalContext.current
     val uiScope = rememberCoroutineScope()
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            onOpenMedia(uri.toString())
+        }
+    }
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+            if (mime.startsWith("video/") || mime.startsWith("audio/")) onOpenMedia(uri.toString())
+            else runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Dosyayı aç")) }
+                .onFailure { Toast.makeText(context, "Bu dosya türünü açacak uygulama bulunamadı.", Toast.LENGTH_SHORT).show() }
+        }
+    }
     var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
     var errorMessage by remember { mutableStateOf("") }
     var pendingPairings by remember { mutableStateOf<List<HayCastPairingRequest>>(emptyList()) }
@@ -142,7 +156,12 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PageHeader("HAYCAST • SİSTEM BAĞLANTILARI", "Telefonu TV'ye güvenli şekilde bağla; kumanda, Player ve medya aktarımını yönet.", onBack)
+        PageHeader("HayCast", "Kumanda, cihazlar, ekran paylaşımı ve dosyalar", onBack)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { mediaPicker.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.weight(1f)) { Text("Video / müzik aç") }
+            OutlinedButton(onClick = { documentPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) { Text("Dosyalar / USB") }
+        }
+        Text("Yerel ve USB dosyalarını Android dosya seçicisinden aç. Video ve müzik HayPlayer ile oynatılır.", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
             Column(
                 Modifier.weight(1f).background(Color(0xFF121D30), RoundedCornerShape(18.dp)).padding(16.dp),

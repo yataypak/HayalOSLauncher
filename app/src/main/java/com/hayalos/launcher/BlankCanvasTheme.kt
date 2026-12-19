@@ -655,7 +655,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         if (showTargetPicker) {
             val targets = listOf(
                 "home" to "Ana sayfa", "haytv" to "HayTv Player", "iptv" to "Canlı TV / IPTV",
-                "store" to "HayStore", "games" to "Oyunlar", "search" to "Arama",
+                "haylife" to "HayLife", "haycast" to "HayCast", "search" to "Arama",
                 "notif" to "Bildirimler", "settings" to "Ayarlar", "prayer_settings" to "Namaz ayarları",
                 "nowplaying" to "Şimdi oynatılıyor"
             )

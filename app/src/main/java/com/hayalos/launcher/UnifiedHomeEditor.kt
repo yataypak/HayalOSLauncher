@@ -85,7 +85,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                     }
                 }
                 Text("ÜST MENÜ ÖĞELERİ", color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                listOf("home" to "Ana", "tv" to "Canlı TV", "store" to "HayStore", "games" to "Oyun", "search" to "Arama",
+                listOf("home" to "Ana", "tv" to "HayPlayer", "haylife" to "HayLife", "haycast" to "HayCast", "search" to "Arama",
                     "weather" to "Hava durumu", "prayer" to "Namaz", "adhan" to "Ezan", "clock" to "Saat ve tarih", "qr" to "HayCast").forEach { (key, label) ->
                     val isNav = key in TopNavButtonPrefs.keys
                     val visible = if (isNav) TopNavButtonPrefs.visible(context, key) else TopMenuButtonPrefs.visible(context, key) &&

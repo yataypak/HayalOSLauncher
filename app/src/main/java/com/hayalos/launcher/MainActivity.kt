@@ -973,10 +973,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "recent" -> RecentAppsPage(ui) { page = recentReturnPage }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> SettingsPage(ui, apps) { page = "home" }
-                "phone_edit" -> PhoneEditCenterPage(onBack = { page = "settings" })
-                "store" -> HayStorePage { page = "home" }
+                "phone_edit", "haycast" -> PhoneEditCenterPage(
+                    onBack = { page = if (page == "phone_edit") settingsSubpageReturnPage else "home" },
+                    onOpenMedia = { uri -> pendingSharedMedia = uri; page = "haytv" }
+                )
+                "haylife", "store" -> HayLifePage(ui, onBack = { page = "home" })
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
-                "games" -> GamesPage { page = "home" }
+                "games" -> PhoneEditCenterPage(onBack = { page = "home" }, onOpenMedia = { uri -> pendingSharedMedia = uri; page = "haytv" })
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "modules" -> ModuleManagerPage(ui) { page = "settings" }
                 "search" -> SearchPage(ui, visibleApps) { page = "home" }
@@ -986,7 +989,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     onBack = { pendingSharedMedia = ""; page = "home" },
                     initialStreamUrl = pendingSharedMedia,
                     onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" },
-                    onOpenHayCast = { page = "phone_edit" }
+                    onOpenHayCast = { page = "haycast" }
                 )
                 "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage })
                 "setup" -> HayalSetupPage(ui, onFinish = { page = setupReturnPage }, onExit = { page = setupReturnPage })

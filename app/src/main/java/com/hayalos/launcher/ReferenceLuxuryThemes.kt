@@ -147,7 +147,7 @@ private fun ReferenceLuxuryHome(ui: UiCtx, noir: Boolean) {
     val nav = listOf(
         Triple("⌂", "Ana Ekran", "home"),
         Triple("▦", "Uygulamalar", "apps"),
-        Triple("🎮", "Oyunlar", "games"),
+        Triple("◈", "HayLife", "haylife"),
         Triple("▣", "Filmler & Diziler", "iptv"),
         Triple("▻", "TV Canlı Yayın", "haytv"),
         Triple("⚙", "Ayarlar", "settings"),
