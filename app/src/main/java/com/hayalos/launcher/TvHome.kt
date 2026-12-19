@@ -2928,16 +2928,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
         val heroSize = sections.sizeScale("poster")
         val continueSize = sections.sizeScale("continue")
         val mediaRowSize = maxOf(if (showHero) heroSize else 0f, if (showContinue) continueSize else 0f).coerceAtLeast(.8f)
-        if (showHero || showContinue) Row(
-            Modifier.fillMaxWidth().height((if (homeTheme.isArtReferenceTheme()) { if (compact) 158.dp else 230.dp } else if (compact) 126.dp else 154.dp) * mediaRowSize),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
             val featured = featuredItems.getOrNull(
                 if (featuredItems.isEmpty()) 0 else featuredIndex.coerceIn(0, featuredItems.lastIndex)
             )
+
+        val heroContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
             if (showHero) FocusBox(
-                Modifier.weight(heroSize * if (homeTheme.isArtReferenceTheme()) 2.8f else 1f).fillMaxHeight((heroSize / mediaRowSize).coerceIn(0f, 1f))
+                Modifier.weight(heroSize * if (homeTheme.isArtReferenceTheme()) 2.8f else 1f).fillMaxHeight(if (homeTheme.id == "watercolor") 1f else (heroSize / mediaRowSize).coerceIn(0f, 1f))
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && featuredItems.size > 1) {
                             when (event.key) {
@@ -3044,7 +3041,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 }
             }
 
-            if (showContinue) Column(Modifier.weight(1.05f * continueSize).fillMaxHeight((continueSize / mediaRowSize).coerceIn(0f, 1f)).clip(RoundedCornerShape(13.dp)).background(hayalSurfaceBrush(homeTheme)).border(1.dp, hayalOutline(homeTheme), RoundedCornerShape(13.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+
+        }
+        val continueContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            if (showContinue) Column(Modifier.weight(1.05f * continueSize).fillMaxHeight(if (homeTheme.id == "watercolor") 1f else (continueSize / mediaRowSize).coerceIn(0f, 1f)).clip(RoundedCornerShape(13.dp)).background(hayalSurfaceBrush(homeTheme)).border(1.dp, hayalOutline(homeTheme), RoundedCornerShape(13.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.PlayArrow, "İzlemeye devam et", tint = homeInk(homeTheme), modifier = Modifier.size(17.dp))
                     val headingBackgrounds = listOf(Color.Transparent, Color(0xFF17243A), Color(0xFF263B59), Color(0xFF7657FF), Color(0xFF0C756B), Color(0xFF9A5420), Color(0xFF8C2945), Color(0xFF101010))
@@ -3238,6 +3238,16 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                     }
                 }
             }
+
+        }
+        if (homeTheme.id == "watercolor") {
+            if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 210.dp else 290.dp) * heroSize)) { heroContent() }
+        } else if (showHero || showContinue) {
+            Row(Modifier.fillMaxWidth().height((if (homeTheme.isParchmentTheme()) { if (compact) 158.dp else 230.dp } else if (compact) 126.dp else 154.dp) * mediaRowSize),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                heroContent()
+                continueContent()
+            }
         }
 
         if (showContinueAppearance) ContinueShelfAppearanceDialog(onDismiss = { showContinueAppearance = false })
@@ -3357,6 +3367,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
             }
         }
         if (artDock != null && !sections.visible("channels")) artDock()
+        if (homeTheme.id == "watercolor" && showContinue) Row(Modifier.fillMaxWidth().height((if (compact) 125.dp else 155.dp) * continueSize)) { continueContent() }
     }
 }
 
@@ -4818,12 +4829,9 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
                     CompactFiveDayWeatherStrip(ui, 91.dp, onClick = { ui.go("haylife") })
                 }
             }
-            if (ui.cfg.wExchange.value) {
-                FocusBox(Modifier.fillMaxWidth().height(36.dp), RoundedCornerShape(8.dp), onClick = { ui.go("haylife") }) { focused ->
-                    Column(Modifier.fillMaxSize().background(hayalSurfaceBrush(theme, focused)).artFrame(theme, focused), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("Döviz • Altın", color = homeInk(theme), fontFamily = artTitleFont(theme), fontSize = 11.sp)
-                        Text("Finans merkezi", color = homeMuted(theme), fontSize = 8.sp)
-                    }
+            if (widgetEnabled(ui.cfg, "exchange")) {
+                FocusBox(Modifier.fillMaxWidth().height(67.dp), RoundedCornerShape(8.dp), onClick = { ui.go("haylife") }, onLongClick = onMenuEdit) { _ ->
+                    StudioWidget("exchange", ui, Modifier.fillMaxSize())
                 }
             }
             val profilePrefs = context.getSharedPreferences("hayalos_profile", 0)

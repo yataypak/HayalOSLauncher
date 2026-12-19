@@ -292,7 +292,7 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     private val prefs = context.getSharedPreferences("hayalos_unified_home", 0)
     fun visible(key: String): Boolean {
         revision.intValue
-        return prefs.getBoolean("$themeId.$key", key !in setOf("radio", "widgets"))
+        return prefs.getBoolean("$themeId.$key", if (themeId == "gold-parchment" && key == "widgets") true else key !in setOf("radio", "widgets"))
     }
     fun set(key: String, visible: Boolean) {
         prefs.edit().putBoolean("$themeId.$key", visible).apply()
@@ -362,4 +362,35 @@ internal fun hayalRibbonBrush(theme: AppTheme, accent: Color, active: Boolean, v
     val base = hayalSurface(theme, video = true)
     if (theme.isArtReferenceTheme()) return hayalSurfaceBrush(theme, selected = active, video = video)
     return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, accent, if (active) .86f else .69f), androidx.compose.ui.graphics.lerp(base, accent, if (active) .68f else .47f)))
+}
+
+@Composable
+internal fun ArtMaterialScope(theme: AppTheme, video: Boolean, content: @Composable () -> Unit) {
+    if (!theme.isArtReferenceTheme()) { content(); return }
+    val scheme = if (video) androidx.compose.material3.darkColorScheme(
+        primary = if (theme.isParchmentTheme()) Color(0xFFEBC88B) else Color(0xFFBDDDE8),
+        onPrimary = if (theme.isParchmentTheme()) Color(0xFF3C291C) else Color(0xFF102D45),
+        secondary = theme.hues.a, background = Color.Black, onBackground = Color.White,
+        surface = hayalSurface(theme, video = true), onSurface = Color.White,
+        surfaceVariant = hayalSurface(theme, video = true), onSurfaceVariant = Color(0xFFE1E7E9),
+        outline = homeCardOutline(theme)
+    ) else androidx.compose.material3.lightColorScheme(
+        primary = homeFocus(theme), onPrimary = Color.White,
+        secondary = theme.hues.c, onSecondary = Color.White,
+        primaryContainer = theme.hues.b, onPrimaryContainer = homeInk(theme),
+        secondaryContainer = homePanel(theme), onSecondaryContainer = homeInk(theme),
+        background = tvThemeBackground(theme.id).base, onBackground = homeInk(theme),
+        surface = homePanel(theme), onSurface = homeInk(theme),
+        surfaceVariant = theme.hues.b, onSurfaceVariant = homeMuted(theme),
+        outline = homeCardOutline(theme), outlineVariant = homeCardOutline(theme).copy(alpha=.45f)
+    )
+    val original = androidx.compose.material3.MaterialTheme.typography
+    val font = artTitleFont(theme)
+    androidx.compose.material3.MaterialTheme(colorScheme = scheme, typography = original.copy(
+        headlineLarge = original.headlineLarge.copy(fontFamily = font),
+        headlineMedium = original.headlineMedium.copy(fontFamily = font),
+        headlineSmall = original.headlineSmall.copy(fontFamily = font),
+        titleLarge = original.titleLarge.copy(fontFamily = font),
+        titleMedium = original.titleMedium.copy(fontFamily = font)
+    ), content = content)
 }

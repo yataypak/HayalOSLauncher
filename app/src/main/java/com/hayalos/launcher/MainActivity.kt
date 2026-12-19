@@ -821,6 +821,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         LocalBrandName provides cfg.brandName.value, LocalBrandMark provides cfg.brandMark.value,
         LocalBrandTagline provides cfg.brandTagline.value, LocalUiCtx provides ui
     ) {
+        ArtMaterialScope(theme, video = page == "haytv") {
         Box(
             Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                 val native = e.nativeKeyEvent
@@ -1051,6 +1052,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
             }
             if (showBootAnimation) HayalBootScreenOverlay()
+        }
         }
     }
 }

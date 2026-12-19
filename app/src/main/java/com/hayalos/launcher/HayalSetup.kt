@@ -316,19 +316,19 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     }) { focused ->
                                         Row(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(if (focused || deviceChoice == type) chapter.color.copy(alpha = .20f) else Color.White.copy(alpha = .05f)).padding(horizontal = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically) {
-                                            Text(type, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                            Text(type, color = if (LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
                                             if (deviceChoice == type) Icon(Icons.Rounded.CheckCircle, "Seçili", tint = chapter.color, modifier = Modifier.size(19.dp))
                                         }
                                     }
                                 }
                                 Text("Bu seçim rehber önerilerini belirler; ekran yerleşimi gerçek ekran boyutuna uyum sağlamaya devam eder.", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
-                                Text("Kullanacağın kontrolü keşfet", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("Kullanacağın kontrolü keşfet", color = if (LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 listOf("Kumanda" to Icons.Rounded.SettingsRemote, "Dokunmatik" to Icons.Rounded.TouchApp, "Gamepad" to Icons.Rounded.SportsEsports, "Fare" to Icons.Rounded.Mouse).forEach { (label, icon) ->
                                     FocusBox(Modifier.fillMaxWidth().height(43.dp), RoundedCornerShape(13.dp), selected = controlChoice == label, onClick = { controlChoice = label }) { focused ->
                                         Row(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp)).background(if (focused || controlChoice == label) chapter.color.copy(alpha = .18f) else Color.White.copy(alpha = .05f)).padding(horizontal = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                             Icon(icon, null, tint = chapter.color, modifier = Modifier.size(23.dp))
-                                            Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                            Text(label, color = if (LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
                                             if (controlChoice == label) Icon(Icons.Rounded.CheckCircle, "Seçili", tint = chapter.color, modifier = Modifier.size(19.dp))
                                         }
                                     }
@@ -401,7 +401,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     listOf("TV", "Film", "Dizi").forEachIndexed { index, label ->
                                         FocusBox(Modifier.weight(1f).height(40.dp), RoundedCornerShape(10.dp), selected = practiceSelection == index, onClick = { practiceSelection = index }) { focused ->
                                             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(chapter.color.copy(alpha = if (focused || practiceSelection == index) .26f else .07f)).border(if (focused) 2.dp else 1.dp, if (focused) Color.White else chapter.color.copy(alpha = .22f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                                                Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                Text(label, color = if (LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
@@ -410,7 +410,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 listOf("HAYPLAYER" to "TV, film, dizi ve radyo: OK ile kontrolleri aç; Geri ile paneli kapat. Kaynak merkezinden kendi listenizi ekleyin.", "HAYCAST" to "Telefon bağlantısı: QR kodunu okut ve bağlantıyı açıkça onayla.", "HAYLIFE" to "Hava durumu, namaz, takvim, haberler ve günlük yaşam araçları.", "DOCK" to "Uygulamalarına hızlı erişim; uzun basarak düzenleme seçeneklerini aç.", "ANA EKRAN" to "Bileşenleri, rafları ve üst menü öğelerini görünürlük ve düzenleme ayarlarıyla kişiselleştir.", "TEMALAR" to "On bir tema; dokuz Mosaic görünümü ve iki özel sanat tasarımı. Ayarlardan değiştirebilirsin.", "GÜNCELLEME" to "Güncelleme Merkezi sürümü denetler, APK bütünlüğünü ve imzasını doğrular.", "İZİNLER" to "İzin merkezinden verdiğin izinleri ve ayrı bileşenleri her zaman yönetebilirsin.").forEach { (name, desc) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .06f)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Text(name, color = chapter.color, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(80.dp))
-                                        Text(desc, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                        Text(desc, color = if (LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -432,7 +432,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                         Text(value, color = chapter.color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                Text("Kurulum tamamlandığında mevcut favoriler, kaynaklar ve kişisel ayarlar silinmez. Kapalı izinler zorla etkinleştirilmez.", color = Color.White, fontSize = 12.sp)
+                                Text("Kurulum tamamlandığında mevcut favoriler, kaynaklar ve kişisel ayarlar silinmez. Kapalı izinler zorla etkinleştirilmez.", color = if (LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Color.White, fontSize = 12.sp)
                             }
                         }
                     }
