@@ -886,7 +886,7 @@ fun WidgetLongPressHost(
 }
 
 @Composable
-fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
+fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier, fullDetail: Boolean = false) {
     val baseTheme = LocalTheme.current
     val accentIndex = WidgetLayoutState.accent(key)
     val shapeIndex = WidgetLayoutState.shapes[key] ?: 0
@@ -910,11 +910,11 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
     )
     val widgetModifier = modifier.clip(cardShape)
     CompositionLocalProvider(LocalWidgetEditorHost provides key, LocalTheme provides widgetTheme) {
-        ScaledWidgetContent(defaultWidgetWidth(key).toFloat(), defaultWidgetHeight(LocalTheme.current.id, key).toFloat(), key) {
+        val content: @Composable () -> Unit = {
             when (key) {
         "clock" -> Panel(widgetModifier, WidgetLayoutState.title(key).ifBlank { "Saat ve tarih" }) { ClockBlock(ui, 34.sp, dateSize = 10.sp, editable = false) }
-        "weather" -> WeatherPanel(ui, widgetModifier, forecast = WidgetLayoutState.height("weather") >= 110, editable = false, title = WidgetLayoutState.title(key).ifBlank { "Hava durumu" })
-        "prayer" -> Column(widgetModifier) { if(!baseTheme.isArtReferenceTheme()) Text(WidgetLayoutState.title(key).ifBlank { "Namaz vakitleri" }, color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold); PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth(), editable = false, fullDashboard = true, expanded = WidgetLayoutState.height("prayer") >= 210) }
+        "weather" -> WeatherPanel(ui, widgetModifier, forecast = fullDetail || WidgetLayoutState.height("weather") >= 110, editable = false, title = WidgetLayoutState.title(key).ifBlank { "Hava durumu" })
+        "prayer" -> Column(widgetModifier) { if(!baseTheme.isArtReferenceTheme()) Text(WidgetLayoutState.title(key).ifBlank { "Namaz vakitleri" }, color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold); PrayerPanel(ui, Modifier.weight(1f).fillMaxWidth(), editable = false, fullDashboard = true, expanded = fullDetail || WidgetLayoutState.height("prayer") >= 210) }
         "media" -> MediaPanel(ui, widgetModifier, editable = false)
         "system" -> SystemPanel(ui, widgetModifier, editable = false)
         "favorites" -> AppRowPanel(ui, "Favoriler", ui.favorites, "Henüz favori yok.", widgetModifier, 36.dp)
@@ -923,16 +923,17 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
         "analog" -> AnalogClockPanel(widgetModifier)
         "calendar" -> CalendarPanel(widgetModifier)
         "world" -> WorldClockPanel(widgetModifier)
-        "notes" -> NotesPanel(ui, widgetModifier)
-        "timer" -> TimerPanel(ui, widgetModifier)
-        "news" -> FeedPanel(WidgetLayoutState.title("news").ifBlank { "Haberler • BBC Türkçe RSS" }, ui.live.newsFeed, widgetModifier, expanded = WidgetLayoutState.height("news") >= 110)
-        "sports" -> FeedPanel(WidgetLayoutState.title("sports").ifBlank { "Futbol • ESPN" }, ui.live.sportsFeed, widgetModifier, expanded = WidgetLayoutState.height("sports") >= 110)
-        "exchange" -> FeedPanel(WidgetLayoutState.title("exchange").ifBlank { "Döviz • EUR bazlı" }, ui.live.exchangeFeed, widgetModifier, expanded = WidgetLayoutState.height("exchange") >= 110)
+        "notes" -> NotesPanel(ui, widgetModifier, fullDetail = fullDetail)
+        "timer" -> TimerPanel(ui, widgetModifier, fullDetail = fullDetail)
+        "news" -> FeedPanel(WidgetLayoutState.title("news").ifBlank { "Haberler • BBC Türkçe RSS" }, ui.live.newsFeed, widgetModifier, expanded = fullDetail || WidgetLayoutState.height("news") >= 110)
+        "sports" -> FeedPanel(WidgetLayoutState.title("sports").ifBlank { "Futbol • ESPN" }, ui.live.sportsFeed, widgetModifier, expanded = fullDetail || WidgetLayoutState.height("sports") >= 110)
+        "exchange" -> FeedPanel(WidgetLayoutState.title("exchange").ifBlank { "Döviz • EUR bazlı" }, ui.live.exchangeFeed, widgetModifier, expanded = fullDetail || WidgetLayoutState.height("exchange") >= 110)
         "appcards" -> AppWidgetsPanel(ui, widgetModifier)
-        "quran" -> QuranWidgetPanel(ui, widgetModifier, expanded = WidgetLayoutState.height("quran") >= 210)
+        "quran" -> QuranWidgetPanel(ui, widgetModifier, expanded = fullDetail || WidgetLayoutState.height("quran") >= 210)
         "continue" -> MediaPanel(ui, widgetModifier, editable = false)
             }
         }
+        if (fullDetail) content() else ScaledWidgetContent(defaultWidgetWidth(key).toFloat(), defaultWidgetHeight(LocalTheme.current.id, key).toFloat(), key, content)
     }
 }
 
