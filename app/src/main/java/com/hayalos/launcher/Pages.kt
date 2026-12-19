@@ -467,13 +467,16 @@ fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Un
 }
 
 // ───────────────────────── Uygulama merkezi ─────────────────────────
-val AppTabs = listOf("Tümü", "Video", "Müzik", "Oyun", "Sosyal", "Haber", "Araçlar", "Fotoğraf", "Harita", "Favoriler", "Medya", "Kullanıcı", "Sistem", "Son kullanılan", "Son yüklenen", "Gizli")
+val AppTabs = listOf("Tümü", "Film & Dizi", "TV & Canlı", "Oyun", "Müzik", "Sosyal", "Araçlar", "Sistem", "Video", "Haber", "Fotoğraf", "Harita", "Favoriler", "Medya", "Kullanıcı", "Son kullanılan", "Son yüklenen", "Gizli")
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit) {
     val cfg = ui.cfg; val store = ui.store
-    val compactLayout = LocalContext.current.resources.configuration.screenWidthDp < 600
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val compactLayout = configuration.screenWidthDp < 760 || configuration.screenHeightDp < 400
+    val shortLayout = configuration.screenHeightDp < 420
+    val layoutPrefs = LocalContext.current.getSharedPreferences("hayalos_app_center_layout", Context.MODE_PRIVATE)
     val iconSizes = listOf(36, 44, 52, 60)
     val gridSizes = listOf(100, 116, 132, 148)
     val appIconDp = iconSizes[cfg.appIconSize.intValue.coerceIn(0, iconSizes.lastIndex)].dp
@@ -481,8 +484,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     var tab by rememberSaveable(initialTab) { mutableStateOf(if (initialTab in AppTabs || initialTab.startsWith("Klasör:") || initialTab.startsWith("Grup:")) initialTab else "Tümü") }
     var appQuery by rememberSaveable { mutableStateOf("") }
     var showAppSearch by rememberSaveable { mutableStateOf(false) }
-    var listMode by rememberSaveable { mutableStateOf(false) }
-    var showGroupShelf by rememberSaveable { mutableStateOf(true) }
+    var listMode by rememberSaveable { mutableStateOf(layoutPrefs.getBoolean("list_mode", false)) }
+    var showGroupShelf by rememberSaveable { mutableStateOf(layoutPrefs.getBoolean("groups_visible", !shortLayout)) }
     var groupPicker by rememberSaveable { mutableStateOf(false) }
     var groupEditor by rememberSaveable { mutableStateOf(false) }
     var editTab by rememberSaveable { mutableStateOf("") }
@@ -493,7 +496,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val folders = (store.appFolderNames + store.appFolders.values).distinct().sorted()
     val groups = store.appGroups.values.distinct().sorted()
     val customTabs = groups.map { "Grup:$it" } + folders.map { "Klasör:$it" }
-    val categoryChoices = AppTabs
+    val categoryChoices = AppTabs + customTabs
     fun openGroupEditor(choice: String = "") {
         editTab = choice
         groupDraft = choice.substringAfter(":", "")
@@ -514,7 +517,13 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val visible = all.filter { app ->
         app.pkg !in store.hidden && !(tab == "Tümü" && cfg.appHideSystemApps.value && app.system)
     }
+    fun matchesProvider(app: TvApp, names: List<String>): Boolean {
+        val identity = app.pkg.lowercase(java.util.Locale.ROOT) + " " + app.label.lowercase(java.util.Locale.ROOT)
+        return names.any { identity.contains(it) }
+    }
     val categoryApps = when (tab) {
+        "Film & Dizi" -> orderApps(visible.filter { matchesProvider(it, listOf("netflix", "disney", "amazonvideo", "prime video", "primevideo", "stremio", "nuvio", "exxen", "appletv", "apple tv", "blutv", "max.com", "hbo")) }, cfg, store)
+        "TV & Canlı" -> orderApps(visible.filter { matchesProvider(it, listOf("iptv", "tivimate", "tvmate", "inattv", "inat tv", "belestv", "beleştv", "beleş tv", "haytv", "hayplayer", "televip")) }, cfg, store)
         "Kullanıcı" -> orderApps(visible.filter { !it.system }, cfg, store)
         "Sistem" -> orderApps(visible.filter { it.system }, cfg, store)
         "Oyun" -> orderApps(visible.filter { it.kind == Kind.GAME || androidCategories[it.pkg] == 0 }, cfg, store)
@@ -636,7 +645,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.Dashboard, null, tint = homeInk(LocalTheme.current), modifier = Modifier.size(16.dp))
                     Text("Gruplarım / Klasörler", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-                    GlassButton(if (showGroupShelf) "Gizle" else "Göster", Icons.Rounded.Visibility) { showGroupShelf = !showGroupShelf }
+                    GlassButton(if (showGroupShelf) "Gizle" else "Göster", Icons.Rounded.Visibility) { showGroupShelf = !showGroupShelf; layoutPrefs.edit().putBoolean("groups_visible", showGroupShelf).apply() }
                     if (customTabs.isNotEmpty()) GlassButton("Düzenle", Icons.Rounded.Edit) { groupPicker = true }
                     GlassButton("Yeni grup", Icons.Rounded.Add) { openGroupEditor() }
                 }
@@ -664,8 +673,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${tab.substringAfter(":")} (${list.size})", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-            GlassButton(if (listMode) "Liste" else "Izgara", Icons.Rounded.Apps, selected = listMode) { listMode = !listMode }
+            Text("${if (tab == "Tümü") "Tüm uygulamalar" else tab.substringAfter(":")} (${list.size})", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            GlassButton(if (listMode) "Liste" else "Izgara", Icons.Rounded.Apps, selected = listMode) { listMode = !listMode; layoutPrefs.edit().putBoolean("list_mode", listMode).apply() }
         }
         if (list.isEmpty()) {
             val emptyTitle = when {
@@ -701,9 +710,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Apps, null, tint = h.a, modifier = Modifier.size(if (compactLayout) 22.dp else 30.dp))
                     }
-                    Text(emptyTitle, color = Color.White, fontSize = if (compactLayout) 11.sp else 16.sp,
+                    Text(emptyTitle, color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 11.sp else 16.sp,
                         fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Text(emptyHint, color = Color(0xFFAFBED1), fontSize = if (compactLayout) 8.sp else 10.sp,
+                    Text(emptyHint, color = homeMuted(LocalTheme.current), fontSize = if (compactLayout) 8.sp else 10.sp,
                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (tab != "Tümü") {
                         FocusBox(Modifier.height(if (compactLayout) 30.dp else 38.dp), RoundedCornerShape(11.dp),
@@ -739,7 +748,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     else RoundedCornerShape(10.dp)
                 val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
                 FocusBox(
-                    Modifier.fillMaxWidth().height(if (compactLayout) 50.dp else 58.dp).then(appScale),
+                    Modifier.fillMaxWidth().height(maxOf(if (compactLayout) 50.dp else 58.dp, appIconDp + 12.dp)).then(appScale),
                     appShape,
                     onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }
                 ) { f ->
@@ -755,7 +764,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                         )
                     ) {
                         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Image(app.icon, app.label, Modifier.size(minOf(appIconDp, if (compactLayout) 36.dp else 44.dp)).clip(RoundedCornerShape(8.dp)))
+                            Image(app.icon, app.label, Modifier.size(appIconDp).clip(RoundedCornerShape(8.dp)))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 if (cfg.appShowLabels.value) Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else homeInk(LocalTheme.current),
                                     fontSize = if (compactLayout) 11.sp else 13.sp, fontWeight = FontWeight.Bold,
