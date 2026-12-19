@@ -46,7 +46,7 @@ internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
     BackHandler(enabled = selected.isNotBlank()) { selected = "" }
     Column(Modifier.fillMaxSize().then(if(theme.isArtReferenceTheme()) Modifier else Modifier.background(homeBackgroundBrush(theme))).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_haylife), "HayLife", tint = Color.Unspecified, modifier = Modifier.size(42.dp))
+            Icon(painterResource(R.drawable.ic_haylife), "HayLife", tint = homeFocus(theme), modifier = Modifier.size(42.dp))
             Column(Modifier.weight(1f)) {
                 Text("HayLife", color = homeInk(theme), fontSize = 24.sp, fontFamily = artTitleFont(theme), fontWeight = if (theme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black)
                 Text("Yaşam merkezi", color = homeMuted(theme), fontSize = 12.sp)
@@ -65,7 +65,7 @@ internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
                         Column(Modifier.fillMaxSize().background(hayalSurfaceBrush(theme, focused, accent = accent), shape)
                             .border(if (focused) 2.dp else 1.dp, hayalOutline(theme, focused), shape).artFrame(theme,focused).padding(10.dp),
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(glyphs[index], contentDescription = null, tint = if (focused) homeFocus(theme) else homeInk(theme), modifier = Modifier.size(28.dp))
+                            Icon(glyphs[index], contentDescription = null, tint = if (focused) homeFocus(theme) else accent, modifier = Modifier.size(28.dp))
                             Text(widgetTitle(key), color = homeInk(theme), fontSize = 12.sp, fontFamily = artTitleFont(theme), fontWeight = FontWeight.Bold)
                             if (!enabled) Text("Kapalı", color = homeMuted(theme), fontSize = 10.sp)
                         }

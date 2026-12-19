@@ -193,3 +193,5 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 ## 19.12.2026 — Kullanıcı kararı: tek onaylı mat lacivert arayüz
 - Önceki tema kataloğu yerine tek midnight görünümü. Eski indeksler 0'a taşınır; kullanıcı kaynakları ve kayıtları silinmez. Marka yazısız tek yatay üst menü, hava/saat, iki sütunlu devam kartları, dikey raf başlıkları, her rafın kategori şeridi, eşit kenarlı dock, mat renkler ve ortak Material/panel/ayar yüzeyleri uygulandı. Önceki 6447 Kotlin import hatası giderildi. Eski tasarım kodları uyumluluk için şimdilik erişilemez olarak korunur. Yeni APK, gerçek ekran görüntüsü karşılaştırması ve tüm bağımsız alt ekranların tam görsel denetimi açık.
+
+- Tek görünümde varsayılan 4 devam kartı, film/dizi/kanal öncelikli sıra, bütün dock genişliği ve Ayarlar erişimi; mevcut kullanıcı kart sayısı ve raf sırası ayarlanabilir. Uygulama merkezi, widget yüzeyleri, HayPlayer kontrolleri, HayLife simgeleri ve bildirim kartları mat palete bağlandı. Eski tema indeksleri için kaynak ve Android testleri güncellendi. Cihaz doğrulaması bekliyor.

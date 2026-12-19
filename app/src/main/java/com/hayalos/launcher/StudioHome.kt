@@ -890,7 +890,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier) {
     val baseTheme = LocalTheme.current
     val accentIndex = WidgetLayoutState.accent(key)
     val shapeIndex = WidgetLayoutState.shapes[key] ?: 0
-    val shapeCorner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> if(baseTheme.isParchmentTheme()) 8.dp else if(baseTheme.isArtReferenceTheme()) 12.dp else 18.dp }
+    val shapeCorner = when (shapeIndex) { 1 -> 16.dp; 2 -> 30.dp; 3 -> 6.dp; else -> if(baseTheme.isParchmentTheme()) 8.dp else if(baseTheme.isArtReferenceTheme() || baseTheme.isSignatureTheme()) 9.dp else 18.dp }
     val cardShape = if (shapeIndex == 1) CutCornerShape(shapeCorner) else RoundedCornerShape(shapeCorner)
     val palette = if (accentIndex >= 0) Palettes[accentIndex.coerceIn(0, Palettes.lastIndex)] else null
     val surfaceAlpha = WidgetLayoutState.alpha(key)

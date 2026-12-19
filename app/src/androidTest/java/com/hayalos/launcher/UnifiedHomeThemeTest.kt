@@ -8,21 +8,15 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UnifiedHomeThemeTest {
-    @Test fun nineSkinsShareCatalogGeometry() {
-        assertEquals(9, Themes.size)
-        assertEquals(9, Themes.map { it.id }.toSet().size)
-        assertEquals(9, Themes.map { homePalette(it) }.toSet().size)
-        assertEquals(1, Themes.count { it.light })
-        for (theme in Themes) {
-            assertEquals(10, homePalette(theme).size)
-            assertEquals(Themes.first().corner, theme.corner)
-            assertEquals(Themes.first().tile, theme.tile)
-            assertEquals(Themes.first().dockStyle, theme.dockStyle)
-            assertEquals(theme.id, tvThemeBackground(theme.id).id)
+    @Test fun singleApprovedThemeAndOldIndices() {
+        assertEquals(1, Themes.size)
+        assertEquals("midnight", Themes.single().id)
+        assertEquals(10, homePalette(Themes.single()).size)
+        assertFalse(Themes.single().light)
+        for (old in -1..20) {
+            assertEquals(0, unifiedThemeIndex(old))
+            assertEquals(0, unifiedThemeIndex(old, true))
         }
-        assertEquals(1, unifiedThemeIndex(9))
-        assertEquals(8, unifiedThemeIndex(10))
-        assertEquals(0, unifiedThemeIndex(11))
     }
     @Test fun shelfOrderPersistsAndResetsWithoutDuplicates() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

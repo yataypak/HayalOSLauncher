@@ -53,7 +53,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         home = source("TvHome.kt")
         self.assertIn("SignatureHomeHeader", home)
         self.assertIn("rotationZ=-90f", home)
-        self.assertIn('val continueColumns = if (homeTheme.isSignatureTheme()) 2', home)
+        self.assertIn('val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) 2', home)
 
     def test_professional_theme_and_single_player_rail(self):
         player = source("HayTvPlayer.kt")

@@ -127,8 +127,8 @@ private fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
             }
             tile(.025f,.035f,.95f,.12f,homePanel(theme))
             repeat(10) { i -> tile(.04f+i*.092f,.07f,.064f,.048f,p[i].copy(alpha=.85f)) }
-            tile(.025f,.18f,.31f,.28f,theme.hues.b)
-            repeat(6) { i -> tile(.35f+(i%3)*.21f,.18f+(i/3)*.145f,.198f,.13f,homePanel(theme)) }
+            tile(.025f,.18f,.465f,.28f,theme.hues.b)
+            repeat(4) { i -> tile(.505f+(i%2)*.235f,.18f+(i/2)*.145f,.225f,.13f,homePanel(theme)) }
             repeat(3) { row ->
                 val y = .49f+row*.13f
                 tile(.025f,y,.045f,.115f,p[row])

@@ -512,7 +512,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = if (compactLayout) 5.dp else 9.dp)
                 .clip(RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
                 .background(hayalSurfaceBrush(LocalTheme.current))
-                .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = .72f), Color.White.copy(alpha = .12f), h.b.copy(alpha = .55f))), RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
+                .border(.8.dp, hayalOutline(LocalTheme.current), RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
                 .padding(horizontal = if (compactLayout) 9.dp else 17.dp, vertical = if (compactLayout) 7.dp else 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -653,7 +653,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                             appShape
                         )
                     ) {
-                        Box(Modifier.fillMaxWidth().height(3.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, h.a, h.b, Color.Transparent))).align(Alignment.TopCenter))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(hayalOutline(LocalTheme.current,f)).align(Alignment.TopCenter))
                         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.clip(RoundedCornerShape(50.dp)).background(h.a.copy(alpha = if (f) .35f else .16f)).padding(horizontal = 7.dp, vertical = 3.dp)) {
@@ -671,7 +671,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                             }
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                 Box(Modifier.size(appIconDp + 17.dp).clip(RoundedCornerShape(20.dp))
-                                    .background(Brush.radialGradient(listOf(h.a.copy(alpha = if (f) .42f else .22f), h.b.copy(alpha = .13f), Color.Transparent)))
+                                    .background(hayalSurfaceBrush(LocalTheme.current,f))
                                     .border(1.dp, Color.White.copy(alpha = if (f) .25f else .10f), RoundedCornerShape(20.dp)),
                                     contentAlignment = Alignment.Center) {
                                     Image(app.icon, null, Modifier.size(appIconDp).clip(RoundedCornerShape(15.dp)))

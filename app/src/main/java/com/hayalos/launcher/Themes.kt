@@ -94,9 +94,9 @@ val Themes = listOf(
 internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false): Int = 0
 
 val HayalMainDockPalette = listOf(
-    Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
-    Color(0xFF078B78), Color(0xFF174A91), Color(0xFF7434B5), Color(0xFFB58A28),
-    Color(0xFF267C9B), Color(0xFF8A315B)
+    Color(0xFF985666), Color(0xFF86596B), Color(0xFF497EA1), Color(0xFF516C9B),
+    Color(0xFF3D8176), Color(0xFF476F96), Color(0xFF766195), Color(0xFF8F7B4D),
+    Color(0xFF447C92), Color(0xFF825A7C)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
@@ -317,7 +317,7 @@ fun ThemeBackground(theme: AppTheme, animate: Boolean, motionSpeed: Int = 1) {
 /** Temaya özel canlı arka plan çizimi. */
 @Composable
 private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed: Int) {
-    if (theme.isArtReferenceTheme()) { UnifiedHomeBackdrop(theme); return }
+    if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) { UnifiedHomeBackdrop(theme); return }
     val transition = rememberInfiniteTransition(label = "tvThemeGlow")
     val animated = if (animate) {
         transition.animateFloat(

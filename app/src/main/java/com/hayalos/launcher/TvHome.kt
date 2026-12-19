@@ -683,6 +683,14 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     }
                 }
             }
+            if(TopMenuButtonPrefs.visible(context,"prayer") && widgetEnabled(ui.cfg,"prayer")) FocusBox(Modifier.size(if(ultraCompact) 23.dp else 32.dp),shape,bareSurface=true,onClick={ui.go("prayer_settings")},onLongClick={topButtonConfigKey="prayer"}) { focused ->
+                Box(Modifier.fillMaxSize().clip(shape).background(hayalSurfaceBrush(artTheme,focused)),contentAlignment=Alignment.Center) { ArtPrayerGlyph(artTheme,Modifier.size(20.dp)) }
+            }
+            if(TopMenuButtonPrefs.visible(context,"adhan") && widgetEnabled(ui.cfg,"prayer")) FocusBox(Modifier.size(24.dp),shape,bareSurface=true,onLongClick={topButtonConfigKey="adhan"},onClick={
+                val enabled=!PrayerPrefs.enabled(context); PrayerPrefs.setEnabled(context,enabled); adhanEnabled=enabled
+                if(!enabled && adhanPlaying) { val stop=Intent(context,AdhanPlaybackService::class.java).apply{action=AdhanPlaybackService.ACTION_STOP}; if(android.os.Build.VERSION.SDK_INT>=26) context.startForegroundService(stop) else context.startService(stop) }
+            }) { _ -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { Icon(if(adhanEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,"Ezan",tint=homeInk(artTheme),modifier=Modifier.size(14.dp)) } }
+            if(TopMenuButtonPrefs.visible(context,"qr")) FocusBox(Modifier.size(25.dp),shape,bareSurface=true,onClick={ui.go("haycast")},onLongClick={topButtonConfigKey="qr"}) { _ -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){ Text("QR",color=homeInk(artTheme),fontSize=9.sp) } }
             if(TopMenuButtonPrefs.visible(context,"clock") && widgetEnabled(ui.cfg,"clock")) FocusBox(Modifier.width(if(ultraCompact) 54.dp else 85.dp).height(if(ultraCompact) 34.dp else 44.dp),shape,bareSurface=true,showFocusBorder=false,onClick={hayCastPanelUrl=HayTvPhoneRemote.currentConnectionUrl();showProfilePanel=true},onLongClick={topButtonConfigKey="clock"}) { focused ->
                 Column(Modifier.fillMaxSize().clip(shape).background(hayalSurfaceBrush(artTheme,focused)).border(.7.dp,hayalOutline(artTheme,focused),shape),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     Text(SimpleDateFormat(if(ui.cfg.clock24.value) "HH:mm" else "h:mm",Locale("tr")).format(Date(now)),color=homeInk(artTheme),fontSize=if(ultraCompact) 14.sp else 18.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
@@ -1030,7 +1038,7 @@ private fun HayCastHomeQrButton(
 
 internal object TopNavButtonPrefs {
     private const val PREFS = "hayalos_top_nav_buttons"
-    val keys = listOf("home", "tv", "haylife", "haycast", "search")
+    val keys = listOf("home", "tv", "haylife", "haycast", "apps", "search")
     private val revision = mutableIntStateOf(0)
     fun visible(context: android.content.Context, key: String): Boolean {
         revision.intValue
@@ -1051,7 +1059,7 @@ private fun TopNavButtonSettingsDialog(
     onHomeIcon: () -> Unit,
     onIcon: (String) -> Unit
 ) {
-    val labels = mapOf("home" to "Ana sayfa", "tv" to "HayPlayer", "haylife" to "HayLife", "haycast" to "HayCast", "search" to "Ara")
+    val labels = mapOf("home" to "Ana sayfa", "tv" to "HayPlayer", "haylife" to "HayLife", "haycast" to "HayCast", "apps" to "Uygulamalar", "search" to "Ara")
     var revision by remember { mutableIntStateOf(0) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(.88f).widthIn(max = 420.dp).clip(RoundedCornerShape(16.dp))
@@ -1094,7 +1102,7 @@ internal object TopMenuButtonPrefs {
     private val revision = mutableIntStateOf(0)
     fun visible(context: android.content.Context, key: String): Boolean {
         revision.intValue
-        return context.getSharedPreferences(PREFS, 0).getBoolean(key, true)
+        return context.getSharedPreferences(PREFS, 0).getBoolean(key, key == "weather" || key == "clock")
     }
     fun setVisible(context: android.content.Context, key: String, visible: Boolean) {
         context.getSharedPreferences(PREFS, 0).edit().putBoolean(key, visible).apply()
@@ -2540,7 +2548,7 @@ private data class MosaicMediaEntry(
 
 private object ContinueShelfPrefs {
     private var loaded = false
-    val count = mutableIntStateOf(6)
+    val count = mutableIntStateOf(4)
     val gap = mutableIntStateOf(1)
     val radius = mutableIntStateOf(2)
     val widthInset = mutableIntStateOf(1)
@@ -2559,7 +2567,7 @@ private object ContinueShelfPrefs {
     fun load(context: android.content.Context) {
         if (loaded) return
         val p = context.getSharedPreferences("hayalos_continue_shelf", 0)
-        count.intValue = p.getInt("count", 6).coerceIn(1, 10)
+        count.intValue = p.getInt("count", 4).coerceIn(1, 10)
         gap.intValue = p.getInt("gap", 1).coerceIn(0, 4)
         radius.intValue = p.getInt("radius", 2).coerceIn(0, 5)
         widthInset.intValue = p.getInt("widthInset", p.getInt("inset", 1)).coerceIn(0, 4)
@@ -3098,7 +3106,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                         verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         if (homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) Text("ÖNE ÇIKAN", color = homeMuted(homeTheme), fontSize = 9.sp, letterSpacing = 1.5.sp)
                         Text(featured?.title ?: "Filmleri keşfet", color = if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else Color.White,
-                            fontFamily = artTitleFont(homeTheme), fontSize = if (homeTheme.isParchmentTheme()) { if (compact) 25.sp else 38.sp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 42.sp else 58.sp } else if(homeTheme.isSignatureTheme()) { if(compact) 26.sp else 36.sp } else if (compact) 13.sp else 17.sp, fontWeight = if(homeTheme.isSignatureTheme()) FontWeight.SemiBold else if (homeTheme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black,
+                            fontFamily = artTitleFont(homeTheme), fontSize = if (homeTheme.isParchmentTheme()) { if (compact) 25.sp else 38.sp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 42.sp else 58.sp } else if(homeTheme.isSignatureTheme()) { if(compact) 19.sp else 28.sp } else if (compact) 13.sp else 17.sp, fontWeight = if(homeTheme.isSignatureTheme()) FontWeight.SemiBold else if (homeTheme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             when (featured?.kind) {
@@ -3111,7 +3119,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                         )
                         if ((homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) && !featured?.description.isNullOrBlank()) Text(featured?.description.orEmpty(), color = homeInk(homeTheme), fontSize = if (compact) 9.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(7.dp))
-                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else if (homeTheme.id == "watercolor") Brush.linearGradient(listOf(Color(0xFF102F53), Color(0xFF164C75))) else if(homeTheme.isSignatureTheme()) Brush.horizontalGradient(listOf(Color(0xFF9BE4D9),Color(0xFF68CFC0))) else Brush.linearGradient(listOf(Color(0xFFFFD36F), Color(0xFFF2B32F))))
+                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else if (homeTheme.id == "watercolor") Brush.linearGradient(listOf(Color(0xFF102F53), Color(0xFF164C75))) else if(homeTheme.isSignatureTheme()) Brush.horizontalGradient(listOf(Color(0xFFF1E1BF),Color(0xFFE6C993))) else Brush.linearGradient(listOf(Color(0xFFFFD36F), Color(0xFFF2B32F))))
                             .border(1.dp, if (themedGlass) accent.copy(alpha = .85f) else Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -3174,8 +3182,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                         }
                     }
                 }
-                val continueCount = if (homeTheme.isSignatureTheme()) ContinueShelfPrefs.count.intValue.coerceIn(1,4) else if (homeTheme.isParchmentTheme()) ContinueShelfPrefs.count.intValue.coerceAtMost(3) else ContinueShelfPrefs.count.intValue
-                val continueColumns = if (homeTheme.isSignatureTheme()) 2 else if (homeTheme.isParchmentTheme()) 1 else when (continueCount) { 1 -> 1; 2 -> 2; 3 -> 3; in 4..6 -> 3; else -> 5 }
+                val continueCount = if (homeTheme.isParchmentTheme()) ContinueShelfPrefs.count.intValue.coerceAtMost(3) else ContinueShelfPrefs.count.intValue
+                val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) 2 else if (homeTheme.isParchmentTheme()) 1 else when (continueCount) { 1 -> 1; 2 -> 2; 3 -> 3; in 4..6 -> 3; else -> 5 }
                 val continueRows = kotlin.math.ceil(continueCount.toFloat() / continueColumns).toInt().coerceAtLeast(1)
                 val continueGap = listOf(2.dp, 4.dp, 7.dp, 10.dp, 14.dp)[ContinueShelfPrefs.gap.intValue]
                 val continueRadius = listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp, 26.dp)[ContinueShelfPrefs.radius.intValue]
@@ -3613,6 +3621,7 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
 
 @Composable
 private fun MosaicShelfDivider() {
+    if (LocalTheme.current.isSignatureTheme()) return
     Box(
         Modifier.fillMaxWidth().padding(start = 31.dp, end = 2.dp).height(1.dp)
             .background(if (LocalTheme.current.id == "midnight") Brush.horizontalGradient(listOf(Color.Transparent, HayalMainDockPalette[2].copy(alpha = .22f), HayalMainDockPalette[6], HayalMainDockPalette[4].copy(alpha = .35f), Color.Transparent)) else Brush.horizontalGradient(listOf(Color.Transparent, themeColor(Color(0x66B88618), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0x66B88618), LocalTheme.current), Color.Transparent)))
@@ -3958,7 +3967,7 @@ private fun MosaicContentShelf(
                 // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
                 val categoryTextScale = dimensionScale[shelfAppearance.categoryTextSize]
                 val categoryLabel = ShelfCategoryLabelPrefs.get(shelfContext, shelfId, category)
-                val categoryWidth = if(homeTheme.isSignatureTheme()) (innerWidth.value * (categoryLabel.length + 4f) / categories.sumOf { it.length + 4 }.coerceAtLeast(1)).coerceAtLeast(if(compact) 36f else 48f) else if (homeTheme.isArtReferenceTheme()) (categoryLabel.length * 4.4f * categoryTextScale + 14f).coerceAtLeast(29f) else ((innerWidth + 6.dp * (visibleCategories - 1)) / visibleCategories).value
+                val categoryWidth = if(homeTheme.isSignatureTheme()) ((innerWidth.value - (categories.size-1).coerceAtLeast(0)*4f).coerceAtLeast(1f) * (categoryLabel.length + 4f) / categories.sumOf { it.length + 4 }.coerceAtLeast(1)).coerceAtLeast(if(compact) 36f else 48f) else if (homeTheme.isArtReferenceTheme()) (categoryLabel.length * 4.4f * categoryTextScale + 14f).coerceAtLeast(29f) else ((innerWidth + 6.dp * (visibleCategories - 1)) / visibleCategories).value
                     .coerceAtLeast(categoryLabel.length * 5.2f * categoryTextScale + 12f)
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
@@ -4113,6 +4122,7 @@ private fun MosaicContentShelf(
                                     if (backgroundCustomized) Color(itemAppearance.background) else cardAccent.copy(alpha = if (glassTheme) .22f else .16f),
                                     cardAccent
                                 ) else if (backgroundCustomized) Brush.linearGradient(listOf(Color(itemAppearance.background), Color(itemAppearance.background)))
+                                else if(homeTheme.isSignatureTheme()) hayalSurfaceBrush(homeTheme,focused)
                                 else Brush.linearGradient(listOf(
                                     cardAccent.copy(alpha = .25f),
                                     homePanel(homeTheme), homePanel(homeTheme),
@@ -4829,7 +4839,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = sections.visible("dock") && c.wDock.value && !LocalHideDock.current
-                val dockHeight = (48 * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 4).dp * sections.sizeScale("dock")
+                val dockHeight = ((if(theme.isSignatureTheme()) 54 else 48) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 6).dp * sections.sizeScale("dock")
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
                 val inlineArtDock = theme.isArtReferenceTheme() && showDock && !verticalDock && !ultraTiny && canvasWidth >= 640.dp
                 val verticalDockWidth = 58.dp * sections.sizeScale("dock")
@@ -4851,7 +4861,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                         .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
                         .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape)
                         .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockContainerAppearance = true }) },
-                        36.dp, angledTiles = !theme.isArtReferenceTheme() && !theme.isSignatureTheme())
+                        if(theme.isSignatureTheme()) 30.dp else 36.dp, angledTiles = !theme.isArtReferenceTheme() && !theme.isSignatureTheme(), onSettings = { ui.go("settings") })
                 }
                     if(!theme.isSignatureTheme() || !showDock || verticalDock) FocusBox(Modifier.align(Alignment.BottomEnd).width(96.dp).height(38.dp), RoundedCornerShape(10.dp), onClick = { editHome = true }, onLongClick = { showDockContainerAppearance = true }) { focused ->
                         Row(Modifier.fillMaxSize().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -4912,7 +4922,7 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
         Row(Modifier.weight(1f).fillMaxHeight().clip(shape).background(hayalSurfaceBrush(theme)).border(.7.dp,hayalOutline(theme),shape).padding(2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             val items=listOf(Triple("home","ANA",Icons.Rounded.Home),Triple("tv","HAYPLAYER",Icons.Rounded.PlayArrow),Triple("haylife","HAYLIFE",Icons.Rounded.Favorite),Triple("haycast","HAYCAST",Icons.Rounded.Tv),Triple("apps","UYGULAMALAR",Icons.Rounded.Apps),Triple("search","ARA",Icons.Rounded.Search))
             items.forEach { (key,label,icon) ->
-                if(key=="apps" || TopNavButtonPrefs.visible(context,key)) {
+                if(TopNavButtonPrefs.visible(context,key)) {
                     val selected=active==key || (key=="tv" && active=="haytv")
                     val itemShape=RoundedCornerShape(7.dp)
                     FocusBox(Modifier.weight(if(key=="apps" && !tiny) 1.2f else 1f).fillMaxHeight(),itemShape,bareSurface=true,showFocusBorder=false,onLongClick={if(key=="home" && onHomeEdit!=null) onHomeEdit() else onEdit(when(key){"home"->"nav_ana";"tv"->"nav_hayplayer";"search"->"search";"apps"->"nav_ana";else->"nav_"+key})},onClick={if(key=="apps") ui.goApps("Tümü") else ui.go(if(key=="tv") "haytv" else key)}) { focused ->

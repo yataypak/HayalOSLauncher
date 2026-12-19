@@ -1426,7 +1426,7 @@ private fun DockAllAppsButton(onLongClick: () -> Unit, onClick: () -> Unit) {
     FocusBox(Modifier.width(58.dp).height(36.dp), RoundedCornerShape(11.dp),
         onLongClick = onLongClick, onClick = onClick) { focused ->
         Row(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
-            .background(if (focused) theme.hues.a.copy(alpha = .30f) else theme.hues.a.copy(alpha = .14f))
+            .background(hayalSurfaceBrush(theme,focused))
             .border(if (focused) 1.5.dp else 1.dp, if (focused) Color.White else theme.hues.a.copy(alpha = .55f), RoundedCornerShape(11.dp))
             .padding(horizontal = 5.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(14.dp))
@@ -1437,7 +1437,7 @@ private fun DockAllAppsButton(onLongClick: () -> Unit, onClick: () -> Unit) {
 }
 
 @Composable
-fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false) {
+fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false, onSettings: (() -> Unit)? = null) {
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val glassTheme = t.id == "glass-label"
@@ -1461,7 +1461,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val customLabelColorIndex = dockPrefs.getInt("customLabelColor", -1)
     val customTileColorIndex = dockPrefs.getInt("customTileColor", -1)
     val dockLabelSize = (7 + dockPrefs.getInt("labelSize", 4).coerceIn(0, 6)).sp
-    val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else if (t.isArtReferenceTheme()) homeInk(t) else null
+    val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else if (t.isArtReferenceTheme() || t.isSignatureTheme()) homeInk(t) else null
     val dockTileColor = if (customTileColorIndex in dockPalette.indices) dockPalette[customTileColorIndex] else null
     val itemGap = if (angledTiles) 0.dp else dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", true)
@@ -1547,6 +1547,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                         else DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
                     }
                 }
+                if(onSettings != null) DockSettingsButton(onSettings)
             }
         } else {
             val rows = dockRows.coerceIn(2, 3)
@@ -1567,6 +1568,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                             if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size)
                             else GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
                         }
+                        if(rowIndex == rows-1 && onSettings != null) DockSettingsButton(onSettings)
                     }
                 }
             }
@@ -1577,6 +1579,18 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             onDismiss = { dockItemAppearanceTarget = null })
     }
     if (showDockAppearance) DockAppearanceDialog(onDismiss = { showDockAppearance = false }, onChanged = { dockAppearanceRevision++ })
+}
+
+@Composable
+private fun DockSettingsButton(onClick: () -> Unit) {
+    val theme = LocalTheme.current
+    val shape=RoundedCornerShape(8.dp)
+    FocusBox(Modifier.width(74.dp).height(36.dp),shape,bareSurface=true,onClick=onClick) { focused ->
+        Row(Modifier.fillMaxSize().clip(shape).background(hayalSurfaceBrush(theme,focused)).border(.7.dp,hayalOutline(theme,focused),shape),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterHorizontally)) {
+            Icon(Icons.Rounded.Settings,"Ayarlar",tint=homeInk(theme),modifier=Modifier.size(15.dp))
+            Text("Ayarlar",color=homeInk(theme),fontSize=9.sp,maxLines=1)
+        }
+    }
 }
 
 /** Dikey dock (Midnight Ocean). */

@@ -99,9 +99,9 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 
 // UI-only theme colors; video surface and playback state are independent.
 private val HayPurple: Color
-    @Composable get() = homePalette(LocalTheme.current)[1]
+    @Composable get() = homeFocus(LocalTheme.current)
 private val HayPurpleBright: Color
-    @Composable get() = when (LocalTheme.current.id) { "gold-parchment" -> Color(0xFFEBC88B); "watercolor" -> Color(0xFFBDDDE8); else -> homeCardOutline(LocalTheme.current) }
+    @Composable get() = when (LocalTheme.current.id) { "gold-parchment" -> Color(0xFFEBC88B); "watercolor" -> Color(0xFFBDDDE8); else -> homeFocus(LocalTheme.current) }
 private val HayPanel: Color
     @Composable get() = hayalSurface(LocalTheme.current, video = true)
 private val HayLine: Color
@@ -4403,7 +4403,7 @@ private fun PlayerTransportButton(
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
             .background(if (focused) Brush.linearGradient(listOf(HayPurple, HayPanel))
-                else if(artTheme.isArtReferenceTheme()) hayalSurfaceBrush(artTheme,video=true) else Brush.linearGradient(listOf(Color(0x332C2340), Color(0x22101420))))
+                else if(artTheme.isArtReferenceTheme() || artTheme.isSignatureTheme()) hayalSurfaceBrush(artTheme,video=true) else Brush.linearGradient(listOf(Color(0x332C2340), Color(0x22101420))))
             .border(if (focused) 1.6.dp else .6.dp,
                 if (focused) Color.White else Color.White.copy(.10f), shape)
             .artFrame(artTheme,focused).clickable(enabled = enabled, onClick = onClick),

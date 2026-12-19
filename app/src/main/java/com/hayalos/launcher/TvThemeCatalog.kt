@@ -321,7 +321,7 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     fun shelfOrder(): List<String> {
         revision.intValue
         val saved = prefs.getString("$themeId.shelfOrder", null).orEmpty().split(",")
-        val defaults = if (themeId in setOf("gold-parchment", "watercolor")) listOf("movies", "series", "channels", "favorite_tv", "favorite_radio", "radio", "widgets") else shelfKeys
+        val defaults = if (themeId in setOf("midnight", "gold-parchment", "watercolor")) listOf("movies", "series", "channels", "favorite_tv", "favorite_radio", "radio", "widgets") else shelfKeys
         return (saved.filter { it in shelfKeys } + defaults).distinct()
     }
     fun moveShelf(key: String, delta: Int) {

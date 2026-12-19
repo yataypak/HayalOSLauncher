@@ -373,7 +373,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
     val mobile = LocalConfiguration.current.screenWidthDp < 600
     val elementId = "button.${text.hashCode()}"
     val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 3)
-    val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else if (theme.isArtReferenceTheme()) RoundedCornerShape(50) else RoundedCornerShape(if (mobile) 11.dp else 14.dp)
+    val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else if (theme.isArtReferenceTheme()) RoundedCornerShape(50) else RoundedCornerShape(if (theme.isSignatureTheme()) 8.dp else if (mobile) 11.dp else 14.dp)
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
     val customSurface = theme.isSignatureTheme() || theme.isArtReferenceTheme() || appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
     val widthScale = 0.85f + appearance.width * 0.075f
@@ -399,7 +399,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
         Row(
             Modifier.fillMaxSize()
                 .then(if (customSurface) Modifier.clip(shape).background(fill, shape)
-                    .border(1.dp, if (theme.isArtReferenceTheme() && appearance.border == 0x667E9AB8) hayalOutline(theme,focused||selected) else border, shape).artFrame(theme,focused||selected) else Modifier)
+                    .border(1.dp, if ((theme.isArtReferenceTheme() || theme.isSignatureTheme()) && appearance.border == 0x667E9AB8) hayalOutline(theme,focused||selected) else border, shape).artFrame(theme,focused||selected) else Modifier)
                 .padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

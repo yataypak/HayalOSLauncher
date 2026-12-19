@@ -108,7 +108,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 .padding(horizontal = 22.dp)
                 .widthIn(max = 430.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(if (theme.isArtReferenceTheme()) homePanel(theme).copy(alpha = cardOpacity) else themeColor(Color(0xF21B2A40), theme).copy(alpha = cardOpacity))
+                .background(if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) homePanel(theme).copy(alpha = cardOpacity) else themeColor(Color(0xF21B2A40), theme).copy(alpha = cardOpacity))
                 .border(1.dp, themeColor(Color(0x667FA8D8), LocalTheme.current).copy(alpha = cardOpacity), RoundedCornerShape(20.dp))
                 .artFrame(theme).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
