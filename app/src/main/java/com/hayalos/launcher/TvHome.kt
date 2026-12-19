@@ -4929,6 +4929,7 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
     val gold = theme.isParchmentTheme()
     val context = LocalContext.current
     val shape = RoundedCornerShape(9.dp)
+    var widgetDetail by remember { mutableStateOf("") }
     data class Entry(val route: String, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val referenceIndex: Int)
     val entries = if (gold) listOf(
         Entry("home","ANA",Icons.Rounded.Home,0), Entry("haytv","CANLI TV",Icons.Rounded.LiveTv,1),
@@ -4975,15 +4976,23 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
             Column(Modifier.fillMaxWidth().clip(shape).background(hayalSurfaceBrush(theme)).artFrame(theme).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
                 if(ui.cfg.wWeather.value) {
                     Text("Hava Durumu",color=homeInk(theme),fontFamily=artTitleFont(theme),fontSize=9.sp)
-                    CompactFiveDayWeatherStrip(ui,91.dp,onClick={ui.go("haylife")})
+                    CompactFiveDayWeatherStrip(ui,91.dp,onClick={widgetDetail="weather"})
                 }
                 if(widgetEnabled(ui.cfg,"exchange")) {
-                    FocusBox(Modifier.fillMaxWidth().height(56.dp),RoundedCornerShape(6.dp),bareSurface=true,onClick={ui.go("haylife")},onLongClick=onMenuEdit) { _ ->
+                    FocusBox(Modifier.fillMaxWidth().height(56.dp),RoundedCornerShape(6.dp),bareSurface=true,onClick={widgetDetail="exchange"},onLongClick=onMenuEdit) { _ ->
                         StudioWidget("exchange",ui,Modifier.fillMaxSize())
                     }
                 }
                 val profilePrefs=context.getSharedPreferences("hayalos_profile",0)
                 ProfileAvatarButton(profilePrefs.getString("image",null),profilePrefs.getString("name","Profilim")?:"Profilim",32.dp,0){ui.go("settings")}
+            }
+        }
+    }
+    if(widgetDetail.isNotBlank()) {
+        Dialog(onDismissRequest={widgetDetail=""}) {
+            Column(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(14.dp)).background(hayalSurfaceBrush(theme)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                GlassButton("Kapat",Icons.Rounded.Close) { widgetDetail="" }
+                StudioWidget(widgetDetail,ui,Modifier.weight(1f).fillMaxWidth(),fullDetail=true)
             }
         }
     }
