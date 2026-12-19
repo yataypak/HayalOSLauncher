@@ -593,7 +593,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                     items(hayFeedServices.filter{it.name in setOf("WhatsApp","Telegram","YouTube")},key={it.name}){service ->
                         Column(Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme),RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                             Text(service.name,color=homeInk(theme),fontWeight=FontWeight.Bold)
-                            Text(when(service.name){"WhatsApp"->"Telefonda WhatsApp > Bağlı cihazlar > Cihaz bağla. Resmi web ekranında çıkan QR kodu okut.";"Telegram"->"Telefonda Telegram > Ayarlar > Cihazlar > Masaüstü cihazı bağla. Resmi web ekranındaki QR kodu okut.";else->"Google resmi TV yetkilendirmesi: telefonda gösterilen adresi aç ve TV kodunu gir."},color=homeMuted(theme),fontSize=12.sp)
+                            Text(when(service.name){"WhatsApp"->"Telefonda WhatsApp > Bağlı cihazlar > Cihaz bağla. Resmi web ekranında çıkan QR kodu okut.";"Telegram"->"Telefonda Telegram > Ayarlar > Cihazlar > Masaüstü cihazı bağla. Resmi web ekranındaki QR kodu okut.";else->"Kendi OAuth istemcinle Google TV kodu al; telefonda resmi adresi aç ve kodu gir."},color=homeMuted(theme),fontSize=12.sp)
                             GlassButton("Eşleştirmeyi aç",Icons.Rounded.PhoneAndroid,Modifier.fillMaxWidth()){pairingOpen=false;if(service.name=="YouTube")youtubeConnect=true else serviceConfirm=service}
                         }
                     }
@@ -1067,7 +1067,7 @@ private fun HayFeedAccounts(ctx:Context,modifier:Modifier,messengers:List<MediaF
         }
         if(info.isNotBlank()) item { Text(info,color=homeInk(theme),fontSize=12.sp) }
         item { Text("Bluesky",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Açık profiller anahtarsız okunur. Hesap yazma yetkisi henüz bağlanmadı.",color=homeMuted(theme)) }
-        item { Text("YouTube",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Kanal RSS akışı anahtarsız. TV koduyla resmi abonelik erişimi için geliştirici OAuth kaydı gerekir.",color=homeMuted(theme));GlassButton("TV koduyla bağla",Icons.Rounded.QrCode,Modifier.fillMaxWidth(),onClick=onYoutube) }
+        item { Text("YouTube",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Kanal RSS akışı anahtarsız. İsteyen kullanıcı kendi Google Cloud OAuth istemcisiyle aboneliklerini içe aktarabilir.",color=homeMuted(theme));GlassButton("TV koduyla bağla",Icons.Rounded.QrCode,Modifier.fillMaxWidth(),onClick=onYoutube) }
         item { Text("Instagram / Facebook / X / TikTok",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Resmi uygulama kaydı ve platform izinleri gerektirir. Açık kaynaklar veya entegre kaynak görünümü kullanılabilir.",color=homeMuted(theme)) }
     }
 }
@@ -1107,65 +1107,85 @@ private fun HayFeedYoutubePlayer(videoId:String,modifier:Modifier=Modifier) {
     }
 }
 
-/** Developer-operated HTTPS broker supplies provider-issued device codes. No client secret in APK. */
+/** User-owned Google TV OAuth application; credentials and tokens are session-only.
+ * Requests go directly to Google's official endpoints. No HayFeed backend required. */
 private object HayFeedYoutubeDevice {
-    data class Grant(val ticket:String,val code:String,val verification:String,val expiresAt:Long,val interval:Int)
+    data class Grant(val device:String,val code:String,val verification:String,val expiresAt:Long,val interval:Int)
     data class Channel(val id:String,val title:String)
-    val configured: Boolean get() = BuildConfig.HAYFEED_AUTH_URL.isNotBlank()
-    private fun request(path:String,body:JSONObject):JSONObject {
-        check(configured){"YouTube bağlantı sunucusu henüz yapılandırılmadı."}
-        val root=URL(BuildConfig.HAYFEED_AUTH_URL)
-        require(root.protocol=="https" && root.userInfo==null && root.host.isNotBlank() && (root.port==-1 || root.port==443) && root.query==null && root.ref==null)
-        val c=URL(root.toString().trimEnd('/')+path).openConnection() as HttpURLConnection
-        c.instanceFollowRedirects=false;c.connectTimeout=10000;c.readTimeout=150000
-        c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Accept","application/json")
+    private fun request(url:String,form:Map<String,String>?=null,token:String=""):JSONObject {
+        val c=URL(url).openConnection() as HttpURLConnection
+        c.instanceFollowRedirects=false;c.connectTimeout=10000;c.readTimeout=20000
+        c.setRequestProperty("Accept","application/json")
+        if(token.isNotBlank())c.setRequestProperty("Authorization","Bearer "+token)
         try {
-            c.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))}
+            if(form!=null){
+                c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("Content-Type","application/x-www-form-urlencoded")
+                c.outputStream.use{it.write(form.entries.joinToString("&"){e->Uri.encode(e.key)+"="+Uri.encode(e.value)}.toByteArray(Charsets.UTF_8))}
+            }
             val status=c.responseCode
             val out=ByteArrayOutputStream()
             (if(status in 200..299)c.inputStream else c.errorStream)?.use{stream->val buf=ByteArray(8192);while(true){val n=stream.read(buf);if(n<0)break;require(out.size()+n<=2*1024*1024){"Yanıt çok büyük."};out.write(buf,0,n)}}
-            return runCatching{JSONObject(out.toString("UTF-8"))}.getOrElse{error("Bağlantı başarısız (HTTP "+status+").")}
+            val j=runCatching{JSONObject(out.toString("UTF-8"))}.getOrElse{error("Google bağlantısı başarısız (HTTP "+status+").")}
+            if(status !in 200..299 && !j.has("error"))error("Google bağlantısı başarısız (HTTP "+status+").")
+            return j
         } finally {c.disconnect()}
     }
-    fun start():Grant {
-        val j=request("/youtube/start",JSONObject())
-        require(!j.has("error")){"Cihaz kodu alınamadı: "+j.optString("error")}
-        val url=j.getString("verification_url")
+    fun start(client:String):Grant {
+        require(client.matches(Regex("[A-Za-z0-9._-]+[.]apps[.]googleusercontent[.]com"))){"Geçerli TV OAuth istemci kimliği girin."}
+        val j=request("https://oauth2.googleapis.com/device/code",mapOf("client_id" to client,"scope" to "https://www.googleapis.com/auth/youtube.readonly"))
+        require(!j.has("error")){"Google cihaz kodu vermedi: "+j.optString("error")}
+        val url=j.optString("verification_url").ifBlank{j.optString("verification_uri")}
         val u=URL(url)
         require(u.protocol=="https" && u.userInfo==null && u.host in setOf("www.google.com","google.com","accounts.google.com","g.co") && (u.port==-1 || u.port==443)){"Yetkilendirme adresi doğrulanamadı."}
-        return Grant(j.getString("ticket"),j.getString("user_code"),url,android.os.SystemClock.elapsedRealtime()+j.getLong("expires_in").coerceIn(1,1800)*1000,j.optInt("interval",5).coerceIn(5,120))
+        return Grant(j.getString("device_code"),j.getString("user_code"),url,android.os.SystemClock.elapsedRealtime()+j.getLong("expires_in").coerceIn(1,1800)*1000,j.optInt("interval",5).coerceIn(5,120))
     }
-    suspend fun poll(g:Grant):List<Channel> {
+    suspend fun poll(client:String,secret:String,g:Grant):String {
         var interval=g.interval
         while(android.os.SystemClock.elapsedRealtime()<g.expiresAt){
             delay(interval*1000L)
             if(android.os.SystemClock.elapsedRealtime()>=g.expiresAt)break
-            val j=withContext(Dispatchers.IO){request("/youtube/poll",JSONObject().put("ticket",g.ticket))}
-            val rows=j.optJSONArray("channels")
-            if(rows!=null)return (0 until rows.length()).mapNotNull{i->
-                val row=rows.optJSONObject(i) ?: return@mapNotNull null
-                val id=row.optString("id")
-                if(id.matches(Regex("UC[A-Za-z0-9_-]{22}")))Channel(id,row.optString("title").ifBlank{id}) else null
-            }.distinctBy{it.id}
+            val j=withContext(Dispatchers.IO){request("https://oauth2.googleapis.com/token",mapOf("client_id" to client,"client_secret" to secret,"device_code" to g.device,"grant_type" to "urn:ietf:params:oauth:grant-type:device_code"))}
+            val token=j.optString("access_token")
+            if(token.isNotBlank())return token
             when(val failure=j.optString("error")){"authorization_pending"->Unit;"slow_down"->interval=(interval+5).coerceAtMost(120);"access_denied"->error("Yetki reddedildi.");"expired_token"->error("Cihaz kodunun süresi doldu.");else->error("Google yetkilendirmesi başarısız: "+failure)}
         }
         error("Cihaz kodunun süresi doldu.")
+    }
+    fun subscriptions(token:String):List<Channel> {
+        val channels=mutableListOf<Channel>()
+        var page=""
+        repeat(10){
+            val j=request("https://www.googleapis.com/youtube/v3/subscriptions?part=snippet&mine=true&maxResults=50"+if(page.isBlank())"" else "&pageToken="+Uri.encode(page),token=token)
+            require(!j.has("error")){"YouTube abonelik erişimi başarısız. API etkinliğini ve izinleri kontrol et."}
+            val a=j.optJSONArray("items") ?: return channels
+            for(i in 0 until a.length()){
+                val snippet=a.optJSONObject(i)?.optJSONObject("snippet") ?: continue
+                val id=snippet.optJSONObject("resourceId")?.optString("channelId").orEmpty()
+                if(id.matches(Regex("UC[A-Za-z0-9_-]{22}")))channels.add(Channel(id,snippet.optString("title").ifBlank{id}))
+            }
+            page=j.optString("nextPageToken");if(page.isBlank())return channels.distinctBy{it.id}
+        }
+        return channels.distinctBy{it.id}
     }
 }
 @Composable
 private fun HayFeedYoutubeConnect(onClose:()->Unit,onAdd:(String,String)->Unit) {
     val theme=LocalTheme.current
+    val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
+    var client by remember{mutableStateOf("")}
+    var secret by remember{mutableStateOf("")}
     var grant by remember{mutableStateOf<HayFeedYoutubeDevice.Grant?>(null)}
     var busy by remember{mutableStateOf(false)}
     var info by remember{mutableStateOf("")}
     var channels by remember{mutableStateOf(emptyList<HayFeedYoutubeDevice.Channel>())}
     var selected by remember{mutableStateOf(emptySet<String>())}
     val qr=remember(grant?.verification){grant?.verification?.let{runCatching{HayTvPhoneRemote.qrCode(it,360)}.getOrNull()}}
+    val setupQr=remember{runCatching{HayTvPhoneRemote.qrCode("https://console.cloud.google.com/",300)}.getOrNull()}
     Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=androidx.compose.ui.window.SecureFlagPolicy.SecureOn)){
         Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             GlassButton("Geri / iptal",Icons.Rounded.ArrowBack,onClick=onClose)
-            Text("YouTube • TV cihaz kodu",color=homeInk(theme),fontSize=22.sp,fontWeight=FontWeight.Bold)
+            Text("YouTube • kendi API bağlantın",color=homeInk(theme),fontSize=22.sp,fontWeight=FontWeight.Bold)
             if(info.isNotBlank())Text(info,color=homeMuted(theme),fontSize=12.sp)
             if(grant!=null){
                 Text(grant!!.code,color=homeInk(theme),fontSize=32.sp,fontWeight=FontWeight.Bold)
@@ -1173,15 +1193,29 @@ private fun HayFeedYoutubeConnect(onClose:()->Unit,onAdd:(String,String)->Unit) 
                 if(qr!=null) androidx.compose.foundation.Image(qr.asImageBitmap(),contentDescription="Google resmi yetkilendirme adresi QR",modifier=Modifier.size(150.dp))
                 Text("Telefonunda Google adresini aç, TV kodunu gir ve abonelik okuma iznini onayla.",color=homeMuted(theme))
             } else if(channels.isEmpty()){
-                Text(if(HayFeedYoutubeDevice.configured)"Google hesabını TV koduyla bağla. API anahtarı, parola veya istemci sırrı girmen gerekmez." else "YouTube hesap bağlantısı geliştirici tarafından henüz etkinleştirilmedi. Kanal RSS kaynaklarını yine ekleyebilirsin.",color=homeMuted(theme),fontSize=12.sp)
-                Button(enabled=!busy && HayFeedYoutubeDevice.configured,onClick={
-                    busy=true;info=""
-                    scope.launch {try{
-                        val g=withContext(Dispatchers.IO){HayFeedYoutubeDevice.start()};grant=g
-                        channels=HayFeedYoutubeDevice.poll(g)
-                        info=if(channels.isEmpty())"Yetki alındı, ancak abonelik bulunamadı." else "Aboneliklerden HayFeed'e eklemek istediklerini seç."
-                    }catch(c:CancellationException){throw c}catch(e:Exception){info=e.message.orEmpty()}finally{busy=false;grant=null}}
-                }){Text(if(busy)"Bağlanıyor…" else "Resmi cihaz kodu al")}
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Text("Bu özellik isteğe bağlıdır. Kendi Google Cloud projen ve kotan kullanılır. HayalOS geliştiricisinin API anahtarı veya sunucusu gerekmez.",color=homeMuted(theme),fontSize=12.sp)
+                    Text("1. Google Cloud Console'da proje oluştur. 2. YouTube Data API v3'ü etkinleştir. 3. Google Auth Platform'da test hesabını ekle. 4. TVs and Limited Input devices türünde OAuth istemcisi oluştur. 5. Aşağıdaki alanları doldur.",color=homeInk(theme),fontSize=12.sp)
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        if(setupQr!=null) androidx.compose.foundation.Image(setupQr.asImageBitmap(),contentDescription="Google Cloud kurulum QR",modifier=Modifier.size(100.dp))
+                        GlassButton("Google Cloud Console",Icons.Rounded.OpenInNew){runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://console.cloud.google.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}}
+                    }
+                    val (edit1,gate1)=rememberTvKeyboardGate()
+                    OutlinedTextField(client,{client=it.take(512)},readOnly=!edit1,modifier=Modifier.fillMaxWidth().then(gate1),singleLine=true,label={Text("Kendi OAuth Client ID")})
+                    TvTextEditActions(client,onValueChange={client=it.take(512)})
+                    // Secret uses the system keyboard only; no custom text-edit/copy actions.
+                    OutlinedTextField(secret,{secret=it.take(512)},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Kendi OAuth Client Secret")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Password))
+                    Text("Google hesabının parolasını girme. İstemci bilgileri ve erişim tokenı diske kaydedilmez; yalnızca seçtiğin kanal RSS kaynakları saklanır.",color=homeMuted(theme),fontSize=11.sp)
+                    Button(enabled=!busy && client.isNotBlank() && secret.isNotBlank(),onClick={
+                        busy=true;info="";val id=client.trim();val credential=secret.trim()
+                        scope.launch {try{
+                            val g=withContext(Dispatchers.IO){HayFeedYoutubeDevice.start(id)};grant=g
+                            val token=HayFeedYoutubeDevice.poll(id,credential,g)
+                            channels=withContext(Dispatchers.IO){HayFeedYoutubeDevice.subscriptions(token)}
+                            info=if(channels.isEmpty())"Yetki alındı, ancak abonelik bulunamadı." else "Aboneliklerden HayFeed'e eklemek istediklerini seç."
+                        }catch(c:CancellationException){throw c}catch(e:Exception){info=e.message.orEmpty()}finally{busy=false;grant=null;secret=""}}
+                    }){Text(if(busy)"Bağlanıyor…" else "Resmi cihaz kodu al")}
+                }
             } else {
                 GlassButton("Seçilenleri akışa ekle",Icons.Rounded.Add,Modifier.fillMaxWidth()){channels.filter{it.id in selected}.forEach{onAdd(it.id,it.title)};onClose()}
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
