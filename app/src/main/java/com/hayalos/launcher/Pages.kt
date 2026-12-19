@@ -2234,6 +2234,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     .background(hayalSurfaceBrush(activeTheme)).artFrame(activeTheme).padding(7.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Ayarlar menüsü", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme), fontSize = 18.sp)
+                    ReferenceArtUnderline(activeTheme, Modifier.fillMaxWidth(.72f).height(6.dp))
                     LazyColumn(Modifier.weight(1f).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         items(settingsGroups.size) { index ->
                             SettingsCategoryItem(settingsGroups[index].first, mainGroup == index, Modifier.fillMaxWidth().height(43.dp)) { openSettingsGroup(index) }

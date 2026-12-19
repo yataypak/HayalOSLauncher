@@ -154,6 +154,7 @@ private val themeStars = Random(271).let { random -> List(120) { Triple(random.n
 /** Lightweight painted backdrop, not a baked screenshot: content and all controls remain live. */
 @Composable
 fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
+    if (theme.isArtReferenceTheme()) { ReferenceArtBackdrop(theme, modifier); return }
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -315,7 +316,8 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     fun shelfOrder(): List<String> {
         revision.intValue
         val saved = prefs.getString("$themeId.shelfOrder", null).orEmpty().split(",")
-        return (saved.filter { it in shelfKeys } + shelfKeys).distinct()
+        val defaults = if (themeId in setOf("gold-parchment", "watercolor")) listOf("movies", "series", "channels", "favorite_tv", "favorite_radio", "radio", "widgets") else shelfKeys
+        return (saved.filter { it in shelfKeys } + defaults).distinct()
     }
     fun moveShelf(key: String, delta: Int) {
         val order = shelfOrder().toMutableList()

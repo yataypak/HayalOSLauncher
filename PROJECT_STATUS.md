@@ -174,3 +174,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Bildirim köprüsünde sıralı olay geçmişi, tek heads-up mekanizması, izin/bağlantı durumu, yerel test ve yeniden bağlanma; önceki çift popup kaldırıldı. Android özel erişim onayı kullanıcıya aittir.
 - Ayarlar satırları ve panelleri tema yüzeylerine bağlandı, bildirim merkezi ortak kabukta.
 - PWA kurulum ve güncelleme bildirimi, tam ekran/standalone algısı, elle kontrol, güvenli bağlam, scope bazlı cache ve Worker statik dosyalarının senkronu düzeltildi. ZIP main'de elle tetiklemede de yayınlanabilir. Worker canlı dağıtımı, cihaz testi ve CI doğrulaması açık.
+
+
+## Referanslardan gerçek sanat varlıkları ve ayrı ana ekran başlığı
+- Kullanıcı tarafından yüklenen iki görselden ayrı kâğıt, bezeme, altın eğri, suluboya, köşe ve afiş sanat parçaları kesilerek atlas olarak eklendi. Bunlar statik ekran görüntüsü değil; gerçek widget, menü, afiş, kart, kaynak ve odak bileşenleri ayrı çizilir.
+- Klasik Altın/Suluboya için ayrı üst başlık, arama, gezinti, gerçek raf bağlantıları, orana göre sol menü, raf ölçüleri, ikon yüzeyleri ve varsayılan raf sırası. Önceki dokuz tema korunur.
+- Atlas düşük çözünürlüklü kaynak parçalarıdır; nihai tam çözünürlüklü sanat paketi, bütün ekranların tek tek özgün yerleşimi, başarılı derleme ve görsel cihaz karşılaştırması henüz açık. Piksel eşleşmesi doğrulanmadı.

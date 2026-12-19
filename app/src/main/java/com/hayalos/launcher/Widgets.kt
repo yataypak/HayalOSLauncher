@@ -333,7 +333,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         val effectiveFill = when {
             appearance.backgroundPack > 0 -> themeElementBackgroundBrush(appearance, customBase, activeTheme.hues.a)
             appearance.background != 0x332A3548 -> Brush.linearGradient(listOf(customBase, customBase.copy(alpha = .82f)))
-            else -> if (activeTheme.isArtReferenceTheme()) hayalSurfaceBrush(activeTheme, focused) else tileFill
+            else -> if (activeTheme.isParchmentTheme()) Brush.radialGradient(listOf(Color(0xFF66421E), Color(0xFF38200C), Color(0xFFC59A52))) else if (activeTheme.id == "watercolor") Brush.verticalGradient(listOf(Color(0xFFFFFDF8), Color(0xFFF3EEE5))) else tileFill
         }
         val effectiveBorder = if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileBorder
         Column(
@@ -346,7 +346,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
                 .then(if (appearance.shadow > 1 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, appShape) else Modifier)
                 .then(themeElementMotion(appearance))
                 .then(
-                    if (showIconRing || appearance.backgroundPack > 0 || appearance.background != 0x332A3548) {
+                    if (activeTheme.isArtReferenceTheme() || showIconRing || appearance.backgroundPack > 0 || appearance.background != 0x332A3548) {
                         Modifier.clip(appShape).background(effectiveFill, appShape)
                             .border(if (appearance.border != 0x667E9AB8) 1.dp else if (angledDockTile) 1.2.dp else 1.dp, effectiveBorder, appShape)
                             .artFrame(activeTheme, focused).padding(horizontal = if (activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 7.dp, vertical = if (activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 10.dp)
@@ -360,7 +360,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
                 rememberAppIcon(app),
                 app.label,
                 Modifier.size(size * heightScale)
-                    .clip(if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp))
+                    .clip(if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor") RoundedCornerShape(10.dp) else if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp))
                     .border(
                         if (appearance.border != 0x667E9AB8 || tileAccentOverride != null) 1.dp else 0.dp,
                         if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
