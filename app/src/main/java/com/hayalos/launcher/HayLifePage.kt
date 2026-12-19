@@ -294,7 +294,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     val ctx=LocalContext.current
     val theme=LocalTheme.current
     var sources by remember { mutableStateOf(HayFeedStore.sources(ctx)) }
-    var cached by remember { mutableStateOf(sources.associate { it.id to if(it.provider=="mastodon_home") emptyList() else HayFeedStore.cached(ctx,it) }) }
+    var cached by remember { mutableStateOf<Map<String,List<HayFeedEntry>>>(sources.associate { it.id to (if(it.provider=="mastodon_home") emptyList<HayFeedEntry>() else HayFeedStore.cached(ctx,it)) }) }
     var saved by remember { mutableStateOf(HayFeedStore.set(ctx,"saved")) }
     var followed by remember { mutableStateOf(HayFeedStore.set(ctx,"followed")) }
     var read by remember { mutableStateOf(HayFeedStore.set(ctx,"read")) }
