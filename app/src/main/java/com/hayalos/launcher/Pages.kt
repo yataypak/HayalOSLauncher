@@ -923,7 +923,8 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
 @Composable
 fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val h = LocalTheme.current.hues
+    val theme = LocalTheme.current
+    val h = theme.hues
     var list by remember { mutableStateOf(HayalNotificationListener.items.toList().distinctBy { it.key }.sortedByDescending { it.time }) }
     var listenerConnected by remember { mutableStateOf(HayalNotificationListener.connected) }
     var listenerAllowed by remember { mutableStateOf(HayalNotificationListener.accessAllowed(ctx)) }
@@ -943,20 +944,20 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     val fmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Bildirim merkezi", "${list.size} bildirim • ${if (listenerConnected) "canlı bağlantı" else "bildirim erişimi bekleniyor"}", onBack) {
-            GlassButton("Temizle", Icons.Rounded.Delete) { HayalNotificationListener.clearAll(); list = emptyList() }
-            Spacer(Modifier.width(8.dp))
-            GlassButton("Uygulama bildirimi", Icons.Rounded.Notifications) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        PageHeader("Bildirim merkezi", "${list.size} bildirim • ${if (listenerConnected) "canlı bağlantı" else "bildirim erişimi bekleniyor"}", onBack)
+        LazyRow(Modifier.fillMaxWidth().focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { GlassButton("Temizle", Icons.Rounded.Delete) { HayalNotificationListener.clearAll(); list = emptyList() } }
+            item { GlassButton("Uygulama bildirimi", Icons.Rounded.Notifications) {
                 runCatching {
                     if (Build.VERSION.SDK_INT >= 26) ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
                     else ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}")))
                 }.onFailure { ui.go("permissions") }
-            }
-            GlassButton("Bildirim erişimi", Icons.Rounded.Notifications) {
+            } }
+            item { GlassButton("Bildirim erişimi", Icons.Rounded.Notifications) {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                     .onFailure { ui.go("permissions") }
-            }
+            } }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassButton("Bildirim testi", Icons.Rounded.Notifications) { HayalNotificationListener.testInApp(ctx); list = HayalNotificationListener.items.toList() }
@@ -964,7 +965,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
         }
         if (!appNotificationsAllowed || !listenerConnected) Panel(Modifier.fillMaxWidth()) {
             if (!appNotificationsAllowed) {
-                Text("HayalOS'un kendi güncelleme ve durum bildirimleri için Android uygulama bildirim izni kapalı.", color = Ink.muted, fontSize = 11.sp)
+                Text("HayalOS'un kendi güncelleme ve durum bildirimleri için Android uygulama bildirim izni kapalı.", color = homeMuted(theme), fontSize = 11.sp)
                 GlassButton("Android bildirim iznini aç", Icons.Rounded.Notifications) {
                     if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     else runCatching {
@@ -973,14 +974,14 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
             if (!listenerConnected) {
-                Text(if (listenerAllowed) "Bildirim erişimi açık; Android servis bağlantısı bekleniyor. Yeniden bağlanmayı dene." else "Diğer uygulamaların bildirimlerini göstermek için 'HayalOS Bildirim Köprüsü' erişimini ayrıca etkinleştir.", color = Ink.muted, fontSize = 11.sp)
+                Text(if (listenerAllowed) "Bildirim erişimi açık; Android servis bağlantısı bekleniyor. Yeniden bağlanmayı dene." else "Diğer uygulamaların bildirimlerini göstermek için 'HayalOS Bildirim Köprüsü' erişimini ayrıca etkinleştir.", color = homeMuted(theme), fontSize = 11.sp)
                 GlassButton("Bildirim erişimini aç", Icons.Rounded.Notifications) {
                     runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                         .onFailure { ui.go("permissions") }
                 }
             }
         }
-        if (list.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = Ink.muted, fontSize = 12.sp)
+        if (list.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = homeMuted(theme), fontSize = 12.sp)
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(list, key = { it.key }) { n ->
                 val app = ui.apps.firstOrNull { it.pkg == n.packageName }
@@ -994,11 +995,11 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
                             app != null -> { Image(app.icon, null, Modifier.size(30.dp)); Spacer(Modifier.width(10.dp)) }
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(n.title, color = Ink.text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(n.body, color = Ink.muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(n.title, color = homeInk(theme), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(n.body, color = homeMuted(theme), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text((app?.label ?: n.packageName), color = h.a, fontSize = 9.sp)
                         }
-                        Text(fmt.format(Date(n.time)), color = Ink.muted, fontSize = 10.sp)
+                        Text(fmt.format(Date(n.time)), color = homeMuted(theme), fontSize = 10.sp)
                         FocusBox(Modifier.size(28.dp), CircleShape, onClick = {
                             HayalNotificationListener.dismiss(n.key)
                             list = list.filterNot { it.key == n.key }
@@ -1556,7 +1557,8 @@ private fun SettingsCategoryItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val hues = LocalTheme.current.hues
+    val theme = LocalTheme.current
+    val hues = theme.hues
     val categoryIcon = when (label) {
         "Görünüm", "Görünüm ve kişiselleştirme" -> Icons.Rounded.Settings
         "Ana ekran" -> Icons.Rounded.Home
@@ -1580,7 +1582,7 @@ private fun SettingsCategoryItem(
             Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
                 .background(hayalSurfaceBrush(LocalTheme.current, active))
                 .border(1.dp, hayalOutline(LocalTheme.current, active), RoundedCornerShape(13.dp))
-                .padding(horizontal = 9.dp),
+                .artFrame(theme, active).padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -1588,11 +1590,11 @@ private fun SettingsCategoryItem(
                     .background(hues.a.copy(alpha = if (active) .27f else .09f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(categoryIcon, null, tint = if (active) hues.a else Ink.muted, modifier = Modifier.size(16.dp))
+                Icon(categoryIcon, null, tint = if (active) hues.a else homeMuted(theme), modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.width(9.dp))
             Text(label, color = if (active) homeInk(LocalTheme.current) else homeMuted(LocalTheme.current),
-                fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 10.sp, fontFamily = artTitleFont(theme), fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
             if (active) Box(Modifier.width(3.dp).height(19.dp).clip(CircleShape).background(hues.a))
@@ -2179,6 +2181,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         if (activeTheme.isArtReferenceTheme()) UnifiedHomeBackdrop(activeTheme)
         val compact = maxWidth < 720.dp
         val shortLandscape = maxHeight < 390.dp
+        val artSettingsSidebar = activeTheme.isArtReferenceTheme() && maxWidth >= 720.dp && !shortLandscape
         val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else 26.dp
         val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
             .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
@@ -2209,7 +2212,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 GlassButton(if (shortLandscape) "Ana" else "Ana ekrana dön", Icons.Rounded.Home, onClick = onBack)
             }
 
-            LazyRow(
+            if (!artSettingsSidebar) LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp),
                 contentPadding = PaddingValues(end = 4.dp),
                 modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 31.dp else if (compact) 48.dp else 56.dp)
@@ -2224,6 +2227,21 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 }
             }
 
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (artSettingsSidebar) {
+                val railShape = RoundedCornerShape(if (activeTheme.isParchmentTheme()) 10.dp else 14.dp)
+                Column(Modifier.width(195.dp).fillMaxHeight().clip(railShape)
+                    .background(hayalSurfaceBrush(activeTheme)).artFrame(activeTheme).padding(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Ayarlar menüsü", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme), fontSize = 18.sp)
+                    LazyColumn(Modifier.weight(1f).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        items(settingsGroups.size) { index ->
+                            SettingsCategoryItem(settingsGroups[index].first, mainGroup == index, Modifier.fillMaxWidth().height(43.dp)) { openSettingsGroup(index) }
+                        }
+                    }
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(end = 4.dp),
@@ -2251,7 +2269,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                         Text(visibleTabs.firstOrNull { it.first == tab }?.second ?: "Ayarlar", color = homeInk(activeTheme),
-                            fontSize = if (shortLandscape) 12.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            fontSize = if (shortLandscape) 12.sp else 16.sp, fontFamily = artTitleFont(activeTheme), fontWeight = FontWeight.Bold, maxLines = 1)
                         if (!shortLandscape) Text("${filteredRows.size} ayar seçeneği", color = homeMuted(activeTheme), fontSize = 9.sp)
                     }
                     if (!shortLandscape) {
@@ -2287,6 +2305,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                         compactCards = compactSettingCards || shortLandscape,
                         showDescriptions = showSettingDescriptions && !shortLandscape)
                 }
+            }
+            }
             }
         }
     }

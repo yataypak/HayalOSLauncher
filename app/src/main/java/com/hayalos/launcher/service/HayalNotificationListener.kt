@@ -155,10 +155,14 @@ class HayalNotificationListener : NotificationListenerService() {
         @Volatile var lastError: String = ""
             private set
         @Volatile private var appContext: Context? = null
+        @Volatile private var lastRebindAttempt = -30_000L
 
         /** Kullanıcı erişimi daha önce açtıysa TV/Mi Box üretici yazılımı servisi ayırdığında yeniden bağlanmayı ister. */
-        fun rebindIfAllowed(context: Context) {
+        @Synchronized fun rebindIfAllowed(context: Context) {
             if (Build.VERSION.SDK_INT < 24 || connected || !accessAllowed(context)) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastRebindAttempt < 15_000L) return
+            lastRebindAttempt = now
             val component = ComponentName(context, HayalNotificationListener::class.java)
             val enabled = Settings.Secure.getString(
                 context.contentResolver,
