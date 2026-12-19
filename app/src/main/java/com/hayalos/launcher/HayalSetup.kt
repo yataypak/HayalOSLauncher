@@ -106,6 +106,25 @@ private fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
                 drawRoundRect(color, Offset(x*w,y*h), androidx.compose.ui.geometry.Size(width*w,height*h),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(h*.018f))
             }
+            if (theme.isArtReferenceTheme()) {
+                val gold = theme.isParchmentTheme()
+                val side = if (gold) .12f else .045f
+                val left = side + .025f
+                if (gold) tile(.015f,.035f,side,.925f,homePanel(theme))
+                repeat(7) { i -> tile(.023f,.12f+i*.10f,side-.017f,.055f,if (i==0) theme.hues.a.copy(alpha=.6f) else theme.panelFill) }
+                tile(left,.035f,.96f-left,.09f,homePanel(theme))
+                tile(left,.15f,.71f-left,.29f,theme.hues.b)
+                tile(.73f,.15f,.23f,.29f,homePanel(theme))
+                repeat(3) { i -> tile(.75f,.165f+i*.09f,.19f,.07f,p[i].copy(alpha=.65f)) }
+                repeat(3) { row ->
+                    val y=.48f+row*.14f
+                    val contentLeft=if(gold) left else left+.09f
+                    tile(left,y,if(gold) .12f else .075f,.025f,theme.hues.a.copy(alpha=.65f))
+                    repeat(6) { i -> tile(contentLeft+i*(.96f-contentLeft)/6f,y+.045f,(.96f-contentLeft)/6f-.008f,.082f,p[(i+row)%p.size].copy(alpha=.72f)) }
+                }
+                repeat(8) { i -> tile(left+i*(.96f-left)/8f,.91f,(.96f-left)/8f-.008f,.06f,p[i].copy(alpha=.75f)) }
+                return@Canvas
+            }
             tile(.025f,.035f,.95f,.12f,homePanel(theme))
             repeat(10) { i -> tile(.04f+i*.092f,.07f,.064f,.048f,p[i].copy(alpha=.85f)) }
             tile(.025f,.18f,.31f,.28f,theme.hues.b)
@@ -137,7 +156,7 @@ private fun SetupThemePicker(ui: UiCtx) {
                 ) {
                     SetupHomePreview(theme, Modifier.fillMaxWidth().height(96.dp))
                     Column {
-                        Text(theme.title, color = homeInk(theme), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(theme.title, color = homeInk(theme), fontSize = 13.sp, fontFamily = artTitleFont(theme), fontWeight = FontWeight.Bold, maxLines = 1)
                         Text(if (selected) "SEÇİLİ" else theme.tagline, color = homeMuted(theme), fontSize = 10.sp, maxLines = 2)
                     }
                 }
@@ -388,7 +407,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     }
                                 }
                                 if (practiceSelection >= 0) Text("Seçim başarılı: " + listOf("TV", "Film", "Dizi")[practiceSelection.coerceIn(0, 2)], color = chapter.color, fontSize = 12.sp)
-                                listOf("HAYPLAYER" to "TV, film, dizi ve radyo: OK ile kontrolleri aç; Geri ile paneli kapat. Kaynak merkezinden kendi listenizi ekleyin.", "HAYCAST" to "Telefon bağlantısı: QR kodunu okut ve bağlantıyı açıkça onayla.", "HAYLIFE" to "Hava durumu, namaz, takvim, haberler ve günlük yaşam araçları.", "DOCK" to "Uygulamalarına hızlı erişim; uzun basarak düzenleme seçeneklerini aç.", "ANA EKRAN" to "Bileşenleri, rafları ve üst menü öğelerini görünürlük ve düzenleme ayarlarıyla kişiselleştir.", "TEMALAR" to "Dokuz renk görünümü; aynı ana ekran yerleşimi. Ayarlardan değiştirebilirsin.", "GÜNCELLEME" to "Güncelleme Merkezi sürümü denetler, APK bütünlüğünü ve imzasını doğrular.", "İZİNLER" to "İzin merkezinden verdiğin izinleri ve ayrı bileşenleri her zaman yönetebilirsin.").forEach { (name, desc) ->
+                                listOf("HAYPLAYER" to "TV, film, dizi ve radyo: OK ile kontrolleri aç; Geri ile paneli kapat. Kaynak merkezinden kendi listenizi ekleyin.", "HAYCAST" to "Telefon bağlantısı: QR kodunu okut ve bağlantıyı açıkça onayla.", "HAYLIFE" to "Hava durumu, namaz, takvim, haberler ve günlük yaşam araçları.", "DOCK" to "Uygulamalarına hızlı erişim; uzun basarak düzenleme seçeneklerini aç.", "ANA EKRAN" to "Bileşenleri, rafları ve üst menü öğelerini görünürlük ve düzenleme ayarlarıyla kişiselleştir.", "TEMALAR" to "On bir tema; dokuz Mosaic görünümü ve iki özel sanat tasarımı. Ayarlardan değiştirebilirsin.", "GÜNCELLEME" to "Güncelleme Merkezi sürümü denetler, APK bütünlüğünü ve imzasını doğrular.", "İZİNLER" to "İzin merkezinden verdiğin izinleri ve ayrı bileşenleri her zaman yönetebilirsin.").forEach { (name, desc) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .06f)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Text(name, color = chapter.color, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(80.dp))
                                         Text(desc, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))

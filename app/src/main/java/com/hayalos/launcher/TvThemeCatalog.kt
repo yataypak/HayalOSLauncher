@@ -278,7 +278,7 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
 
 /** Shared flat visual language. Video overlays stay dark for legibility even in LIGHT. */
 internal fun hayalSurface(theme: AppTheme, video: Boolean = false): Color =
-    if (video && theme.light) Color(0xF01C3047) else if (video) androidx.compose.ui.graphics.lerp(Color(0xFF071321), theme.panelFill, .52f).copy(alpha = .94f) else homePanel(theme)
+    if (video && theme.isParchmentTheme()) Color(0xF03C291C) else if (video && theme.id == "watercolor") Color(0xF0102D45) else if (video && theme.light) Color(0xF01C3047) else if (video) androidx.compose.ui.graphics.lerp(Color(0xFF071321), theme.panelFill, .52f).copy(alpha = .94f) else homePanel(theme)
 
 internal fun hayalSurfaceBrush(theme: AppTheme, selected: Boolean = false, video: Boolean = false, accent: Color = homeCardOutline(theme)): Brush {
     val base = hayalSurface(theme, video)

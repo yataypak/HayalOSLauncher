@@ -44,6 +44,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("pendingHayCastActions.drop(1)", main)
         self.assertNotIn("var pendingHayCastAction by", main)
 
+    def test_art_themes_extend_existing_catalog(self):
+        themes = source("Themes.kt")
+        for theme in ("midnight", "aurora", "ember", "mosaic-ruby", "mosaic-violet", "horizon", "atlas", "sunset", "orbit", "gold-parchment", "watercolor"):
+            self.assertIn('AppTheme("' + theme + '"', themes)
+        self.assertIn('artThemeCatalog11', source("Model.kt"))
+        self.assertIn('itemsIndexed(Themes)', source("HayalSetup.kt"))
+        self.assertIn('ArtReferenceSidebar', source("TvHome.kt"))
+
     def test_professional_theme_and_single_player_rail(self):
         player = source("HayTvPlayer.kt")
         self.assertNotIn("channelRailVertical", player)

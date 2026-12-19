@@ -3647,7 +3647,7 @@ private fun MosaicContentShelf(
         }
     }
     val dimensionScale = listOf(.75f, .88f, 1f, 1.14f, 1.28f)
-    val shelfRailWidth = (if (compact) 44.dp else 52.dp) * dimensionScale[shelfAppearance.railWidth]
+    val shelfRailWidth = if (homeTheme.isParchmentTheme()) 0.dp else if (homeTheme.id == "watercolor") (if (compact) 64.dp else 100.dp) else (if (compact) 44.dp else 52.dp) * dimensionScale[shelfAppearance.railWidth]
     val innerWidth = (availableWidth - shelfRailWidth - 9.dp).coerceAtLeast(180.dp)
     val visibleCards = if (categoryType == "live") 7 else 6
     val visibleCategories = 8
@@ -3682,15 +3682,25 @@ private fun MosaicContentShelf(
     val railRadius = listOf(4.dp, 8.dp, 12.dp, 18.dp, 24.dp)[shelfAppearance.radius]
     val railShape = RoundedCornerShape(topStart = railRadius, bottomStart = railRadius, topEnd = (railRadius - 4.dp).coerceAtLeast(0.dp), bottomEnd = (railRadius - 4.dp).coerceAtLeast(0.dp))
     val railOpacity = listOf(.08f, .14f, .20f, .28f, .38f)[shelfAppearance.opacity]
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (homeTheme.isParchmentTheme()) 3.dp else 0.dp)) {
+    if (homeTheme.isParchmentTheme()) {
+        FocusBox(Modifier.fillMaxWidth().height(if (compact) 23.dp else 30.dp), RoundedCornerShape(5.dp), bareSurface = true,
+            onClick = { showShelfAppearance = true }, onLongClick = { showShelfAppearance = true }) { focused ->
+            Row(Modifier.fillMaxSize().padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(shelfDisplayTitle, color = if (focused) homeFocus(homeTheme) else homeInk(homeTheme), fontFamily = artTitleFont(homeTheme), fontSize = if (compact) 15.sp else 21.sp, maxLines = 1)
+                Box(Modifier.width(34.dp).height(1.dp).background(Brush.horizontalGradient(listOf(homeFocus(homeTheme), Color.Transparent))))
+            }
+        }
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (homeTheme.isArtReferenceTheme()) {
+        if (homeTheme.id == "watercolor") {
             FocusBox(Modifier.width(if (compact) 64.dp else 100.dp).height(shelfContentHeight), RoundedCornerShape(8.dp), bareSurface = true, onLongClick = { showShelfAppearance = true }, onClick = { showShelfAppearance = true }) { focused ->
                 Column(Modifier.fillMaxSize().padding(3.dp), verticalArrangement = Arrangement.Center) {
                     Text(shelfDisplayTitle, color = homeInk(homeTheme), fontFamily = artTitleFont(homeTheme), fontSize = if (compact) 13.sp else 19.sp, maxLines = 2)
                     Box(Modifier.width(if (compact) 34.dp else 56.dp).height(2.dp).background(Brush.horizontalGradient(listOf(homeFocus(homeTheme), Color.Transparent))))
                 }
             }
-        } else {
+        } else if (!homeTheme.isParchmentTheme()) {
         // Dikey raf plakası: dokunmatik uzun basışın yanında kumanda odağı da alır.
         // Boş/etiketsiz bölümün ilk erişilebilir öğesi olarak raf düzenleyicisini açar.
         FocusBox(
@@ -4087,6 +4097,7 @@ private fun MosaicContentShelf(
             }
         }
         }
+    }
     }
     selectedMediaDetails?.let { media ->
         val detailContext = LocalContext.current
