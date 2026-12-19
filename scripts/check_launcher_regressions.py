@@ -30,6 +30,11 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("width(verticalDockWidth)", home)
         self.assertIn("horizontalDockWidth", home)
         self.assertNotIn("coerceIn(.60f, .86f)", home)
+        widgets = source("Widgets.kt")
+        self.assertNotIn("DockSettingsButton", widgets)
+        self.assertIn("if (t.isSignatureTheme()) 1f else dockPrefs.getFloat", widgets)
+        self.assertIn("fullDockTileWidth", widgets)
+        self.assertIn("if (theme.isSignatureTheme()) Modifier.fillMaxWidth()", home)
 
     def test_player_modal_timer(self):
         player = source("HayTvPlayer.kt")

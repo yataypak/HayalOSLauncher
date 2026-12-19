@@ -290,7 +290,7 @@ fun HayalCategoryChip(
 
 /** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
-fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 11.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null, onLongClick: (() -> Unit)? = null) {
+fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 11.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null, dockTileWidth: Dp? = null, onLongClick: (() -> Unit)? = null) {
     val activeTheme = LocalTheme.current
     val context = LocalContext.current
     val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
@@ -337,7 +337,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         }
         val effectiveBorder = if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileBorder
         Column(
-            Modifier.width((if (activeTheme.isSignatureTheme()) size + 19.dp else if (activeTheme.isArtReferenceTheme()) size + 10.dp else if (angledDockTile) size + 14.dp else size + 26.dp) * widthScale)
+            Modifier.width(dockTileWidth ?: ((if (activeTheme.isSignatureTheme()) size + 19.dp else if (activeTheme.isArtReferenceTheme()) size + 10.dp else if (angledDockTile) size + 14.dp else size + 26.dp) * widthScale))
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
@@ -359,7 +359,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             Image(
                 rememberAppIcon(app),
                 app.label,
-                Modifier.size(size * heightScale)
+                Modifier.size(if (dockTileWidth != null) (size * heightScale).coerceAtMost((dockTileWidth - 14.dp).coerceAtLeast(1.dp)) else size * heightScale)
                     .clip(if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) RoundedCornerShape(10.dp) else if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp))
                     .border(
                         if (appearance.border != 0x667E9AB8 || tileAccentOverride != null) 1.dp else 0.dp,
@@ -1437,7 +1437,7 @@ private fun DockAllAppsButton(onLongClick: () -> Unit, onClick: () -> Unit) {
 }
 
 @Composable
-fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false, onSettings: (() -> Unit)? = null) {
+fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false) {
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val glassTheme = t.id == "glass-label"
@@ -1456,7 +1456,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val showIconRing = if (themedGlass) false else dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", if (angledTiles) 7 else 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
-    val dockWidthScale = dockPrefs.getFloat("dockWidthScale", 1f).coerceIn(.7f, 1.3f)
+    val dockWidthScale = if (t.isSignatureTheme()) 1f else dockPrefs.getFloat("dockWidthScale", 1f).coerceIn(.7f, 1.3f)
     val dockHeightScale = dockPrefs.getFloat("dockHeightScale", 1f).coerceIn(.7f, 1.3f)
     val customLabelColorIndex = dockPrefs.getInt("customLabelColor", -1)
     val customTileColorIndex = dockPrefs.getInt("customTileColor", -1)
@@ -1534,41 +1534,46 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         val referenceTileWidth = if (tilesPerRow <= 0) 72.dp else
             (availableTileWidth / (tilesPerRow - overlapRatio * (tilesPerRow - 1).coerceAtLeast(0))).coerceIn(48.dp, 140.dp)
         val angledItemGap = if (angledTiles) -(referenceTileWidth * overlapRatio) else itemGap
+        // Fit every visible app across the actual row; overflow remains horizontally scrollable.
+        fun fullDockTileWidth(count: Int, hasAll: Boolean): Dp? {
+            if (!t.isSignatureTheme() || angledTiles || count <= 0) return null
+            val rowWidth = maxWidth - (if (hasAll) 60.dp else 0.dp)
+            return ((rowWidth - itemGap * (count - 1)) / count).coerceAtLeast(54.dp)
+        }
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (dockItems.isEmpty()) {
                     GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
                 } else {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
-                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, onLongClick = { dockItemAppearanceTarget = app }) }
+                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton), onLongClick = { dockItemAppearanceTarget = app }) }
                     }
                     if (showAllButton) {
                         if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
                         else DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
                     }
                 }
-                if(onSettings != null) DockSettingsButton(onSettings)
             }
         } else {
             val rows = dockRows.coerceIn(2, 3)
-            val perRow = (dockItems.size + rows - 1) / rows
+            val perRow = (uniqueDockItems.size + rows - 1) / rows
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 repeat(rows) { rowIndex ->
-                    Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val rowItems = uniqueDockItems.drop(rowIndex * perRow).take(perRow)
+                    Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         LazyRow(
                             Modifier.weight(1f).fillMaxWidth().focusGroup(),
                             horizontalArrangement = Arrangement.spacedBy(angledItemGap),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            itemsIndexed(uniqueDockItems.drop(rowIndex * perRow).take(perRow), key = { _, app -> app.pkg }) { index, app ->
-                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, onLongClick = { dockItemAppearanceTarget = app })
+                            itemsIndexed(rowItems, key = { _, app -> app.pkg }) { index, app ->
+                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(rowItems.size, rowIndex == rows - 1 && showAllButton), onLongClick = { dockItemAppearanceTarget = app })
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) {
                             if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size)
-                            else GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                            else DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
                         }
-                        if(rowIndex == rows-1 && onSettings != null) DockSettingsButton(onSettings)
                     }
                 }
             }
@@ -1579,18 +1584,6 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             onDismiss = { dockItemAppearanceTarget = null })
     }
     if (showDockAppearance) DockAppearanceDialog(onDismiss = { showDockAppearance = false }, onChanged = { dockAppearanceRevision++ })
-}
-
-@Composable
-private fun DockSettingsButton(onClick: () -> Unit) {
-    val theme = LocalTheme.current
-    val shape=RoundedCornerShape(8.dp)
-    FocusBox(Modifier.width(74.dp).height(36.dp),shape,bareSurface=true,onClick=onClick) { focused ->
-        Row(Modifier.fillMaxSize().clip(shape).background(hayalSurfaceBrush(theme,focused)).border(.7.dp,hayalOutline(theme,focused),shape),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterHorizontally)) {
-            Icon(Icons.Rounded.Settings,"Ayarlar",tint=homeInk(theme),modifier=Modifier.size(15.dp))
-            Text("Ayarlar",color=homeInk(theme),fontSize=9.sp,maxLines=1)
-        }
-    }
 }
 
 /** Dikey dock (Midnight Ocean). */
@@ -1997,11 +1990,7 @@ private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("roundness", (prefs.getInt("roundness", 22) + 4).coerceAtMost(44)) }) { Text("+", color = Color.White) }
             }
             palettePicker("Dock arka plan rengi", "customBackgroundColor")
-            Text("Dock genişliği: " + (prefs.getFloat("dockWidthScale", 1f) * 100).toInt() + "%", color = Color(0xFFB8C7D9))
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockWidthScale", (prefs.getFloat("dockWidthScale", 1f) - .05f).coerceAtLeast(.7f)) }) { Text("−", color = Color.White) }
-                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockWidthScale", (prefs.getFloat("dockWidthScale", 1f) + .05f).coerceAtMost(1.3f)) }) { Text("+", color = Color.White) }
-            }
+            Text("Dock genişliği: %100 (ekranla hizalı)", color = Color(0xFFB8C7D9))
             Text("Dock yüksekliği: " + (prefs.getFloat("dockHeightScale", 1f) * 100).toInt() + "%", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockHeightScale", (prefs.getFloat("dockHeightScale", 1f) - .05f).coerceAtLeast(.7f)) }) { Text("−", color = Color.White) }

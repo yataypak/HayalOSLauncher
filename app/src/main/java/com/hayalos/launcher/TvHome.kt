@@ -4856,13 +4856,13 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                         { ArtHomeDock(ui, theme, dockHeight, onEdit = { showDockContainerAppearance = true }) }
                     } else null, artTarget = artTarget)
                 if (showDock && !verticalDock && !inlineArtDock) {
-                    DockBar(ui, Modifier.align(Alignment.BottomStart)
-                        .width(horizontalDockWidth).height(dockHeight)
+                    DockBar(ui, Modifier.align(Alignment.BottomCenter)
+                        .then(if (theme.isSignatureTheme()) Modifier.fillMaxWidth() else Modifier.width(horizontalDockWidth)).height(dockHeight)
                         .clip(dockContainerShape)
                         .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
                         .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape)
                         .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockContainerAppearance = true }) },
-                        if(theme.isSignatureTheme()) 30.dp else 36.dp, angledTiles = !theme.isArtReferenceTheme() && !theme.isSignatureTheme(), onSettings = { ui.go("settings") })
+                        if(theme.isSignatureTheme()) 30.dp else 36.dp, angledTiles = !theme.isArtReferenceTheme() && !theme.isSignatureTheme())
                 }
                     if(!theme.isSignatureTheme() || !showDock || verticalDock) FocusBox(Modifier.align(Alignment.BottomEnd).width(96.dp).height(38.dp), RoundedCornerShape(10.dp), onClick = { editHome = true }, onLongClick = { showDockContainerAppearance = true }) { focused ->
                         Row(Modifier.fillMaxSize().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
