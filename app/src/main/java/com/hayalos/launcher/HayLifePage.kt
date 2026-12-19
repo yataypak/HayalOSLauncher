@@ -29,6 +29,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebChromeClient
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.hayalos.launcher.service.HayalNotificationListener
 import kotlinx.coroutines.*
@@ -41,7 +52,7 @@ import java.net.URL
 import java.util.UUID
 
 private data class HayFeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "")
-private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "")
+private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "", val mediaUrl: String = "")
 private val feedKinds = listOf("Forumlar", "Videolar", "Sosyal", "Siteler")
 private fun feedIcon(kind: String): ImageVector = when(kind) {
     "Forumlar" -> Icons.Rounded.Forum
@@ -73,12 +84,12 @@ private object HayFeedStore {
     fun cached(ctx: Context,source: HayFeedSource): List<HayFeedEntry> = runCatching {
         val a = JSONArray(prefs(ctx).getString("cache_"+source.id,"[]"))
         (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { j ->
-            HayFeedEntry(j.getString("id"),source.id,j.getString("title"),j.getString("link"),j.optString("description"),j.optString("image"),j.optString("date"),j.optLong("time"))
+            HayFeedEntry(j.getString("id"),source.id,j.getString("title"),j.getString("link"),j.optString("description"),j.optString("image"),j.optString("date"),j.optLong("time"),mediaUrl=j.optString("mediaUrl"))
         } }
     }.getOrDefault(emptyList())
     fun cache(ctx: Context,source: HayFeedSource,items: List<HayFeedEntry>) {
         val a = JSONArray()
-        items.take(200).forEach { a.put(JSONObject().put("id",it.id).put("title",it.title).put("link",it.link).put("description",it.description).put("image",it.image).put("date",it.date).put("time",it.time)) }
+        items.take(200).forEach { a.put(JSONObject().put("id",it.id).put("title",it.title).put("link",it.link).put("description",it.description).put("image",it.image).put("date",it.date).put("time",it.time).put("mediaUrl",it.mediaUrl)) }
         prefs(ctx).edit().putString("cache_"+source.id,a.toString()).apply()
     }
     fun remove(ctx: Context,source: HayFeedSource) { prefs(ctx).edit().remove("cache_"+source.id).apply() }
@@ -143,7 +154,7 @@ private object HayFeedReader {
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,true)
         parser.setInput(body.reader())
         val result=mutableListOf<HayFeedEntry>()
-        var depth=-1; var title=""; var address=""; var desc=""; var image=""; var stamp=""; var guid=""
+        var depth=-1; var title=""; var address=""; var desc=""; var image=""; var stamp=""; var guid=""; var media=""
         var field=""; var fieldDepth=-1; val value=StringBuilder(); var feed=false
         while(parser.eventType!=XmlPullParser.END_DOCUMENT && result.size<150) {
             when(parser.eventType) {
@@ -151,7 +162,7 @@ private object HayFeedReader {
                     val tag=parser.name.lowercase()
                     if(parser.depth==1 && tag in setOf("rss","feed","rdf")) feed=true
                     if(depth<0 && tag in setOf("item","entry")) {
-                        depth=parser.depth; title=""; address=""; desc=""; image=""; stamp=""; guid=""; field=""; fieldDepth=-1
+                        depth=parser.depth; title=""; address=""; desc=""; image=""; stamp=""; guid=""; media=""; field=""; fieldDepth=-1
                     } else if(depth>0) {
                         if(tag=="link" && parser.depth==depth+1) {
                             val rel=parser.getAttributeValue(null,"rel").orEmpty()
@@ -159,6 +170,9 @@ private object HayFeedReader {
                         }
                         if(tag=="thumbnail" || tag=="enclosure" || (tag=="content" && parser.prefix=="media")) {
                             val type=parser.getAttributeValue(null,"type").orEmpty()
+                            val medium=parser.getAttributeValue(null,"medium").orEmpty()
+                            val mediaCandidate=parser.getAttributeValue(null,"url").orEmpty()
+                            if((type.startsWith("video/") || type.startsWith("audio/") || type.contains("mpegurl",true) || medium=="video" || medium=="audio") && media.isBlank()) media=link(base,mediaCandidate).takeIf { mediaCandidate.isNotBlank() }.orEmpty()
                             if(tag=="thumbnail" || type.startsWith("image/") || parser.getAttributeValue(null,"medium")=="image")
                                 parser.getAttributeValue(null,"url")?.let { if(image.isBlank()) image=it }
                         }
@@ -182,7 +196,7 @@ private object HayFeedReader {
                     }
                     if(parser.depth==depth) {
                         val target=link(base,address.ifBlank { guid.takeIf { it.startsWith("https://",true) }.orEmpty() }).takeIf { address.isNotBlank() || guid.startsWith("https://",true) }.orEmpty()
-                        if(title.isNotBlank() && target.isNotBlank()) result.add(HayFeedEntry(source.id+"|"+target,source.id,title.take(240),target,desc.take(800),link(base,image).takeIf { image.isNotBlank() }.orEmpty(),stamp.take(100),date(stamp)))
+                        if(title.isNotBlank() && target.isNotBlank()) result.add(HayFeedEntry(source.id+"|"+target,source.id,title.take(240),target,desc.take(12000),link(base,image).takeIf { image.isNotBlank() }.orEmpty(),stamp.take(100),date(stamp),mediaUrl=media))
                         depth=-1
                     }
                 }
@@ -242,7 +256,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
             "followed" -> { followed=if(id in followed) followed-id else followed+id; HayFeedStore.saveSet(ctx,key,followed) }
         }
     }
-    fun open(item: HayFeedEntry) {
+    fun openExternal(item: HayFeedEntry) {
         read=read+item.id; HayFeedStore.saveSet(ctx,"read",read)
         if(item.appPackage.isNotBlank()) {
             if(!HayalNotificationListener.openNotification(item.notificationKey)) launchPkg(ctx,item.appPackage)
@@ -250,6 +264,10 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         }
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { android.widget.Toast.makeText(ctx,"Bağlantıyı açabilecek uygulama bulunamadı.",android.widget.Toast.LENGTH_SHORT).show() }
+    }
+    fun open(item: HayFeedEntry) {
+        read=read+item.id; HayFeedStore.saveSet(ctx,"read",read)
+        itemDialog=item
     }
     fun updateSources(next: List<HayFeedSource>) { sources=next; HayFeedStore.saveSources(ctx,next) }
     fun addSource(kind: String="Siteler") { editor=HayFeedSource(UUID.randomUUID().toString(),"","",kind) }
@@ -490,14 +508,8 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         }) { Text("Kaydet") }},dismissButton={TextButton(onClick={editor=null}){Text("Vazgeç")}})
     }
     itemDialog?.let { item ->
-        AlertDialog(onDismissRequest={itemDialog=null},title={Text(item.title)},text={
-            Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                Text(item.description.ifBlank { sourceMap[item.source]?.name.orEmpty() },maxLines=6,overflow=TextOverflow.Ellipsis)
-                GlassButton(if(item.id in saved) "Kaydedilenlerden çıkar" else "Kaydet",Icons.Rounded.Bookmark,Modifier.fillMaxWidth()) { toggle("saved",item.id) }
-                GlassButton(if(item.id in followed) "Takibi bırak" else "Bu konuyu takip et",Icons.Rounded.Star,Modifier.fillMaxWidth()) { toggle("followed",item.id) }
-                Text(if(item.appPackage.isNotBlank()) "Bu kart uygulamanın mevcut Android bildirimidir; uygulama içi özel içerik değildir." else "Takip edilen içerik kaynak akışında yeniden yayınlanırsa güncellenir. Yeni cevaplar için forumun konu RSS bağlantısını ekleyin.",fontSize=11.sp)
-            }
-        },confirmButton={TextButton(onClick={open(item);itemDialog=null}){Text("Aç")}},dismissButton={TextButton(onClick={itemDialog=null}){Text("Kapat")}})
+        HayFeedDetail(item,sourceMap[item.source]?.name.orEmpty(),item.id in saved,item.id in followed,
+            onSave={toggle("saved",item.id)},onFollow={toggle("followed",item.id)},onExternal={openExternal(item)},onClose={itemDialog=null})
     }
     deleteSource?.let { source ->
         AlertDialog(onDismissRequest={deleteSource=null},title={Text("Kaynağı kaldır?")},text={Text(source.name)},confirmButton={TextButton(onClick={updateSources(sources.filterNot { it.id==source.id });cached=cached-source.id;HayFeedStore.remove(ctx,source);deleteSource=null}){Text("Kaldır")}},dismissButton={TextButton(onClick={deleteSource=null}){Text("Vazgeç")}})
@@ -519,5 +531,163 @@ private fun HayFeedCard(item: HayFeedEntry,source: String,saved: Boolean,read: B
             if(saved) Icon(Icons.Rounded.Bookmark,"Kaydedildi",tint=homeFocus(theme),modifier=Modifier.size(16.dp))
             FocusBox(Modifier.size(30.dp),RoundedCornerShape(7.dp),onClick=onEdit) { Icon(Icons.Rounded.MoreVert,"İçerik seçenekleri",tint=homeInk(theme),modifier=Modifier.align(Alignment.Center).size(18.dp)) }
         }
+    }
+}
+
+/** The feed reader is the default; the user explicitly opens the original site's interactive view. */
+@Composable
+private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, followed: Boolean, onSave: ()->Unit, onFollow: ()->Unit, onExternal: ()->Unit, onClose: ()->Unit) {
+    val theme=LocalTheme.current
+    val ctx=LocalContext.current
+    val trustedHost=remember(item.link) { runCatching { URL(item.link).takeIf { it.protocol=="https" && it.userInfo==null }?.host?.lowercase() }.getOrNull().orEmpty() }
+    var tab by rememberSaveable(item.id) { mutableStateOf("İçerik") }
+    var reply by rememberSaveable(item.id) { mutableStateOf("") }
+    var chosen by remember(item.id) { mutableStateOf<HayalNotificationListener.Companion.FeedAction?>(null) }
+    var message by remember(item.id) { mutableStateOf("") }
+    var actions by remember(item.id) { mutableStateOf(emptyList<HayalNotificationListener.Companion.FeedAction>()) }
+    LaunchedEffect(item.id) {
+        if(item.appPackage.isNotBlank()) {
+            while(true) {
+                actions=HayalNotificationListener.feedActions(ctx,item.notificationKey,item.appPackage,item.time)
+                delay(3000)
+            }
+        }
+    }
+    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+        Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                GlassButton("Geri",Icons.Rounded.ArrowBack) { if(tab!="İçerik") tab="İçerik" else onClose() }
+                Column(Modifier.weight(1f)) {
+                    Text(item.title,color=homeInk(theme),fontWeight=FontWeight.Bold,fontSize=19.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text(source+if(trustedHost.isNotBlank()) " • "+trustedHost else "",color=homeMuted(theme),fontSize=11.sp,maxLines=1)
+                }
+            }
+            LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                item { GlassButton("İçerik",Icons.Rounded.Article,selected=tab=="İçerik") { tab="İçerik" } }
+                if(item.mediaUrl.startsWith("https://")) item { GlassButton("İzle / Dinle",Icons.Rounded.PlayArrow,selected=tab=="Medya") { tab="Medya" } }
+                if(trustedHost.isNotBlank()) item { GlassButton("Konu / Yorum / Tepki",Icons.Rounded.Forum,selected=tab=="Kaynak") { tab="Kaynak" } }
+                item { GlassButton(if(saved) "Kaydedildi" else "Kaydet",Icons.Rounded.Bookmark,selected=saved,onClick=onSave) }
+                item { GlassButton(if(followed) "Takip ediliyor" else "Takip et",Icons.Rounded.Star,selected=followed,onClick=onFollow) }
+                item { GlassButton("Harici aç",Icons.Rounded.OpenInNew,onClick=onExternal) }
+            }
+            when(tab) {
+                "Medya" -> HayFeedMedia(item.mediaUrl,Modifier.weight(1f).fillMaxWidth())
+                "Kaynak" -> HayFeedWebContent(item.link,trustedHost,Modifier.weight(1f).fillMaxWidth())
+                else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    if(item.image.isNotBlank()) item {
+                        AsyncImage(model=item.image,contentDescription=item.title,modifier=Modifier.fillMaxWidth().heightIn(max=210.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Fit)
+                    }
+                    item { Text(item.description.ifBlank { "Kaynak bu içerik için ayrıntı paylaşmamış." },color=homeInk(theme),fontSize=15.sp,lineHeight=22.sp) }
+                    if(item.appPackage.isBlank() && trustedHost.isNotBlank()) item {
+                        Text("Akışın sunduğu metin burada gösterilir. Konunun tamamı, yorumlar, yanıtlar ve tepkiler için kaynak görünümünü kullan; site oturumu ve izinleri geçerlidir.",color=homeMuted(theme),fontSize=12.sp)
+                        GlassButton("HayFeed içinde konuyu aç",Icons.Rounded.Forum,Modifier.fillMaxWidth()) { tab="Kaynak" }
+                    }
+                    if(item.appPackage.isNotBlank()) {
+                        items(actions,key={it.index}) { action ->
+                            GlassButton(action.title,if(action.reply) Icons.Rounded.Forum else Icons.Rounded.Favorite,Modifier.fillMaxWidth()) { reply="";chosen=action }
+                        }
+                        if(actions.isEmpty()) item { Text("Bu bildirim doğrudan yanıt veya tepki eylemi sunmuyor ya da artık etkin değil.",color=homeMuted(theme),fontSize=12.sp) }
+                        if(message.isNotBlank()) item { Text(message,color=homeInk(theme),fontSize=13.sp) }
+                    }
+                }
+            }
+        }
+        chosen?.let { action ->
+            AlertDialog(onDismissRequest={chosen=null},title={Text(action.title+" • "+source)},text={
+                Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text(item.title,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    if(action.reply) {
+                        val (editing,gate)=rememberTvKeyboardGate()
+                        OutlinedTextField(reply,{reply=it.take(4000)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Yanıtın")})
+                        TvTextEditActions(reply,onValueChange={reply=it.take(4000)})
+                    }
+                    Text("İşlem seçili uygulamanın kendi bildirim eylemine iletilecek.",fontSize=12.sp)
+                }
+            },confirmButton={TextButton(enabled=!action.reply || reply.isNotBlank(),onClick={
+                val ok=HayalNotificationListener.sendFeedAction(ctx,item.notificationKey,item.appPackage,item.time,action,reply)
+                message=if(ok) "İşlem uygulamaya iletildi; teslim durumunu kaynak belirler." else "İşlem iletilemedi. Bildirim değişmiş veya erişim kaldırılmış olabilir."
+                chosen=null;reply=""
+            }) { Text(if(action.reply) "Gönder" else "Onayla") }},dismissButton={TextButton(onClick={chosen=null}){Text("Vazgeç")}})
+        }
+    }
+}
+
+/** Scope interactive browsing to the chosen content host; no native bridges or permission grants. */
+@Composable
+private fun HayFeedWebContent(address: String, host: String, modifier: Modifier=Modifier) {
+    val ctx=LocalContext.current
+    val theme=LocalTheme.current
+    var notice by remember(address) { mutableStateOf("") }
+    var currentUrl by remember(address) { mutableStateOf(address) }
+    var web by remember(address) { mutableStateOf<WebView?>(null) }
+    fun allowed(uri: Uri): Boolean = uri.scheme=="https" && uri.host?.lowercase()==host && uri.userInfo==null && (uri.port == -1 || uri.port == 443)
+    DisposableEffect(address) {
+        onDispose { web?.let { view -> view.stopLoading(); view.onPause(); (view.parent as? android.view.ViewGroup)?.removeView(view); view.destroy() }; web=null }
+    }
+    Column(modifier,verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        Text("Kaynak: "+host+" • Siteye ait etkileşimli görünüm",color=homeInk(theme),fontSize=12.sp)
+        Text(currentUrl,color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            item { GlassButton("Önceki",Icons.Rounded.ArrowBack) { web?.let { if(it.canGoBack()) it.goBack() } } }
+            item { GlassButton("Yenile",Icons.Rounded.Refresh) { web?.reload() } }
+        }
+        if(notice.isNotBlank()) Text(notice,color=homeMuted(theme),fontSize=12.sp)
+        if(allowed(Uri.parse(address))) AndroidView(modifier=Modifier.weight(1f).fillMaxWidth(),factory={
+            WebView(ctx).apply {
+                web=this
+                settings.javaScriptEnabled=true
+                settings.domStorageEnabled=true
+                settings.allowFileAccess=false
+                settings.allowContentAccess=false
+                settings.mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                settings.javaScriptCanOpenWindowsAutomatically=false
+                settings.setSupportMultipleWindows(false)
+                settings.mediaPlaybackRequiresUserGesture=true
+                if(android.os.Build.VERSION.SDK_INT>=26) settings.safeBrowsingEnabled=true
+                android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this,false)
+                webChromeClient=object: WebChromeClient() {
+                    override fun onPermissionRequest(request: android.webkit.PermissionRequest) { request.deny() }
+                }
+                webViewClient=object: WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView,request: WebResourceRequest): Boolean {
+                        if(!request.isForMainFrame) return request.url.scheme!="https"
+                        val block=!allowed(request.url)
+                        if(block) notice="Başka adres engellendi. Gerekirse Harici aç ile resmi uygulamayı kullan."
+                        return block
+                    }
+                    override fun onPageStarted(view: WebView,url: String?,favicon: android.graphics.Bitmap?) {
+                        if(url!=null && !allowed(Uri.parse(url))) { view.stopLoading(); notice="Güvenli olmayan yönlendirme engellendi.";return }
+                        currentUrl=url.orEmpty()
+                    }
+                    override fun onReceivedError(view: WebView,request: WebResourceRequest,error: android.webkit.WebResourceError) {
+                        if(request.isForMainFrame) notice="Kaynak açılamadı: "+error.description
+                    }
+                    override fun onReceivedSslError(view: WebView,handler: android.webkit.SslErrorHandler,error: android.net.http.SslError) {
+                        handler.cancel(); notice="Sertifika hatası nedeniyle bağlantı durduruldu."
+                    }
+                }
+                loadUrl(address)
+            }
+        })
+        else Text("Bu adres güvenli kaynak görünümü için uygun değil.",color=homeInk(theme))
+    }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun HayFeedMedia(address: String,modifier: Modifier=Modifier) {
+    val ctx=LocalContext.current
+    val player=remember(address) { ExoPlayer.Builder(ctx).build().apply { setMediaItem(MediaItem.fromUri(address));prepare();playWhenReady=false } }
+    var error by remember(address) { mutableStateOf("") }
+    DisposableEffect(player) {
+        val listener=object: androidx.media3.common.Player.Listener {
+            override fun onPlayerError(e: androidx.media3.common.PlaybackException) { error="Medya oynatılamadı. Kaynak erişimi veya biçimi desteklenmiyor." }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener);player.release() }
+    }
+    Column(modifier) {
+        if(error.isNotBlank()) Text(error,color=homeInk(LocalTheme.current))
+        AndroidView(modifier=Modifier.weight(1f).fillMaxWidth(),factory={PlayerView(it).apply { this.player=player;useController=true }})
     }
 }
