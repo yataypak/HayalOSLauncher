@@ -1676,7 +1676,7 @@ private fun hayFeedContentAddress(base:String,raw:String,guid:String):String {
 }
 private data class HayFeedReaderMedia(val url:String,val type:String)
 private data class HayFeedReaderPost(val author:String,val text:String,val media:List<HayFeedReaderMedia>)
-private data class HayFeedReaderPage(val title:String,val posts:List<HayFeedReaderPost>,val next:String)
+private data class HayFeedReaderPage(val title:String,val posts:List<HayFeedReaderPost>,val next:String,val replyAvailable:Boolean=false)
 private object HayFeedArticleReader {
     private fun safe(base:String,value:String):String {
         if(value.isBlank())return ""
@@ -1709,9 +1709,9 @@ private object HayFeedArticleReader {
         val text=android.text.Html.fromHtml(org.jsoup.Jsoup.clean(copy.html(),org.jsoup.safety.Safelist.basic()),android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim().take(24000)
         return HayFeedReaderPost(author.take(120),text,assets)
     }
-    fun load(address:String):HayFeedReaderPage {
+    fun load(address:String,authenticated:Boolean=false):HayFeedReaderPage {
         require(!hayFeedAccountPath(Uri.parse(address))){"Bu adres bir hesap ekranı; içerik bağlantısı gerekli."}
-        val (resolved,html)=HayFeedReader.download(address)
+        val (resolved,html)=if(authenticated) HayFeedSiteSession.read(address) else HayFeedReader.download(address)
         require(sameHost(address,resolved) && !hayFeedAccountPath(Uri.parse(resolved))){"Kaynak giriş veya farklı siteye yönlendirdi."}
         val doc=org.jsoup.Jsoup.parse(html,resolved)
         val title=doc.selectFirst("h1.p-title-value,h1.entry-title,h1")?.text().orEmpty().ifBlank{doc.title()}
@@ -1729,7 +1729,7 @@ private object HayFeedArticleReader {
         require(posts.isNotEmpty()){"Kaynak okunabilir açık içerik vermedi. Akış özeti gösteriliyor."}
         val nextRaw=doc.selectFirst("a[rel=next],link[rel=next],a.pageNav-jump--next")?.attr("href").orEmpty()
         val next=safe(resolved,nextRaw).takeIf{it.isNotBlank() && sameHost(resolved,it) && !hayFeedAccountPath(Uri.parse(it)) && it!=resolved}.orEmpty()
-        return HayFeedReaderPage(title,posts,next)
+        return HayFeedReaderPage(title,posts,next,authenticated && HayFeedSiteSession.replyForm(doc,resolved)!=null)
     }
 }
 @Composable
@@ -1742,9 +1742,18 @@ private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,onWeb:()->U
     var loading by remember(entry.id){mutableStateOf(true)}
     var error by remember(entry.id){mutableStateOf("")}
     var viewing by remember(entry.id){mutableStateOf<HayFeedReaderMedia?>(null)}
-    LaunchedEffect(address,reload){
+    val ctx=LocalContext.current
+    val scope=rememberCoroutineScope()
+    val origin=remember(entry.link){HayFeedSiteSession.origin(entry.link)}
+    var session by remember(origin){mutableStateOf(origin.isNotBlank() && origin in HayFeedSiteSession.enabled)}
+    var login by remember(entry.id){mutableStateOf(false)}
+    var composeReply by remember(entry.id){mutableStateOf(false)}
+    var draft by remember(entry.id){mutableStateOf("")}
+    var sending by remember(entry.id){mutableStateOf(false)}
+    var result by remember(entry.id){mutableStateOf("")}
+    LaunchedEffect(address,reload,session){
         loading=true;error="";page=null
-        try{page=withContext(Dispatchers.IO){HayFeedArticleReader.load(address)}}
+        try{page=withContext(Dispatchers.IO){HayFeedArticleReader.load(address,session)}}
         catch(c:CancellationException){throw c}
         catch(e:Exception){error=e.message.orEmpty().ifBlank{"İçerik alınamadı."}}
         finally{loading=false}
@@ -1764,9 +1773,13 @@ private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,onWeb:()->U
             item{GlassButton("Yenile",Icons.Rounded.Refresh){reload++}}
             if(previous.isNotEmpty())item{GlassButton("Önceki sayfa",Icons.Rounded.ArrowBack){address=previous.last();previous=previous.dropLast(1)}}
             if(!page?.next.isNullOrBlank())item{GlassButton("Sonraki sayfa",Icons.Rounded.ArrowForward){val next=page?.next.orEmpty();if(next.isNotBlank()){previous=previous+address;address=next}}}
-            item{GlassButton("Yorum / yanıt / tepki",Icons.Rounded.Forum,onClick=onWeb)}
+            item{GlassButton(if(session)"Oturum yönetimi" else "Site hesabını bağla",Icons.Rounded.Person){login=true}}
+            if(page?.replyAvailable==true)item{GlassButton("Yanıt / yorum yaz",Icons.Rounded.Reply){draft="";composeReply=true}}
+            if(session)item{GlassButton("Oturumu ayır",Icons.Rounded.Close){HayFeedSiteSession.enabled.remove(origin);session=false;page=null;viewing=null;result="HayFeed oturum erişimi kapatıldı."}}
+            if(!session || page?.replyAvailable!=true)item{GlassButton("Yazma desteği",Icons.Rounded.Info){result="Bu kaynakta yerel yazma formu bulunmadı. Hesabını bağla; site izin vermiyorsa işlem yapılamaz."}}
         }
         if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(result.isNotBlank())Text(result,color=homeInk(theme),fontSize=12.sp)
         if(error.isNotBlank())Text(error,color=homeMuted(theme),fontSize=12.sp)
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
             val posts=page?.posts.orEmpty()
@@ -1789,5 +1802,141 @@ private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,onWeb:()->U
                 }
             }
         }
+    }
+    if(login && origin.isNotBlank()) {
+        Dialog(onDismissRequest={login=false},properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=androidx.compose.ui.window.SecureFlagPolicy.SecureOn)){
+            Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Text("Site hesabını bağla • "+origin,color=homeInk(theme),fontWeight=FontWeight.Bold)
+                Text("Sadece giriş için resmi sayfa. HayFeed şifreni istemez. Giriş yaptıktan sonra oturum kullanımını onayla.",color=homeMuted(theme),fontSize=12.sp)
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    GlassButton("İptal",Icons.Rounded.Close){login=false}
+                    GlassButton("Oturumu HayFeed'de kullan",Icons.Rounded.Check){
+                        android.webkit.CookieManager.getInstance().flush()
+                        HayFeedSiteSession.enabled.add(origin);session=true;login=false;reload++
+                    }
+                }
+                HayFeedWebContent(address,Uri.parse(origin).host.orEmpty(),Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+    }
+    if(composeReply)AlertDialog(onDismissRequest={if(!sending)composeReply=false},title={Text("HayFeed • yanıt yaz")},text={
+        Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Text(entry.title,maxLines=2,overflow=TextOverflow.Ellipsis)
+            val (editing,gate)=rememberTvKeyboardGate()
+            OutlinedTextField(draft,{draft=it.take(10000)},readOnly=!editing,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Yanıtın")},minLines=3)
+            TvTextEditActions(draft,onValueChange={draft=it.take(10000)})
+            Text("Mesaj seçili siteye kendi hesabınla gönderilir. Gönderim belirsiz kalırsa tekrar göndermeden önce konuyu yenile.",fontSize=11.sp)
+        }
+    },confirmButton={TextButton(enabled=!sending && draft.isNotBlank() && session,onClick={
+        val body=draft;val target=address;sending=true
+        scope.launch{
+            try{result=withContext(Dispatchers.IO){HayFeedSiteSession.reply(target,body)};composeReply=false;draft="";reload++}
+            catch(c:CancellationException){throw c}catch(e:Exception){result=e.message.orEmpty().ifBlank{"Gönderim doğrulanamadı."};composeReply=false;reload++}
+            finally{sending=false}
+        }
+    }){Text(if(sending)"Gönderiliyor…" else "Gönder")}},dismissButton={TextButton(enabled=!sending,onClick={composeReply=false}){Text("Vazgeç")}})
+
+}
+
+/** User-approved, origin-bound website session. Never logs, exports or persists cookie strings.
+ * Read and write only supported native forms; no CAPTCHA/permission bypass, no arbitrary form automation. */
+private object HayFeedSiteSession {
+    val enabled=java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    data class Form(val action:String,val fields:Map<String,String>,val messageField:String,val titleField:String="")
+    fun origin(raw:String):String = runCatching {
+        val u=URL(raw)
+        if(u.protocol=="https" && u.userInfo==null && u.host.isNotBlank() && (u.port==-1 || u.port==443)) "https://"+u.host.lowercase() else ""
+    }.getOrDefault("")
+    private fun resolve(base:String,raw:String):String = runCatching {
+        if(raw.isBlank())return ""
+        val u=URL(URL(base),raw).toString()
+        u.takeIf{origin(it).isNotBlank() && origin(it)==origin(base)}.orEmpty()
+    }.getOrDefault("")
+    private data class Response(val address:String,val code:Int,val body:String,val redirect:String)
+    private fun request(address:String,fields:Map<String,String>?=null,referer:String=address):Response {
+        val site=origin(address)
+        require(site.isNotBlank() && site in enabled && origin(referer)==site){"Önce site oturumunu HayFeed'e bağla."}
+        val cm=android.webkit.CookieManager.getInstance()
+        val cookie=cm.getCookie(address).orEmpty()
+        require(cookie.isNotBlank()){"Site oturumu bulunamadı. Önce giriş yap."}
+        val c=URL(address).openConnection() as HttpURLConnection
+        c.instanceFollowRedirects=false;c.connectTimeout=8000;c.readTimeout=12000
+        c.setRequestProperty("Cookie",cookie)
+        c.setRequestProperty("Accept","text/html, application/xhtml+xml, application/json")
+        c.setRequestProperty("User-Agent","HayalOS-HayFeed/1.0")
+        c.setRequestProperty("Referer",referer)
+        try {
+            if(fields!=null){
+                c.requestMethod="POST";c.doOutput=true
+                c.setRequestProperty("Origin",site)
+                c.setRequestProperty("Content-Type","application/x-www-form-urlencoded; charset=UTF-8")
+                c.outputStream.use{it.write(fields.entries.joinToString("&"){(k,v)->Uri.encode(k)+"="+Uri.encode(v)}.toByteArray(Charsets.UTF_8))}
+            }
+            val code=c.responseCode
+            // Cookies are applied only to the original origin by Android's cookie manager.
+            c.headerFields.entries.filter{it.key?.equals("Set-Cookie",true)==true}.flatMap{it.value.orEmpty()}.forEach{cm.setCookie(address,it)}
+            val redirect=resolve(address,c.getHeaderField("Location").orEmpty())
+            val out=ByteArrayOutputStream()
+            (if(code in 200..299)c.inputStream else c.errorStream)?.use{input->
+                val buf=ByteArray(8192)
+                while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=2*1024*1024){"Kaynak yanıtı çok büyük."};out.write(buf,0,n)}
+            }
+            return Response(address,code,out.toString("UTF-8"),redirect)
+        }finally{c.disconnect()}
+    }
+    fun read(address:String):Pair<String,String> {
+        var next=address
+        repeat(4){
+            require(!hayFeedAccountPath(Uri.parse(next))){"Site giriş gerektiriyor. Hesabını bağla."}
+            val res=request(next)
+            if(res.code in 300..399){
+                require(res.redirect.isNotBlank() && !hayFeedAccountPath(Uri.parse(res.redirect))){"Site giriş veya farklı adres istedi."}
+                next=res.redirect
+            }else{
+                require(res.code in 200..299){"Site erişim izni vermedi (HTTP "+res.code+")."}
+                return res.address to res.body
+            }
+        }
+        error("Site çok fazla yönlendirme yaptı.")
+    }
+    fun replyForm(doc:org.jsoup.nodes.Document,base:String):Form? {
+        for(form in doc.select("form[method=post]")){
+            val action=resolve(base,form.attr("action"))
+            if(action.isBlank() || hayFeedAccountPath(Uri.parse(action)))continue
+            if(form.select("[name*=captcha],iframe[src*=captcha],.h-captcha,.g-recaptcha,.cf-turnstile").isNotEmpty())continue
+            val path=Uri.parse(action).path.orEmpty().lowercase()
+            val xf=form.selectFirst("input[name=_xfToken]")?.attr("value").orEmpty()
+            val wp=path.endsWith("/wp-comments-post.php")
+            val quick=form.hasClass("js-quickReply") || form.attr("data-xf-init").split(' ').contains("quick-reply")
+            val message=if(wp) "comment" else "message"
+            if(form.selectFirst("textarea[name="+message+"]")==null)continue
+            val fields=linkedMapOf<String,String>()
+            if(quick && xf.isNotBlank() && !wp){fields["_xfToken"]=xf}
+            else if(wp){
+                val id=form.selectFirst("input[name=comment_post_ID]")?.attr("value").orEmpty()
+                if(!id.matches(Regex("[0-9]{1,20}")))continue
+                fields["comment_post_ID"]=id
+                fields["comment_parent"]="0"
+                form.selectFirst("input[name=_wp_unfiltered_html_comment]")?.attr("value")?.takeIf{it.isNotBlank()}?.let{fields["_wp_unfiltered_html_comment"]=it}
+                // Guest forms that require author/email are not supported.
+                if(form.selectFirst("input[name=author],input[name=email]")!=null)continue
+            }else continue
+            return Form(action,fields,message)
+        }
+        return null
+    }
+    fun reply(address:String,body:String):String{
+        require(body.isNotBlank() && body.length<=10000)
+        val (resolved,html)=read(address)
+        val form=replyForm(org.jsoup.Jsoup.parse(html,resolved),resolved) ?: error("Site yerel yanıt formu vermedi. Giriş, izin veya doğrulama gerekebilir.")
+        val response=request(form.action,form.fields+(form.messageField to body),resolved)
+        require(response.code in 200..399){"Site işlemi kabul etmedi (HTTP "+response.code+")."}
+        // Never silently retry or claim publication from a generic 200/redirect.
+        if(response.redirect.isNotBlank() && !hayFeedAccountPath(Uri.parse(response.redirect))){
+            return "Site yönlendirme döndürdü. Gönderinin yayınlandığını yenilenen konu listesinde kontrol et."
+        }
+        val j=runCatching{JSONObject(response.body)}.getOrNull()
+        if(j?.optString("status")=="ok")return "Site isteği onayladı. Yayın durumunu yenilenen listede kontrol et."
+        return "İstek siteye iletildi; yayın sonucu doğrulanamadı. Tekrar göndermeden önce kontrol et."
     }
 }
