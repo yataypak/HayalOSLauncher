@@ -264,7 +264,7 @@ fun SettingsList(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 7.dp else 10.dp)
                         .clip(RoundedCornerShape(if (compactCards) 10.dp else 12.dp))
-                        .background(if (theme.isArtReferenceTheme()) hayalSurfaceBrush(theme, f) else Brush.horizontalGradient(listOf(
+                        .background(if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) hayalSurfaceBrush(theme, f) else Brush.horizontalGradient(listOf(
                             h.a.copy(alpha = if (f) .16f else .075f),
                             Color.White.copy(alpha = if (f) .065f else .025f),
                             Color.Transparent

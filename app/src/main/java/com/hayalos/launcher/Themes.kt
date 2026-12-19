@@ -87,7 +87,7 @@ data class AppTheme(
 
 // Dokuz mevcut görünüm korunur; iki bağımsız sanat teması sona eklenir.
 val Themes = listOf(
-    AppTheme("midnight", "RENKLİ • DARK", "Onaylanan ana görünüm", Hues("Renkli", Color(0xFFF9C650), Color(0xFF101B32), Color(0xFF72C9FF)), Color(0xFF18243A), Color(0xFFF9C650).copy(alpha = .60f), Color(0xFF101B32).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
+    AppTheme("midnight", "HAYALOS • SIGNATURE", "Sinematik grafit, turkuaz ve renkli ipek yüzeyler", Hues("Signature", Color(0xFF73E2D2), Color(0xFF1A2031), Color(0xFFF0C98D)), Color(0xFF1B2231), Color(0xFF7891A7).copy(alpha = .42f), Color(0xFF252E40).copy(alpha = .75f), 14.dp, false, FontWeight.Medium, false, light = false, tile = 0, dockStyle = 2),
     AppTheme("aurora", "LIGHT", "Açık buz beyazı ve pastel yüzeyler", Hues("Light", Color(0xFFB78020), Color(0xFFC8D7E8), Color(0xFF3768A4)), Color(0xFFDCE7F3), Color(0xFFB78020).copy(alpha = .60f), Color(0xFFC8D7E8).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = true, tile = 2, dockStyle = 2),
     AppTheme("ember", "SAHİL", "Turkuaz deniz ve kum tonları", Hues("Sahil", Color(0xFF73DDE4), Color(0xFF07576C), Color(0xFFF9D099)), Color(0xFF0B536A), Color(0xFF73DDE4).copy(alpha = .60f), Color(0xFF07576C).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
     AppTheme("mosaic-ruby", "MİSTİK", "Mor gece ve altın ince detaylar", Hues("Mistik", Color(0xFFD2A3FF), Color(0xFF28143E), Color(0xFFF4CE8B)), Color(0xFF251B3B), Color(0xFFD2A3FF).copy(alpha = .60f), Color(0xFF28143E).copy(alpha = .40f), 12.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),

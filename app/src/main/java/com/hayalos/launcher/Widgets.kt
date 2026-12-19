@@ -294,25 +294,25 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
     val activeTheme = LocalTheme.current
     val context = LocalContext.current
     val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
-    val defaultTileShape = if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor") RoundedCornerShape(12.dp) else tileShape(shapeKind, 20.dp)
+    val defaultTileShape = if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) RoundedCornerShape(12.dp) else tileShape(shapeKind, 20.dp)
     val appShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else defaultTileShape
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
     FocusBox(Modifier.then(themeElementMotion(appearance)), appShape,
         onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
-            targetValue = if (focused) focusScaleFactor.coerceIn(1f, 1.3f) else 1f,
+            targetValue = if (focused) focusScaleFactor.coerceIn(1f, if(activeTheme.isSignatureTheme()) 1.06f else 1.3f) else 1f,
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-focus"
         )
         val focusLift by animateFloatAsState(
-            targetValue = if (focused) -7f else 0f,
+            targetValue = if (focused && !activeTheme.isSignatureTheme()) -7f else 0f,
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-lift"
         )
         val angledDockTile = shapeKind == 2
         // Ana Mosaic görünümü korunur; tema ve kullanıcı seçimi yalnızca bu uygulama kartına uygulanır.
-        val tileFill = if (tileAccentOverride != null) Brush.linearGradient(listOf(tileAccentOverride.copy(alpha = if (focused) .98f else .48f), tileAccentOverride.copy(alpha = if (focused) .84f else .26f), Color.White.copy(alpha = if (focused) .12f else .035f))) else if (activeTheme.id == "midnight") {
+        val tileFill = if(activeTheme.isSignatureTheme()) { val tint=tileAccentOverride ?: homePalette(activeTheme)[app.pkg.hashCode().ushr(1)%homePalette(activeTheme).size]; Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(Color(0xFF222A3A),tint,if(focused) .50f else .28f),Color(0xFF171E2A))) } else if (tileAccentOverride != null) Brush.linearGradient(listOf(tileAccentOverride.copy(alpha = if (focused) .98f else .48f), tileAccentOverride.copy(alpha = if (focused) .84f else .26f), Color.White.copy(alpha = if (focused) .12f else .035f))) else if (activeTheme.id == "midnight") {
             if (focused) Brush.linearGradient(
                 if (angledDockTile) listOf(Color(0xFFFFD978), Color(0xFF8E6414))
                 else listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232))
@@ -337,7 +337,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         }
         val effectiveBorder = if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileBorder
         Column(
-            Modifier.width((if (activeTheme.isArtReferenceTheme()) size + 10.dp else if (angledDockTile) size + 14.dp else size + 26.dp) * widthScale)
+            Modifier.width((if (activeTheme.isSignatureTheme()) size + 19.dp else if (activeTheme.isArtReferenceTheme()) size + 10.dp else if (angledDockTile) size + 14.dp else size + 26.dp) * widthScale)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
@@ -346,10 +346,10 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
                 .then(if (appearance.shadow > 1 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, appShape) else Modifier)
                 .then(themeElementMotion(appearance))
                 .then(
-                    if (activeTheme.isArtReferenceTheme() || showIconRing || appearance.backgroundPack > 0 || appearance.background != 0x332A3548) {
+                    if (activeTheme.isSignatureTheme() || activeTheme.isArtReferenceTheme() || showIconRing || appearance.backgroundPack > 0 || appearance.background != 0x332A3548) {
                         Modifier.clip(appShape).background(effectiveFill, appShape)
                             .border(if (appearance.border != 0x667E9AB8) 1.dp else if (angledDockTile) 1.2.dp else 1.dp, effectiveBorder, appShape)
-                            .artFrame(activeTheme, focused).padding(horizontal = if (activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 7.dp, vertical = if (activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 10.dp)
+                            .artFrame(activeTheme, focused).padding(horizontal = if (activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 7.dp, vertical = if (activeTheme.isSignatureTheme() || activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 10.dp)
                     } else {
                         Modifier.padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
                     }
@@ -360,7 +360,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
                 rememberAppIcon(app),
                 app.label,
                 Modifier.size(size * heightScale)
-                    .clip(if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor") RoundedCornerShape(10.dp) else if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp))
+                    .clip(if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) RoundedCornerShape(10.dp) else if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp))
                     .border(
                         if (appearance.border != 0x667E9AB8 || tileAccentOverride != null) 1.dp else 0.dp,
                         if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
@@ -1505,7 +1505,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         else -> Brush.horizontalGradient(listOf(t.border1, t.border2))
     }
     val customBackgroundIndex = dockPrefs.getInt("customBackgroundColor", -1)
-    val dockBackground = if (customBackgroundIndex in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[customBackgroundIndex].copy(alpha = backgroundAlpha), dockPalette[customBackgroundIndex].copy(alpha = backgroundAlpha * .72f))) else if (t.isArtReferenceTheme()) hayalSurfaceBrush(t) else if (themedGlass) Brush.linearGradient(listOf(t.hues.a.copy(alpha = .22f), Color(0xF51B2939), t.hues.b.copy(alpha = .19f), Color(0xF50A1422), t.hues.c.copy(alpha = .13f))) else if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
+    val dockBackground = if (customBackgroundIndex in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[customBackgroundIndex].copy(alpha = backgroundAlpha), dockPalette[customBackgroundIndex].copy(alpha = backgroundAlpha * .72f))) else if (t.isArtReferenceTheme() || t.isSignatureTheme()) hayalSurfaceBrush(t) else if (themedGlass) Brush.linearGradient(listOf(t.hues.a.copy(alpha = .22f), Color(0xF51B2939), t.hues.b.copy(alpha = .19f), Color(0xF50A1422), t.hues.c.copy(alpha = .13f))) else if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
         2 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .28f), t.hues.b.copy(alpha = backgroundAlpha * .38f), t.hues.c.copy(alpha = backgroundAlpha * .28f)))
         4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE9EDF5), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xB8AAB6C9), LocalTheme.current).copy(alpha = backgroundAlpha)))
         5 -> Brush.linearGradient(listOf(themeColor(Color(0xDD173B38), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD1B2C59), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD40265C), LocalTheme.current).copy(alpha = backgroundAlpha)))

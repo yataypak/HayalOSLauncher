@@ -22,7 +22,7 @@ data class TvThemeGlow(val x: Float, val y: Float, val radius: Float, val color:
 data class TvThemeBackground(val id: String, val base: Color, val glows: List<TvThemeGlow>)
 
 val TvThemeBackgrounds = listOf(
-    TvThemeBackground("midnight", Color(0xFF08101E), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF101B32)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF18243A)))),
+    TvThemeBackground("midnight", Color(0xFF0D1019), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF202C43)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF253042)))),
     TvThemeBackground("aurora", Color(0xFFEEF4FA), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFFC8D7E8)), TvThemeGlow(.88f, .82f, .52f, Color(0xFFDCE7F3)))),
     TvThemeBackground("ember", Color(0xFF087C91), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF07576C)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF0B536A)))),
     TvThemeBackground("mosaic-ruby", Color(0xFF120D24), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF28143E)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF251B3B)))),
@@ -35,6 +35,7 @@ val TvThemeBackgrounds = listOf(
     TvThemeBackground("orbit", Color(0xFF080C28), listOf(TvThemeGlow(.18f, .18f, .62f, Color(0xFF17265C)), TvThemeGlow(.88f, .82f, .52f, Color(0xFF141E43)))),
 )
 internal fun AppTheme.isArtReferenceTheme() = id == "gold-parchment" || id == "watercolor"
+internal fun AppTheme.isSignatureTheme() = id == "midnight"
 internal fun AppTheme.isParchmentTheme() = id == "gold-parchment"
 internal fun artTitleFont(theme: AppTheme): androidx.compose.ui.text.font.FontFamily =
     if (theme.isArtReferenceTheme()) androidx.compose.ui.text.font.FontFamily.Serif else androidx.compose.ui.text.font.FontFamily.Default
@@ -42,7 +43,7 @@ internal fun artTitleFont(theme: AppTheme): androidx.compose.ui.text.font.FontFa
 fun tvThemeBackground(id: String): TvThemeBackground = TvThemeBackgrounds.firstOrNull { it.id == id } ?: TvThemeBackgrounds.first()
 
 private val unifiedPalettes = mapOf(
-    "midnight" to listOf(Color(0xFF8B19B0), Color(0xFF254EBE), Color(0xFF008E9E), Color(0xFF098A42), Color(0xFFB58A11), Color(0xFFDE611C), Color(0xFFBC2348), Color(0xFFA62E85), Color(0xFF395AAB), Color(0xFF168F92)),
+    "midnight" to listOf(Color(0xFF9675CF), Color(0xFF638BD6), Color(0xFF54B8C5), Color(0xFF68B59B), Color(0xFFCDA76C), Color(0xFFD18E66), Color(0xFFCE788A), Color(0xFFB080B7), Color(0xFF8197D2), Color(0xFF65C7BD)),
     "aurora" to listOf(Color(0xFF913BB9), Color(0xFF3D80D8), Color(0xFF008B9E), Color(0xFF158450), Color(0xFFC29024), Color(0xFFC76026), Color(0xFFC83152), Color(0xFFA04499), Color(0xFF557BA7), Color(0xFF4C9191)),
     "ember" to listOf(Color(0xFFD65A89), Color(0xFF167FBB), Color(0xFF009DA6), Color(0xFF178D77), Color(0xFFC39A43), Color(0xFFDE8550), Color(0xFFDA5470), Color(0xFFB35E9B), Color(0xFF2784A4), Color(0xFF397F83)),
     "mosaic-ruby" to listOf(Color(0xFFA62FAE), Color(0xFF3157BA), Color(0xFF008D99), Color(0xFF267D58), Color(0xFFB18A29), Color(0xFFBF6330), Color(0xFFC0355F), Color(0xFF8B40AE), Color(0xFF5059A2), Color(0xFF3A9393)),
@@ -63,11 +64,11 @@ fun homeDockPalette(theme: AppTheme): List<Color> = when (theme.id) {
 }
 fun homeInk(theme: AppTheme): Color = when (theme.id) { "gold-parchment" -> Color(0xFF55351F); "watercolor" -> Color(0xFF10243A); else -> if (theme.light) Color(0xFF172338) else Color(0xFFF2F6FF) }
 fun homeMuted(theme: AppTheme): Color = when (theme.id) { "gold-parchment" -> Color(0xFF785C3A); "watercolor" -> Color(0xFF52616B); else -> if (theme.light) Color(0xFF42566D) else Color(0xFFB9C9DD) }
-fun homeFocus(theme: AppTheme): Color = if (theme.isArtReferenceTheme()) theme.hues.a else if (theme.id == "midnight") Color(0xFF79D4FF) else if (theme.light) Color(0xFF3768A4) else homeCardOutline(theme)
+fun homeFocus(theme: AppTheme): Color = if (theme.isArtReferenceTheme()) theme.hues.a else if (theme.id == "midnight") Color(0xFF8DE9DC) else if (theme.light) Color(0xFF3768A4) else homeCardOutline(theme)
 fun homeCardOutline(theme: AppTheme): Color = when (theme.id) {
     "gold-parchment" -> Color(0xFFB88A48)
     "watercolor" -> Color(0xFF547C90)
-    "midnight" -> Color(0xFF33BFFF)
+    "midnight" -> Color(0xFF718A9D)
     "aurora" -> Color(0xFFB5C5D9)
     "mosaic-violet" -> Color(0xFFD5AC59)
     "mosaic-ruby" -> Color(0xFFB985EC)
@@ -82,7 +83,7 @@ fun homePanel(theme: AppTheme): Color = theme.panelFill
 fun homeBackgroundBrush(theme: AppTheme): Brush = Brush.verticalGradient(when (theme.id) {
     "gold-parchment" -> listOf(Color(0xFFF8EDD4), Color(0xFFEBCFA1), Color(0xFFF5E5C7))
     "watercolor" -> listOf(Color(0xFFFAF7F1), Color(0xFFF2EDE6), Color(0xFFFAF7F1))
-    "midnight" -> listOf(Color(0xFF031221), Color(0xFF071827), Color(0xFF02080F))
+    "midnight" -> listOf(Color(0xFF151B2A), Color(0xFF0D111B), Color(0xFF10151F))
     "aurora" -> listOf(Color(0xFFF8FBFF), Color(0xFFE4ECF6), Color(0xFFEDF4FB))
     "mosaic-violet" -> listOf(Color(0xFF052D26), Color(0xFF021B17), Color(0xFF062B23))
     "orbit" -> listOf(Color(0xFF090D31), Color(0xFF11173E), Color(0xFF05091F))
@@ -207,7 +208,11 @@ fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
                     drawPath(p, paints[i%paints.size].copy(alpha=.10f),style=Stroke(h*(.006f+i*.001f)))
                 }
             }
-            "midnight", "aurora" -> {
+            "midnight" -> {
+                drawRect(Brush.radialGradient(listOf(Color(0xFF314A60).copy(alpha=.31f),Color.Transparent),Offset(w*.78f,h*.06f),w*.60f))
+                drawRect(Brush.radialGradient(listOf(Color(0xFF52456C).copy(alpha=.17f),Color.Transparent),Offset(w*.04f,h*.68f),w*.46f))
+            }
+            "aurora" -> {
                 val edge = homeCardOutline(theme)
                 drawRect(Brush.radialGradient(listOf(edge.copy(alpha = if (theme.light) .09f else .18f), Color.Transparent), Offset(w*.55f,h*.12f), w*.62f))
                 if (!theme.light) {
@@ -348,6 +353,7 @@ internal fun hayalSurface(theme: AppTheme, video: Boolean = false): Color =
 
 internal fun hayalSurfaceBrush(theme: AppTheme, selected: Boolean = false, video: Boolean = false, accent: Color = homeCardOutline(theme)): Brush {
     val base = hayalSurface(theme, video)
+    if (theme.isSignatureTheme()) return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base,accent,if(selected) .24f else .07f),base))
     if (theme.isArtReferenceTheme()) {
         if (video) return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, theme.hues.a, if (selected) .44f else .23f), base))
         return if (theme.isParchmentTheme()) Brush.verticalGradient(listOf(Color(0xFFFFF1D4), if (selected) Color(0xFFD9AD61) else Color(0xFFF1D9A7), Color(0xFFF8E9CC)))
@@ -357,11 +363,12 @@ internal fun hayalSurfaceBrush(theme: AppTheme, selected: Boolean = false, video
 }
 
 internal fun hayalOutline(theme: AppTheme, active: Boolean = false): Color =
-    homeCardOutline(theme).copy(alpha = if (active) .95f else .45f)
+    if(theme.isSignatureTheme()) (if(active) homeFocus(theme) else Color(0xFF8798AB)).copy(alpha=if(active) .92f else .24f) else homeCardOutline(theme).copy(alpha = if (active) .95f else .45f)
 
 /** Saturated but matte connected ribbon; distinct from neutral panels. */
 internal fun hayalRibbonBrush(theme: AppTheme, accent: Color, active: Boolean, video: Boolean = false): Brush {
     val base = hayalSurface(theme, video = true)
+    if (theme.isSignatureTheme()) return Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.lerp(Color(0xFF242C3A),accent,if(active) .79f else .25f),androidx.compose.ui.graphics.lerp(Color(0xFF1B2432),accent,if(active) .58f else .15f)))
     if (theme.isArtReferenceTheme()) return hayalSurfaceBrush(theme, selected = active, video = video)
     return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, accent, if (active) .86f else .69f), androidx.compose.ui.graphics.lerp(base, accent, if (active) .68f else .47f)))
 }

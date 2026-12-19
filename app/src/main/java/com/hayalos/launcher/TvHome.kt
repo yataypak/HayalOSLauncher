@@ -2990,7 +2990,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
     }
     Column(
         modifier.fillMaxSize().verticalScroll(contentScroll),
-        verticalArrangement = Arrangement.spacedBy(if (homeTheme.isArtReferenceTheme()) 3.dp else if (compact) 5.dp else 9.dp)
+        verticalArrangement = Arrangement.spacedBy(if (homeTheme.isSignatureTheme()) 8.dp else if (homeTheme.isArtReferenceTheme()) 3.dp else if (compact) 5.dp else 9.dp)
     ) {
         val heroSize = sections.sizeScale("poster")
         val continueSize = sections.sizeScale("continue")
@@ -3001,7 +3001,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
         val heroContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
             if (showHero) FocusBox(
-                Modifier.weight(heroSize * if (homeTheme.isParchmentTheme()) 5.8f else if (homeTheme.isArtReferenceTheme()) 2.8f else 1f).fillMaxHeight(if (homeTheme.id == "watercolor") 1f else (heroSize / mediaRowSize).coerceIn(0f, 1f))
+                Modifier.weight(heroSize * if (homeTheme.isParchmentTheme()) 5.8f else if (homeTheme.isArtReferenceTheme()) 2.8f else if(homeTheme.isSignatureTheme()) 1.65f else 1f).fillMaxHeight(if (homeTheme.id == "watercolor") 1f else (heroSize / mediaRowSize).coerceIn(0f, 1f))
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && featuredItems.size > 1) {
                             when (event.key) {
@@ -3066,9 +3066,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                     else ReferenceArtHero(homeTheme, featured?.artwork?.isNotBlank() == true || featuredTrailerId != null || featuredEpisodeStream != null, Modifier.fillMaxSize())
                     Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(if (homeTheme.isParchmentTheme()) .52f else if (homeTheme.isArtReferenceTheme()) .48f else .70f).padding(start = if (homeTheme.isArtReferenceTheme()) 18.dp else 12.dp, top = 7.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        if (homeTheme.isArtReferenceTheme()) Text("ÖNE ÇIKAN", color = homeMuted(homeTheme), fontSize = 9.sp, letterSpacing = 1.5.sp)
+                        if (homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) Text("ÖNE ÇIKAN", color = homeMuted(homeTheme), fontSize = 9.sp, letterSpacing = 1.5.sp)
                         Text(featured?.title ?: "Filmleri keşfet", color = if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else Color.White,
-                            fontFamily = artTitleFont(homeTheme), fontSize = if (homeTheme.isParchmentTheme()) { if (compact) 25.sp else 38.sp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 42.sp else 58.sp } else if (compact) 13.sp else 17.sp, fontWeight = if (homeTheme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black,
+                            fontFamily = artTitleFont(homeTheme), fontSize = if (homeTheme.isParchmentTheme()) { if (compact) 25.sp else 38.sp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 42.sp else 58.sp } else if(homeTheme.isSignatureTheme()) { if(compact) 26.sp else 36.sp } else if (compact) 13.sp else 17.sp, fontWeight = if(homeTheme.isSignatureTheme()) FontWeight.SemiBold else if (homeTheme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             when (featured?.kind) {
@@ -3079,9 +3079,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                             color = if (homeTheme.isArtReferenceTheme()) homeMuted(homeTheme) else Color(0xFFE8EAF0), fontSize = 8.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
-                        if (homeTheme.isArtReferenceTheme() && !featured?.description.isNullOrBlank()) Text(featured?.description.orEmpty(), color = homeInk(homeTheme), fontSize = if (compact) 9.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if ((homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) && !featured?.description.isNullOrBlank()) Text(featured?.description.orEmpty(), color = homeInk(homeTheme), fontSize = if (compact) 9.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(7.dp))
-                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else if (homeTheme.id == "watercolor") Brush.linearGradient(listOf(Color(0xFF102F53), Color(0xFF164C75))) else Brush.linearGradient(listOf(Color(0xFFFFD36F), Color(0xFFF2B32F))))
+                            .background(if (themedGlass) Brush.linearGradient(listOf(accent.copy(alpha = .45f), themeHues.b.copy(alpha = .30f), Color(0xEE111B28))) else if (homeTheme.id == "watercolor") Brush.linearGradient(listOf(Color(0xFF102F53), Color(0xFF164C75))) else if(homeTheme.isSignatureTheme()) Brush.horizontalGradient(listOf(Color(0xFF9BE4D9),Color(0xFF68CFC0))) else Brush.linearGradient(listOf(Color(0xFFFFD36F), Color(0xFFF2B32F))))
                             .border(1.dp, if (themedGlass) accent.copy(alpha = .85f) else Color.White.copy(alpha = .22f), RoundedCornerShape(7.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -3308,7 +3308,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
         if (homeTheme.id == "watercolor") {
             if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 193.dp else 290.dp) * heroSize)) { heroContent() }
         } else if (showHero || showContinue) {
-            Row(Modifier.fillMaxWidth().height((if (homeTheme.isParchmentTheme()) { if (compact) 154.dp else 230.dp } else if (compact) 126.dp else 154.dp) * mediaRowSize),
+            Row(Modifier.fillMaxWidth().height((if (homeTheme.isParchmentTheme()) { if (compact) 154.dp else 230.dp } else if(homeTheme.isSignatureTheme()) { if(compact) 168.dp else 218.dp } else if (compact) 126.dp else 154.dp) * mediaRowSize),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 heroContent()
                 continueContent()
@@ -3735,14 +3735,14 @@ private fun MosaicContentShelf(
         }
     }
     val dimensionScale = listOf(.75f, .88f, 1f, 1.14f, 1.28f)
-    val shelfRailWidth = if (homeTheme.isParchmentTheme() || (homeTheme.id == "watercolor" && categoryType == "live")) 0.dp else if (homeTheme.id == "watercolor") (if (compact) 92.dp else 120.dp) else (if (compact) 44.dp else 52.dp) * dimensionScale[shelfAppearance.railWidth]
+    val shelfRailWidth = if(homeTheme.isSignatureTheme()) 0.dp else if (homeTheme.isParchmentTheme() || (homeTheme.id == "watercolor" && categoryType == "live")) 0.dp else if (homeTheme.id == "watercolor") (if (compact) 92.dp else 120.dp) else (if (compact) 44.dp else 52.dp) * dimensionScale[shelfAppearance.railWidth]
     val innerWidth = (availableWidth - shelfRailWidth - 9.dp).coerceAtLeast(180.dp)
     val visibleCards = if (categoryType == "live") { if (homeTheme.isArtReferenceTheme()) 6 else 7 } else 6
     val visibleCategories = 8
     val cardGap = listOf(2.dp, 5.dp, 9.dp, 13.dp, 18.dp)[shelfAppearance.cardGap]
     val referenceCardWidth = ((innerWidth - cardGap * (visibleCards - 1)) / visibleCards).coerceAtLeast(56.dp)
-    val shelfCardHeight = (if (homeTheme.isArtReferenceTheme()) { if (categoryType == "live") { if (compact) 37.dp else 52.dp } else if (homeTheme.isParchmentTheme()) { if (compact) 58.dp else 82.dp } else { if (compact) 67.dp else 92.dp } } else if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight] * sectionSize
-    val shelfCategoryHeight = (if (homeTheme.isArtReferenceTheme()) { if (compact) 16.dp else 22.dp } else if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight] * sectionSize
+    val shelfCardHeight = (if(homeTheme.isSignatureTheme()) { if(categoryType=="live") { if(compact) 55.dp else 72.dp } else { if(compact) 79.dp else 106.dp } } else if (homeTheme.isArtReferenceTheme()) { if (categoryType == "live") { if (compact) 37.dp else 52.dp } else if (homeTheme.isParchmentTheme()) { if (compact) 58.dp else 82.dp } else { if (compact) 67.dp else 92.dp } } else if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight] * sectionSize
+    val shelfCategoryHeight = (if(homeTheme.isSignatureTheme()) { if(compact) 25.dp else 30.dp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 16.dp else 22.dp } else if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight] * sectionSize
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
     val shelfIcon = when (shelfAppearance.titleIcon) {
         0 -> Icons.Rounded.Movie
@@ -3771,7 +3771,18 @@ private fun MosaicContentShelf(
     val railShape = RoundedCornerShape(topStart = railRadius, bottomStart = railRadius, topEnd = (railRadius - 4.dp).coerceAtLeast(0.dp), bottomEnd = (railRadius - 4.dp).coerceAtLeast(0.dp))
     val railOpacity = listOf(.08f, .14f, .20f, .28f, .38f)[shelfAppearance.opacity]
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (homeTheme.isParchmentTheme()) 3.dp else 0.dp)) {
-    if (homeTheme.isParchmentTheme() || (homeTheme.id == "watercolor" && categoryType == "live")) {
+    if(homeTheme.isSignatureTheme()) {
+        FocusBox(Modifier.fillMaxWidth().height(if(compact) 24.dp else 31.dp),RoundedCornerShape(8.dp),bareSurface=true,showFocusBorder=false,onClick={showShelfAppearance=true},onLongClick={showShelfAppearance=true}) { focused ->
+            Row(Modifier.fillMaxSize().padding(horizontal=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.width(3.dp).height(17.dp).clip(RoundedCornerShape(4.dp)).background(shelfAccent))
+                Icon(shelfIcon,shelfDisplayTitle,tint=shelfAccent,modifier=Modifier.size(if(compact) 16.dp else 20.dp))
+                Text(shelfDisplayTitle,color=if(focused) homeFocus(homeTheme) else homeInk(homeTheme),fontSize=if(compact) 16.sp else 20.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                Text(filteredEntries.size.toString(),color=homeMuted(homeTheme),fontSize=9.sp,maxLines=1)
+                Spacer(Modifier.weight(1f))
+                Text("Düzenle",color=if(focused) homeFocus(homeTheme) else homeMuted(homeTheme),fontSize=9.sp)
+            }
+        }
+    } else if (homeTheme.isParchmentTheme() || (homeTheme.id == "watercolor" && categoryType == "live")) {
         FocusBox(Modifier.fillMaxWidth().height(if (compact) 19.dp else 28.dp), RoundedCornerShape(5.dp), bareSurface = true,
             onClick = { showShelfAppearance = true }, onLongClick = { showShelfAppearance = true }) { focused ->
             Row(Modifier.fillMaxSize().padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -3789,7 +3800,7 @@ private fun MosaicContentShelf(
                     ReferenceArtUnderline(homeTheme, Modifier.width(if (compact) 60.dp else 76.dp).height(6.dp))
                 }
             }
-        } else if (!homeTheme.isArtReferenceTheme()) {
+        } else if (!homeTheme.isArtReferenceTheme() && !homeTheme.isSignatureTheme()) {
         // Dikey raf plakası: dokunmatik uzun basışın yanında kumanda odağı da alır.
         // Boş/etiketsiz bölümün ilk erişilebilir öğesi olarak raf düzenleyicisini açar.
         FocusBox(
@@ -3909,7 +3920,7 @@ private fun MosaicContentShelf(
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
                     LazyRow(
                         modifier = Modifier.fillMaxSize().clipToBounds().focusRestorer().focusGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(if (homeTheme.isArtReferenceTheme()) 3.dp else (-6).dp)
+                        horizontalArrangement = Arrangement.spacedBy(if(homeTheme.isSignatureTheme()) 4.dp else if (homeTheme.isArtReferenceTheme()) 3.dp else (-6).dp)
                     ) {
             itemsIndexed(categories, key = { _, category -> "cat-$categoryType-$category" }) { index, category ->
                 val selected = selectedCategory == category
@@ -3918,14 +3929,14 @@ private fun MosaicContentShelf(
                 // Etiketler kesilmesin: genişlik metnin uzunluğuna göre hesaplanır.
                 val categoryTextScale = dimensionScale[shelfAppearance.categoryTextSize]
                 val categoryLabel = ShelfCategoryLabelPrefs.get(shelfContext, shelfId, category)
-                val categoryWidth = if (homeTheme.isArtReferenceTheme()) (categoryLabel.length * 4.4f * categoryTextScale + 14f).coerceAtLeast(29f) else ((innerWidth + 6.dp * (visibleCategories - 1)) / visibleCategories).value
+                val categoryWidth = if(homeTheme.isSignatureTheme()) (categoryLabel.length * 5.6f * categoryTextScale + 26f).coerceAtLeast(44f) else if (homeTheme.isArtReferenceTheme()) (categoryLabel.length * 4.4f * categoryTextScale + 14f).coerceAtLeast(29f) else ((innerWidth + 6.dp * (visibleCategories - 1)) / visibleCategories).value
                     .coerceAtLeast(categoryLabel.length * 5.2f * categoryTextScale + 12f)
                 val dockHues = LocalTheme.current.hues
                 // Kategoriler dock ile aynı çok tonlu, parlak gradyan dilini kullanır.
                 val categoryElementId = "shelf-category.$shelfId.$category"
                 val categoryAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, categoryElementId, defaultRadius = 0)
                 val categoryShape = RoundedCornerShape(listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp)[shelfAppearance.categoryRadius])
-                val categoryElementShape = if (categoryAppearance.radius == 0 && homeTheme.isArtReferenceTheme()) RoundedCornerShape(50) else if (categoryAppearance.radius == 0) HayalCategoryRibbonShape() else RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[categoryAppearance.radius.coerceIn(0, 5)])
+                val categoryElementShape = if(categoryAppearance.radius==0 && homeTheme.isSignatureTheme()) RoundedCornerShape(8.dp) else if (categoryAppearance.radius == 0 && homeTheme.isArtReferenceTheme()) RoundedCornerShape(50) else if (categoryAppearance.radius == 0) HayalCategoryRibbonShape() else RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[categoryAppearance.radius.coerceIn(0, 5)])
                 FocusBox(Modifier.height(shelfCategoryHeight * (0.85f + categoryAppearance.height * 0.075f))
                     .width((categoryWidth * (0.85f + categoryAppearance.width * 0.075f)).dp),
                     categoryElementShape, bareSurface = true, showFocusBorder = false,
@@ -3944,7 +3955,7 @@ private fun MosaicContentShelf(
                             .background(if (categoryAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(categoryAppearance.background), Color(categoryAppearance.background))) else if (shelfAppearance.categoryBackground) activeGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                             .border(
                                 if (!shelfAppearance.categoryOutline) 0.dp else if (focused) 1.7.dp else if (selected) 1.2.dp else (0.5f + categoryAppearance.width * 0.25f).dp,
-                                if (shelfAppearance.categoryOutline && focused) Color.White else if (categoryAppearance.border != 0x667E9AB8) Color(categoryAppearance.border) else if (shelfAppearance.categoryOutline && glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else if (shelfAppearance.categoryOutline) dockHues.a.copy(alpha = if (selected) .72f else .32f) else Color.Transparent,
+                                if (shelfAppearance.categoryOutline && focused) Color.White else if (categoryAppearance.border != 0x667E9AB8) Color(categoryAppearance.border) else if(homeTheme.isSignatureTheme()) categoryColor.copy(alpha=if(selected) .85f else .24f) else if (shelfAppearance.categoryOutline && glassTheme) categoryColor.copy(alpha = if (selected) .95f else .48f) else if (shelfAppearance.categoryOutline) dockHues.a.copy(alpha = if (selected) .72f else .32f) else Color.Transparent,
                                 categoryElementShape
                             )
                             .padding(horizontal = if (compact) 7.dp else 9.dp),
@@ -3955,7 +3966,7 @@ private fun MosaicContentShelf(
                                 Box(Modifier.size(if (compact) 4.dp else 5.dp).clip(RoundedCornerShape(50))
                                     .background(if (selected || focused) Color.White else categoryColor))
                             }
-                            Text(categoryLabel, color = if (categoryAppearance.foreground != 0xFFFFFFFF.toInt()) Color(categoryAppearance.foreground) else if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else titleTextPalette[shelfAppearance.categoryTextColor],
+                            Text(categoryLabel, color = if (categoryAppearance.foreground != 0xFFFFFFFF.toInt()) Color(categoryAppearance.foreground) else if(homeTheme.isSignatureTheme()) Color(0xFFF5F7FA) else if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else titleTextPalette[shelfAppearance.categoryTextColor],
                                 fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)],
                                 fontSize = (if (compact) 9.5.sp else 11.sp) * categoryTextScale,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
@@ -4018,7 +4029,7 @@ private fun MosaicContentShelf(
                     val fontCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "font")
                     val textSizeCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "textSize")
                     val iconPackCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "iconPack")
-                    val cardShape = if (homeTheme.id == "watercolor" && categoryType == "live") RoundedCornerShape(50) else if (homeTheme.isArtReferenceTheme()) RoundedCornerShape(6.dp) else RoundedCornerShape(listOf(0.dp, 4.dp, 7.dp, 12.dp, 18.dp)[shelfAppearance.cardRadius.coerceIn(0, 4)])
+                    val cardShape = if(homeTheme.isSignatureTheme()) RoundedCornerShape(listOf(4.dp,8.dp,12.dp,16.dp,22.dp)[shelfAppearance.cardRadius.coerceIn(0,4)]) else if (homeTheme.id == "watercolor" && categoryType == "live") RoundedCornerShape(50) else if (homeTheme.isArtReferenceTheme()) RoundedCornerShape(6.dp) else RoundedCornerShape(listOf(0.dp, 4.dp, 7.dp, 12.dp, 18.dp)[shelfAppearance.cardRadius.coerceIn(0, 4)])
                     val elementShape = if (radiusCustomized) RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[itemAppearance.radius.coerceIn(0, 5)]) else cardShape
                     val itemWidthScale = if (widthCustomized) 0.70f + itemAppearance.width * 0.15f else 1f
                     val itemHeightScale = if (heightCustomized) 0.70f + itemAppearance.height * 0.15f else 1f
@@ -4062,7 +4073,7 @@ private fun MosaicContentShelf(
                             .then(if (animationCustomized) themeElementMotion(itemAppearance) else Modifier)
                             .then(if (shadowCustomized) {
                                 if (itemAppearance.shadow > 0) Modifier.shadow((itemAppearance.shadow * 2).dp, elementShape, ambientColor = Color(itemAppearance.shadowColor), spotColor = Color(itemAppearance.shadowColor)) else Modifier
-                            } else Modifier.shadow(3.dp, elementShape))
+                            } else Modifier.shadow(if(homeTheme.isSignatureTheme()) 1.dp else 3.dp, elementShape))
                             .then(if (glowCustomized && itemAppearance.glow > 0) Modifier.shadow((itemAppearance.glow * 4).dp, elementShape, clip = false,
                                 ambientColor = (if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "glowColor")) Color(itemAppearance.glowColor) else if (borderColorCustomized) Color(itemAppearance.border) else cardAccent).copy(alpha = .58f),
                                 spotColor = (if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "glowColor")) Color(itemAppearance.glowColor) else if (borderColorCustomized) Color(itemAppearance.border) else cardAccent).copy(alpha = .72f)) else Modifier)
@@ -4092,6 +4103,7 @@ private fun MosaicContentShelf(
                                     !shelfAppearance.cardOutline && !borderWidthCustomized && !borderColorCustomized -> Color.Transparent
                                     borderColorCustomized -> Color(itemAppearance.border)
                                     focused -> homeFocus(homeTheme)
+                                    homeTheme.isSignatureTheme() -> Color(0xFF8296AC).copy(alpha=.30f)
                                     homeTheme.isParchmentTheme() -> homeCardOutline(homeTheme)
                                      else -> cardAccent.copy(alpha = .40f)
                                 }, cardAccent),
@@ -4159,14 +4171,14 @@ private fun MosaicContentShelf(
                                     }
                                 }
                                 Column(Modifier.align(when (itemAppearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth(.72f).padding(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "textPadding")) listOf(3, 5, 7, 9, 12)[itemAppearance.textPadding.coerceIn(0, 4)].dp else 6.dp)) {
-                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().offset(y = ((itemAppearance.titlePositionY.coerceIn(0, 4) - 2) * 3).dp),
+                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else if(homeTheme.isSignatureTheme()) Color(0xFFF4F6FA) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else (if(homeTheme.isSignatureTheme()) 11.sp else 8.sp) * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().offset(y = ((itemAppearance.titlePositionY.coerceIn(0, 4) - 2) * 3).dp),
                                         textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleAlignment")) itemAppearance.titleAlignment else itemAppearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             } else if (item.kind != "live" || item.artwork.isBlank()) {
                                 Column(Modifier.align(when (itemAppearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth().padding(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "textPadding")) listOf(3, 5, 7, 9, 12)[itemAppearance.textPadding.coerceIn(0, 4)].dp else 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else 8.sp * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "subtitleAlignment")) itemAppearance.subtitleAlignment else itemAppearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
+                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else if(homeTheme.isSignatureTheme()) Color(0xFFF4F6FA) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else (if(homeTheme.isSignatureTheme()) 11.sp else 8.sp) * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "subtitleAlignment")) itemAppearance.subtitleAlignment else itemAppearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (cardLabel.isNotBlank() && item.artwork.isBlank()) {
                                         Box(
@@ -4654,7 +4666,7 @@ private fun MosaicTvHome(ui: UiCtx, theme: AppTheme) {
             MosaicTvHomeCanvas(ui, theme)
         }
         val currentWeather = ui.live.weather
-        if (!theme.isArtReferenceTheme()) WeatherAtmosphereOverlay(currentWeather?.code, currentWeather?.wind ?: 0, Modifier.fillMaxSize())
+        if (!theme.isArtReferenceTheme() && !theme.isSignatureTheme()) WeatherAtmosphereOverlay(currentWeather?.code, currentWeather?.wind ?: 0, Modifier.fillMaxSize())
     }
 }
 
@@ -4722,7 +4734,9 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         Row(Modifier.fillMaxSize()) {
         if (artSidebar) ArtReferenceSidebar(ui, theme, Modifier.width(artSidebarWidth).fillMaxHeight().padding(5.dp), showWidgets = sections.visible("widgets"), onMenuEdit = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }, onNavigate = { target -> artTarget = target to ((artTarget?.second ?: 0)+1) })
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (sections.visible("top") && theme.isArtReferenceTheme()) {
+            if(sections.visible("top") && theme.isSignatureTheme()) {
+                SignatureHomeHeader(ui,theme,compact,ultraTiny,onEdit={key -> topNavSelectedIcon=key; showTopMenuActions=true})
+            } else if (sections.visible("top") && theme.isArtReferenceTheme()) {
                 ReferenceArtHeader(ui, theme, compact, narrow, ultraTiny, onEdit = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }, onNavigate = { target -> artTarget = target to ((artTarget?.second ?: 0)+1) })
             } else if (sections.visible("top")) Box(Modifier.fillMaxWidth(frameWidths[frameAppearance.widthScale])
                 .height((if (ultraTiny) 42.dp else if (compact) 46.dp else 54.dp) * frameHeights[frameAppearance.heightScale] * sections.sizeScale("top"))
@@ -4792,7 +4806,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 val verticalDockWidth = 58.dp * sections.sizeScale("dock")
                 val verticalDockSpace = verticalDockWidth + 8.dp
                 val dockAvailableWidth = (canvasWidth - (if (ultraTiny) 8.dp else if (narrow) 16.dp else 28.dp)).coerceAtLeast(1.dp)
-                val horizontalDockWidth = (dockAvailableWidth * (.86f * sections.sizeScale("dock")))
+                val horizontalDockWidth = (dockAvailableWidth * ((if(theme.isSignatureTheme()) .90f else .86f) * sections.sizeScale("dock")))
                     .coerceAtMost((dockAvailableWidth - 100.dp).coerceAtLeast(1.dp))
                 MosaicMediaPanels(ui, compact, theme.hues.a,
                     (dockAvailableWidth - (if (verticalDock) verticalDockSpace else 0.dp)).coerceAtLeast(1.dp),
@@ -4809,7 +4823,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                         .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
                         .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape)
                         .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockContainerAppearance = true }) },
-                        36.dp, angledTiles = !theme.isArtReferenceTheme())
+                        36.dp, angledTiles = !theme.isArtReferenceTheme() && !theme.isSignatureTheme())
                 }
                     FocusBox(Modifier.align(Alignment.BottomEnd).width(96.dp).height(38.dp), RoundedCornerShape(10.dp), onClick = { editHome = true }, onLongClick = { showDockContainerAppearance = true }) { focused ->
                         Row(Modifier.fillMaxSize().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -4861,6 +4875,47 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         )
     }
 }
+/** Signature navigation has no side rail; real actions and long-press editing remain available. */
+@Composable
+private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, tiny: Boolean, onEdit: (String) -> Unit) {
+    val context=LocalContext.current
+    val shape=RoundedCornerShape(14.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(hayalSurfaceBrush(theme)).border(.7.dp,hayalOutline(theme),shape).padding(horizontal=if(tiny) 4.dp else 9.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth().height(if(tiny) 32.dp else 42.dp).focusRestorer().focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(tiny) 2.dp else 6.dp)) {
+            if(!tiny) {
+                Image(androidx.compose.ui.res.painterResource(R.drawable.ic_hayalos),"HayalOS",Modifier.size(29.dp))
+                Column {
+                    Text("HAYALOS",color=homeInk(theme),fontWeight=FontWeight.Bold,fontSize=if(compact) 16.sp else 20.sp,letterSpacing=1.2.sp,maxLines=1)
+                    Text("SIGNATURE",color=theme.hues.c,fontSize=6.sp,letterSpacing=1.6.sp,maxLines=1)
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            val items=listOf(Triple("home","Ana",Icons.Rounded.Home),Triple("tv","HayPlayer",Icons.Rounded.PlayArrow),Triple("haylife","HayLife",Icons.Rounded.AutoAwesome),Triple("haycast","HayCast",Icons.Rounded.Tv))
+            items.forEach { (key,label,icon) ->
+                if(TopNavButtonPrefs.visible(context,key)) {
+                    val selected=key=="home"
+                    val itemShape=RoundedCornerShape(10.dp)
+                    FocusBox(Modifier.weight(1f).fillMaxHeight(),itemShape,bareSurface=true,showFocusBorder=false,onLongClick={onEdit(when(key){"home"->"nav_ana";"tv"->"nav_hayplayer";else->"nav_"+key})},onClick={ui.go(if(key=="tv") "haytv" else key)}) { focused ->
+                        Row(Modifier.fillMaxSize().clip(itemShape).background(if(focused||selected) Color(0xFF344955) else Color.Transparent).border(if(focused) 1.dp else 0.dp,if(focused) homeFocus(theme) else Color.Transparent,itemShape).padding(horizontal=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterHorizontally)) {
+                            Icon(icon,label,tint=if(focused||selected) homeFocus(theme) else homeMuted(theme),modifier=Modifier.size(if(tiny) 15.dp else 18.dp))
+                            if(!tiny) Text(label,color=homeInk(theme),fontSize=if(compact) 11.sp else 14.sp,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Medium,maxLines=1)
+                        }
+                    }
+                }
+            }
+            if(TopNavButtonPrefs.visible(context,"search")) FocusBox(Modifier.size(if(tiny) 28.dp else 39.dp),RoundedCornerShape(10.dp),bareSurface=true,onLongClick={onEdit("search")},onClick={ui.go("search")}) { focused ->
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(if(focused) Color(0xFF344955) else Color.Transparent),contentAlignment=Alignment.Center) { Icon(Icons.Rounded.Search,"Ara",tint=if(focused) homeFocus(theme) else homeInk(theme),modifier=Modifier.size(19.dp)) }
+            }
+            FocusBox(Modifier.size(if(tiny) 28.dp else 39.dp),RoundedCornerShape(10.dp),bareSurface=true,onLongClick={onEdit("nav_ana")},onClick={ui.go("settings")}) { focused ->
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(if(focused) Color(0xFF344955) else Color.Transparent),contentAlignment=Alignment.Center) { Icon(Icons.Rounded.Settings,"Ayarlar",tint=if(focused) homeFocus(theme) else homeInk(theme),modifier=Modifier.size(19.dp)) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(if(tiny) 48.dp else 57.dp).horizontalScroll(rememberScrollState()).focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            CompactStatusStrip(ui,compact=true,narrow=true,ultraCompact=tiny)
+        }
+    }
+}
+
 /** Separate reference header: no Mosaic menu cards or divider in either art theme. */
 @Composable
 private fun ReferenceArtHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, narrow: Boolean, tiny: Boolean, onEdit: () -> Unit, onNavigate: (String) -> Unit) {

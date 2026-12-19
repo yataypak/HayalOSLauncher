@@ -185,3 +185,7 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 
 - Klasik Altın/Suluboya için ayrı üst durum yerleşimi, gerçek saat/tarih, özel çizilen hava ve cami simgeleri, namaz/imsak satırı, ezan kontrolü, profil çerçevesi, bildirim ve hızlı ayar erişimi; hava/namaz widget içeriğinde tema tipografisi ve okunabilir yüzeyler. Mevcut dokuz tema için eski yollar korunur. Görsel cihaz testi ve derleme açık; referansta bulunmayan namaz bileşenleri temanın görsel diliyle tasarlandı. Tam piksel eşleşmesi iddiası yok.
+
+
+## 19.12.2026 — Signature ana tema yeniden tasarımı
+- Başlangıç APK 6446 başarılı. Kullanıcı isteğiyle yalnız midnight ana tema kimliği korundu ve Signature olarak yeniden tasarlandı: grafit/gece mavisi, yumuşak renk paleti, ayrı yatay navigasyon ve durum alanı, büyük hero, yatay raf başlıkları, modern kategori kapsülleri, yeni kart ve dock yüzeyleri, sade odak ve ayar satırları. Mevcut kaynak, izleme, uzun basış ve modül callback'leri korunur. Diğer 10 tema korunması hedeflenir. CI ve TV/telefon görsel testi açık; ayrı HayPlayer/HayLife/HayCast ekranlarının tam Signature yeniden tasarımı henüz açık.
