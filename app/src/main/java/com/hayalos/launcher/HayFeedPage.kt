@@ -54,6 +54,7 @@ import java.util.UUID
 
 private data class HayFeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "", val provider: String = "")
 private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "", val mediaUrl: String = "", val remoteId: String = "", val likes:Long = -1, val replies:Long = -1, val shares:Long = -1)
+private data class HayFeedReply(val id:String,val author:String,val text:String,val date:String,val depth:Int=0,val likes:Long=-1)
 private val feedKinds = listOf("Forumlar", "Videolar", "Sosyal", "Siteler")
 private val messengerPackages = setOf("org.telegram.messenger","org.telegram.messenger.web","org.thunderdog.challegram","com.whatsapp","com.whatsapp.w4b","org.thoughtcrime.securesms","com.facebook.orca","jp.naver.line.android","com.viber.voip","com.discord")
 private fun isMessenger(pkg:String) = pkg in messengerPackages
@@ -279,8 +280,39 @@ private object HayFeedReader {
             val embed=post.optJSONObject("embed")
             val img=embed?.optJSONArray("images")?.optJSONObject(0)?.optString("thumb").orEmpty()
                 .ifBlank { embed?.optJSONObject("external")?.optString("thumb").orEmpty() }
-            HayFeedEntry(source.id+"|"+target,source.id,bodyText.lineSequence().firstOrNull().orEmpty().take(160).ifBlank { author.optString("handle") },target,bodyText,img.takeIf { it.startsWith("https://") }.orEmpty(),stamp,date(stamp),likes=post.optLong("likeCount",-1),replies=post.optLong("replyCount",-1),shares=post.optLong("repostCount",-1))
+            HayFeedEntry(source.id+"|"+target,source.id,bodyText.lineSequence().firstOrNull().orEmpty().take(160).ifBlank { author.optString("handle") },target,bodyText,img.takeIf { it.startsWith("https://") }.orEmpty(),stamp,date(stamp),remoteId=post.optString("uri"),likes=post.optLong("likeCount",-1),replies=post.optLong("replyCount",-1),shares=post.optLong("repostCount",-1))
         }.distinctBy { it.id }
+    }
+    fun blueskyReplies(item:HayFeedEntry):List<HayFeedReply> {
+        val uri=Uri.parse(item.link)
+        require(uri.scheme=="https" && uri.host=="bsky.app" && uri.pathSegments.size==4 && uri.pathSegments[0]=="profile" && uri.pathSegments[2]=="post"){"Bluesky gönderi adresi geçersiz."}
+        val actor=uri.pathSegments[1]
+        val key=uri.pathSegments[3]
+        require(actor.matches(Regex("[A-Za-z0-9.:%_-]{3,250}")) && key.matches(Regex("[A-Za-z0-9._~:-]{1,100}")))
+        val atUri="at://"+actor+"/app.bsky.feed.post/"+key
+        val (_,body)=download("https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?uri="+Uri.encode(atUri)+"&depth=4&parentHeight=0")
+        val thread=JSONObject(body).optJSONObject("thread") ?: error("Yanıt akışı alınamadı.")
+        require(thread.optJSONObject("post")!=null){"Gönderi bulunamadı veya erişime kapalı."}
+        val result=mutableListOf<HayFeedReply>()
+        fun visit(node:JSONObject,depth:Int) {
+            if(depth>4 || result.size>=100)return
+            val children=node.optJSONArray("replies") ?: return
+            for(i in 0 until children.length()) {
+                if(result.size>=100)break
+                val child=children.optJSONObject(i) ?: continue
+                val post=child.optJSONObject("post") ?: continue
+                val record=post.optJSONObject("record") ?: continue
+                val id=post.optString("uri")
+                if(id.isBlank())continue
+                val author=post.optJSONObject("author")?.optString("handle").orEmpty()
+                val labels=post.optJSONArray("labels")
+                val restricted=labels!=null && (0 until labels.length()).any{index->labels.optJSONObject(index)?.optString("val") in setOf("porn","sexual","nudity","graphic-media","!hide","!warn","!no-unauthenticated")}
+                result.add(HayFeedReply(id,author,if(restricted)"İçerik uyarısı • resmi kaynakta aç." else record.optString("text").take(4000),record.optString("createdAt"),depth,post.optLong("likeCount",-1)))
+                visit(child,depth+1)
+            }
+        }
+        visit(thread,0)
+        return result.distinctBy{it.id}
     }
     fun load(source: HayFeedSource, context: Context? = null): List<HayFeedEntry> {
         if(source.provider=="mastodon_home") return HayFeedMastodon.timeline(requireNotNull(context),source)
@@ -870,12 +902,13 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
     val ctx=LocalContext.current
     val trustedHost=remember(item.link) { runCatching { URL(item.link).takeIf { it.protocol=="https" && it.userInfo==null }?.host?.lowercase() }.getOrNull().orEmpty() }
     val youtubeId=remember(item.link){hayFeedYoutubeId(item.link)}
+    val nativeReplies=(mastodonHost.isNotBlank() && item.remoteId.isNotBlank()) || (trustedHost=="bsky.app" && Uri.parse(item.link).pathSegments.size==4)
     val scope=rememberCoroutineScope()
     var mastodonAction by remember(item.id) { mutableStateOf(if(mastodonHost.isNotBlank() && item.remoteId.isNotBlank() && initialTab in setOf("favourite","reply")) initialTab else "") }
     var mastodonText by remember(item.id) { mutableStateOf("") }
     var mastodonBusy by remember(item.id) { mutableStateOf(false) }
     var mastodonStatus by remember(item.id) { mutableStateOf("") }
-    var tab by rememberSaveable(item.id) { mutableStateOf(when(initialTab){"İzle"->if(youtubeId.isNotBlank())"YouTube" else if(item.mediaUrl.startsWith("https://"))"Medya" else if(trustedHost.isNotBlank())"Kaynak" else "İçerik";"Kaynak"->if(trustedHost.isNotBlank())"Kaynak" else "İçerik";"favourite","reply"->if(mastodonHost.isNotBlank())"İçerik" else if(trustedHost.isNotBlank())"Kaynak" else "İçerik";else->"İçerik"}) }
+    var tab by rememberSaveable(item.id) { mutableStateOf(when(initialTab){"İzle"->if(youtubeId.isNotBlank())"YouTube" else if(item.mediaUrl.startsWith("https://"))"Medya" else if(trustedHost.isNotBlank())"Kaynak" else "İçerik";"Yorumlar"->if(nativeReplies)"Yorumlar" else if(trustedHost.isNotBlank())"Kaynak" else "İçerik";"Kaynak"->if(trustedHost.isNotBlank())"Kaynak" else "İçerik";"favourite","reply"->if(mastodonHost.isNotBlank())"İçerik" else if(trustedHost.isNotBlank())"Kaynak" else "İçerik";else->"İçerik"}) }
     var reply by rememberSaveable(item.id) { mutableStateOf("") }
     var chosen by remember(item.id) { mutableStateOf<HayalNotificationListener.Companion.FeedAction?>(null) }
     var message by remember(item.id) { mutableStateOf("") }
@@ -888,7 +921,7 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
             }
         }
     }
-    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=if(isMessenger(item.appPackage)) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit)) {
+    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=if(isMessenger(item.appPackage) || mastodonHost.isNotBlank()) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit)) {
         Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 GlassButton("Geri",Icons.Rounded.ArrowBack) { if(tab!="İçerik") tab="İçerik" else onClose() }
@@ -901,6 +934,7 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
                 item { GlassButton("İçerik",Icons.Rounded.Article,selected=tab=="İçerik") { tab="İçerik" } }
                 if(youtubeId.isNotBlank()) item { GlassButton("YouTube izle",Icons.Rounded.PlayArrow,selected=tab=="YouTube") {tab="YouTube"} }
                 if(item.mediaUrl.startsWith("https://") && youtubeId.isBlank()) item { GlassButton("İzle / Dinle",Icons.Rounded.PlayArrow,selected=tab=="Medya") { tab="Medya" } }
+                if(nativeReplies) item { GlassButton("Yorumlar",Icons.Rounded.Forum,selected=tab=="Yorumlar"){tab="Yorumlar"} }
                 if(trustedHost.isNotBlank()) item { GlassButton("Konu / Yorum / Tepki",Icons.Rounded.Forum,selected=tab=="Kaynak") { tab="Kaynak" } }
                 if(!isMessenger(item.appPackage)) item { GlassButton(if(saved) "Kaydedildi" else "Kaydet",Icons.Rounded.Bookmark,selected=saved,onClick=onSave) }
                 if(!isMessenger(item.appPackage)) item { GlassButton(if(followed) "Takip ediliyor" else "Takip et",Icons.Rounded.Star,selected=followed,onClick=onFollow) }
@@ -910,6 +944,7 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
             when(tab) {
                 "YouTube" -> HayFeedYoutubePlayer(youtubeId,Modifier.weight(1f).fillMaxWidth())
                 "Medya" -> HayFeedMedia(item.mediaUrl,Modifier.weight(1f).fillMaxWidth())
+                "Yorumlar" -> HayFeedRepliesPanel(item,mastodonHost,Modifier.weight(1f).fillMaxWidth(),onWeb={tab="Kaynak"},onReply={mastodonText="";mastodonAction="reply"})
                 "Kaynak" -> HayFeedWebContent(item.link,trustedHost,Modifier.weight(1f).fillMaxWidth())
                 else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     if(item.image.isNotBlank()) item {
@@ -1133,6 +1168,20 @@ private object HayFeedMastodon {
             val media=if(!sensitive && attachment?.optString("type") in setOf("video","audio","gifv")) attachment?.optString("url").orEmpty() else ""
             val date=post.optString("created_at")
             HayFeedEntry(source.id+"|"+id,source.id,if(sensitive) warning.ifBlank{"Hassas içerik"} else body.lineSequence().firstOrNull().orEmpty().take(160).ifBlank{"Mastodon paylaşımı"},url,if(sensitive) "İçerik uyarısı: "+warning+" • Kaynak görünümünde aç." else body,image.takeIf{it.startsWith("https://")}.orEmpty(),date,runCatching{java.time.Instant.parse(date).toEpochMilli()}.getOrDefault(0),mediaUrl=media.takeIf{it.startsWith("https://")}.orEmpty(),remoteId=id,likes=post.optLong("favourites_count",-1),replies=post.optLong("replies_count",-1),shares=post.optLong("reblogs_count",-1))
+        }.distinctBy{it.id}
+    }
+    fun replies(ctx:Context,host:String,id:String):List<HayFeedReply> {
+        val a=account(ctx)?.takeIf{it.host==host} ?: error("Hesap bağlı değil.")
+        require(id.matches(Regex("[0-9]{1,40}")))
+        val rows=JSONObject(request(a.host,"/api/v1/statuses/"+id+"/context",a.token)).optJSONArray("descendants") ?: error("Yanıt akışı alınamadı.")
+        return (0 until minOf(rows.length(),100)).mapNotNull { i ->
+            val row=rows.optJSONObject(i) ?: return@mapNotNull null
+            val key=row.optString("id")
+            if(key.isBlank())return@mapNotNull null
+            val author=row.optJSONObject("account")?.optString("acct").orEmpty()
+            val warning=row.optString("spoiler_text")
+            val body=if(warning.isNotBlank() || row.optBoolean("sensitive"))"İçerik uyarısı: "+warning else org.jsoup.Jsoup.parse(row.optString("content")).text().take(4000)
+            HayFeedReply(key,author,body,row.optString("created_at"),if(row.optString("in_reply_to_id")==id)0 else 1,row.optLong("favourites_count",-1))
         }.distinctBy{it.id}
     }
     fun action(ctx:Context,host:String,id:String,action:String,body:String) {
@@ -1478,7 +1527,7 @@ private fun HayFeedFeaturePanel(title:String,kind:String,entries:List<HayFeedEnt
             LazyRow(horizontalArrangement=Arrangement.spacedBy(2.dp)){
                 if(kind=="Videolar")item{HayFeedSmallAction("İzle",Icons.Rounded.PlayArrow){onDetail(selected,"İzle")}}
                 if(selected.link.startsWith("https://")){
-                    item{HayFeedSmallAction("Yorum",Icons.Rounded.Forum){onDetail(selected,"Kaynak")}}
+                    item{HayFeedSmallAction("Yorum",Icons.Rounded.Forum){onDetail(selected,"Yorumlar")}}
                     item{HayFeedSmallAction("Yanıt",Icons.Rounded.Reply){onDetail(selected,"reply")}}
                     item{HayFeedSmallAction("Beğen",Icons.Rounded.FavoriteBorder){onDetail(selected,"favourite")}}
                     item{HayFeedSmallAction("Tepki",Icons.Rounded.EmojiEmotions){onDetail(selected,"Kaynak")}}
@@ -1556,4 +1605,42 @@ private fun HayFeedMetrics(entry:HayFeedEntry){
     val theme=LocalTheme.current
     val values=listOf(entry.likes to "beğeni",entry.replies to "yanıt",entry.shares to "paylaşım").filter{it.first>=0}
     if(values.isNotEmpty())Text(values.joinToString(" • "){(count,label)->java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr","TR")).format(count)+" "+label},color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun HayFeedRepliesPanel(entry:HayFeedEntry,mastodonHost:String,modifier:Modifier,onWeb:()->Unit,onReply:()->Unit){
+    val ctx=LocalContext.current
+    val theme=LocalTheme.current
+    var refresh by remember(entry.id){mutableIntStateOf(0)}
+    var replies by remember(entry.id){mutableStateOf(emptyList<HayFeedReply>())}
+    var busy by remember(entry.id){mutableStateOf(true)}
+    var failure by remember(entry.id){mutableStateOf("")}
+    LaunchedEffect(entry.id,mastodonHost,refresh){
+        busy=true;failure="";replies=emptyList()
+        try{
+            replies=withContext(Dispatchers.IO){if(mastodonHost.isNotBlank())HayFeedMastodon.replies(ctx,mastodonHost,entry.remoteId)else HayFeedReader.blueskyReplies(entry)}
+        }catch(c:CancellationException){throw c}catch(e:Exception){failure=e.message.orEmpty().ifBlank{"Yanıtlar alınamadı."}}finally{busy=false}
+    }
+    Column(modifier,verticalArrangement=Arrangement.spacedBy(7.dp)){
+        Text("Yorumlar ve yanıtlar",color=homeInk(theme),fontWeight=FontWeight.Bold,fontSize=19.sp)
+        LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            item{GlassButton("Yenile",Icons.Rounded.Refresh){refresh++}}
+            if(mastodonHost.isNotBlank())item{GlassButton("Yanıt yaz",Icons.Rounded.Reply,onClick=onReply)}
+            item{GlassButton("Resmi kaynak",Icons.Rounded.OpenInNew,onClick=onWeb)}
+        }
+        if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(failure.isNotBlank())Text(failure,color=homeMuted(theme),fontSize=13.sp)
+        if(!busy && failure.isBlank() && replies.isEmpty())Text("Kaynak erişilebilir yanıt döndürmedi.",color=homeMuted(theme),fontSize=13.sp)
+        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            items(replies,key={it.id}){reply->
+                HayFeedPanel(Modifier.fillMaxWidth().padding(start=(reply.depth.coerceIn(0,3)*12).dp)){
+                    Text(reply.author.ifBlank{"Kaynak kullanıcısı"},color=homeFocus(theme),fontSize=13.sp,fontWeight=FontWeight.Bold)
+                    Text(reply.text,color=homeInk(theme),fontSize=14.sp)
+                    if(reply.date.isNotBlank())Text(reply.date.take(19).replace('T',' '),color=homeMuted(theme),fontSize=10.sp)
+                    if(reply.likes>=0)Text(reply.likes.toString()+" beğeni",color=homeMuted(theme),fontSize=11.sp)
+                }
+            }
+        }
+        Text("Kaynağın sunduğu erişilebilir yanıtlar (en fazla 100). Bu liste diske kaydedilmez.",color=homeMuted(theme),fontSize=11.sp)
+    }
 }
