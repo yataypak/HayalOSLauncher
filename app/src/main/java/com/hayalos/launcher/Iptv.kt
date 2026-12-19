@@ -666,13 +666,16 @@ object IptvHomeContentRepository {
                         if(source.id != BUILTIN_CINEMETA_ID) {
                             val cached = IptvVault.readCatalog(appContext,source,CATALOG_REFRESH_INTERVAL_MS)
                             if(cached.isNotEmpty()) cached else if(source.type == "stremio") IptvRepository.loadStremio(source,homePreview=true) else IptvRepository.load(appContext,source)
-                        } else IptvRepository.loadStremio(source,homePreview=true)
+                        } else IptvRepository.loadPublicHomeCatalogue(source.copy(timeoutSeconds = 8))
                     } catch(cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                       catch(_: Exception) { emptyList() }
                     if(loaded.isNotEmpty() && (source.id == BUILTIN_CINEMETA_ID || source.type != "stremio" || cachedCount == 0L || loaded.size.toLong() >= cachedCount)) {
                         // A partial public metadata response must not erase an already cached shelf.
                         val complete = source.id != BUILTIN_CINEMETA_ID || (loaded.any { it.kind == "movie" } && loaded.any { it.kind == "series" })
-                        if (complete || cachedCount == 0L) save(appContext,source,loaded)
+                        if (source.id == BUILTIN_CINEMETA_ID) {
+                            // Replace only a successfully returned kind; preserve the other kind on partial failure.
+                            runCatching { index(appContext).replaceSourceKinds(source, loaded.asSequence()) }
+                        } else if (complete || cachedCount == 0L) save(appContext,source,loaded)
                     }
                     val saved = runCatching { catalogCount(appContext,source.id) > 0L && (source.id != BUILTIN_CINEMETA_ID || (catalogCount(appContext,source.id,"movie") > 0L && catalogCount(appContext,source.id,"series") > 0L)) }.getOrDefault(false)
                     preferences.edit().putLong(stampKey,now).putBoolean(successKey,loaded.isNotEmpty() && saved).apply()
@@ -1713,6 +1716,43 @@ internal object IptvRepository {
         val clean = manifestUrl.substringBefore('?').removeSuffix("/manifest.json").trimEnd('/')
         val query = manifestUrl.substringAfter('?', "")
         return "$clean/$resourcePath" + if (query.isNotBlank()) "?$query" else ""
+    }
+
+    // The public Cinemeta metadata feed does not need any installed streaming app.
+    // Fetch movie and series independently so a slow/failed request cannot suppress the other shelf.
+    internal suspend fun loadPublicHomeCatalogue(source: IptvSource): List<IptvEntry> = coroutineScope {
+        listOf("movie", "series").map { kind ->
+            async(Dispatchers.IO) {
+                suspend fun fetch(catalogId: String): List<IptvEntry> {
+                    val response = try {
+                        jsonRequest(stremioEndpoint(source.address, "catalog/$kind/$catalogId.json"), source)
+                    } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                    catch (_: Exception) { return emptyList() }
+                    val metas = response.optJSONArray("metas") ?: return emptyList()
+                    return buildList {
+                        for (index in 0 until minOf(metas.length(), 100)) {
+                            val meta = metas.optJSONObject(index) ?: continue
+                            val id = meta.optString("id").trim()
+                            val title = meta.optString("name").trim()
+                            if (!id.matches(Regex("tt[0-9]+")) || title.isBlank()) continue
+                            val genres = meta.optJSONArray("genres")
+                            val genre = if (genres == null) "" else (0 until genres.length()).map { genres.optString(it) }.filter { it.isNotBlank() }.joinToString(" • ")
+                            val cast = meta.optJSONArray("cast")
+                            add(IptvEntry(
+                                id = "stremio:$kind:$id", name = title, streamUrl = "", group = "Katalog önerisi",
+                                logo = meta.optString("poster").ifBlank { meta.optString("background") },
+                                kind = kind, description = meta.optString("description"),
+                                imdbRating = meta.optString("imdbRating"), releaseYear = meta.optString("releaseInfo").take(4),
+                                genre = genre, imdbId = id, seriesId = id, epgId = kind,
+                                cast = if (cast == null) "" else (0 until cast.length()).map { cast.optString(it) }.filter { it.isNotBlank() }.joinToString(", ")
+                            ))
+                        }
+                    }
+                }
+                val popular = fetch("top")
+                if (popular.isNotEmpty()) popular else fetch("imdbRating")
+            }
+        }.awaitAll().flatten().distinctBy { it.id }
     }
 
     internal suspend fun loadStremio(source: IptvSource, homePreview: Boolean = false): List<IptvEntry> = coroutineScope {
