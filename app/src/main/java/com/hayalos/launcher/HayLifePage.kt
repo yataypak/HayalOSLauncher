@@ -54,6 +54,8 @@ import java.util.UUID
 private data class HayFeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "", val provider: String = "")
 private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "", val mediaUrl: String = "", val remoteId: String = "")
 private val feedKinds = listOf("Forumlar", "Videolar", "Sosyal", "Siteler")
+private val messengerPackages = setOf("org.telegram.messenger","org.telegram.messenger.web","org.thunderdog.challegram","com.whatsapp","com.whatsapp.w4b","org.thoughtcrime.securesms","com.facebook.orca","jp.naver.line.android","com.viber.voip","com.discord")
+private fun isMessenger(pkg:String) = pkg in messengerPackages
 private fun feedIcon(kind: String): ImageVector = when(kind) {
     "Forumlar" -> Icons.Rounded.Forum
     "Videolar" -> Icons.Rounded.PlayArrow
@@ -287,15 +289,19 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
     var appQuery by remember { mutableStateOf("") }
     var appEntries by remember { mutableStateOf<Map<String,List<HayFeedEntry>>>(emptyMap()) }
     var appAccess by remember { mutableStateOf(false) }
+    var messageReveal by remember { mutableStateOf(false) }
+    var messageConnect by remember { mutableStateOf<MediaFeedApp?>(null) }
+    val messengerApps=remember(appAccess,mode,appPicker) { MediaCardFeedPreferences.installedApps(ctx).filter { isMessenger(it.packageName) } }
     val installedApps=remember(appPicker) { if(appPicker) MediaCardFeedPreferences.installedApps(ctx) else emptyList() }
     fun toggle(key: String,id: String) {
+        if(sources.any { isMessenger(it.appPackage) && id.startsWith(it.id+"|") }) return
         when(key) {
             "saved" -> { saved=if(id in saved) saved-id else saved+id; HayFeedStore.saveSet(ctx,key,saved) }
             "followed" -> { followed=if(id in followed) followed-id else followed+id; HayFeedStore.saveSet(ctx,key,followed) }
         }
     }
     fun openExternal(item: HayFeedEntry) {
-        read=read+item.id; HayFeedStore.saveSet(ctx,"read",read)
+        if(!isMessenger(item.appPackage)) { read=read+item.id; HayFeedStore.saveSet(ctx,"read",read) }
         if(item.appPackage.isNotBlank()) {
             if(!HayalNotificationListener.openNotification(item.notificationKey)) launchPkg(ctx,item.appPackage)
             return
@@ -304,10 +310,19 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
             .onFailure { android.widget.Toast.makeText(ctx,"Bağlantıyı açabilecek uygulama bulunamadı.",android.widget.Toast.LENGTH_SHORT).show() }
     }
     fun open(item: HayFeedEntry) {
-        read=read+item.id; HayFeedStore.saveSet(ctx,"read",read)
+        if(!isMessenger(item.appPackage)) { read=read+item.id; HayFeedStore.saveSet(ctx,"read",read) }
         itemDialog=item
     }
     fun updateSources(next: List<HayFeedSource>) { sources=next; HayFeedStore.saveSources(ctx,next) }
+    fun disconnectMessenger(pkg:String) {
+        val ids=sources.filter { it.appPackage==pkg }.map { it.id }
+        saved=saved.filterNot { id -> ids.any { id.startsWith(it+"|") } }.toSet()
+        followed=followed.filterNot { id -> ids.any { id.startsWith(it+"|") } }.toSet()
+        read=read.filterNot { id -> ids.any { id.startsWith(it+"|") } }.toSet()
+        HayFeedStore.saveSet(ctx,"saved",saved);HayFeedStore.saveSet(ctx,"followed",followed);HayFeedStore.saveSet(ctx,"read",read)
+        appEntries=appEntries.filterKeys { it !in ids }; messageReveal=false
+        updateSources(sources.filterNot { it.appPackage==pkg })
+    }
     fun addSource(kind: String="Siteler") { editor=HayFeedSource(UUID.randomUUID().toString(),"","",kind) }
     LaunchedEffect(sources,interval,refresh) {
         if(sources.none { it.enabled && it.appPackage.isBlank() }) { loading=false; return@LaunchedEffect }
@@ -338,19 +353,22 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
             delay(interval.coerceIn(5,120)*60_000L)
         } while(true)
     }
-    LaunchedEffect(sources) {
+    LaunchedEffect(mode) { if(mode!="Mesajlar") messageReveal=false }
+    LaunchedEffect(sources,mode,messageReveal) {
         while(true) {
             appAccess=HayalNotificationListener.accessAllowed(ctx)
             val selected=sources.filter { it.enabled && it.appPackage.isNotBlank() }
-            val notices=if(appAccess && selected.isNotEmpty()) HayalNotificationListener.items.toList() else emptyList()
-            appEntries=selected.associate { source -> source.id to notices.filter { it.packageName==source.appPackage && !it.isMediaPlayback }.map { n ->
+            val ordinary=selected.filterNot { isMessenger(it.appPackage) }
+            val notices=if(appAccess && ordinary.isNotEmpty()) HayalNotificationListener.items.toList().filterNot { isMessenger(it.packageName) } else emptyList()
+            val messages=if(appAccess && mode=="Mesajlar" && messageReveal) HayalNotificationListener.activeFeedMessages(ctx,selected.filter { isMessenger(it.appPackage) }.map { it.appPackage }.toSet()) else emptyList()
+            appEntries=selected.associate { source -> source.id to (notices+messages).filter { it.packageName==source.appPackage && !it.isMediaPlayback }.map { n ->
                 HayFeedEntry(source.id+"|"+n.key+"|"+n.time,source.id,n.title,"",n.body,"","",n.time,n.key,n.packageName)
             } }
             delay(5000L)
         }
     }
     val sourceMap=sources.associateBy { it.id }
-    val all=sources.filter { it.enabled }.flatMap { if(it.appPackage.isNotBlank()) appEntries[it.id].orEmpty() else cached[it.id].orEmpty() }.distinctBy { it.id }.sortedByDescending { it.time }
+    val all=sources.filter { it.enabled && !isMessenger(it.appPackage) }.flatMap { if(it.appPackage.isNotBlank()) appEntries[it.id].orEmpty() else cached[it.id].orEmpty() }.distinctBy { it.id }.sortedByDescending { it.time }
     val blockedWords=blocked.split(',').map { it.trim() }.filter { it.isNotBlank() }
     val interestWords=interests.split(',').map { it.trim() }.filter { it.isNotBlank() }
     val visible=all.filter { item ->
@@ -361,13 +379,13 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         (mode!="İlgi alanlarım" || interestWords.any { text.contains(it,true) }) &&
         (query.isBlank() || text.contains(query.trim(),true)) && blockedWords.none { text.contains(it,true) }
     }
-    BackHandler { if(search) { search=false; query="" } else if(mode=="Ayarlar" || mode=="Kaynaklarım" || mode=="Hesaplar") mode="Yeni" else onBack() }
+    BackHandler { if(search) { search=false; query="" } else if(mode=="Ayarlar" || mode=="Kaynaklarım" || mode=="Hesaplar" || mode=="Mesajlar") mode="Yeni" else onBack() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact=maxWidth<720.dp
         val sideWidth=if(compact) 46.dp else 142.dp
         Row(Modifier.fillMaxSize().padding(5.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Column(Modifier.width(sideWidth).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp,hayalOutline(theme),RoundedCornerShape(12.dp)).padding(4.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                val nav=listOf("Yeni" to Icons.Rounded.AutoAwesome,"Okunmamış" to Icons.Rounded.MarkEmailUnread,"Kaydedilen" to Icons.Rounded.Bookmark,"İlgi alanlarım" to Icons.Rounded.Star,"Kaynaklarım" to Icons.Rounded.List,"Hesaplar" to Icons.Rounded.Person,"Ayarlar" to Icons.Rounded.Settings)
+                val nav=listOf("Yeni" to Icons.Rounded.AutoAwesome,"Okunmamış" to Icons.Rounded.MarkEmailUnread,"Kaydedilen" to Icons.Rounded.Bookmark,"İlgi alanlarım" to Icons.Rounded.Star,"Kaynaklarım" to Icons.Rounded.List,"Mesajlar" to Icons.Rounded.Forum,"Hesaplar" to Icons.Rounded.Person,"Ayarlar" to Icons.Rounded.Settings)
                 nav.forEach { (label,icon) ->
                     FocusBox(Modifier.fillMaxWidth().height(if(compact) 42.dp else 38.dp),RoundedCornerShape(8.dp),selected=mode==label,onClick={mode=label;category="Tümü";query=""}) { focused ->
                         Row(Modifier.fillMaxSize().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=if(compact) Arrangement.Center else Arrangement.Start) {
@@ -393,8 +411,23 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                     OutlinedTextField(query,{query=it},readOnly=!editing,singleLine=true,modifier=Modifier.fillMaxWidth().then(gate),label={Text("Akışlarda ara")})
                     TvTextEditActions(query,onValueChange={query=it})
                 }
-                if(mode=="Hesaplar") {
-                    HayFeedAccounts(ctx,Modifier.weight(1f).fillMaxWidth(),onConnected={ host ->
+                if(mode=="Mesajlar") {
+                    val connected=sources.filter { it.enabled && isMessenger(it.appPackage) }
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        item { Text("Mesajlar",color=homeInk(theme),fontSize=22.sp,fontWeight=FontWeight.Bold);Text("Sadece bu cihazdaki seçili uygulamaların etkin mesaj bildirimleri.",color=homeMuted(theme),fontSize=12.sp) }
+                        item { GlassButton("Mesajlaşma uygulamalarını yönet",Icons.Rounded.Person,Modifier.fillMaxWidth()) { mode="Hesaplar" } }
+                        if(!appAccess) item { GlassButton("Android bildirim izni",Icons.Rounded.Notifications) { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
+                        if(connected.isEmpty()) item { Text("Önce Hesaplar bölümünden Telegram, WhatsApp veya başka bir uygulama seç.",color=homeMuted(theme)) }
+                        else if(!messageReveal) item { Text("Özel mesajlar bu ekranda varsayılan olarak gizlidir. Ekranı gören herkes mesajları okuyabilir.",color=homeMuted(theme));GlassButton("Mesajları bu oturumda göster",Icons.Rounded.LockOpen,Modifier.fillMaxWidth()) { messageReveal=true } }
+                        else {
+                            item { GlassButton("Mesajları gizle",Icons.Rounded.Lock,Modifier.fillMaxWidth()) { messageReveal=false;appEntries=appEntries.filterKeys { id -> connected.none { it.id==id } } } }
+                            val messages=connected.flatMap { appEntries[it.id].orEmpty() }.filter { query.isBlank() || (it.title+" "+it.description).contains(query,true) }.sortedByDescending { it.time }
+                            if(messages.isEmpty()) item { Text("Etkin mesaj bildirimi yok. Eski sohbet geçmişi okunmaz.",color=homeMuted(theme)) }
+                            items(messages,key={it.id}) { msg -> HayFeedCard(msg,sourceMap[msg.source]?.name.orEmpty(),false,false,{open(msg)},{itemDialog=msg}) }
+                        }
+                    }
+                } else if(mode=="Hesaplar") {
+                    HayFeedAccounts(ctx,Modifier.weight(1f).fillMaxWidth(),messengerApps,sources,appAccess,onMessengerConnect={ messageConnect=it },onMessengerDisconnect={ disconnectMessenger(it) },onConnected={ host ->
                         val accountSource=HayFeedSource("mastodon-home","Mastodon • ana akış",host,"Sosyal",provider="mastodon_home")
                         cached=cached-accountSource.id; HayFeedStore.remove(ctx,accountSource)
                         updateSources(sources.filterNot { it.provider=="mastodon_home" }+accountSource); refresh++
@@ -426,7 +459,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                         items(sources,key={it.id}) { source ->
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(theme)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 Text(source.name,color=homeInk(theme),fontWeight=FontWeight.Bold)
-                                Text(source.kind+" • "+(if(!source.enabled) "Kapalı" else if(source.appPackage.isNotBlank()) { if(appAccess) "${appEntries[source.id].orEmpty().size} bildirim" else "Bildirim izni gerekli" } else status[source.id] ?: "Hazır"),color=homeMuted(theme),fontSize=11.sp)
+                                Text(source.kind+" • "+(if(!source.enabled) "Kapalı" else if(source.appPackage.isNotBlank()) { if(appAccess) (if(isMessenger(source.appPackage)) "Mesaj bağlantısı etkin" else "${appEntries[source.id].orEmpty().size} bildirim") else "Bildirim izni gerekli" } else status[source.id] ?: "Hazır"),color=homeMuted(theme),fontSize=11.sp)
                                 Text(source.appPackage.ifBlank { source.url },color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                     item { GlassButton(if(source.enabled) "Durdur" else "Etkinleştir",Icons.Rounded.PlayArrow) { updateSources(sources.map { if(it.id==source.id) it.copy(enabled=!it.enabled) else it }) } }
@@ -526,11 +559,18 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) { items(feedKinds) { k -> GlassButton(k,feedIcon(k),selected=appKind==k) { appKind=k } } }
                 LazyColumn(Modifier.weight(1f,fill=false),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     items(installedApps.filter { it.label.contains(appQuery,true) && sources.none { source -> source.appPackage==it.packageName } },key={it.packageName}) { app ->
-                        GlassButton(app.label,Icons.Rounded.Apps,Modifier.fillMaxWidth()) { updateSources(sources+HayFeedSource(UUID.randomUUID().toString(),app.label,"",appKind,appPackage=app.packageName)); appPicker=false; mode="Kaynaklarım" }
+                        GlassButton(app.label,Icons.Rounded.Apps,Modifier.fillMaxWidth()) { if(isMessenger(app.packageName)) { appPicker=false;messageConnect=app } else { updateSources(sources+HayFeedSource(UUID.randomUUID().toString(),app.label,"",appKind,appPackage=app.packageName)); appPicker=false; mode="Kaynaklarım" } }
                     }
                 }
             }
         },confirmButton={TextButton(onClick={appPicker=false}){Text("Kapat")}})
+    }
+    messageConnect?.let { app ->
+        AlertDialog(onDismissRequest={messageConnect=null},title={Text(app.label+" bağlantısı")},text={Text("HayFeed bu cihazdaki etkin mesaj bildirimlerini yalnızca Mesajlar ekranında, sen göster dediğinde okuyacak. Desteklenen bildirimlere yanıt gönderebilirsin. Sohbet geçmişi veya diğer cihazların mesajları eşitlenmez; mesaj metni HayFeed önbelleğine kaydedilmez.")},confirmButton={TextButton(onClick={
+            if(sources.none { it.appPackage==app.packageName }) updateSources(sources+HayFeedSource(UUID.randomUUID().toString(),app.label,"","Mesajlar",appPackage=app.packageName,provider="messenger_notifications"))
+            messageConnect=null;mode="Mesajlar";messageReveal=false
+            if(!appAccess) runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }){Text("Bağla")}},dismissButton={TextButton(onClick={messageConnect=null}){Text("Vazgeç")}})
     }
     editor?.let { original ->
         var name by remember(original.id) { mutableStateOf(original.name) }
@@ -621,8 +661,8 @@ private fun HayFeedDetail(item: HayFeedEntry, source: String, saved: Boolean, fo
                 item { GlassButton("İçerik",Icons.Rounded.Article,selected=tab=="İçerik") { tab="İçerik" } }
                 if(item.mediaUrl.startsWith("https://")) item { GlassButton("İzle / Dinle",Icons.Rounded.PlayArrow,selected=tab=="Medya") { tab="Medya" } }
                 if(trustedHost.isNotBlank()) item { GlassButton("Konu / Yorum / Tepki",Icons.Rounded.Forum,selected=tab=="Kaynak") { tab="Kaynak" } }
-                item { GlassButton(if(saved) "Kaydedildi" else "Kaydet",Icons.Rounded.Bookmark,selected=saved,onClick=onSave) }
-                item { GlassButton(if(followed) "Takip ediliyor" else "Takip et",Icons.Rounded.Star,selected=followed,onClick=onFollow) }
+                if(!isMessenger(item.appPackage)) item { GlassButton(if(saved) "Kaydedildi" else "Kaydet",Icons.Rounded.Bookmark,selected=saved,onClick=onSave) }
+                if(!isMessenger(item.appPackage)) item { GlassButton(if(followed) "Takip ediliyor" else "Takip et",Icons.Rounded.Star,selected=followed,onClick=onFollow) }
                 item { GlassButton("Harici aç",Icons.Rounded.OpenInNew,onClick=onExternal) }
             }
             when(tab) {
@@ -869,7 +909,7 @@ private object HayFeedMastodon {
 }
 
 @Composable
-private fun HayFeedAccounts(ctx:Context,modifier:Modifier,onConnected:(String)->Unit,onDisconnected:()->Unit) {
+private fun HayFeedAccounts(ctx:Context,modifier:Modifier,messengers:List<MediaFeedApp>,sources:List<HayFeedSource>,appAccess:Boolean,onMessengerConnect:(MediaFeedApp)->Unit,onMessengerDisconnect:(String)->Unit,onConnected:(String)->Unit,onDisconnected:()->Unit) {
     val theme=LocalTheme.current
     val scope=rememberCoroutineScope()
     var account by remember { mutableStateOf(HayFeedMastodon.account(ctx)) }
@@ -880,6 +920,16 @@ private fun HayFeedAccounts(ctx:Context,modifier:Modifier,onConnected:(String)->
     var info by remember { mutableStateOf("") }
     LazyColumn(modifier,verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item { Text("Bağlı hesaplar",color=homeInk(theme),fontSize=22.sp,fontWeight=FontWeight.Bold) }
+        item { Text("Mesajlaşma uygulamaları",color=homeInk(theme),fontWeight=FontWeight.Bold);Text("Telegram, WhatsApp, Signal ve diğer desteklenen kurulu uygulamalar. Android bildirim bağlantısı; hesap geçmişi senkronizasyonu değildir.",color=homeMuted(theme),fontSize=12.sp) }
+        if(messengers.isEmpty()) item { Text("Bu cihazda desteklenen mesajlaşma uygulaması bulunamadı.",color=homeMuted(theme)) }
+        items(messengers,key={it.packageName}) { app ->
+            val connected=sources.any { it.appPackage==app.packageName }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(theme)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Text(app.label,color=homeInk(theme),fontWeight=FontWeight.Bold)
+                Text(if(!connected) "Bağlı değil" else if(appAccess) "Bildirim bağlantısı etkin" else "Bildirim izni gerekli",color=homeMuted(theme),fontSize=12.sp)
+                GlassButton(if(connected) "Bağlantıyı kaldır" else "Bağla",if(connected) Icons.Rounded.Close else Icons.Rounded.Add) { if(connected) onMessengerDisconnect(app.packageName) else onMessengerConnect(app) }
+            }
+        }
         item { Text("Mastodon • resmi OAuth",color=homeInk(theme),fontWeight=FontWeight.Bold) }
         if(account!=null) item {
             Text(account?.label.orEmpty()+" • "+account?.host.orEmpty(),color=homeInk(theme))
