@@ -1675,7 +1675,8 @@ private fun hayFeedContentAddress(base:String,raw:String,guid:String):String {
     return if(a.isBlank() || (Uri.parse(a).path.orEmpty().trim('/').isBlank() && b.isNotBlank())) b else a
 }
 private data class HayFeedReaderMedia(val url:String,val type:String)
-private data class HayFeedReaderPost(val author:String,val text:String,val media:List<HayFeedReaderMedia>)
+private data class HayFeedReaderPost(val author:String,val text:String,val media:List<HayFeedReaderMedia>,val reactions:List<HayFeedSiteReaction> = emptyList())
+private data class HayFeedSiteReaction(val label:String,val address:String,val id:String)
 private data class HayFeedReaderPage(val title:String,val posts:List<HayFeedReaderPost>,val next:String,val replyAvailable:Boolean=false)
 private object HayFeedArticleReader {
     private fun safe(base:String,value:String):String {
@@ -1719,7 +1720,7 @@ private object HayFeedArticleReader {
         for(node in doc.select("article.message,article[data-post-id],.topic-post,.post").take(80)){
             val content=node.selectFirst(".message-body .bbWrapper,.message-content .bbWrapper,.message-body,.cooked,.postbody .content,.post-content") ?: continue
             val author=node.selectFirst(".message-name,.username,.names .username,.post-author,.author")?.text().orEmpty()
-            val value=post(content,author,resolved)
+            val value=post(content,author,resolved).copy(reactions=if(authenticated)HayFeedSiteSession.reactions(node,resolved) else emptyList())
             if(value.text.isNotBlank() || value.media.isNotEmpty())posts.add(value)
         }
         if(posts.isEmpty()){
@@ -1749,6 +1750,7 @@ private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,initialActi
     var login by remember(entry.id){mutableStateOf(false)}
     var composeReply by remember(entry.id){mutableStateOf(false)}
     var pendingReply by remember(entry.id){mutableStateOf(initialAction=="reply")}
+    var reaction by remember(entry.id){mutableStateOf<HayFeedSiteReaction?>(null)}
     var draft by remember(entry.id){mutableStateOf("")}
     var sending by remember(entry.id){mutableStateOf(false)}
     var result by remember(entry.id){mutableStateOf("")}
@@ -1795,6 +1797,9 @@ private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,initialActi
                     HayFeedPanel(Modifier.fillMaxWidth()){
                         if(post.author.isNotBlank())Text(post.author,color=homeFocus(theme),fontSize=14.sp,fontWeight=FontWeight.Bold)
                         if(post.text.isNotBlank())Text(post.text,color=homeInk(theme),fontSize=15.sp,lineHeight=22.sp)
+                        if(post.reactions.isNotEmpty())LazyRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                            items(post.reactions,key={it.address}){option->HayFeedSmallAction(option.label,Icons.Rounded.EmojiEmotions){reaction=option}}
+                        }
                         post.media.forEach{media->
                             if(media.type=="image")FocusBox(Modifier.fillMaxWidth().height(180.dp),RoundedCornerShape(8.dp),onClick={viewing=media}){
                                 AsyncImage(model=media.url,contentDescription="Görseli büyüt",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
@@ -1821,6 +1826,7 @@ private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,initialActi
             }
         }
     }
+    reaction?.let{option->AlertDialog(onDismissRequest={if(!sending)reaction=null},title={Text("Tepkiyi onayla")},text={Text("Seçili mesaja "+option.label+" tepkisini kendi hesabınla uygula. Mevcut tepki değişebilir veya kaldırılabilir.")},confirmButton={TextButton(enabled=!sending && session,onClick={val target=address;sending=true;scope.launch{try{result=withContext(Dispatchers.IO){HayFeedSiteSession.react(target,option)};reaction=null;reload++}catch(c:CancellationException){throw c}catch(e:Exception){result=e.message.orEmpty();reaction=null;reload++}finally{sending=false}}}){Text("Onayla")}},dismissButton={TextButton(enabled=!sending,onClick={reaction=null}){Text("Vazgeç")}})}
     if(composeReply)AlertDialog(onDismissRequest={if(!sending)composeReply=false},title={Text("HayFeed • yanıt yaz")},text={
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(entry.title,maxLines=2,overflow=TextOverflow.Ellipsis)
@@ -1926,6 +1932,24 @@ private object HayFeedSiteSession {
             return Form(action,fields,message)
         }
         return null
+    }
+    fun reactions(node:org.jsoup.nodes.Element,base:String):List<HayFeedSiteReaction>{
+        return node.select("a[data-reaction-id][href]").mapNotNull{a->
+            val url=resolve(base,a.attr("href"));val id=a.attr("data-reaction-id");val u=Uri.parse(url)
+            if(url.isBlank() || !u.path.orEmpty().endsWith("/react") || !id.matches(Regex("[0-9]{1,6}")) || u.getQueryParameter("reaction_id")!=id)return@mapNotNull null
+            val label=a.selectFirst(".reaction-text")?.text().orEmpty().ifBlank{a.selectFirst("img")?.attr("alt").orEmpty()}.ifBlank{a.attr("title")}
+            if(label.isBlank())null else HayFeedSiteReaction(label.take(60),url,id)
+        }.distinctBy{it.address}.take(8)
+    }
+    fun react(address:String,option:HayFeedSiteReaction):String{
+        val (base,html)=read(address)
+        val doc=org.jsoup.Jsoup.parse(html,base)
+        require(reactions(doc,base).any{it.address==option.address && it.id==option.id}){"Site artık bu tepkiyi sunmuyor."}
+        val token=doc.selectFirst("input[name=_xfToken]")?.attr("value").orEmpty()
+        require(token.isNotBlank()){"Site tepki yetkisi doğrulanamadı."}
+        val res=request(option.address,mapOf("_xfToken" to token,"reaction_id" to option.id),base)
+        require(res.code in 200..399){"Site tepki isteğini reddetti (HTTP "+res.code+")."}
+        return "Tepki isteği iletildi. Son durumu yenilenen mesajdan kontrol et; otomatik tekrar gönderilmez."
     }
     fun categories(address:String):List<Pair<String,String>>{
         val (resolved,html)=read(address)
