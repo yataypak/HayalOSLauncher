@@ -277,3 +277,7 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 ## 19.12.2026 — HayFeed derleme düzeltmesi ve yorum ekranı
 - `d80c3d0e`: 50523207078 debug APK derlemesindeki BoxWithConstraints `maxHeight` implicit receiver Kotlin hatası giderildi; ölçü üst kapsamda yakalanır. `3e308eed`: Bluesky public getPostThread ve yetkili Mastodon status context üzerinden gerçek yorum/yanıt listesi (en fazla 100, disk önbelleği yok), Mastodon detayında ekran yakalama koruması; mevcut onaylı Mastodon yanıtı korunuyor. `812ba68e`: geri tuşu filtrelerden ana akışa döner, Keşfet boş ilgi listesinde içerikleri gösterir, gerçek etkileşim toplamıyla Popüler sıralaması, detay açılış durumu düzeltilir. Son APK 50524417904 bekliyor. Bluesky yazma, diğer sosyal ağların tam yerel API'leri, canlı yayın durumları ve gerçek TV/hesap testleri açık; önceki 50522915820 başarılı fakat son değişiklikleri içermiyor.
+
+
+## 19.12.2026 — HayFeed yerel içerik okuyucusu
+- `832498f3`, `0d0866a3`: Jsoup ile açık forum mesajları ve makaleler, yazar/metin/görsel, video/ses ve YouTube bağlantıları, sayfa geçişi ve RSS özeti. Akış URL'sinde giriş/hesap/dismiss-notice adresleri reddedilir; WebView notice yönlendirmesi engellenir. Tanınan oynatılabilir kartlar doğrudan HayFeed oynatıcısını açar. `dfeba2ca`: GitHub/GitLab araştırması docs/HAYFEED_ACIK_KAYNAK.md. Flare, Readability4J, TDLib, Matrix SDK, PeerTube ve diğerleri aday; üçüncü taraf kodları topluca gömülmedi. SineTech gerçek cihaz testi, son APK ve hesap gerektiren kaynakların yerel bağdaştırıcıları açık.
