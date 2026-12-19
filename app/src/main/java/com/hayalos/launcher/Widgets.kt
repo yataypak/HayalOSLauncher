@@ -1024,7 +1024,7 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier, expanded: Boolean = false) {
+fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier, expanded: Boolean = false, fullDetail: Boolean = false) {
     val feedItems = remember(snapshot.items) {
         snapshot.items.distinctBy { item ->
             item.title.trim().lowercase(trLocale).replace(Regex("[^\\p{L}\\p{N}]"), "")
@@ -1053,6 +1053,8 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
     }
     Panel(modifier, title = title, pad = 7.dp) {
         if (expanded) {
+            if (fullDetail && snapshot.error != null && feedItems.isNotEmpty()) Text(snapshot.error.orEmpty(), color = homeMuted(LocalTheme.current), fontSize = 12.sp)
+
             if (feedItems.isEmpty()) {
                 Text(snapshot.error ?: "Akış yükleniyor…", color = homeMuted(LocalTheme.current), fontSize = 9.sp)
             } else {
@@ -1060,7 +1062,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                     Modifier.fillMaxWidth().weight(1f).focusGroup(),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    items(feedItems.take(8)) { item ->
+                    items(if (fullDetail) feedItems else feedItems.take(8)) { item ->
                         FocusBox(
                             Modifier.fillMaxWidth(),
                             RoundedCornerShape(8.dp),
@@ -1094,8 +1096,8 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                                     }
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, color = homeInk(LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(item.title, color = homeInk(LocalTheme.current), fontSize = if (fullDetail) 14.sp else 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = if (fullDetail) 11.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -1790,7 +1792,7 @@ fun CalendarPanel(modifier: Modifier = Modifier) {
     }
 }
 @Composable
-fun WorldClockPanel(modifier: Modifier = Modifier) {
+fun WorldClockPanel(modifier: Modifier = Modifier, fullDetail: Boolean = false) {
     val h = LocalTheme.current.hues
     val now = rememberNow(1_000)
     val zones = listOf(
@@ -1800,22 +1802,16 @@ fun WorldClockPanel(modifier: Modifier = Modifier) {
         "Tokyo" to "Asia/Tokyo",
         "Dubai" to "Asia/Dubai"
     )
-    val localDay = Calendar.getInstance().apply {
-        timeInMillis = now
-        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }
+    val instant = java.time.Instant.ofEpochMilli(now)
+    val localDay = instant.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     Panel(modifier, "Dünya saati", pad = 9.dp) {
         zones.forEach { (city, zoneId) ->
             val zone = java.util.TimeZone.getTimeZone(zoneId)
             val cityCalendar = Calendar.getInstance(zone).apply { timeInMillis = now }
             val clock = SimpleDateFormat("HH:mm:ss", Locale.US).apply { timeZone = zone }
             val date = SimpleDateFormat("EEE, d MMM", trLocale).apply { timeZone = zone }
-            val cityDay = (cityCalendar.clone() as Calendar).apply {
-                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            }
-            val dayDelta = ((cityDay.timeInMillis - localDay.timeInMillis) / 86_400_000L).toInt()
+            val cityDay = instant.atZone(java.time.ZoneId.of(zoneId)).toLocalDate()
+            val dayDelta = java.time.temporal.ChronoUnit.DAYS.between(localDay, cityDay).toInt()
             val dayLabel = when (dayDelta) {
                 -1 -> "Dün"
                 0 -> "Bugün"
@@ -1824,10 +1820,10 @@ fun WorldClockPanel(modifier: Modifier = Modifier) {
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(city, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${date.format(cityCalendar.time)} · $dayLabel", color = Ink.muted, fontSize = 7.sp)
+                    Text(city, color = Ink.text, fontSize = if (fullDetail) 16.sp else 9.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${date.format(cityCalendar.time)} · $dayLabel", color = Ink.muted, fontSize = if (fullDetail) 12.sp else 7.sp)
                 }
-                Text(clock.format(Date(now)), color = if (zoneId == "Europe/Istanbul") h.a else Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(clock.format(Date(now)), color = if (zoneId == "Europe/Istanbul") h.a else Ink.text, fontSize = if (fullDetail) 21.sp else 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
