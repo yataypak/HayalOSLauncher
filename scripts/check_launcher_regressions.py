@@ -11,7 +11,13 @@ def source(name):
 class LauncherRegressionGuards(unittest.TestCase):
     def test_three_centers_replace_store_and_games(self):
         main = source("MainActivity.kt")
-        self.assertIn("HayLifePage(ui", main)
+        self.assertIn("HayFeedPage(ui", main)
+        self.assertNotIn("HayLifePage(ui", main)
+        feed = source("HayLifePage.kt")
+        self.assertIn("fun HayFeedPage(", feed)
+        self.assertIn('"Ayarlar" to Icons.Rounded.Settings', feed)
+        self.assertIn("HayFeedReader.load(source)", feed)
+        self.assertIn("HayalNotificationListener.accessAllowed(ctx)", feed)
         self.assertIn('HayalCenterShell(ui, "haylife")', main)
         self.assertIn('"phone_edit", "haycast" -> HayalCenterShell', main)
         self.assertNotIn("HayStorePage", main)
