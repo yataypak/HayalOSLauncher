@@ -88,8 +88,8 @@ internal object HayTvPhoneRemote {
     @Volatile private var accessToken: String = ""
     @Volatile private var sessionExpiresAt: Long = 0L
     @Volatile private var pairingPin: String = ""
-    private var pinFailures = 0
-    fun currentPairingPin(): String = if(System.currentTimeMillis() <= sessionExpiresAt) pairingPin else ""
+    @Volatile private var pinFailures = 0
+    fun currentPairingPin(): String = if(System.currentTimeMillis() <= sessionExpiresAt && pinFailures < 8) pairingPin else ""
     private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null, @field:Volatile var processing: Boolean = false, var lastRemoteCommandAt: Long = -1000L)
     private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
     private val transferOwners = java.util.concurrent.ConcurrentHashMap<String, String>()
