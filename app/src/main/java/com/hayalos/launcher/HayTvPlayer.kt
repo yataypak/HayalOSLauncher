@@ -2610,6 +2610,7 @@ internal fun HayTvPlayerPage(
             }
         }
 
+        val scrollMediaModes = compactPortrait || maxWidth < 500.dp
         Row(
             Modifier.align(Alignment.BottomCenter)
                 .width(if (compactPortrait) maxWidth * 0.96f else maxWidth * 0.86f)
@@ -2619,15 +2620,15 @@ internal fun HayTvPlayerPage(
                 .background(hayalSurfaceBrush(LocalTheme.current, video = true))
                 .border(1.dp, Color.White.copy(.20f), RoundedCornerShape(16.dp))
                 .padding(horizontal = 5.dp, vertical = 2.dp)
-                .then(if (compactPortrait || maxWidth < 500.dp) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+                .then(if (scrollMediaModes) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             MediaModePill("TV", Icons.Rounded.LiveTv, modeCounts[0], mediaMode == "live",
-                modeCounts[0] > 0, wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) { setMediaMode("live") }
+                modeCounts[0] > 0, wide, 0.88f, if (scrollMediaModes) Modifier.width(94.dp) else Modifier.weight(1f)) { setMediaMode("live") }
             MediaModePill("DİZİ", Icons.Rounded.Theaters,
                 modeCounts[1], mediaMode == "series",
-                modeCounts[1] > 0, wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) {
+                modeCounts[1] > 0, wide, 0.88f, if (scrollMediaModes) Modifier.width(94.dp) else Modifier.weight(1f)) {
                 if (selectedSeries != null) {
                     channels = allEntries.filter { it.kind == "series" }
                     selectedSeries = null
@@ -2637,14 +2638,14 @@ internal fun HayTvPlayerPage(
                 } else setMediaMode("series")
             }
             MediaModePill("FİLM", Icons.Rounded.Movie, modeCounts[2], mediaMode == "movie",
-                modeCounts[2] > 0, wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) { setMediaMode("movie") }
+                modeCounts[2] > 0, wide, 0.88f, if (scrollMediaModes) Modifier.width(94.dp) else Modifier.weight(1f)) { setMediaMode("movie") }
             MediaModePill("RADYO", Icons.Rounded.Radio, modeCounts[3], mediaMode == "radio",
-                sources.any { it.type == "radio-browser" } || modeCounts[3] > 0, wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) { setMediaMode("radio") }
+                sources.any { it.type == "radio-browser" } || modeCounts[3] > 0, wide, 0.88f, if (scrollMediaModes) Modifier.width(94.dp) else Modifier.weight(1f)) { setMediaMode("radio") }
             MediaModePill("FAVORİ TV", Icons.Rounded.Star,
                 modeCounts[4],
                 mediaMode == "live" && category == "Favori TV",
                 modeCounts[4] > 0,
-                wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) {
+                wide, 0.88f, if (scrollMediaModes) Modifier.width(94.dp) else Modifier.weight(1f)) {
                 setMediaMode("live")
                 category = "Favori TV"
             }
@@ -2652,7 +2653,7 @@ internal fun HayTvPlayerPage(
                 modeCounts[5],
                 mediaMode == "radio" && category == "Favori Radyo",
                 modeCounts[5] > 0,
-                wide, 0.88f, if (compactPortrait || maxWidth < 500.dp) Modifier.width(94.dp) else Modifier.weight(1f)) {
+                wide, 0.88f, if (scrollMediaModes) Modifier.width(94.dp) else Modifier.weight(1f)) {
                 setMediaMode("radio")
                 category = "Favori Radyo"
             }

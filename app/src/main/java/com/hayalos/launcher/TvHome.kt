@@ -328,7 +328,6 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
             }
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
-        }
     }
 }
 
@@ -4803,9 +4802,10 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))) {
         val tiny = maxWidth < 500.dp
         val compact = maxWidth < 900.dp
+        val showArtSidebar = theme.isArtReferenceTheme() && maxWidth > maxHeight && maxWidth >= 640.dp
         if (theme.isArtReferenceTheme()) UnifiedHomeBackdrop(theme)
         Row(Modifier.fillMaxSize()) {
-        if (theme.isArtReferenceTheme() && maxWidth > maxHeight && maxWidth >= 640.dp) ArtReferenceSidebar(ui, theme, Modifier.width(if (theme.isParchmentTheme()) 112.dp else 42.dp).fillMaxHeight().padding(5.dp), active)
+        if (showArtSidebar) ArtReferenceSidebar(ui, theme, Modifier.width(if (theme.isParchmentTheme()) 112.dp else 42.dp).fillMaxHeight().padding(5.dp), active)
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (tiny) 4.dp else 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth().height(if (tiny) 38.dp else 48.dp).clip(RoundedCornerShape(10.dp))
                 .background(hayalSurfaceBrush(theme)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp))
@@ -4821,5 +4821,6 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
             }
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
+    }
     }
 }
