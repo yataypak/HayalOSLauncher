@@ -478,7 +478,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val gridSizes = listOf(100, 116, 132, 148)
     val appIconDp = iconSizes[cfg.appIconSize.intValue.coerceIn(0, iconSizes.lastIndex)].dp
     val appGridDp = gridSizes[cfg.appGridSize.intValue.coerceIn(0, gridSizes.lastIndex)].dp
-    var tab by rememberSaveable { mutableStateOf(if (initialTab in AppTabs) initialTab else "Tümü") }
+    var tab by rememberSaveable(initialTab) { mutableStateOf(if (initialTab in AppTabs || initialTab.startsWith("Klasör:") || initialTab.startsWith("Grup:")) initialTab else "Tümü") }
     var appQuery by rememberSaveable { mutableStateOf("") }
     var showAppSearch by rememberSaveable { mutableStateOf(false) }
     var categoryDialog by rememberSaveable { mutableStateOf(false) }
@@ -552,7 +552,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             Spacer(Modifier.width(if (compactLayout) 8.dp else 13.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("UYGULAMA MERKEZİ", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 20.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .7.sp else 1.7.sp, maxLines = 1)
-                Text("${list.size} uygulama  ·  ${tab.uppercase(TrLocale)}", color = Color(0xFFB5C5D9), fontSize = if (compactLayout) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${if (tab == "Klasörler") folders.size else if (tab == "Gruplar") groups.size else list.size} ${if (containerView) "öğe" else "uygulama"}  ·  ${tab.uppercase(TrLocale)}", color = Color(0xFFB5C5D9), fontSize = if (compactLayout) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FocusBox(Modifier.width(if (compactLayout) 86.dp else 132.dp).height(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { categoryDialog = true }) { focused ->
@@ -772,7 +772,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         var target by remember(manageContainer) { mutableStateOf(manageContainer) }
         val (nameEditing, nameGate) = rememberTvKeyboardGate()
         val (queryEditing, queryGate) = rememberTvKeyboardGate()
-        val name = target.trim().take(28)
+        val name = target.trim().take(if (manageGroup) 28 else 32)
         val candidates = all.filter { it.pkg !in store.hidden && (memberQuery.isBlank() || it.label.contains(memberQuery, true) || it.pkg.contains(memberQuery, true)) }
         AlertDialog(onDismissRequest = { manageContainer = ""; manageGroup = false }, title = { Text(if (manageGroup) "Grup uygulamaları" else "Klasör uygulamaları") }, text = {
             Column(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
