@@ -101,7 +101,7 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 private val HayPurple: Color
     @Composable get() = homePalette(LocalTheme.current)[1]
 private val HayPurpleBright: Color
-    @Composable get() = homeCardOutline(LocalTheme.current)
+    @Composable get() = when (LocalTheme.current.id) { "gold-parchment" -> Color(0xFFEBC88B); "watercolor" -> Color(0xFFBDDDE8); else -> homeCardOutline(LocalTheme.current) }
 private val HayPanel: Color
     @Composable get() = hayalSurface(LocalTheme.current, video = true)
 private val HayLine: Color
@@ -2681,7 +2681,7 @@ internal fun HayTvPlayerPage(
                     Row(
                         Modifier.onFocusChanged { categoryFocused = it.isFocused }
                             .clip(HayalCategoryRibbonShape())
-                            .background(hayalRibbonBrush(LocalTheme.current, categoryTone, selected || categoryFocused))
+                            .background(hayalRibbonBrush(LocalTheme.current, categoryTone, selected || categoryFocused, video = true))
                             .border(if (categoryFocused) 2.dp else if (selected) 1.2.dp else .6.dp,
                                 if (categoryFocused) Color.White else if (selected) categoryTone else Color.White.copy(.14f), HayalCategoryRibbonShape())
                             .clickable {
@@ -4265,7 +4265,7 @@ private fun MediaModePill(
     Row(
         modifier.then(Modifier.onFocusChanged { remoteFocused = it.isFocused })
             .clip(RoundedCornerShape(14.dp))
-            .background(hayalRibbonBrush(LocalTheme.current, tone, selected || remoteFocused))
+            .background(hayalRibbonBrush(LocalTheme.current, tone, selected || remoteFocused, video = true))
             .border(if (remoteFocused) 2.dp else if (selected) 1.4.dp else .7.dp,
                 if (remoteFocused) Color.White else if (selected) tone else tone.copy(alpha = .42f), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)

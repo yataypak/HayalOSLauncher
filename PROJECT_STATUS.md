@@ -160,3 +160,6 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 ## 19.12.2026 — Klasik Altın ve Suluboya (ilk uygulama)
 - Dokuz mevcut tema korunarak iki sanat teması eklendi. Katalog, eski seçim göçü, ortak renk/yüzey/odak, kodla çizilen parşömen ve boya dekoru, temaya özel yatay ekran yan navigasyonu, afiş oranı/yazısı, raf başlıkları ve kategori kapsülleri güncellendi. Mevcut HayPlayer/HayLife/HayCast/uygulama/ayar rotaları korunur.
 - Açık: referansların tam kompozisyonu, dekoratif gerçek doku ve tüm ekranların ayrı görsel düzenleri, tema galerisinin birebir önizlemesi, kullanıcı tercihleriyle regresyon, derleme ve cihaz karşılaştırması. İlk uygulama piksel eşleşmesi olarak kapatılmadı.
+
+
+- 19.12.2026: 6436 Kotlin derleme hataları (Player RowScope ve ana ekran/kabuk parantezleri) 1c068b5 ile düzeltildi. İki sanat teması için köşe bezemesi, kâğıt tanesi ve boya lekeleri, kart odak çerçevesi, Dock biçimi, ortak panel ve başlıklar, Player video üstü okunaklı tema şeritleri geliştirildi. Mevcut 9 kimlik korunur. Tam piksel eşleşmesi, gerçek cihaz görüntüsü, tüm ekranların bağımsız tasarımı ve başarılı son APK hâlâ doğrulama gerektirir.

@@ -226,7 +226,8 @@ fun FocusBox(
     var pressed by remember { mutableStateOf(false) }
     var lastRemoteClickAt by remember { mutableStateOf(0L) }
     val h = LocalHues.current
-    val isTvOs = LocalTheme.current.id == "tvos26"
+    val focusTheme = LocalTheme.current
+    val isTvOs = focusTheme.id == "tvos26"
     val surfaceShape = shape
     val context = LocalContext.current
     remember(context) { FocusAppearanceState.initialize(context) }
@@ -311,6 +312,7 @@ fun FocusBox(
                     )
                 }
             }
+            .then(if (showFocusBorder && !bareSurface) Modifier.artFrame(focusTheme, focused || selected) else Modifier)
             .onPreviewKeyEvent { e ->
                 val n = e.nativeKeyEvent
                 val code = n.keyCode

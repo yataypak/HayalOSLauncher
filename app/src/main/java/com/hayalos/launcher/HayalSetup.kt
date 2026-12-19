@@ -217,7 +217,7 @@ private fun SetupStatus(title: String, description: String, status: String, icon
                 Icon(icon, null, tint = tone, modifier = Modifier.size(22.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = if (LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Color.White, fontSize = 14.sp, fontFamily = artTitleFont(LocalTheme.current), fontWeight = FontWeight.Bold)
                 Text(status, color = tone, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -300,7 +300,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(4.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(chapter.label, color = chapter.color, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
-                        Text(chapter.title, color = Color.White, fontSize = if (wide) 30.sp else 25.sp, fontWeight = FontWeight.Black, lineHeight = if (wide) 34.sp else 30.sp)
+                        Text(chapter.title, color = if (LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Color.White, fontFamily = artTitleFont(LocalTheme.current), fontSize = if (wide) 30.sp else 25.sp, fontWeight = if (LocalTheme.current.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black, lineHeight = if (wide) 34.sp else 30.sp)
                         Text(chapter.description, color = homeMuted(LocalTheme.current), fontSize = 13.sp, lineHeight = 20.sp)
                         when (active) {
                             0 -> {

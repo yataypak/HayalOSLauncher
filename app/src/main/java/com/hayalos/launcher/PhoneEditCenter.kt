@@ -169,7 +169,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 Modifier.weight(1f).background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("HAYCAST EŞLEŞTİRME", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("HAYCAST EŞLEŞTİRME", color = if (theme.isArtReferenceTheme()) homeInk(theme) else homeCardOutline(theme), fontSize = 11.sp, fontFamily = artTitleFont(theme), fontWeight = FontWeight.Bold)
                 Text(
                     if (connectionUrl.isBlank()) "Bağlantı kapalı. QR kod oluşturmak için başlat." else "HayCast hazır. Telefon kamerasıyla QR kodu okut.",
                     color = homeInk(theme), fontSize = 17.sp, fontWeight = FontWeight.SemiBold

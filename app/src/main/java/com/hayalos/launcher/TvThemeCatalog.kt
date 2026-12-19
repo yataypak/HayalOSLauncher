@@ -4,6 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -91,6 +94,41 @@ fun homeBackgroundBrush(theme: AppTheme): Brush = Brush.verticalGradient(when (t
     else -> listOf(tvThemeBackground(theme.id).base, theme.panelFill)
 })
 
+/** Paint decoration over real interactive surfaces; no input handlers. */
+internal fun Modifier.artFrame(theme: AppTheme, active: Boolean = false): Modifier {
+    if (!theme.isArtReferenceTheme()) return this
+    return drawWithContent {
+        drawContent()
+        val w = size.width
+        val h = size.height
+        if (w < 12f || h < 12f) return@drawWithContent
+        val inset = 1.6.dp.toPx()
+        if (theme.isParchmentTheme()) {
+            val edge = Color(0xFFB58B47)
+            val radius = minOf(h*.20f, 9.dp.toPx())
+            drawRoundRect(edge.copy(alpha=if(active) .95f else .65f), topLeft=Offset(inset,inset), size=Size((w-2*inset).coerceAtLeast(0f),(h-2*inset).coerceAtLeast(0f)), cornerRadius=CornerRadius(radius), style=Stroke(if(active) 1.8.dp.toPx() else .65.dp.toPx()))
+            if (h > 35.dp.toPx() && w > 55.dp.toPx()) {
+                val n = minOf(h,w)*.23f
+                for (sx in listOf(1f,-1f)) for (sy in listOf(1f,-1f)) {
+                    val x = if(sx>0) inset*2 else w-inset*2
+                    val y = if(sy>0) inset*2 else h-inset*2
+                    val ornament=Path().apply {
+                        moveTo(x+sx*n,y); cubicTo(x+sx*n*.55f,y+sy*n*.05f,x+sx*n*.08f,y+sy*n*.25f,x+sx*n*.23f,y+sy*n*.50f)
+                        cubicTo(x+sx*n*.43f,y+sy*n*.77f,x+sx*n*.70f,y+sy*n*.28f,x+sx*n*.34f,y+sy*n*.28f)
+                        moveTo(x,y+sy*n); quadraticTo(x+sx*n*.07f,y+sy*n*.45f,x+sx*n*.23f,y+sy*n*.50f)
+                    }
+                    drawPath(ornament,edge.copy(alpha=if(active) .94f else .68f),style=Stroke(.8.dp.toPx()))
+                }
+            }
+        } else if (active) {
+            for (i in 0..2) {
+                val d = inset + i*.7.dp.toPx()
+                drawRoundRect(listOf(Color(0xFFC99B58),Color(0xFF3E8896),Color(0xFF164C75))[i].copy(alpha=.68f-i*.16f),topLeft=Offset(d,d),size=Size((w-2*d).coerceAtLeast(0f),(h-2*d).coerceAtLeast(0f)),cornerRadius=CornerRadius(minOf(h,w)*.10f),style=Stroke((1.4f-i*.3f).dp.toPx()))
+            }
+        }
+    }
+}
+private val artGrain = Random(1741).let { r -> List(1650) { Triple(r.nextFloat(),r.nextFloat(),r.nextFloat()) } }
 private val themeStars = Random(271).let { random -> List(120) { Triple(random.nextFloat(), random.nextFloat(), random.nextFloat()) } }
 
 /** Lightweight painted backdrop, not a baked screenshot: content and all controls remain live. */
@@ -104,7 +142,12 @@ fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
         when (theme.id) {
             "gold-parchment" -> {
                 // Sabit, düşük maliyetli kağıt tanecikleri ve zarif varak kıvrımları.
-                themeStars.forEach { (x,y,r) -> drawCircle(Color(0xFF996D3C).copy(alpha=.04f+r*.07f), .5f+r*2f, Offset(x*w,y*h)) }
+                artGrain.forEach { (x,y,r) -> drawCircle(if(r>.55f) Color(0xFF996D3C).copy(alpha=.025f+r*.055f) else Color.White.copy(alpha=.10f), .4f+r*1.8f, Offset(x*w,y*h)) }
+                repeat(12) { i ->
+                    val center=Offset(w*((i*37%97)/97f),h*((i*23%91)/91f))
+                    val radius=h*(.11f+(i%4)*.065f)
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFAC7D44).copy(alpha=.13f),Color.Transparent),center,radius),radius,center)
+                }
                 repeat(4) { i ->
                     val inset = i * h*.009f
                     val p = Path().apply {
@@ -120,6 +163,7 @@ fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
                 }
             }
             "watercolor" -> {
+                artGrain.forEach { (x,y,r) -> if(x>.62f && y<.40f || x<.13f && y>.72f) drawCircle(Color(0xFF3E8896).copy(alpha=.04f+r*.12f),.35f+r*2.2f,Offset(x*w,y*h)) }
                 // Çok katmanlı şeffaf boya yıkamaları; film görseli ayrı ve canlı kalır.
                 val paints = listOf(Color(0xFF164C75),Color(0xFF3E8896),Color(0xFFC99B58),Color(0xFFBD795B))
                 repeat(30) { i ->
@@ -294,8 +338,8 @@ internal fun hayalOutline(theme: AppTheme, active: Boolean = false): Color =
     homeCardOutline(theme).copy(alpha = if (active) .95f else .45f)
 
 /** Saturated but matte connected ribbon; distinct from neutral panels. */
-internal fun hayalRibbonBrush(theme: AppTheme, accent: Color, active: Boolean): Brush {
+internal fun hayalRibbonBrush(theme: AppTheme, accent: Color, active: Boolean, video: Boolean = false): Brush {
     val base = hayalSurface(theme, video = true)
-    if (theme.isArtReferenceTheme()) return hayalSurfaceBrush(theme, selected = active)
+    if (theme.isArtReferenceTheme()) return hayalSurfaceBrush(theme, selected = active, video = video)
     return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, accent, if (active) .86f else .69f), androidx.compose.ui.graphics.lerp(base, accent, if (active) .68f else .47f)))
 }

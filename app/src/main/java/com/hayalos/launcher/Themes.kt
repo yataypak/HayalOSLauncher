@@ -211,7 +211,7 @@ fun Panel(
             val panelBrush = when {
                 panelAppearance.backgroundPack > 0 -> themeElementBackgroundBrush(panelAppearance, panelBase, panelTheme.hues.a)
                 panelAppearance.background != 0x332A3548 -> Brush.linearGradient(listOf(panelBase, panelBase.copy(alpha = .82f)))
-                else -> defaultBrush
+                else -> if (panelTheme.isArtReferenceTheme()) hayalSurfaceBrush(panelTheme) else defaultBrush
             }
             val panelBorderBrush = if (panelAppearance.border != 0x667E9AB8) {
                 Brush.linearGradient(listOf(Color(panelAppearance.border), Color(panelAppearance.border)))
@@ -225,6 +225,7 @@ fun Panel(
             panelInputModifier.then(themeElementMotion(panelAppearance)).then(themeElementSizeScale(panelAppearance)).clip(surfaceShape)
                 .background(panelBrush, surfaceShape)
                 .border(1.dp, panelBorderBrush, surfaceShape)
+                .artFrame(panelTheme)
         }
         Column(cardModifier.padding(pad)) {
             if (title != null) {

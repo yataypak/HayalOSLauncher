@@ -210,7 +210,7 @@ fun PageHeader(title: String, subtitle: String, onBack: () -> Unit, right: @Comp
         HLogo(36.dp)
         Spacer(Modifier.width(8.dp))
         Column {
-            Text(title, color = homeInk(LocalTheme.current), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = homeInk(LocalTheme.current), fontSize = 24.sp, fontFamily = artTitleFont(LocalTheme.current), fontWeight = if (LocalTheme.current.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Bold)
             Text(subtitle, color = homeMuted(LocalTheme.current), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.weight(1f))

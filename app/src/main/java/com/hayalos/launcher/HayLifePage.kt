@@ -66,7 +66,7 @@ internal fun HayLifePage(ui: UiCtx, onBack: () -> Unit) {
                             .border(if (focused) 2.dp else 1.dp, hayalOutline(theme, focused), shape).padding(10.dp),
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(glyphs[index], contentDescription = null, tint = if (focused) homeFocus(theme) else homeInk(theme), modifier = Modifier.size(28.dp))
-                            Text(widgetTitle(key), color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(widgetTitle(key), color = homeInk(theme), fontSize = 12.sp, fontFamily = artTitleFont(theme), fontWeight = FontWeight.Bold)
                             if (!enabled) Text("Kapalı", color = homeMuted(theme), fontSize = 10.sp)
                         }
                     }

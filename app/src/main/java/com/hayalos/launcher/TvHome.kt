@@ -3076,7 +3076,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                         }
                     }
                 }
-                val continueCount = ContinueShelfPrefs.count.intValue
+                val continueCount = if (homeTheme.isParchmentTheme()) ContinueShelfPrefs.count.intValue.coerceAtMost(3) else ContinueShelfPrefs.count.intValue
                 val continueColumns = if (homeTheme.isParchmentTheme()) 1 else when (continueCount) { 1 -> 1; 2 -> 2; 3 -> 3; in 4..6 -> 3; else -> 5 }
                 val continueRows = kotlin.math.ceil(continueCount.toFloat() / continueColumns).toInt().coerceAtLeast(1)
                 val continueGap = listOf(2.dp, 4.dp, 7.dp, 10.dp, 14.dp)[ContinueShelfPrefs.gap.intValue]
@@ -3928,7 +3928,7 @@ private fun MosaicContentShelf(
                     val fontCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "font")
                     val textSizeCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "textSize")
                     val iconPackCustomized = ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "iconPack")
-                    val cardShape = RoundedCornerShape(listOf(0.dp, 4.dp, 7.dp, 12.dp, 18.dp)[shelfAppearance.cardRadius.coerceIn(0, 4)])
+                    val cardShape = if (homeTheme.id == "watercolor" && item.kind == "live") RoundedCornerShape(50) else RoundedCornerShape(listOf(0.dp, 4.dp, 7.dp, 12.dp, 18.dp)[shelfAppearance.cardRadius.coerceIn(0, 4)])
                     val elementShape = if (radiusCustomized) RoundedCornerShape(listOf(0.dp, 6.dp, 12.dp, 20.dp, 28.dp, 50.dp)[itemAppearance.radius.coerceIn(0, 5)]) else cardShape
                     val itemWidthScale = if (widthCustomized) 0.70f + itemAppearance.width * 0.15f else 1f
                     val itemHeightScale = if (heightCustomized) 0.70f + itemAppearance.height * 0.15f else 1f
@@ -4002,7 +4002,8 @@ private fun MosaicContentShelf(
                                     !shelfAppearance.cardOutline && !borderWidthCustomized && !borderColorCustomized -> Color.Transparent
                                     borderColorCustomized -> Color(itemAppearance.border)
                                     focused -> homeFocus(homeTheme)
-                                    else -> cardAccent.copy(alpha = .40f)
+                                    homeTheme.isParchmentTheme() -> homeCardOutline(homeTheme)
+                                     else -> cardAccent.copy(alpha = .40f)
                                 }, cardAccent),
                                 elementShape
                             )) {
@@ -4616,15 +4617,15 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         else -> defaultHomeBackground
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackground)) {
-        val artSidebar = theme.isArtReferenceTheme() && maxWidth > maxHeight && maxWidth >= 640.dp
+        val artSidebar = theme.isArtReferenceTheme() && sections.visible("top") && maxWidth > maxHeight && maxWidth >= 640.dp
         val artSidebarWidth = if (!artSidebar) 0.dp else if (theme.isParchmentTheme()) 112.dp else 42.dp
         val canvasWidth = (maxWidth - artSidebarWidth).coerceAtLeast(1.dp)
         if (backgroundAppearance.backgroundPack == 0 && backgroundAppearance.background == 0x332A3548) UnifiedHomeBackdrop(theme)
         Box(Modifier.fillMaxSize().pointerInput(theme.id) {
             detectTapGestures(onLongPress = { showBackgroundAppearance = true })
         })
-        val narrow = maxWidth < 900.dp
-        val ultraTiny = maxWidth < 500.dp
+        val narrow = canvasWidth < 900.dp
+        val ultraTiny = canvasWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
         val glassTheme = false
         Row(Modifier.fillMaxSize()) {
@@ -4732,7 +4733,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                         .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
                         .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape)
                         .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockContainerAppearance = true }) },
-                        36.dp, angledTiles = true)
+                        36.dp, angledTiles = !theme.isArtReferenceTheme())
                 }
                     FocusBox(Modifier.align(Alignment.BottomEnd).width(96.dp).height(38.dp), RoundedCornerShape(10.dp), onClick = { editHome = true }, onLongClick = { showDockContainerAppearance = true }) { focused ->
                         Row(Modifier.fillMaxSize().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -4767,8 +4768,9 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
 @Composable
 private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier = Modifier, active: String = "home") {
     val gold = theme.isParchmentTheme()
+    val context = LocalContext.current
     val shape = RoundedCornerShape(if (gold) 12.dp else 8.dp)
-    Column(modifier.then(if (gold) Modifier.clip(shape).background(hayalSurfaceBrush(theme)).border(1.dp, homeCardOutline(theme), shape) else Modifier)
+    Column(modifier.then(if (gold) Modifier.clip(shape).background(hayalSurfaceBrush(theme)).border(1.dp, homeCardOutline(theme), shape).artFrame(theme) else Modifier)
         .padding(4.dp).focusGroup().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (gold) Text("H", fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive, fontSize = 30.sp, color = homeFocus(theme))
@@ -4782,9 +4784,11 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
             Triple("settings", "Ayarlar", Icons.Rounded.Settings)
         )
         entries.forEach { (route,label,icon) ->
+            val pref = when (route) { "haytv" -> "tv"; "home", "haylife", "haycast", "search" -> route; else -> null }
+            if (pref != null && !TopNavButtonPrefs.visible(context, pref)) return@forEach
             val selected = route == active
             FocusBox(Modifier.fillMaxWidth().height(if (gold) 38.dp else 33.dp), RoundedCornerShape(50), bareSurface = true, onClick = { ui.go(route) }) { focused ->
-                Row(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).then(if (focused || selected || gold) Modifier.background(hayalSurfaceBrush(theme, selected || focused)).border(if (focused) 2.dp else 1.dp, hayalOutline(theme, focused || selected), RoundedCornerShape(50)) else Modifier).padding(horizontal = 3.dp),
+                Row(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).then(if (focused || selected || gold) Modifier.background(hayalSurfaceBrush(theme, selected || focused)).border(if (focused) 2.dp else 1.dp, hayalOutline(theme, focused || selected), RoundedCornerShape(50)) else Modifier).artFrame(theme, focused || selected).padding(horizontal = 3.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
                     Icon(icon, contentDescription = label, tint = if (focused || selected) homeFocus(theme) else homeInk(theme), modifier = Modifier.size(20.dp))
                     if (gold) Text(label, color = homeInk(theme), fontFamily = artTitleFont(theme), fontSize = 10.sp, maxLines = 1)
@@ -4811,7 +4815,7 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
                 .background(hayalSurfaceBrush(theme)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp))
                 .padding(horizontal = 5.dp).focusRestorer().focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!tiny) Text("HayalOS", color = homeInk(theme), fontSize = if (compact) 16.sp else 22.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                if (!tiny) Text(if (theme.isArtReferenceTheme()) "HAYALOS" else "HayalOS", color = homeInk(theme), fontSize = if (compact) 16.sp else 22.sp, fontFamily = artTitleFont(theme), fontWeight = if (theme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black, maxLines = 1)
                 if (TopNavButtonPrefs.visible(context, "home")) HayalTopNavItem("ANA", Icons.Rounded.Home, selected = active == "home", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("home") }
                 if (TopNavButtonPrefs.visible(context, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haytv") }
                 if (TopNavButtonPrefs.visible(context, "haylife")) HayalTopNavItem("HayLife", Icons.Rounded.AutoAwesome, selected = active == "haylife", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haylife") }
