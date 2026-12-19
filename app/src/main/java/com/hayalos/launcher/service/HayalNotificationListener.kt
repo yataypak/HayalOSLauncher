@@ -242,7 +242,7 @@ class HayalNotificationListener : NotificationListenerService() {
                 if (inputs.isNotEmpty() && (inputs.size != 1 || !inputs[0].allowFreeFormInput)) return@mapIndexedNotNull null
                 // Expose only direct text reply and reactions expressly supplied by the source.
                 val semantic = if (Build.VERSION.SDK_INT >= 28) action.semanticAction else 0
-                if (inputs.isEmpty() && semantic !in setOf(5, 6)) return@mapIndexedNotNull null
+                if (inputs.isEmpty() && semantic !in setOf(Notification.Action.SEMANTIC_ACTION_THUMBS_UP, Notification.Action.SEMANTIC_ACTION_THUMBS_DOWN)) return@mapIndexedNotNull null
                 FeedAction(index, action.title?.toString().orEmpty().ifBlank { if (inputs.isNotEmpty()) "Yanıtla" else "Tepki ver" }, inputs.isNotEmpty())
             }
         }
