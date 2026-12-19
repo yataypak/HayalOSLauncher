@@ -475,10 +475,11 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         (category=="Tümü" || category=="Takip Ettiklerim" || sourceMap[item.source]?.kind==category) &&
         (category!="Takip Ettiklerim" || item.id in followed) &&
         (mode!="Kaydedilen" || item.id in saved) && (mode!="Okunmamış" || item.id !in read) &&
-        (mode!="İlgi alanlarım" || interestWords.any { text.contains(it,true) }) &&
+        (mode!="İlgi alanlarım" || interestWords.isEmpty() || interestWords.any { text.contains(it,true) }) &&
+        (mode!="Popüler" || item.likes>=0 || item.replies>=0 || item.shares>=0) &&
         (query.isBlank() || text.contains(query.trim(),true)) && blockedWords.none { text.contains(it,true) }
-    }
-    BackHandler { if(search) { search=false; query="" } else if(mode=="Ayarlar" || mode=="Kaynaklarım" || mode=="Hesaplar" || mode=="Mesajlar") mode="Yeni" else onBack() }
+    }.let { entries -> if(mode=="Popüler") entries.sortedByDescending { maxOf(0L,it.likes)+maxOf(0L,it.replies)+maxOf(0L,it.shares) } else entries }
+    BackHandler { if(search) { search=false; query="" } else if(mode!="Yeni" || category!="Tümü") { mode="Yeni";category="Tümü";query="" } else onBack() }
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))) {
         val compact=maxWidth<720.dp
         val sideWidth=if(compact) 46.dp else 132.dp
@@ -488,7 +489,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
         Row(Modifier.fillMaxSize().padding(5.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Column(Modifier.width(sideWidth).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp,hayalOutline(theme),RoundedCornerShape(12.dp)).padding(4.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                 if(!compact) Text("HAYFEED",color=homeFocus(theme),fontSize=17.sp,fontWeight=FontWeight.Black,modifier=Modifier.padding(5.dp))
-                val nav=listOf("Yeni" to Icons.Rounded.Home,"İlgi alanlarım" to Icons.Rounded.Star,"Okunmamış" to Icons.Rounded.MarkEmailUnread,"Kaynaklarım" to Icons.Rounded.List,"Kaydedilen" to Icons.Rounded.Bookmark,"Mesajlar" to Icons.Rounded.Forum,"Hesaplar" to Icons.Rounded.Person,"Bağlantılar" to Icons.Rounded.Link,"Cihaz Eşleştirme" to Icons.Rounded.QrCode,"Ayarlar" to Icons.Rounded.Settings)
+                val nav=listOf("Yeni" to Icons.Rounded.Home,"İlgi alanlarım" to Icons.Rounded.Star,"Popüler" to Icons.Rounded.TrendingUp,"Okunmamış" to Icons.Rounded.MarkEmailUnread,"Kaynaklarım" to Icons.Rounded.List,"Kaydedilen" to Icons.Rounded.Bookmark,"Mesajlar" to Icons.Rounded.Forum,"Hesaplar" to Icons.Rounded.Person,"Bağlantılar" to Icons.Rounded.Link,"Cihaz Eşleştirme" to Icons.Rounded.QrCode,"Ayarlar" to Icons.Rounded.Settings)
                 nav.forEach { (label,icon) ->
                     FocusBox(Modifier.fillMaxWidth().height(if(compact) 42.dp else 38.dp),RoundedCornerShape(8.dp),selected=mode==label,onClick={when(label){"Bağlantılar"->servicesOpen=true;"Cihaz Eşleştirme"->pairingOpen=true;else->{mode=label;category="Tümü";query=""}}}) { focused ->
                         Row(Modifier.fillMaxSize().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=if(compact) Arrangement.Center else Arrangement.Start) {
@@ -528,7 +529,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                             item { GlassButton("Mesajları gizle",Icons.Rounded.Lock,Modifier.fillMaxWidth()) { messageReveal=false;appEntries=appEntries.filterKeys { id -> connected.none { it.id==id } } } }
                             val messages=connected.flatMap { appEntries[it.id].orEmpty() }.filter { query.isBlank() || (it.title+" "+it.description).contains(query,true) }.sortedByDescending { it.time }
                             if(messages.isEmpty()) item { Text("Etkin mesaj bildirimi yok. Eski sohbet geçmişi okunmaz.",color=homeMuted(theme)) }
-                            items(messages,key={it.id}) { msg -> HayFeedCard(msg,sourceMap[msg.source]?.name.orEmpty(),false,false,{open(msg)},{itemDialog=msg}) }
+                            items(messages,key={it.id}) { msg -> HayFeedCard(msg,sourceMap[msg.source]?.name.orEmpty(),false,false,{open(msg)},{open(msg)}) }
                         }
                     }
                 } else if(mode=="Hesaplar") {
@@ -579,8 +580,8 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                     }
                 } else {
                     LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                        items(listOf("Tümü")+feedKinds+listOf("Takip Ettiklerim","Kaynaklarım")) { label ->
-                            GlassButton(label,feedIcon(label),selected=category==label) { if(label=="Kaynaklarım") mode=label else category=label }
+                        items(listOf("Tümü")+feedKinds+listOf("Takip Ettiklerim","Popüler","Kaynaklarım")) { label ->
+                            GlassButton(label,feedIcon(label),selected=if(label=="Popüler")mode=="Popüler" else category==label && mode!="Popüler") { if(label=="Kaynaklarım") mode=label else if(label=="Popüler"){mode="Popüler";category="Tümü"} else {category=label;if(mode=="Popüler")mode="Yeni"} }
                         }
                     }
                     if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -593,7 +594,7 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                         }
                     } else if(visible.isEmpty() && !(category=="Tümü" && mode=="Yeni" && query.isBlank())) {
                         Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-                            Text(if(loading) "Akışlar alınıyor…" else "Bu filtrede içerik yok",color=homeInk(theme),fontSize=17.sp)
+                            Text(if(loading) "Akışlar alınıyor…" else if(mode=="Popüler") "Kaynaklar henüz etkileşim sayısı paylaşmadı" else "Bu filtrede içerik yok",color=homeInk(theme),fontSize=17.sp)
                             Text("Kaynaklarım bölümünden erişim durumunu kontrol et.",color=homeMuted(theme),fontSize=12.sp)
                             GlassButton("Kaynaklarım",Icons.Rounded.List) { mode="Kaynaklarım" }
                         }
@@ -670,7 +671,10 @@ internal fun HayFeedPage(ui: UiCtx,onBack: () -> Unit) {
                                         }
                                     }
                                 }
-                            } else items(visible,key={it.id}) { item -> HayFeedCard(item,sourceMap[item.source]?.name.orEmpty(),item.id in saved,item.id in read,{open(item)},{itemDialog=item}) }
+                            } else {
+                                if(mode=="Popüler") item { Text("Popüler • kaynakların bildirdiği beğeni, yanıt ve paylaşım toplamına göre",color=homeMuted(theme),fontSize=12.sp) }
+                                items(visible,key={it.id}) { item -> HayFeedCard(item,sourceMap[item.source]?.name.orEmpty(),item.id in saved,item.id in read,{open(item)},{open(item)}) }
+                            }
                         }
                     }
                 }
@@ -1554,9 +1558,9 @@ private fun HayFeedForumPanel(entries:List<HayFeedEntry>,density:Int,saved:Set<S
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
             if(entries.isEmpty())item{Text("Takip ettiğin forumların gerçek konuları burada görünür.",color=homeMuted(theme),fontSize=12.sp)}
             items(entries.take(density.coerceAtLeast(3)),key={it.id}){entry->
-                HayFeedCard(entry,nameOf(entry),entry.id in saved,false,{onDetail(entry,"İçerik")},{onDetail(entry,"Kaynak")})
+                HayFeedCard(entry,nameOf(entry),entry.id in saved,false,{onDetail(entry,"İçerik")},{onDetail(entry,"Yorumlar")})
                 Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
-                    HayFeedSmallAction("Yanıt",Icons.Rounded.Reply){onDetail(entry,"Kaynak")}
+                    HayFeedSmallAction("Yanıt",Icons.Rounded.Reply){onDetail(entry,"reply")}
                     HayFeedSmallAction("Tepki",Icons.Rounded.EmojiEmotions){onDetail(entry,"Kaynak")}
                     HayFeedSmallAction("",Icons.Rounded.Bookmark){onSave(entry)}
                 }
