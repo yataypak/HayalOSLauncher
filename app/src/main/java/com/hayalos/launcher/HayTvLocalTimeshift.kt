@@ -234,10 +234,46 @@ internal class HayTvLocalTimeshift(
 internal data class HayTvRecording(val id: String, val title: String, val uri: String, val bytes: Long, val created: Long,val meta:HayRecordingMeta=HayRecordingMeta())
 internal object HayTvRecordings {
     private fun root(context: Context) = File(context.filesDir, "haytv_recordings")
+    fun directExtension(url:String):String?=runCatching{
+        val parsed=URL(url)
+        if(parsed.protocol!="https")null else parsed.path.substringAfterLast('.',"").lowercase(Locale.ROOT).takeIf{it in setOf("mp4","mkv","mov","webm")}
+    }.getOrNull()
+    suspend fun saveDirect(context:Context,url:String,source:IptvSource?,title:String,meta:HayRecordingMeta,control:HayTvRecordingControl)=withContext(Dispatchers.IO){
+        val ext=directExtension(url)?:error("Doğrudan HTTPS video dosyası gerekli.")
+        val folder=File(root(context),"haytv-dvr-"+java.util.UUID.randomUUID())
+        require(folder.mkdirs())
+        val target=File(folder,"video."+ext)
+        val connection=URL(url).openConnection() as HttpURLConnection
+        var completed=false
+        try{
+            connection.connectTimeout=10000;connection.readTimeout=15000;connection.instanceFollowRedirects=false
+            connection.setRequestProperty("User-Agent",source?.userAgent?.ifBlank{"HayalOS"}?:"HayalOS")
+            source?.let{IptvRepository.requestHeaders(it)}?.forEach{(k,v)->connection.setRequestProperty(k,v)}
+            require(connection.responseCode==200){"Dosya sunucusu doğrudan indirmeye izin vermiyor."}
+            val mime=connection.contentType.orEmpty().substringBefore(';').lowercase(Locale.ROOT)
+            require(mime.startsWith("video/")||mime in setOf("application/octet-stream","application/x-matroska")){"Video dosyası türü doğrulanamadı."}
+            val cap=2L*1024*1024*1024
+            val declared=connection.contentLengthLong
+            require(declared<=cap){"Dosya 2 GB sınırını aşıyor."}
+            connection.inputStream.use{input->target.outputStream().buffered().use{out->
+                val buffer=ByteArray(128*1024);var count=0L
+                while(true){
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    while(control.paused&&!control.stopRequested)delay(200)
+                    if(control.stopRequested)throw kotlinx.coroutines.CancellationException("Kayıt sonlandırıldı")
+                    val n=input.read(buffer);if(n<0)break
+                    count+=n;require(count<=cap&&folder.usableSpace>n+64L*1024*1024){"Depolama sınırı."};out.write(buffer,0,n)
+                }
+                require(count>0&&(declared<0||count==declared)){"Eksik video dosyası."}
+            }}
+            File(folder,"metadata.json").writeText(meta.json().toString())
+            File(folder,"title.txt").writeText(title.take(200));completed=true
+        }finally{connection.disconnect();if(!completed)folder.deleteRecursively()}
+    }
     fun list(context: Context): List<HayTvRecording> = root(context).listFiles().orEmpty().mapNotNull { folder ->
-        val manifest = File(folder, "index.m3u8")
+        val manifest = File(folder, "index.m3u8").takeIf{it.isFile}?:folder.listFiles().orEmpty().firstOrNull{it.isFile&&it.name.matches(Regex("video[.](mp4|mkv|mov|webm)"))}?:return@mapNotNull null
         val title = File(folder, "title.txt")
-        if (!folder.isDirectory || !title.isFile || !manifest.isFile) return@mapNotNull null
+        if (!folder.isDirectory || !title.isFile) return@mapNotNull null
         val meta=runCatching{org.json.JSONObject(File(folder,"metadata.json").readText())}.getOrNull()
         HayTvRecording(folder.name, title.readText().take(200), android.net.Uri.fromFile(manifest).toString(), folder.listFiles().orEmpty().sumOf { it.length() }, title.lastModified(),HayRecordingMeta(meta?.optString("kind","live")?:"live",meta?.optString("series").orEmpty(),meta?.optString("season").orEmpty(),meta?.optString("episode").orEmpty(),meta?.optString("year").orEmpty(),meta?.optString("date").orEmpty()))
     }.sortedByDescending { it.created }
