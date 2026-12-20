@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 internal data class DetailActor(val name:String,val role:String="",val image:String="")
 internal data class DetailEpisode(val season:Int,val number:Int,val title:String,val image:String="",val description:String="")
-internal data class DetailProvider(val name:String,val access:String,val logo:String="")
+internal data class DetailProvider(val name:String,val access:String,val logo:String="",val url:String="",val regionVerified:Boolean=false)
 internal data class DetailMetadata(
     val imdb:String="",val poster:String="",val backdrop:String="",val description:String="",
     val year:String="",val runtime:String="",val rating:String="",val genres:List<String> = emptyList(),
@@ -37,7 +37,7 @@ internal object HayalMediaDetailMetadata {
     }
     private fun json(address:String,token:String=""):JSONObject{
         val url=URL(address)
-        require(url.protocol=="https"&&url.host in setOf("v3-cinemeta.strem.io","api.themoviedb.org","api.tvmaze.com","query.wikidata.org","tr.wikipedia.org","www.wikidata.org"))
+        require(url.protocol=="https"&&url.host in setOf("v3-cinemeta.strem.io","api.themoviedb.org","api.tvmaze.com","query.wikidata.org","tr.wikipedia.org","en.wikipedia.org","www.wikidata.org","watchhub.strem.io"))
         val connection=url.openConnection() as HttpURLConnection
         connection.connectTimeout=7000;connection.readTimeout=10000;connection.instanceFollowRedirects=false
         connection.setRequestProperty("Accept","application/json")
@@ -59,6 +59,61 @@ internal object HayalMediaDetailMetadata {
     private fun JSONArray?.objects():List<JSONObject> = if(this==null)emptyList() else (0 until length()).mapNotNull{optJSONObject(it)}
     private fun picture(value:String)=value.takeIf{it.startsWith("https://")}.orEmpty()
     private fun tmdbPicture(value:String,size:String)=if(value.startsWith("/"))"https://image.tmdb.org/t/p/"+size+value else ""
+    private fun claims(entity:JSONObject?,property:String)=entity?.optJSONObject("claims")?.optJSONArray(property).objects().mapNotNull{it.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.opt("value")}
+    private fun entityLabel(entity:JSONObject,language:String)=entity.optJSONObject("labels")?.optJSONObject(language)?.field("value").orEmpty()
+    private fun entityBatch(ids:List<String>,props:String):List<JSONObject>{
+        if(ids.isEmpty())return emptyList()
+        val obj=json("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids="+Uri.encode(ids.joinToString("|"))+"&props="+Uri.encode(props)+"&languages=tr%7Cen&sitefilter=trwiki%7Cenwiki").optJSONObject("entities")?:return emptyList()
+        return ids.mapNotNull{obj.optJSONObject(it)}
+    }
+    /** Keyless, exact IMDb -> film -> P161 actor identity -> P18 image, independent of the public SPARQL server. */
+    suspend fun fillActorImages(imdb:String,cast:List<DetailActor>):List<DetailActor> = withContext(Dispatchers.IO){
+        if(!imdb.matches(imdbPattern)||cast.isNotEmpty()&&cast.all{it.image.isNotBlank()})return@withContext cast
+        runCatching{
+            val search=json("https://www.wikidata.org/w/api.php?action=query&list=search&srnamespace=0&srlimit=5&format=json&srsearch="+Uri.encode("haswbstatement:P345="+imdb)).optJSONObject("query")?.optJSONArray("search").objects()
+            val filmIds=search.map{it.field("title")}.filter{it.matches(Regex("Q[0-9]+"))}
+            val film=entityBatch(filmIds,"claims").filter{imdb in claims(it,"P345")}.singleOrNull()?:return@runCatching cast
+            val actorIds=claims(film,"P161").mapNotNull{(it as? JSONObject)?.field("id")?.takeIf{q->q.matches(Regex("Q[0-9]+"))}}.distinct().take(50)
+            val actors=actorIds.chunked(25).flatMap{entityBatch(it,"claims|labels|aliases|sitelinks")}
+            val found=actors.mapNotNull{actor->
+                val en=entityLabel(actor,"en");val tr=entityLabel(actor,"tr")
+                val name=en.ifBlank{tr};if(name.isBlank())return@mapNotNull null
+                val aliases=listOf(en,tr)+listOf("en","tr").flatMap{lang->actor.optJSONObject("aliases")?.optJSONArray(lang).objects().map{it.field("value")}}
+                val filename=claims(actor,"P18").filterIsInstance<String>().firstOrNull().orEmpty()
+                val img=if(filename.isNotBlank())"https://commons.wikimedia.org/wiki/Special:FilePath/"+Uri.encode(filename)+"?width=220" else ""
+                Triple(aliases,DetailActor(name,image=img),actor)
+            }
+            // If P18 is absent, only consult an article linked to that exact Wikidata actor.
+            val images=found.map{(names,a,entity)->
+                if(a.image.isNotBlank())names to a else{
+                    val page=entity.optJSONObject("sitelinks")?.optJSONObject("enwiki")?.field("title").orEmpty()
+                    val image=if(page.isBlank())"" else runCatching{
+                        val result=json("https://en.wikipedia.org/w/api.php?action=query&prop=pageimages%7Cpageprops&piprop=thumbnail&pithumbsize=220&pilicense=free&format=json&formatversion=2&titles="+Uri.encode(page)).optJSONObject("query")?.optJSONArray("pages").objects().singleOrNull()
+                        if(result?.optJSONObject("pageprops")?.field("wikibase_item")==entity.field("id"))picture(result.optJSONObject("thumbnail")?.field("source").orEmpty())else ""
+                    }.getOrDefault("")
+                    names to a.copy(image=image)
+                }
+            }
+            if(cast.isEmpty())images.map{it.second} else cast.map{a->
+                if(a.image.isNotBlank())a else images.filter{(names,_)->names.any{normalized(it)==normalized(a.name)}}.singleOrNull()?.second?.let{a.copy(image=it.image)}?:a
+            }
+        }.getOrDefault(cast)
+    }
+    /** Official Stremio WatchHub provider links. The API does not attest Türkiye or season availability. */
+    suspend fun watchHub(kind:String,imdb:String):List<DetailProvider> = withContext(Dispatchers.IO){
+        if(!imdb.matches(imdbPattern)||kind !in setOf("movie","series"))return@withContext emptyList()
+        runCatching{
+            val id=if(kind=="series")imdb+":1:1" else imdb
+            json("https://watchhub.strem.io/stream/"+kind+"/"+id+".json").optJSONArray("streams").objects().mapNotNull{row->
+                val name=row.field("name");val link=row.field("externalUrl")
+                val u=runCatching{Uri.parse(link)}.getOrNull()
+                val host=u?.host.orEmpty().lowercase(Locale.ROOT)
+                val approved=listOf("netflix.com","primevideo.com","amazon.com","amazon.com.tr","disneyplus.com","apple.com","max.com","hbomax.com","hulu.com","mubi.com","youtube.com","play.google.com","exxen.com","tabii.com","blutv.com","gain.tv","tvplus.com.tr","puhutv.com","rakuten.tv")
+                if(name.isBlank()||u?.scheme!="https"||approved.none{host==it||host.endsWith("."+it)})null
+                else DetailProvider(name,when(row.field("title").lowercase(Locale.ROOT)){"subscription"->"Abonelik";"rent"->"Kiralama";"buy"->"Satın alma";"free"->"Ücretsiz";else->"Yayın sayfası"},url=link)
+            }.distinctBy{it.name+"|"+it.access}
+        }.getOrDefault(emptyList())
+    }
     fun token(ctx:Context)=ctx.getSharedPreferences("hayal_detail_metadata",Context.MODE_PRIVATE).getString("tmdb_read_token","").orEmpty()
     fun saveToken(ctx:Context,value:String){ctx.getSharedPreferences("hayal_detail_metadata",Context.MODE_PRIVATE).edit().putString("tmdb_read_token",value.trim()).apply();cache.clear()}
     suspend fun load(kind:String,title:String,year:String,knownId:String,token:String):DetailMetadata?=withContext(Dispatchers.IO){
@@ -117,7 +172,7 @@ internal object HayalMediaDetailMetadata {
                 val tmdbTrailer=trailerRow?.field("key").orEmpty()
                 val availability=runCatching{json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"/watch/providers",token).optJSONObject("results")?.optJSONObject("TR")}.getOrNull()
                 val providers=listOf("flatrate" to "Abonelik","free" to "Ücretsiz","ads" to "Reklamlı","rent" to "Kiralama","buy" to "Satın alma").flatMap{(key,label)->
-                    availability?.optJSONArray(key).objects().map{DetailProvider(it.field("provider_name"),label,tmdbPicture(it.field("logo_path"),"w92"))}.filter{it.name.isNotBlank()}
+                    availability?.optJSONArray(key).objects().map{DetailProvider(it.field("provider_name"),label,tmdbPicture(it.field("logo_path"),"w92"),regionVerified=true)}.filter{it.name.isNotBlank()}
                 }.distinctBy{it.name+"|"+it.access}
                 result.copy(
                     providers=providers,providerLink=availability?.field("link").orEmpty().takeIf{it.startsWith("https://www.themoviedb.org/")}.orEmpty(),
@@ -133,7 +188,7 @@ internal object HayalMediaDetailMetadata {
             }.getOrNull()
             if(enriched!=null)result=enriched
         }
-        if(kind=="series"&&result.cast.none{it.image.isNotBlank()}){
+        if(kind=="series"&&(result.cast.isEmpty()||result.cast.any{it.image.isBlank()})){
             val enriched=runCatching{
                 val show=json("https://api.tvmaze.com/lookup/shows?imdb="+id)
                 require(show.optJSONObject("externals")?.field("imdb")==id)
@@ -151,7 +206,7 @@ internal object HayalMediaDetailMetadata {
             if(enriched!=null)result=enriched
         }
         // IMDb-bound Wikidata entries provide open actor images and a Turkish article, without a TMDB key.
-        if(result.synopsisLanguage!="tr"||result.cast.none{it.image.isNotBlank()}){
+        if(result.synopsisLanguage!="tr"||result.cast.isEmpty()||result.cast.any{it.image.isBlank()}){
             val wikidata=runCatching{
                 val sparql="SELECT ?film ?article ?actorLabel ?image WHERE { ?film wdt:P345 \""+id+"\" . OPTIONAL { ?article schema:about ?film ; schema:isPartOf <https://tr.wikipedia.org/> . } OPTIONAL { ?film wdt:P161 ?actor . OPTIONAL { ?actor wdt:P18 ?image . } } SERVICE wikibase:label { bd:serviceParam wikibase:language \"tr,en\" . } } LIMIT 80"
                 json("https://query.wikidata.org/sparql?format=json&query="+Uri.encode(sparql)).optJSONObject("results")?.optJSONArray("bindings").objects()
