@@ -702,6 +702,11 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             }
             else{Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){if(controls)BookKey("Kütüphanem",Icons.Rounded.ArrowBack,Modifier.fillMaxWidth()){savePosition();stopSpeech();showLibrary=true};reader()}}
         }
+        if(bookVoice.enabled)Column(Modifier.align(Alignment.TopEnd).width(145.dp).padding(5.dp),horizontalAlignment=Alignment.End){
+            BookKey("Mikrofon açık",Icons.Rounded.Mic,Modifier.fillMaxWidth(),true){listenBook()}
+            Text(bookVoice.status,color=Color(0xFFBDEDD7),fontSize=10.sp,maxLines=2,modifier=Modifier.background(Color(0xDD15252B)).padding(3.dp))
+        }
+
     }
     if(dialog.isNotBlank())AlertDialog(onDismissRequest={if(previewing)stopSpeech();dialog="";textFocus=false},containerColor=Color(0xFF24201B),title={Text(dialog,color=BookGold,fontWeight=FontWeight.Bold)},text={
         Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -779,10 +784,6 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             }else if(bitmap!=null)Image(bitmap!!.asImageBitmap(),"Kitap sayfası",Modifier.weight(1f).fillMaxWidth(),contentScale=ContentScale.Fit)
             else Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(if(imageError)"Sayfa açılamadı" else if(content!=null&&index>=content.count)"" else "Sayfa yükleniyor…",color=ink,fontSize=12.sp)}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(marked)"◆ İşaretli" else "",color=ink,fontSize=9.sp);Text(if(index<(content?.count?:0))(index+1).toString()else "",color=ink,fontSize=10.sp)}
-        }
-        if(bookVoice.enabled)Column(Modifier.align(Alignment.TopEnd).width(145.dp).padding(5.dp),horizontalAlignment=Alignment.End){
-            BookKey("Mikrofon açık",Icons.Rounded.Mic,Modifier.fillMaxWidth(),true){listenBook()}
-            Text(bookVoice.status,color=Color(0xFFBDEDD7),fontSize=10.sp,maxLines=2,modifier=Modifier.background(Color(0xDD15252B)).padding(3.dp))
         }
         if(brightness<1f)Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=(1f-brightness)*.55f)))
     }
