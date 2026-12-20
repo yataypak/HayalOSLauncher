@@ -95,7 +95,7 @@ class LauncherRegressionGuards(unittest.TestCase):
                        "NativeKey.KEYCODE_DPAD_RIGHT->turn(1)",
                        "page=spreadStart(speakPage)", "page=spreadStart(next)",
                        "targetPage !in textPages.indices", "getLineStart(line)",
-                       "scroll.viewportSize", "if(wide&&controls&&showLibrary)",
+                       "scroll.viewportSize", "if(showLibrary&&controls)",
                        "if(openMenu){if(e.type==KeyEventType.KeyUp)controls=true}"):
             self.assertIn(marker, reader)
         local_keys = main.split('page in setOf("hayfeed","haylife","haybook") && native.keyCode', 1)[1].split("false //", 1)[0]
@@ -108,7 +108,10 @@ class LauncherRegressionGuards(unittest.TestCase):
         remote = source("HayTvPhoneRemote.kt")
         self.assertNotIn("Column(Modifier.weight(2.95f)", reader)
         self.assertIn("showLibrary=false;controls=false", reader)
-        self.assertIn("items.chunked(columns)", reader)
+        self.assertIn("BookShelfRow", reader)
+        self.assertIn("drawerOpen", reader)
+        self.assertIn("downloadTurkishStory", source("HayBookLibrary.kt"))
+        self.assertIn("BookPaperSound", reader)
         for text in (reader, exam):
             self.assertIn("RecognizerIntent.ACTION_RECOGNIZE_SPEECH", text)
             self.assertIn("KEYCODE_F10", text)
