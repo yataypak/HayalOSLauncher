@@ -33,8 +33,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import coil.compose.AsyncImage
 
-private val shelfGold=Color(0xFFFFDB91)
-private val shelfInk=Color(0xFFFFEDCC)
+private val shelfGold:Color @Composable get()=homeFocus(LocalTheme.current)
+private val shelfInk:Color @Composable get()=homeInk(LocalTheme.current)
 
 internal data class ReferenceShelfBook(
     val title:String,val author:String,val cover:Any?,val badge:String="",
@@ -42,30 +42,34 @@ internal data class ReferenceShelfBook(
 )
 
 @Composable private fun ShelfWood(modifier:Modifier=Modifier,edge:Boolean=false){
+    val accent=shelfGold
+    val panel=LocalTheme.current.panelFill
+    val dark=lerp(Color(0xFF100C09),panel,.64f)
+    val mid=lerp(Color(0xFF43301E),panel,.68f)
     Canvas(modifier){
         val w=size.width;val h=size.height
         if(w<=0f||h<=0f)return@Canvas
         if(edge){
-            drawRect(Brush.verticalGradient(listOf(Color(0xFFEFBB70),Color(0xFF99511B),Color(0xFF4F230C),Color(0xFFC17931),Color(0xFF311506))))
+            drawRect(Brush.verticalGradient(listOf(lerp(mid,accent,.75f),mid,dark,lerp(mid,accent,.28f),dark)))
             repeat(18){i->
                 val y=h*(i+1)/19f
                 drawLine(if(i%4==0)Color(0x66FFE1A2)else Color(0x60300D03),Offset(0f,y),Offset(w,y),if(i%3==0)1.3f else .6f)
             }
-            drawLine(Color(0xFFFFC87F),Offset(0f,1f),Offset(w,1f),1.4f)
+            drawLine(accent.copy(alpha=.65f),Offset(0f,1f),Offset(w,1f),1.4f)
             drawLine(Color(0xFF140804),Offset(0f,h-1f),Offset(w,h-1f),2f)
         }else{
-            drawRect(Brush.horizontalGradient(listOf(Color(0xFF190A04),Color(0xFF573018),Color(0xFF2C140A),Color(0xFF4F260F),Color(0xFF190A04))))
+            drawRect(Brush.horizontalGradient(listOf(dark,mid,dark,mid,dark)))
             val rng=kotlin.random.Random(122)
-            repeat(260){
+            repeat(90){
                 val x=rng.nextFloat()*w
                 val bend=(rng.nextFloat()-.5f)*13f
                 val line=Path().apply{moveTo(x,0f);cubicTo(x+bend,h*.25f,x-bend,h*.75f,x+bend*.5f,h)}
-                drawPath(line,if(it%3==0)Color(0x228FD0C0)else Color(0x350E0502),style=androidx.compose.ui.graphics.drawscope.Stroke(.6f+rng.nextFloat()*1.3f))
+                drawPath(line,if(it%3==0)accent.copy(alpha=.035f)else Color.Black.copy(alpha=.06f),style=androidx.compose.ui.graphics.drawscope.Stroke(.6f+rng.nextFloat()*1.3f))
             }
             for(frac in listOf(.28f,.55f,.80f)){
                 val center=Offset(w*frac,0f)
-                drawCircle(Brush.radialGradient(listOf(Color(0x82FFC46B),Color(0x25B66221),Color.Transparent),center=center,radius=h*1.1f),radius=h*1.1f,center=center)
-                drawOval(Color(0xFFFCE1A2),Offset(center.x-14f,1f),Size(28f,3f))
+                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha=.14f),accent.copy(alpha=.035f),Color.Transparent),center=center,radius=h*1.1f),radius=h*1.1f,center=center)
+                drawOval(accent.copy(alpha=.4f),Offset(center.x-14f,1f),Size(28f,3f))
             }
             drawRect(Brush.verticalGradient(listOf(Color(0x70000000),Color.Transparent,Color.Transparent,Color(0x88000000))))
         }
@@ -83,18 +87,19 @@ internal data class ReferenceShelfBook(
 
 @Composable private fun ShelfDecorImage(atlas:ImageBitmap?,row:Int,right:Boolean,modifier:Modifier){
     if(atlas==null||row !in 0..4)return
+    val tint=LocalTheme.current.panelFill
     Canvas(modifier){
         val sw=atlas.width/2;val sh=atlas.height/5
-        drawImage(atlas,srcOffset=IntOffset(if(right)sw else 0,row*sh),srcSize=IntSize(sw,sh),dstSize=IntSize(size.width.toInt().coerceAtLeast(1),size.height.toInt().coerceAtLeast(1)),filterQuality=FilterQuality.Medium)
-        drawRect(Brush.horizontalGradient(if(right)listOf(Color(0xAA2C140A),Color.Transparent,Color.Transparent)else listOf(Color.Transparent,Color.Transparent,Color(0xAA2C140A))))
+        drawImage(atlas,srcOffset=IntOffset(if(right)sw else 0,row*sh),srcSize=IntSize(sw,sh),dstSize=IntSize(size.width.toInt().coerceAtLeast(1),size.height.toInt().coerceAtLeast(1)),filterQuality=FilterQuality.High,alpha=.66f)
+        drawRect(Brush.horizontalGradient(if(right)listOf(tint.copy(alpha=.8f),tint.copy(alpha=.15f),tint.copy(alpha=.25f))else listOf(tint.copy(alpha=.25f),tint.copy(alpha=.15f),tint.copy(alpha=.8f))))
     }
 }
 
 @Composable private fun ReferenceBook(b:ReferenceShelfBook,index:Int,width:Dp,height:Dp,firstFocus:FocusRequester?=null){
     val tint=listOf(Color(0xFF5C2316),Color(0xFF264443),Color(0xFF49321A),Color(0xFF243855),Color(0xFF642F34))[index%5]
-    FocusBox(Modifier.width(width).height(height).then(if(firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier),RoundedCornerShape(3.dp),selected=b.selected,bareSurface=true,onClick=b.open){focused->
+    FocusBox(Modifier.width(width).height(height).then(if(firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier),RoundedCornerShape(3.dp),selected=false,bareSurface=true,showFocusBorder=false,onClick=b.open){focused->
         Box(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=3.dp).graphicsLayer{
-            rotationY=if(focused)0f else if(index%3==1)-9f else 6f
+            rotationY=if(focused)0f else if(index%3==1)-12f else 8f
             rotationZ=if(focused)0f else if(index%4==0)-2.5f else if(index%4==3)2f else 0f
             cameraDistance=22f*density
             scaleX=if(focused)1.035f else 1f;scaleY=if(focused)1.035f else 1f
@@ -107,14 +112,14 @@ internal data class ReferenceShelfBook(
             }
             Box(Modifier.fillMaxHeight().fillMaxWidth(.91f).clip(RoundedCornerShape(3.dp)).background(tint)){
                 BookCover(HayBookRecord("cover",b.title,b.author,"txt",""),Modifier.fillMaxSize())
-                if(b.cover!=null)AsyncImage(model=b.cover,contentDescription=b.title,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                if(b.cover!=null)AsyncImage(model=b.cover,contentDescription=b.title,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
                 Box(Modifier.fillMaxHeight().width(9.dp).background(Brush.horizontalGradient(listOf(Color(0xC8000000),Color(0x35F8D596),Color.Transparent))))
                 Box(Modifier.fillMaxSize().border(1.dp,Color(0x88D9B36A),RoundedCornerShape(3.dp)))
-                if(b.badge.isNotBlank())Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xD51A120B)).padding(horizontal=4.dp,vertical=2.dp)){
-                    Text(b.badge,color=shelfInk,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                if(focused&&b.badge.isNotBlank())Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xD51A120B)).padding(horizontal=4.dp,vertical=2.dp)){
+                    Text(b.badge,color=Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
             }
-            if(focused)Box(Modifier.fillMaxSize().border(2.dp,Color(0xFFFFD582),RoundedCornerShape(3.dp)))
+            if(focused)Box(Modifier.fillMaxSize().border(2.dp,shelfGold,RoundedCornerShape(3.dp)))
         }
     }
 }
@@ -126,30 +131,30 @@ internal data class ReferenceShelfBook(
     BoxWithConstraints(Modifier.fillMaxWidth().height(height).background(Color(0xFF180B05))){
         val w=maxWidth
         val ledge=if(wide)9.dp else 10.dp
-        val left=if(wide&&row in 0..4)w*.22f else 0.dp
-        val right=if(wide&&row in 0..4)w*(if(row==0).32f else .13f) else 0.dp
+        val left=if(wide&&row in 0..4)w*.085f else 0.dp
+        val right=if(wide&&row in 0..4)w*.085f else 0.dp
         val hero=row==0
         val bookHeight=(height-ledge-(if(wide)24.dp else 32.dp)).coerceAtLeast(48.dp)
         val available=(w-left-right-10.dp).coerceAtLeast(80.dp)
-        val count=if(hero)3 else if(row==1)7 else 6
-        val tileWidth=if(wide)minOf((available-6.dp*(count-1))/count,bookHeight*(if(hero).96f else 1.02f)).coerceAtLeast(42.dp) else 94.dp
+        val count=if(hero)4 else 6
+        val tileWidth=if(wide)minOf((available-12.dp*(count-1))/count,bookHeight*.72f).coerceAtLeast(65.dp) else 100.dp
         ShelfWood(Modifier.fillMaxSize())
         if(wide&&row in 0..4){
             ShelfDecorImage(atlas,row,false,Modifier.align(Alignment.BottomStart).padding(bottom=ledge).width(left).height((height-26.dp-ledge).coerceAtLeast(20.dp)))
             ShelfDecorImage(atlas,row,true,Modifier.align(Alignment.BottomEnd).padding(bottom=ledge).width(right).height((height-13.dp-ledge).coerceAtLeast(20.dp)))
         }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start=left+4.dp,end=right+4.dp,bottom=ledge+1.dp).height(bookHeight+2.dp).horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.Bottom){
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start=left+4.dp,end=right+4.dp,bottom=ledge+1.dp).height(bookHeight+2.dp).horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.Start),verticalAlignment=Alignment.Bottom){
             books.forEachIndexed{i,b->ReferenceBook(b,i,tileWidth,bookHeight,if(i==0)firstFocus else null)}
         }
-        FocusBox(Modifier.align(Alignment.TopStart).padding(start=if(wide)w*.06f else 7.dp,top=2.dp).width(if(wide)w*.30f else w*.94f).height(if(wide)25.dp else 30.dp),RoundedCornerShape(4.dp),bareSurface=true,onClick=onMore){focused->
+        FocusBox(Modifier.align(Alignment.TopStart).padding(start=if(wide)w*.06f else 7.dp,top=2.dp).width(if(wide)w*.60f else w*.94f).height(if(wide)30.dp else 30.dp),RoundedCornerShape(4.dp),bareSurface=true,onClick=onMore){focused->
             Row(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xC41D0D04),Color(0x401D0D04),Color.Transparent))).then(if(focused)Modifier.border(1.dp,shelfGold,RoundedCornerShape(4.dp))else Modifier).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 Icon(icon,null,tint=shelfGold,modifier=Modifier.size(if(wide)17.dp else 19.dp))
-                Text(title,color=shelfInk,fontSize=if(wide)14.sp else 16.sp,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Serif,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(title,color=shelfInk,fontSize=if(wide)16.sp else 16.sp,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Serif,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Icon(Icons.Rounded.ChevronRight,null,tint=shelfGold,modifier=Modifier.size(15.dp))
             }
         }
-        if(hint.isNotBlank())Text(hint,color=shelfGold,fontSize=9.sp,maxLines=1,modifier=Modifier.align(Alignment.BottomStart).padding(start=7.dp,bottom=ledge+2.dp).background(Color(0xB0201008)).padding(3.dp))
+        if(hint.isNotBlank()&&books.isEmpty())Text(hint,color=shelfGold,fontSize=9.sp,maxLines=1,modifier=Modifier.align(Alignment.BottomStart).padding(start=7.dp,bottom=ledge+2.dp).background(Color(0xB0201008)).padding(3.dp))
         ShelfWood(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ledge),edge=true)
-        Canvas(Modifier.fillMaxSize()){val rail=if(wide)5.dp.toPx() else 3.dp.toPx();drawRect(Brush.horizontalGradient(listOf(Color(0xFF6D3917),Color(0xFFBB7835),Color(0xFF301408))),size=Size(rail,size.height));drawRect(Brush.horizontalGradient(listOf(Color(0xFF301408),Color(0xFFBB7835),Color(0xFF6D3917))),topLeft=Offset(size.width-rail,0f),size=Size(rail,size.height))}
+
     }
 }
