@@ -144,12 +144,35 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("GLOBAL_ACTION_HOME", escape)
         self.assertIn("return super.onKeyEvent(event)", escape)
 
+    def test_strict_exam_commands_and_verified_app_stop(self):
+        voice = source("HayBookVoice.kt")
+        exam = source("HayBookExamPage.kt")
+        ui = source("Ui.kt")
+        main = source("MainActivity.kt")
+        recent = source("Pages.kt")
+        service = source("service/HayalRemoteAccessibilityService.kt")
+        self.assertIn('text=="sik "+letter', voice)
+        self.assertIn('normalizeHayVoice(raw)=="sonraki soru"', voice)
+        self.assertNotIn("options.indexOfFirst", voice)
+        self.assertIn("if(strictExam)choices.take(1)", voice)
+        self.assertIn("strictExam=true", exam)
+        self.assertIn("hayExamNext(heard)", exam)
+        self.assertNotIn("focusVisibilityRequester.bringIntoView()", ui)
+        self.assertIn("LaunchedEffect(page, windowFocused, overlayOpen, television)", main)
+        self.assertIn("Directions always reach Compose", main)
+        self.assertIn("it.pkg !in stoppedPackages.orEmpty()", recent)
+        self.assertIn("requestForceStop(app.pkg)", recent)
+        self.assertIn("FLAG_STOPPED", service)
+        self.assertIn("targetShown&&button!=null", service)
+        self.assertIn("warning!=null&&positive!=null", service)
+        self.assertIn("safeCloseTarget", service)
+
     def test_launcher_remote_focus_recovery(self):
         ui = source("Ui.kt")
         main = source("MainActivity.kt")
         advanced = source("Advanced.kt")
         book = source("HayBookPage.kt")
-        for marker in ("focusVisibilityRequester.bringIntoView()", "focused && television", "!n.isCanceled"):
+        for marker in ("if (!actualFocus) false", "tween(if(television) 0 else focusMotionDuration)", "!n.isCanceled"):
             self.assertIn(marker, ui)
         for marker in ("pageHasFocus", "FocusDirection.Next", "isRemoteConfirmKey(native.keyCode)", "windowFocused", "overlayOpen"):
             self.assertIn(marker, main)
