@@ -18,7 +18,7 @@ internal data class DetailMetadata(
     val imdb:String="",val poster:String="",val backdrop:String="",val description:String="",
     val year:String="",val runtime:String="",val rating:String="",val genres:List<String> = emptyList(),
     val cast:List<DetailActor> = emptyList(),val trailer:String="",val episodes:List<DetailEpisode> = emptyList(),
-    val attribution:String="",val trailerLanguage:String="",val synopsisLanguage:String="",val originalTitle:String="",val turkishTitle:String="",val providers:List<DetailProvider> = emptyList(),val providerLink:String=""
+    val attribution:String="",val trailerLanguage:String="",val synopsisLanguage:String="",val originalTitle:String="",val turkishTitle:String="",val providers:List<DetailProvider> = emptyList(),val providerLink:String="",val collectionName:String="",val collectionFilms:List<String> = emptyList()
 )
 internal object HayalMediaDetailMetadata {
     private val cache=ConcurrentHashMap<String,Pair<Long,DetailMetadata>>()
@@ -178,7 +178,11 @@ internal object HayalMediaDetailMetadata {
                 val providers=listOf("flatrate" to "Abonelik","free" to "Ücretsiz","ads" to "Reklamlı","rent" to "Kiralama","buy" to "Satın alma").flatMap{(key,label)->
                     availability?.optJSONArray(key).objects().map{DetailProvider(it.field("provider_name"),label,tmdbPicture(it.field("logo_path"),"w92"),regionVerified=true)}.filter{it.name.isNotBlank()}
                 }.distinctBy{it.name+"|"+it.access}
+                val collectionId=detail.optJSONObject("belongs_to_collection")?.optInt("id",0)?:0
+                val collection=if(kind=="movie"&&collectionId>0)runCatching{json("https://api.themoviedb.org/3/collection/"+collectionId+"?language=tr-TR",token)}.getOrNull() else null
                 result.copy(
+                    collectionName=collection?.field("name").orEmpty(),
+                    collectionFilms=collection?.optJSONArray("parts").objects().sortedBy{it.field("release_date")}.map{it.field("title").ifBlank{it.field("original_title")}}.filter{it.isNotBlank()},
                     providers=providers,providerLink=availability?.field("link").orEmpty().takeIf{it.startsWith("https://www.themoviedb.org/")}.orEmpty(),
                     poster=tmdbPicture(detail.field("poster_path"),"w500").ifBlank{result.poster},
                     backdrop=tmdbPicture(detail.field("backdrop_path"),"w1280").ifBlank{result.backdrop},

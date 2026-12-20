@@ -377,6 +377,9 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                     listOf(metadata?.year.orEmpty().ifBlank{media.releaseYear},metadata?.runtime.orEmpty()).filter{it.isNotBlank()}.forEach{DetailTag(it)}
                                     metadata?.genres.orEmpty().ifEmpty{media.genres.split(',').filter{it.isNotBlank()}}.forEach{DetailTag(detailTurkishLabel(it))}
                                 }
+                                if(!isSeries&&metadata?.collectionFilms.orEmpty().isNotEmpty()){
+                                    Text(metadata?.collectionName.orEmpty()+" • "+metadata?.collectionFilms.orEmpty().size+" film",color=homeMuted(theme),fontSize=11.sp)
+                                }
                                 if(isSeries){
                                     val episodes = metadata?.episodes.orEmpty()
                                     val seasons = episodes.map{it.season}.filter{it>0}.distinct().size
@@ -408,6 +411,10 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                             if(trailerId.isNotBlank())DetailButton("Fragman",Icons.Rounded.SmartDisplay,Modifier.weight(1f)){if(trailerError.isNotBlank()){trailerFullscreen=true;trailerError="";trailerPlayer=null};trailerPlaying=true;runCatching{trailerFocus.requestFocus()}}
                             else Text(if(lookupDone)"Fragman bulunamadı" else "Fragman aranıyor…",fontSize=11.sp,color=homeMuted(theme),modifier=Modifier.weight(1f))
                             if(isSeries)DetailButton("Bölümler",Icons.Rounded.List,Modifier.weight(.7f)){showEpisodes=true}
+                        }
+                        if(!isSeries&&metadata?.collectionFilms.orEmpty().isNotEmpty()){
+                            DetailSection("Film serisi")
+                            metadata?.collectionFilms.orEmpty().forEachIndexed{index,name->Text((index+1).toString()+". "+name,color=homeInk(theme),fontSize=12.sp)}
                         }
                         val providers=(metadata?.providers.orEmpty()+extraProviders).groupBy{HayalMediaDetailMetadata.normalized(it.name)+"|"+it.access}.values.map{group->
                             val local=group.firstOrNull{it.regionVerified}?:group.first()

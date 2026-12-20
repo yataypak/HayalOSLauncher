@@ -1630,6 +1630,16 @@ fun restoreBackupJson(ctx: Context, json: String): Boolean {
     } catch (_: Exception) { false }
 }
 
+/** Keep a private, atomic safety copy before any settings replacement. */
+private fun restoreBackupWithSafety(ctx:Context,json:String):Boolean {
+    val snapshot=runCatching{HayalBackup.create(ctx)}.getOrNull()?:return false
+    val file=android.util.AtomicFile(File(ctx.filesDir,"hayalos-before-restore.json"))
+    val saved=runCatching{val out=file.startWrite();try{out.write(snapshot.toByteArray(Charsets.UTF_8));file.finishWrite(out)}catch(e:Exception){file.failWrite(out);throw e}}.isSuccess
+    if(!saved)return false
+    val restored=restoreBackupJson(ctx,json)
+    if(!restored)runCatching{restoreBackupJson(ctx,snapshot)}
+    return restored
+}
 fun importBackup(ctx: Context): Boolean {
     return runCatching {
         val file = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-backup.json")
@@ -1884,6 +1894,18 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     val backupOptions = remember(ctx) { ctx.getSharedPreferences("hayalos_backup_options", Context.MODE_PRIVATE) }
     var backupSettingsRevision by remember { mutableIntStateOf(0) }
     var pendingBackupRestore by remember { mutableStateOf<String?>(null) }
+    var cloudFolder by remember { mutableStateOf<android.net.Uri?>(null) }
+    var cloudEncryptedImport by remember { mutableStateOf<String?>(null) }
+    var cloudPassword by remember { mutableStateOf("") }
+    var cloudBusy by remember { mutableStateOf(false) }
+    var cloudHistory by remember { mutableStateOf(false) }
+    var cloudStatus by remember { mutableStateOf(HayalCloudBackup.status(ctx)) }
+    LaunchedEffect(tab){
+        while(tab==13){cloudStatus=HayalCloudBackup.status(ctx);kotlinx.coroutines.delay(3000L)}
+    }
+    val cloudFolderPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()){uri->
+        if(uri!=null){cloudPassword="";cloudFolder=uri}
+    }
     var showSettingsResetConfirm by rememberSaveable { mutableStateOf(false) }
     var showUsageClearConfirm by rememberSaveable { mutableStateOf(false) }
     var showFavoritesClearConfirm by rememberSaveable { mutableStateOf(false) }
@@ -1912,11 +1934,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     }
     val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            pendingBackupRestore = runCatching {
-                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.getOrNull()
-            if (pendingBackupRestore == null) {
-                Toast.makeText(ctx, "Yedek dosyası okunamadı.", Toast.LENGTH_LONG).show()
+            scope.launch {
+                val data=withContext(Dispatchers.IO){runCatching{HayalCloudBackup.readBounded(ctx,uri)}.getOrNull()}
+                if(data==null)Toast.makeText(ctx,"Yedek dosyası okunamadı.",Toast.LENGTH_LONG).show()
+                else if(HayalCloudBackup.encrypted(data)){cloudPassword="";cloudEncryptedImport=data}
+                else pendingBackupRestore=data
             }
         }
     }
@@ -2279,6 +2301,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             },
         )
         13 -> listOf(
+            SRow("Otomatik şifreli yedekleme","Bulut eşitlemesi destekleyen belge sağlayıcısı veya yerel klasör seç; parola yalnız cihazda şifreli saklanır",if(HayalCloudBackup.enabled(ctx))"Klasörü değiştir" else "Kur"){cloudFolderPicker.launch(null)},
+            SRow("Yedekleme sıklığı","Otomatik yedek internet bağlantısı varken planlanır",if(HayalCloudBackup.interval(ctx)==1L)"Günlük" else "Haftalık"){HayalCloudBackup.setInterval(ctx);backupSettingsRevision++},
+            SRow("Şimdi yedekle",cloudStatus,"Başlat"){if(HayalCloudBackup.enabled(ctx)){HayalCloudBackup.now(ctx);cloudStatus="Yedekleme sırada"}else cloudFolderPicker.launch(null)},
+            SRow("Yedek geçmişi","Bu cihazın doğruladığı son 20 dosya","Göster"){cloudHistory=true},
+            SRow("Otomatik yedeklemeyi kapat","Oluşturulan yedek dosyaları silinmez","Kapat"){HayalCloudBackup.disable(ctx);backupSettingsRevision++;cloudStatus=HayalCloudBackup.status(ctx)},
             SRow("Ayarları dışa aktar", "Seçtiğin kategorileri JSON dosyası olarak cihazında istediğin konuma kaydet", "Dosya oluştur") { backupExportLauncher.launch("HayalOS-Yedek.json") },
             SRow("Widget yerleşimini yedekle", "Widget boyutu, sırası, görünürlüğü ve tema yerleşimini yedeğe ekler", onOff(backupWidgets)) { toggleBackupOption("include_widgets", backupWidgets) },
             SRow("Namaz ve Kur'an ayarlarını yedekle", "Şehir, vakit ve ilgili tercihleri yedeğe ekler", onOff(backupPrayer)) { toggleBackupOption("include_prayer", backupPrayer) },
@@ -2549,6 +2576,29 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             dismissButton = { TextButton(onClick = { showSettingsResetConfirm = false }) { Text("Vazgeç") } }
         )
     }
+    if(cloudFolder!=null||cloudEncryptedImport!=null){
+        val importing=cloudEncryptedImport!=null
+        AlertDialog(onDismissRequest={if(!cloudBusy){cloudFolder=null;cloudEncryptedImport=null;cloudPassword=""}},
+            title={Text(if(importing)"Şifreli yedeği aç" else "Otomatik yedek parolası")},
+            text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(if(importing)"Yedek oluşturulurken belirlenen parolayı gir." else "En az 10 karakterli parola belirle ve güvenli yerde sakla. Başka cihazda geri yüklemek için gerekir. Bulut eşitlemesini seçilen depolama sağlayıcısı yapar.")
+                OutlinedTextField(value=cloudPassword,onValueChange={cloudPassword=it},singleLine=true,label={Text("Yedek parolası")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),enabled=!cloudBusy)
+            }},
+            confirmButton={TextButton(enabled=!cloudBusy&&cloudPassword.length>=10,onClick={
+                val folder=cloudFolder;val input=cloudEncryptedImport;val password=cloudPassword
+                cloudBusy=true
+                scope.launch{
+                    val result=withContext(Dispatchers.IO){runCatching{if(input!=null)HayalCloudBackup.decrypt(input,password) else {HayalCloudBackup.configure(ctx,requireNotNull(folder),password);""}}}
+                    cloudBusy=false
+                    result.onSuccess{decoded->cloudFolder=null;cloudEncryptedImport=null;cloudPassword="";if(input!=null)pendingBackupRestore=decoded else {backupSettingsRevision++;cloudStatus=HayalCloudBackup.status(ctx)}}
+                        .onFailure{Toast.makeText(ctx,if(importing)"Parola yanlış veya yedek bozuk." else "Yedekleme kurulamadı. Yazılabilir bir klasör seç.",Toast.LENGTH_LONG).show()}
+                }
+            }){Text(if(cloudBusy)"İşleniyor…" else if(importing)"Aç" else "Etkinleştir")}},
+            dismissButton={TextButton(enabled=!cloudBusy,onClick={cloudFolder=null;cloudEncryptedImport=null;cloudPassword=""}){Text("Vazgeç")}})
+    }
+    if(cloudHistory)AlertDialog(onDismissRequest={cloudHistory=false},title={Text("Yedek geçmişi")},
+        text={Column(Modifier.heightIn(max=300.dp).verticalScroll(rememberScrollState())){val files=HayalCloudBackup.history(ctx);if(files.isEmpty())Text("Henüz doğrulanmış yedek yok.")else files.forEach{Text(it)}}},
+        confirmButton={TextButton(onClick={cloudHistory=false}){Text("Kapat")}})
     pendingBackupRestore?.let { backupJsonText ->
         AlertDialog(
             onDismissRequest = { pendingBackupRestore = null },
@@ -2556,7 +2606,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             text = { Text("Seçilen dosyadaki HayalOS ayarları ve yedek kapsamındaki tercihler mevcut ayarların üzerine uygulanacak. Bu işlemden sonra ana ekran yenilenecek.") },
             confirmButton = {
                 TextButton(onClick = {
-                    val restored = restoreBackupJson(ctx, backupJsonText)
+                    val restored = restoreBackupWithSafety(ctx, backupJsonText)
                     pendingBackupRestore = null
                     if (restored) {
                         Toast.makeText(ctx, "Yedek geri yüklendi. HayalOS yeniden açılıyor.", Toast.LENGTH_LONG).show()
