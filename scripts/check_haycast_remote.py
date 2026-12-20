@@ -38,7 +38,7 @@ for button in ("pwaClose","pwaRemote","pwaFull","pwaShortcuts","pwaUpdate","pwaI
 for preference in ("size","radius","gap","style","theme","background","labels","motion","haptics","layout","padHeight","keyHeight","openInput","longPress","doubleTap","deadzone","repeat","reconnect","autoUpdate","physicalKeys"):
     assert f"'{preference}'," in html, f"Missing settings editor: {preference}"
 assert "localStorage.setItem(prefsKey" in html and "normalizePrefs" in html and "applyPrefs()" in html
-assert "v58" in (base / "sw.js").read_text(encoding="utf-8")
+assert "v59" in (base / "sw.js").read_text(encoding="utf-8")
 print("Validated advanced preferences, local persistence and drawer bindings.")
 
 # V8 groups, keyboard and Android section routes.

@@ -4508,6 +4508,9 @@ private fun HayalTopNavItem(
         "HayPlayer" -> R.drawable.ic_hayplayer
         "HayFeed" -> R.drawable.ic_haylife
         "HayCast" -> R.drawable.ic_haycast
+        "HayApps", "Uygulamalar" -> R.drawable.ic_hayapps
+        "HayGame", "Oyunlar" -> R.drawable.ic_haygame
+        "Ana" -> R.drawable.ic_hayalos
         else -> 0
     }
     var showIconAppearance by remember { mutableStateOf(false) }
@@ -4575,7 +4578,7 @@ private fun HayalTopNavItem(
                         fontSize = (if (ultraCompact) 16 else if (compact) 18 else 21).sp * iconScale)
                 } else if (brandIcon != 0) Icon(
                     painter = androidx.compose.ui.res.painterResource(brandIcon), contentDescription = label,
-                    tint = TopIconAppearancePrefs.tint(context, iconKey, if (active) homeFocus(LocalTheme.current) else homeInk(LocalTheme.current)), modifier = Modifier.size((if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp) * iconScale)
+                    tint = Color.Unspecified, modifier = Modifier.size((if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp) * iconScale)
                         .rotate(iconAppearance.rotation.toFloat())
                 ) else Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
                     tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) homeFocus(LocalTheme.current) else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, homeInk(LocalTheme.current)), iconAccent),
@@ -4945,7 +4948,7 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
     )
     Column(modifier.focusGroup().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (gold) Column(Modifier.fillMaxWidth().height(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("H", fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive, fontSize = 36.sp, color = homeFocus(theme))
+            HayalBrandMark(Modifier.size(36.dp))
             ReferenceArtUnderline(theme, Modifier.fillMaxWidth(.85f).height(5.dp))
         } else Spacer(Modifier.height(72.dp))
         Column(Modifier.fillMaxWidth().then(if(gold) Modifier.clip(shape).background(hayalSurfaceBrush(theme)).border(1.dp, homeCardOutline(theme), shape).artFrame(theme).padding(4.dp) else Modifier),
@@ -4965,7 +4968,9 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
                     }) { focused ->
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).then(if(gold && (focused || selected)) Modifier.background(Brush.horizontalGradient(listOf(Color(0xFFB17B32),Color(0xFFF1CB7B),Color(0xFFE6BA67)))).artFrame(theme,true) else if(!gold && focused) Modifier.background(Color(0xFF739BAB).copy(alpha=.18f)) else Modifier).padding(horizontal=3.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=if(gold) Arrangement.spacedBy(4.dp) else Arrangement.Center) {
-                        if(entry.referenceIndex>=0) ReferenceArtNavIcon(theme,entry.referenceIndex,Modifier.size(if(gold) 27.dp else 28.dp),selected||focused)
+                        val brand = when(entry.route) { "home" -> R.drawable.ic_hayalos; "haytv" -> R.drawable.ic_hayplayer; "hayfeed","haylife" -> R.drawable.ic_haylife; "haycast" -> R.drawable.ic_haycast; "apps" -> R.drawable.ic_hayapps; "games" -> R.drawable.ic_haygame; else -> 0 }
+                        if(brand!=0) Icon(androidx.compose.ui.res.painterResource(brand),entry.label,tint=Color.Unspecified,modifier=Modifier.size(27.dp))
+                        else if(entry.referenceIndex>=0) ReferenceArtNavIcon(theme,entry.referenceIndex,Modifier.size(if(gold) 27.dp else 28.dp),selected||focused)
                         else Icon(entry.icon,entry.label,tint=homeInk(theme),modifier=Modifier.size(19.dp))
                         if(gold) Text(entry.label,color=homeInk(theme),fontFamily=artTitleFont(theme),fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }

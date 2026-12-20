@@ -376,7 +376,7 @@ function newClientId(){return Array.from(crypto.getRandomValues(new Uint8Array(1
 function readStored(key){try{return localStorage.getItem(key)||''}catch{return ''}}
 function writeStored(key,value){try{localStorage.setItem(key,value)}catch{}}
 function removeStored(key){try{localStorage.removeItem(key)}catch{}}
-const pwaVersion='58';
+const pwaVersion='59';
 const prefsKey='haycast_pwa_preferences_v2';
 const prefDefaults=Object.freeze({size:100,radius:8,gap:5,style:'3d',theme:0,background:0,labels:true,motion:true,haptics:false,layout:'trq',padHeight:132,keyHeight:36,openInput:false,longPress:550,doubleTap:360,deadzone:55,repeat:420,reconnect:true,autoUpdate:true,physicalKeys:true});
 const prefRanges={size:[80,140],radius:[2,18],gap:[3,12],theme:[0,3],background:[0,3],padHeight:[90,280],keyHeight:[30,60],longPress:[350,1000],doubleTap:[200,500],deadzone:[20,80],repeat:[200,800]};

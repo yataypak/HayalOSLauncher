@@ -326,3 +326,8 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Üstte tek kompakt başlık ve yatay gezinme; eski çift başlık ve yan menü kaldırıldı. Kaynak, filtre, ayarlar ve salt okunur içerikler korunur.
 - Platform seçimiyle kullanıcı adı çözümleme, doğrudan video bağlantısı, Bluesky video ve Atom enclosure; kısıtlı sosyal profiller için açık HTML ve izinli alternatif RSS/Atom/JSON bağlantısı. Meta ve benzeri platformlarda profil akışı garantisi yoktur; özel oturum kullanılmaz.
 - Fiziksel TV/telefon ve gerçek sağlayıcı erişim testi ayrıca gereklidir.
+
+## HayalOS Premium kurulum ve marka sistemi
+- Beş aşamalı native animasyonlu kurulum, cihaz sınıfına göre uyarlanan ekranlar, gerçek izin durumu, bildirim ve launcher yönlendirmeleri; eski tamamlanmış kurulumlar tekrar zorlanmaz.
+- Altın H/O ortak vektör kimliği, Android uygulama ikonu, TV banner, bölüm işaretleri ve HayCast PWA ikonu. Üçüncü taraf markalar değiştirilmez.
+- Fire OS launcher kısıtları ve fiziksel cihaz testleri ayrı doğrulama gerektirir. PWA canlı röle dağıtımı ayrı işlemdir.

@@ -149,5 +149,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         for name in ("TvHome.kt", "HayFeedPage.kt", "PhoneEditCenter.kt", "Pages.kt", "Ui.kt"):
             self.assertIn("hayalSurfaceBrush", source(name))
 
+    def test_premium_setup_and_brand(self):
+        setup = source("HayalSetup.kt")
+        for chapter in ("Hoş geldiniz", "Gerekli izinler", "Bildirim izni", "Launcher ayarı", "Tamamlandı"):
+            self.assertIn(chapter, setup)
+        for marker in ("setup_step_v4", "ON_RESUME", "POST_NOTIFICATIONS", "ACTION_NOTIFICATION_LISTENER_SETTINGS", "requestHayalOsHomeRole", "FireTvHomeRedirectService"):
+            self.assertIn(marker, setup)
+        self.assertIn("R.drawable.ic_hayalos", setup)
+        self.assertIn("HayalBrandMark", source("TvHome.kt"))
+
 if __name__ == "__main__":
     unittest.main()
