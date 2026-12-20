@@ -140,7 +140,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("Eğitim videoları", resources)
         self.assertIn("appearanceGroups", appearance)
         self.assertIn("dockGroup", dock)
-        self.assertIn('getBoolean("longBackHome",false)', escape)
+        self.assertIn('getBoolean("longBackHome",true)', escape)
         self.assertIn("GLOBAL_ACTION_HOME", escape)
         self.assertIn("return super.onKeyEvent(event)", escape)
 
@@ -166,6 +166,26 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("targetShown&&button!=null", service)
         self.assertIn("warning!=null&&positive!=null", service)
         self.assertIn("safeCloseTarget", service)
+
+    def test_menu_back_and_dock_context_routing(self):
+        main = source("MainActivity.kt")
+        dock = source("Widgets.kt")
+        home = source("TvHome.kt")
+        ui = source("Ui.kt")
+        service = source("service/HayalRemoteAccessibilityService.kt")
+        self.assertIn("event.scanCode in setOf(127,139)", main)
+        self.assertIn("routeLauncherMenu(event)", main)
+        self.assertIn("handledMenuKeys.remove(id)", main)
+        self.assertIn("Back is owned by Android", main)
+        self.assertIn("n.eventTime-n.downTime>=550L", ui)
+        self.assertIn("routeMenuFromAccessibility(event)", service)
+        self.assertIn("if(backCount>=3)returnToHayalHome()", service)
+        self.assertIn("externalPackage()==escapePackage", service)
+        self.assertNotIn("dockItemAppearanceTarget", dock)
+        self.assertNotIn("detectTapGestures(onLongPress = { showDockAppearance = true })", dock)
+        self.assertNotIn("detectTapGestures(onLongPress = { showDockContainerAppearance = true })", home)
+        self.assertIn("onLongClick = { ui.sheet(app) }", dock)
+        self.assertIn("DockAllAppsButton(onLongClick = { showDockAppearance = true })", dock)
 
     def test_launcher_remote_focus_recovery(self):
         ui = source("Ui.kt")
