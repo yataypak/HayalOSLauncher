@@ -53,6 +53,10 @@ class LauncherRegressionGuards(unittest.TestCase):
         for marker in ("UniverseSoundEffect", "UniversePendulum", "UniverseHeart", "twoPlayers", "favoriteView", "autoRotate"):
             self.assertIn(marker, universe)
         self.assertIn("AudioTrack.MODE_STATIC", source("HayUniverseSound.kt"))
+        real = source("HayUniverseRealMedia.kt")
+        for marker in ("realCountries", "realCommons", "realEpic", "RealSnapshot", "RealProviderWeb", "RealVideo", "RealProjectedPhoto", "BLUE_MARBLE", "HayUniverseRealMediaPage"):
+            self.assertIn(marker, real)
+        self.assertIn("HayUniverseRealMediaPage(module", universe)
 
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")

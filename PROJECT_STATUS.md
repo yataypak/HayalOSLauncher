@@ -346,3 +346,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Sekiz atmosfer, cihazda üretilen isteğe bağlı PCM sesleri ve ses seviyesi; uygulama durduğunda ses/animasyon durur.
 - Kürede enlem eğimi, çift eksenli sürükleme ve otomatik dönüş; favorilere doğrudan erişim. İki kişilik sıralı yerel yarışma. Sarkaç ve dört odacıklı öğretici kalp modeli.
 - Fiziksel cihaz, ses çıkışı ve son APK doğrulaması açık. Canlı kamera, 360 müze, karaoke ve ayrı telefonlu yarışma henüz tamamlanmadı.
+
+## HayUniverse — gerçek dünya medya dönüşümü
+- HayWorld/HayTime/HayVision gerçek medya ekranına yönlenir. Natural Earth 1:110m ülke poligonları (177 özellik), NASA Blue Marble 2002 uydu mozaiğinden küre projeksiyonu, Wikimedia Commons lisanslı fotoğraf ve video, gerçek 360° panoramalar, NASA EPIC son yayımlanan çekimler.
+- İBB, USGS, NPS, Jungfrau, Sunderland, Torbay, NASA resmî kamera rehberi; USGS iki doğrudan yenilenen kare; izinli HTTPS yayınları Media3 ile oynatılır. Sağlayıcı sayfası canlılık garantisi değildir; çekim/yayın türleri açıkça belirtilir.
+- Kaynaklar: https://github.com/datasets/geo-countries (Natural Earth kamu malı); https://commons.wikimedia.org/wiki/File:Blue_Marble_2002.jpg (NASA); https://epic.gsfc.nasa.gov/about/api ; Commons imageinfo API. Görsel başına lisans ve üretici bilgisi.
+- Canlı sağlayıcı yanıtı, fiziksel TV ve APK derlemesi ayrıca doğrulanmalı. Kamera sayfalarının gömülü oynatımı sağlayıcı kısıtlarına bağlıdır. HayLab eğitim simülasyonu olarak kalır.

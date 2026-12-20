@@ -56,7 +56,7 @@ private val universeScenes=listOf("Şömine","Akvaryum","Yağmur","Uzay","Kar","
 private val universeModules=listOf(
     UniverseModule("HayWorld","Dünya • kültür • doğa",Icons.Rounded.Public,Color(0xFF2C8B9D)),
     UniverseModule("HayTime","Tarih • uygarlık • keşifler",Icons.Rounded.History,Color(0xFF9D724A)),
-    UniverseModule("HayVision","Atmosfer • hareketli sahneler",Icons.Rounded.AutoAwesome,Color(0xFF7165A5)),
+    UniverseModule("HayVision","Gerçek manzaralar • video ve fotoğraf",Icons.Rounded.AutoAwesome,Color(0xFF7165A5)),
     UniverseModule("HayFamily","Bilgi yarışması • çizim",Icons.Rounded.People,Color(0xFFAA6378)),
     UniverseModule("HayLab","Uzay • fizik • deneyler",Icons.Rounded.Science,Color(0xFF4475B2))
 )
@@ -175,15 +175,15 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
     var foreground by remember{mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))}
     DisposableEffect(lifecycle){val observer=androidx.lifecycle.LifecycleEventObserver{_,_->foreground=lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
     val running=motion&&playing&&!help&&foreground
-    UniverseSoundEffect(scene, module==2 && sound && playing && !help && foreground,volume)
+    // Real atmosphere uses original video audio.
     var time by remember{mutableFloatStateOf(0f)}
     LaunchedEffect(running,module){
-        if(running && (module in listOf(2,4) || module==0&&autoRotate)) {
+        if(running && module==4) {
             var previous=0L
             while(true){withFrameNanos{now->if(previous!=0L)time=(time+((now-previous)/1e9).toFloat().coerceAtMost(.1f))%100000f;previous=now};delay(24)}
         }
     }
-    LaunchedEffect(running,autoRotate,module){if(running&&autoRotate&&module==0){while(true){delay(50);rotation=(rotation+.45f)%360f}}}
+    
     // Physical and HayCast analog controllers use the same focus-navigation path.
     DisposableEffect(ctx){
         val owner=universeActivity(ctx)
@@ -198,6 +198,10 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
         }
         owner?.universeJoystickHandler=handler
         onDispose{if(owner != null && owner.universeJoystickHandler===handler)owner.universeJoystickHandler=null}
+    }
+    if(module in 0..2){
+        HayUniverseRealMediaPage(module,onBack={module=-1;help=false;full=false},onModule={module=it;help=false;full=false})
+        return
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF263D55),Color(0xFF101D2E),Color(0xFF090F19))))
         .onPreviewKeyEvent{event->
