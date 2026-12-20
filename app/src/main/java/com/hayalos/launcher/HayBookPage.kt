@@ -515,7 +515,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     else ReferenceShelfBook(b.title,b.author,cover,b.language.uppercase()+" • İndir"){download(b)}
                 }
                 val seed=(books.filter{tags[it.id]?.genre!="Çocuk ve masal"}.map{localTile(it,"Oku")}+recommended.map{onlineTile(it)}).distinctBy{it.title}
-                fun fillRow(actual:List<ReferenceShelfBook>,count:Int,extra:List<ReferenceShelfBook>):List<ReferenceShelfBook>=(actual+extra.filter{candidate->actual.none{it.title==candidate.title}}).distinctBy{it.title}.take(count)
+                fun fillRow(actual:List<ReferenceShelfBook>,count:Int,extra:List<ReferenceShelfBook>):List<ReferenceShelfBook> = (actual+extra.filter{candidate->actual.none{it.title==candidate.title}}).distinctBy{it.title}.take(count)
                 val hero=fillRow(history.map{localTile(it)},3,seed)
                 val popularBooks=fillRow(popular.map{localTile(it,"Oku")},7,seed)
                 val favBooks=fillRow(fav.map{localTile(it,"Favori")},6,recommended.drop(3).map{onlineTile(it)}+seed)
