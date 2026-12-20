@@ -191,7 +191,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     Text("Eşleştirme PIN’i", color = homeMuted(theme), fontSize = 11.sp)
                     Text(pairingPin, color = homeInk(theme), fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     Text(connectionUrl.substringBefore("?").trimEnd('/') + "/pair", color = homeMuted(theme), fontSize = 11.sp)
-                    Text("PIN ve QR 10 dakika geçerlidir. Yerel HTTP şifreli değildir; yalnızca güvenilir ağda kullan.", color = homeMuted(theme), fontSize = 11.sp)
+                    Text("PIN ve QR 10 dakika geçerlidir. Yerel HTTP kumanda içindir; uygulama kurmak için aşağıdaki HTTPS PWA QR kodunu kullan.", color = homeMuted(theme), fontSize = 11.sp)
                 }
                 if (errorMessage.isNotBlank()) Text(errorMessage, color = Color(0xFFFF9B9B), fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -281,7 +281,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 Button(onClick = {
                     HayTvPhoneRemote.enableRelay(context)
                     relayStatus = "HTTPS rölesi başlatılıyor…"
-                }, enabled = connectionUrl.isNotBlank() && !relayRunning) { Text("HTTPS Rölesini Başlat") }
+                }, enabled = connectionUrl.isNotBlank() && !relayRunning) { Text("HTTPS / PWA Kurulum QR Oluştur") }
                 OutlinedButton(onClick = {
                     HayTvPhoneRemote.disableRelay()
                     relayUrl = ""
@@ -293,7 +293,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (relayQrBitmap != null) Image(relayQrBitmap.asImageBitmap(), contentDescription = "HayCast HTTPS röle eşleştirme QR kodu", modifier = Modifier.size(150.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("İnternet bağlantısı QR kodu", color = homeInk(theme), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("PWA KURULUM QR KODU • HTTPS", color = homeInk(theme), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(relayUrl, color = homeMuted(theme), fontSize = 9.sp, lineHeight = 12.sp)
                         OutlinedButton(onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
