@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -38,6 +40,8 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -220,6 +224,14 @@ fun FocusBox(
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val focusVisibilityRequester = remember { BringIntoViewRequester() }
+    val television = LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+    LaunchedEffect(focused, television) {
+        if (focused && television) {
+            withFrameNanos {}
+            focusVisibilityRequester.bringIntoView()
+        }
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val pressedByPointer by interactionSource.collectIsPressedAsState()
@@ -241,7 +253,7 @@ fun FocusBox(
     val scale by animateFloatAsState(if (focused) grow else 1f, tween(focusMotionDuration), label = "focusScale")
     val focusAlpha = listOf(0.08f, 0.15f, 0.22f)[focusIntensity]
     val focusTint = FocusAppearanceState.tint(h.a, LocalTheme.current.isBaseVisualTheme())
-    val focusBorderWidth = listOf(0.8f, 0.95f, 1.5f)[FocusAppearanceState.borderThickness]
+    val focusBorderWidth = if (television) listOf(1.5f, 2f, 3f)[FocusAppearanceState.borderThickness] else listOf(0.8f, 0.95f, 1.5f)[FocusAppearanceState.borderThickness]
     val fillBrush = when {
         bareSurface -> androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
         focused && focusStyle != 0 && (LocalTheme.current.isArtReferenceTheme() || LocalTheme.current.isSignatureTheme()) -> hayalSurfaceBrush(LocalTheme.current, selected = true)
@@ -264,6 +276,7 @@ fun FocusBox(
     }
     Box(
         modifier
+            .bringIntoViewRequester(focusVisibilityRequester)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -283,7 +296,7 @@ fun FocusBox(
             .border(
                 if (showFocusBorder && !bareSurface) { if (focused) focusBorderWidth.dp else 0.65.dp } else 0.dp,
                 if (focused) {
-                    val focusBorderAlpha = 0.36f + focusIntensity * 0.06f
+                    val focusBorderAlpha = if (television) 0.80f + focusIntensity * 0.07f else 0.36f + focusIntensity * 0.06f
                     focusTint.copy(alpha = focusBorderAlpha)
                 } else if (selected) h.a.copy(alpha = 0.58f) else if (isTvOs) themeColor(Color(0x55FFFFFF), LocalTheme.current) else hayalOutline(LocalTheme.current),
                 surfaceShape
@@ -308,7 +321,7 @@ fun FocusBox(
                         )
                     }
                     drawRoundRect(
-                        color = focusTint.copy(alpha = 0.36f + focusIntensity * 0.06f),
+                        color = focusTint.copy(alpha = if (television) 0.80f + focusIntensity * 0.07f else 0.36f + focusIntensity * 0.06f),
                         cornerRadius = CornerRadius(16.dp.toPx()),
                         style = Stroke(width = focusBorderWidth.dp.toPx())
                     )
@@ -336,7 +349,7 @@ fun FocusBox(
                         // Uzun basmayla açılan menüde tuş bırakılınca ilk düğme yanlışlıkla çalışmasın: yalnızca bu düğmede başlayan basış sayılır.
                         if (pressed) {
                             pressed = false
-                            if (!longFired) {
+                            if (!longFired && !n.isCanceled) {
                                 val clickAt = android.os.SystemClock.uptimeMillis()
                                 if (onDoubleClick != null && lastRemoteClickAt > 0L && clickAt - lastRemoteClickAt in 1L..360L) {
                                     lastRemoteClickAt = 0L
@@ -364,7 +377,7 @@ fun FocusBox(
             }
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick, onDoubleClick = onDoubleClick)
-    ) { content(focused || hovered || pressedByPointer) }
+    ) { content(focused || (!television && (hovered || pressedByPointer))) }
 }
 
 @Composable
