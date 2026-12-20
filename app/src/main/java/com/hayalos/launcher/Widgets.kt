@@ -370,10 +370,10 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             if (label) Text(
                 app.label,
                 color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (activeTheme.isArtReferenceTheme()) (labelColorOverride ?: homeInk(activeTheme)) else if (activeTheme.light) homeInk(activeTheme) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
-                fontSize = if (angledDockTile) 7.sp else if(dockTileWidth != null) labelSize.coerceIn(8.sp,11.sp) else labelSize,
+                fontSize = if (angledDockTile) 7.sp else if(dockTileWidth != null) labelSize.value.coerceIn(8f,11f).sp else labelSize,
                 fontFamily = themeElementFontFamily(appearance),
                 modifier=Modifier.fillMaxWidth().padding(top=2.dp),
-                maxLines = 1,
+                maxLines = if(dockTileWidth != null) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
@@ -1530,7 +1530,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             ).graphicsLayer { scaleX = dockWidthScale; scaleY = dockHeightScale }
     ) {
         val uniqueDockItems = dockItems.distinctBy { it.pkg }
-        val iconBudget = ((maxHeight - (dockRows-1).coerceAtLeast(0).dp) / dockRows.coerceAtLeast(1) - if(showLabels) 22.dp else 8.dp).coerceAtLeast(18.dp)
+        val iconBudget = ((maxHeight - (dockRows-1).coerceAtLeast(0).dp) / dockRows.coerceAtLeast(1) - if(showLabels) 30.dp else 8.dp).coerceAtLeast(18.dp)
         val dockIconSize=(size*iconScale).coerceIn(20.dp,52.dp).coerceAtMost(iconBudget)
         val tilesPerRow = if (dockRows == 1) uniqueDockItems.size else
             (uniqueDockItems.size + dockRows.coerceIn(2, 3) - 1) / dockRows.coerceIn(2, 3)
