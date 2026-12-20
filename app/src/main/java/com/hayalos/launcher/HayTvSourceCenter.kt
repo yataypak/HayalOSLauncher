@@ -475,14 +475,14 @@ internal fun HayTvPortalProfileFields(
             FilterChip(modifier = Modifier.hayTvFocusOutline(), selected = profile.model == model, onClick = { onChange(profile.copy(model = model)) }, label = { Text(model) })
         }
     }
-    OutlinedTextField(value = profile.serial, onValueChange = { onChange(profile.copy(serial = it.trim().take(128))) },
-        modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(television, keyboard), singleLine = true,
+    HayalGatedTextField(value = profile.serial, onValueChange = { onChange(profile.copy(serial = it.trim().take(128))) },
+        modifier = Modifier.fillMaxWidth(), singleLine = true,
         label = { Text("Sağlayıcının verdiği seri numarası (isteğe bağlı)") })
-    OutlinedTextField(value = profile.deviceId, onValueChange = { onChange(profile.copy(deviceId = it.trim().take(256))) },
-        modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(television, keyboard), singleLine = true,
+    HayalGatedTextField(value = profile.deviceId, onValueChange = { onChange(profile.copy(deviceId = it.trim().take(256))) },
+        modifier = Modifier.fillMaxWidth(), singleLine = true,
         label = { Text("Yetkili cihaz kimliği (isteğe bağlı)") },
         visualTransformation = PasswordVisualTransformation())
-    OutlinedTextField(value = profile.zone, onValueChange = { onChange(profile.copy(zone = it.take(80))) },
-        modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(television, keyboard), singleLine = true,
+    HayalGatedTextField(value = profile.zone, onValueChange = { onChange(profile.copy(zone = it.take(80))) },
+        modifier = Modifier.fillMaxWidth(), singleLine = true,
         label = { Text("Portal saat dilimi (örn. Europe/Istanbul)") })
 }
