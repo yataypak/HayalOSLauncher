@@ -3181,7 +3181,7 @@ internal fun HayTvPlayerPage(
                                             .clip(RoundedCornerShape(2.dp))
                                             .background(if (program == currentProgram) Color(0xFF75DDBA) else Color.White.copy(.14f))
                                     )
-                                    Spacer(Modifier.width(5.dp)
+                                    Spacer(Modifier.width(5.dp))
                                     Text(
                                         program.title + if (archiveUrl != null) " • Arşiv" else "",
                                         color = if (program == currentProgram) Color.White else HayTextMuted,
