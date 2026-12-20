@@ -1,7 +1,11 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 package com.hayalos.launcher
+
+import com.hayalos.launcher.service.HayalNotificationListener
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -57,6 +61,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -133,10 +139,14 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(themeColor(Color(0x99000000), LocalTheme.current)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }) {
-            val panelMaxHeight = ((maxHeight - 32.dp).coerceAtLeast(200.dp) * 0.56f).coerceAtLeast(190.dp)
+            val phoneLayout = maxWidth < 600.dp
+            val panelMaxHeight = (maxHeight - 24.dp).coerceAtLeast(240.dp)
             Column(
-                Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp).fillMaxWidth(0.56f).widthIn(max = 320.dp)
-                    .heightIn(max = panelMaxHeight).verticalScroll(rememberScrollState())
+                Modifier.align(if (phoneLayout) Alignment.Center else Alignment.TopEnd)
+                    .padding(if (phoneLayout) 8.dp else 12.dp)
+                    .fillMaxWidth(if (phoneLayout) 0.94f else 0.48f)
+                    .widthIn(max = if (phoneLayout) 520.dp else 430.dp)
+                    .heightIn(max = panelMaxHeight).verticalScroll(rememberScrollState()).focusRestorer().focusGroup()
                     .clip(RoundedCornerShape(24.dp)).background(themeColor(Color(0xF0121A2E), LocalTheme.current))
                     .border(1.dp, Brush.linearGradient(listOf(h.a.copy(alpha = 0.7f), h.b.copy(alpha = 0.4f))), RoundedCornerShape(24.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
@@ -165,7 +175,18 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                             }
                             IconBtn(Icons.Rounded.Close) { expandedQuickTile = null }
                         }
-                        GlassButton(if (wifi) "Ağları yönet" else "Bluetooth cihazlarını yönet", Icons.Rounded.Settings, Modifier.fillMaxWidth()) { go { ui.system(if (wifi) Settings.ACTION_WIFI_SETTINGS else Settings.ACTION_BLUETOOTH_SETTINGS) } }
+                        GlassButton(if (wifi) "Wi-Fi ağ panelini aç" else "Bluetooth cihazlarını yönet", Icons.Rounded.Settings, Modifier.fillMaxWidth()) {
+                            go {
+                                val action = if (wifi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    Settings.Panel.ACTION_WIFI
+                                } else if (wifi) {
+                                    Settings.ACTION_WIFI_SETTINGS
+                                } else {
+                                    Settings.ACTION_BLUETOOTH_SETTINGS
+                                }
+                                ui.system(action)
+                            }
+                        }
                     }
                 }
                 if (ui.cfg.wWeather.value) WeatherPanel(ui, Modifier.fillMaxWidth().height(62.dp), forecast = true, editable = false)
@@ -201,7 +222,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     QTile("Ekran", "Görüntü ayarları", Icons.Rounded.Tune, false, Modifier.weight(1f).fillMaxSize()) { go { ui.system(Settings.ACTION_DISPLAY_SETTINGS) } }
-                    QTile("Bildirimler", ui.live.notifCount.toString() + " bildirim", Icons.Rounded.Notifications, ui.live.notifCount > 0, Modifier.weight(1f).fillMaxSize()) { go { ui.go("notif") } }
+                    QTile("Bildirimler", HayalNotificationListener.items.size.toString() + " bildirim", Icons.Rounded.Notifications, ui.live.notifCount > 0, Modifier.weight(1f).fillMaxSize()) { go { ui.go("notif") } }
                 }
                 Row(Modifier.fillMaxWidth().height(48.dp)) {
                     QTile("Ayarlar", "Tüm HayalOS ayarları", Icons.Rounded.Settings, false, Modifier.fillMaxSize()) { go { ui.go("settings") } }

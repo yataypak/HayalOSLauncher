@@ -353,9 +353,10 @@ object QuranAudio {
 }
 
 @Composable
-fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier, accentOverride: Color? = null) {
     val context = LocalContext.current
     val city = Cities[PrayerPrefs.city(context)]
+    val prayerAccent = accentOverride ?: LocalTheme.current.hues.a
     val now = rememberNow(1000L)
     val today = Calendar.getInstance().apply { timeInMillis = now }
     val next = Prayer.times(city, today).firstOrNull { it.name != "Güneş" && it.millis > now } ?: run {
@@ -378,19 +379,20 @@ fun PrayerMiniPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     val remainingToday = Prayer.times(city, today).count { it.name != "Güneş" && it.millis > now }
     Panel(modifier, "NAMAZ • ${city.name}", titleAction = { PrayerAdhanToggle(context) }, pad = 7.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(todayLabel, color = Ink.muted, fontSize = 8.sp)
+            if(LocalTheme.current.isArtReferenceTheme()) { ArtPrayerGlyph(LocalTheme.current,Modifier.size(26.dp)); Spacer(Modifier.width(5.dp)) }
+            Text(todayLabel, color = if(LocalTheme.current.isArtReferenceTheme()) homeMuted(LocalTheme.current) else Ink.muted, fontSize = 8.sp)
             Spacer(Modifier.weight(1f))
-            Text("${remainingToday} vakit kaldı", color = LocalTheme.current.hues.b, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+            Text("${remainingToday} vakit kaldı", color = prayerAccent.copy(alpha = .92f), fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
         }
         if (next != null) {
             Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(next.name, color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.weight(1f))
-                Text(Prayer.fmt(next.millis), color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.width(7.dp))
-                Text(Prayer.remaining(next.millis, now), color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                Text(next.name, color = prayerAccent, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(3.dp))
+                Text(Prayer.fmt(next.millis), color = if(LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Ink.text, fontSize = 15.sp, fontFamily = artTitleFont(LocalTheme.current), fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.width(3.dp))
+                Text(Prayer.remaining(next.millis, now), color = if(LocalTheme.current.isArtReferenceTheme()) homeMuted(LocalTheme.current) else Ink.muted, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-        } else Text("Bugünün vakitleri tamamlandı", color = Ink.muted, fontSize = 8.sp)
+        } else Text("Bugünün vakitleri tamamlandı", color = if(LocalTheme.current.isArtReferenceTheme()) homeMuted(LocalTheme.current) else Ink.muted, fontSize = 8.sp)
         if (warningMinute > 0) {
             Row(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(7.dp))
                 .background(warningColor.copy(alpha = 0.13f + pulse * 0.09f))
@@ -418,7 +420,7 @@ private fun PrayerAdhanToggle(context: Context) {
     val tone = if (enabled) themeColor(Color(0xFF35C982), LocalTheme.current) else themeColor(Color(0xFFFF5968), LocalTheme.current)
     Row(
         Modifier.padding(start = 6.dp).clip(RoundedCornerShape(9.dp))
-            .background(tone.copy(alpha = 0.12f))
+            .background(if(LocalTheme.current.isArtReferenceTheme()) homePanel(LocalTheme.current) else tone.copy(alpha = 0.12f))
             .border(1.dp, tone.copy(alpha = 0.38f), RoundedCornerShape(9.dp))
             .clickable {
                 val next = !PrayerPrefs.enabled(context)
@@ -524,10 +526,11 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
         else -> listOf(cal)
     }
     Panel(modifier, "NAMAZ VAKİTLERİ • ${city.name}", titleAction = { PrayerAdhanToggle(context) }) {
+        if(LocalTheme.current.isArtReferenceTheme()) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) { ArtPrayerGlyph(LocalTheme.current,Modifier.size(32.dp)); Text(next?.let{it.name+" • "+Prayer.fmt(it.millis)} ?: "Namaz vakitleri",color=homeInk(LocalTheme.current),fontFamily=artTitleFont(LocalTheme.current),fontSize=18.sp) }
         PrayerAdhanControls(context, next, now)
         if (calendarLoadFailed) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Diyanet takvimi alınamadı; hesaplanan vakitler gösteriliyor.", color = Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 2)
+                Text("Diyanet takvimi alınamadı; hesaplanan vakitler gösteriliyor.", color = if(LocalTheme.current.isArtReferenceTheme()) homeMuted(LocalTheme.current) else Ink.muted, fontSize = 8.sp, modifier = Modifier.weight(1f), maxLines = 2)
                 FocusBox(Modifier.height(24.dp).width(76.dp), RoundedCornerShape(7.dp), onClick = { refreshKey++ }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) LocalTheme.current.hues.a.copy(alpha = .2f) else Color.Transparent), contentAlignment = Alignment.Center) {
                         Text("Yenile", color = LocalTheme.current.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -571,7 +574,7 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
                             Text(prayer.name, color = if (isNext) LocalTheme.current.hues.a else Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (isNext) Text("SIRADAKİ", color = LocalTheme.current.hues.a, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                                Text(Prayer.fmt(prayer.millis), color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(Prayer.fmt(prayer.millis), color = if(LocalTheme.current.isArtReferenceTheme()) homeInk(LocalTheme.current) else Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -579,7 +582,7 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         visibleTimes.forEach { prayer ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(prayer.name.take(2), color = Ink.muted, fontSize = 7.sp)
+                                Text(prayer.name.take(2), color = if(LocalTheme.current.isArtReferenceTheme()) homeMuted(LocalTheme.current) else Ink.muted, fontSize = 7.sp)
                                 Text(Prayer.fmt(prayer.millis), color = if (mode == 0 && next?.name == prayer.name) LocalTheme.current.hues.a else Ink.text, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -587,7 +590,7 @@ fun PrayerDashboard(ui: UiCtx, modifier: Modifier = Modifier, expanded: Boolean 
                 }
             }
         }
-        Text(if (PrayerPrefs.enabled(context)) "Ezan hatırlatması açık • ${PrayerPrefs.adhanOptions.firstOrNull { it.second == PrayerPrefs.audio(context) }?.first ?: "Özel ezan"}" else "Şehri ve ezan sesini widget ayarlarından seç", color = Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (PrayerPrefs.enabled(context)) "Ezan hatırlatması açık • ${PrayerPrefs.adhanOptions.firstOrNull { it.second == PrayerPrefs.audio(context) }?.first ?: "Özel ezan"}" else "Şehri ve ezan sesini widget ayarlarından seç", color = if(LocalTheme.current.isArtReferenceTheme()) homeMuted(LocalTheme.current) else Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -9,6 +9,8 @@ import androidx.compose.material.icons.rounded.Palette
 import com.hayalos.launcher.service.HayalNotificationListener
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Build
 import android.graphics.BitmapFactory
 import android.webkit.WebView
@@ -25,6 +27,8 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +48,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -80,6 +86,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
@@ -92,13 +99,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
@@ -154,16 +166,74 @@ class UiCtx(
 val LocalUiCtx = compositionLocalOf<UiCtx?> { null }
 val LocalWidgetEditorHost = compositionLocalOf<String?> { null }
 
-/** TV alanları odak alınca değil, OK/Enter veya dokunma ile düzenlenir. */
+/**
+ * TV metin alanı: odak almak klavyeyi açmaz. Yalnızca dokunma veya kumanda OK/Enter
+ * ile açıkça düzenleme başlatılır. Alan odağını kaybedince IME kapatılır.
+ */
 @Composable
 fun rememberTvKeyboardGate(): Pair<Boolean, Modifier> {
     var editing by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(editing) {
-        if (editing) { delay(80L); keyboard?.show() } else keyboard?.hide()
+        if (editing) { delay(100L); keyboard?.show() }
     }
-    val gate = Modifier.onFocusChanged { if (!it.isFocused) editing = false }.clickable { editing = true }
+    val gate = Modifier
+        .onPreviewKeyEvent { event ->
+            val confirm = event.key == androidx.compose.ui.input.key.Key.DirectionCenter ||
+                event.key == androidx.compose.ui.input.key.Key.Enter ||
+                event.key == androidx.compose.ui.input.key.Key.NumPadEnter
+            if (!editing && confirm) {
+                if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) editing = true
+                true
+            } else false
+        }
+        .onFocusChanged { if (!it.hasFocus && editing) { editing = false; keyboard?.hide() } }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    if (event.changes.any { it.pressed && !it.previousPressed }) editing = true
+                }
+            }
+        }
     return editing to gate
+}
+
+/** A single focus target; entering a field by D-pad never activates the IME. */
+@Composable
+internal fun HayalGatedTextField(
+    value:String,onValueChange:(String)->Unit,modifier:Modifier=Modifier,
+    enabled:Boolean=true,readOnly:Boolean=false,
+    textStyle:androidx.compose.ui.text.TextStyle=androidx.compose.material3.LocalTextStyle.current,
+    label:(@Composable ()->Unit)?=null,placeholder:(@Composable ()->Unit)?=null,
+    leadingIcon:(@Composable ()->Unit)?=null,trailingIcon:(@Composable ()->Unit)?=null,
+    singleLine:Boolean=false,minLines:Int=1,maxLines:Int=if(singleLine)1 else Int.MAX_VALUE,
+    visualTransformation:androidx.compose.ui.text.input.VisualTransformation=androidx.compose.ui.text.input.VisualTransformation.None,
+    keyboardOptions:androidx.compose.foundation.text.KeyboardOptions=androidx.compose.foundation.text.KeyboardOptions.Default,
+    keyboardActions:androidx.compose.foundation.text.KeyboardActions=androidx.compose.foundation.text.KeyboardActions.Default,
+    colors:androidx.compose.material3.TextFieldColors=androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
+    isError:Boolean=false
+){
+    val (editing,gate)=rememberTvKeyboardGate()
+    androidx.compose.material3.OutlinedTextField(value,onValueChange,modifier.then(gate),enabled=enabled,readOnly=readOnly||!editing,
+        textStyle=textStyle,label=label,placeholder=placeholder,leadingIcon=leadingIcon,trailingIcon=trailingIcon,
+        singleLine=singleLine,minLines=minLines,maxLines=maxLines,visualTransformation=visualTransformation,keyboardOptions=keyboardOptions,keyboardActions=keyboardActions,colors=colors,isError=isError)
+}
+
+/** Kumandayla erişilebilir temel metin panosu işlemleri. */
+@Composable
+fun TvTextEditActions(value: String, onValueChange: (String) -> Unit) {
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { if (value.isNotEmpty()) clipboard.setPrimaryClip(ClipData.newPlainText("HayalOS", value)) }, enabled = value.isNotEmpty()) { Text("Kopyala", fontSize = 10.sp) }
+        TextButton(onClick = { if (value.isNotEmpty()) { clipboard.setPrimaryClip(ClipData.newPlainText("HayalOS", value)); onValueChange("") } }, enabled = value.isNotEmpty()) { Text("Kes", fontSize = 10.sp) }
+        TextButton(onClick = {
+            val clip = clipboard.primaryClip
+            if (clip != null && clip.itemCount > 0) onValueChange(clip.getItemAt(0).coerceToText(context).toString())
+        }) { Text("Yapıştır", fontSize = 10.sp) }
+        TextButton(onClick = { onValueChange("") }, enabled = value.isNotEmpty()) { Text("Temizle", fontSize = 10.sp) }
+    }
 }
 
 @Composable
@@ -248,24 +318,29 @@ fun HayalCategoryChip(
 
 /** Consistent TV app tile: wide focus surface, predictable D-pad scaling and readable label. */
 @Composable
-fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true) {
-    FocusBox(Modifier, RoundedCornerShape(18.dp), onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
+fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focusScaleFactor: Float = 1.10f, shapeKind: Int = 0, showIconRing: Boolean = true, labelSize: TextUnit = 11.sp, labelColorOverride: Color? = null, tileAccentOverride: Color? = null, dockTileWidth: Dp? = null, onLongClick: (() -> Unit)? = null) {
+    val activeTheme = LocalTheme.current
+    val context = LocalContext.current
+    val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
+    val defaultTileShape = if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) RoundedCornerShape(12.dp) else tileShape(shapeKind, 20.dp)
+    val appShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else defaultTileShape
+    val widthScale = 0.85f + appearance.width * 0.075f
+    val heightScale = 0.85f + appearance.height * 0.075f
+    FocusBox(Modifier.then(themeElementMotion(appearance)), appShape, scaleOnFocus = dockTileWidth == null,
+        onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
-            targetValue = if (focused) focusScaleFactor.coerceIn(1f, 1.3f) else 1f,
+            targetValue = if (focused && dockTileWidth == null) focusScaleFactor.coerceIn(1f, if(activeTheme.isSignatureTheme()) 1.06f else 1.3f) else 1f,
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-focus"
         )
         val focusLift by animateFloatAsState(
-            targetValue = if (focused) -7f else 0f,
+            targetValue = if (focused && !activeTheme.isSignatureTheme()) -7f else 0f,
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-lift"
         )
-        val tileShape = tileShape(shapeKind, 20.dp)
         val angledDockTile = shapeKind == 2
-        val activeTheme = LocalTheme.current
-        // Ana Mosaic görünümü korunur; diğer temalarda ikonun çevresindeki kartın içi de
-        // seçili temanın ana/ikincil renginden türetilir.
-        val tileFill = if (activeTheme.id == "midnight") {
+        // Ana Mosaic görünümü korunur; tema ve kullanıcı seçimi yalnızca bu uygulama kartına uygulanır.
+        val tileFill = if(activeTheme.isSignatureTheme()) hayalSurfaceBrush(activeTheme,focused,accent=tileAccentOverride ?: homeCardOutline(activeTheme)) else if (tileAccentOverride != null) Brush.linearGradient(listOf(tileAccentOverride.copy(alpha = if (focused) .98f else .48f), tileAccentOverride.copy(alpha = if (focused) .84f else .26f), Color.White.copy(alpha = if (focused) .12f else .035f))) else if (activeTheme.id == "midnight") {
             if (focused) Brush.linearGradient(
                 if (angledDockTile) listOf(Color(0xFFFFD978), Color(0xFF8E6414))
                 else listOf(Color(0xDD3B526D), Color(0xCC202D40), Color(0xAA172232))
@@ -276,29 +351,34 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
         } else {
             val primary = activeTheme.hues.a
             val secondary = activeTheme.hues.b
-            if (focused) Brush.linearGradient(
-                listOf(primary.copy(alpha = .98f), secondary.copy(alpha = .92f), primary.copy(alpha = .88f))
-            ) else Brush.linearGradient(
-                listOf(primary.copy(alpha = if (angledDockTile) .94f else .74f), secondary.copy(alpha = if (angledDockTile) .88f else .62f), primary.copy(alpha = if (angledDockTile) .90f else .68f))
-            )
+            if (focused) Brush.linearGradient(listOf(primary.copy(alpha = .98f), secondary.copy(alpha = .92f), primary.copy(alpha = .88f)))
+            else Brush.linearGradient(listOf(primary.copy(alpha = if (angledDockTile) .94f else .74f), secondary.copy(alpha = if (angledDockTile) .88f else .62f), primary.copy(alpha = if (angledDockTile) .90f else .68f)))
         }
         val tileBorder = if (focused) activeTheme.hues.a.copy(alpha = 1f)
+            else if (tileAccentOverride != null) tileAccentOverride.copy(alpha = .78f)
             else activeTheme.hues.a.copy(alpha = if (activeTheme.id == "midnight") .18f else if (angledDockTile) .92f else .72f)
+        val customBase = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
+        val effectiveFill = when {
+            appearance.backgroundPack > 0 -> themeElementBackgroundBrush(appearance, customBase, activeTheme.hues.a)
+            appearance.background != 0x332A3548 -> Brush.linearGradient(listOf(customBase, customBase.copy(alpha = .82f)))
+            else -> if (activeTheme.isParchmentTheme()) Brush.radialGradient(listOf(Color(0xFF66421E), Color(0xFF38200C), Color(0xFFC59A52))) else if (activeTheme.id == "watercolor") Brush.verticalGradient(listOf(Color(0xFFFFFDF8), Color(0xFFF3EEE5))) else tileFill
+        }
+        val effectiveBorder = if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileBorder
         Column(
-            Modifier.width(if (angledDockTile) size + 14.dp else size + 26.dp)
+            Modifier.width(dockTileWidth ?: ((if (activeTheme.isSignatureTheme()) size + 19.dp else if (activeTheme.isArtReferenceTheme()) size + 10.dp else if (angledDockTile) size + 14.dp else size + 26.dp) * widthScale))
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale
                     translationY = focusLift * density
                 }
+                .then(if (appearance.shadow > 1 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, appShape) else Modifier)
+                .then(themeElementMotion(appearance))
                 .then(
-                    if (showIconRing) {
-                        Modifier.clip(tileShape)
-                            .background(tileFill)
-                            .border(if (angledDockTile) 1.2.dp else 1.dp, tileBorder, tileShape)
-                            .padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
+                    if (activeTheme.isSignatureTheme() || activeTheme.isArtReferenceTheme() || showIconRing || appearance.backgroundPack > 0 || appearance.background != 0x332A3548) {
+                        Modifier.clip(appShape).background(effectiveFill, appShape)
+                            .border(if (appearance.border != 0x667E9AB8) 1.dp else if (angledDockTile) 1.2.dp else 1.dp, effectiveBorder, appShape)
+                            .artFrame(activeTheme, focused).padding(horizontal = if (activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 7.dp, vertical = if (dockTileWidth != null) 2.dp else if (activeTheme.isSignatureTheme() || activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 10.dp)
                     } else {
-                        // Halka kapalıyken ikonun arkasındaki kart zemini ve çerçeve de kaldırılır.
                         Modifier.padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
                     }
                 ),
@@ -307,13 +387,21 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             Image(
                 rememberAppIcon(app),
                 app.label,
-                Modifier.size(size).clip(tileShape(shapeKind, 14.dp))
+                Modifier.size(if (dockTileWidth != null) (size * heightScale).coerceAtMost((dockTileWidth - 14.dp).coerceAtLeast(1.dp)) else size * heightScale)
+                    .clip(if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) RoundedCornerShape(10.dp) else if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp))
+                    .border(
+                        if (appearance.border != 0x667E9AB8 || tileAccentOverride != null) 1.dp else 0.dp,
+                        if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
+                        if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp)
+                    )
             )
             if (label) Text(
                 app.label,
-                color = if (focused) Color.White else Ink.muted,
-                fontSize = if (angledDockTile) 7.sp else 11.sp,
-                maxLines = 1,
+                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (activeTheme.isArtReferenceTheme()) (labelColorOverride ?: homeInk(activeTheme)) else if (activeTheme.light) homeInk(activeTheme) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
+                fontSize = if (angledDockTile) 7.sp else if(dockTileWidth != null) labelSize.value.coerceIn(8f,11f).sp else labelSize,
+                fontFamily = themeElementFontFamily(appearance),
+                modifier=Modifier.fillMaxWidth().padding(top=2.dp),
+                maxLines = if(dockTileWidth != null) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
@@ -323,6 +411,8 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
 
 @Composable
 fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modifier: Modifier = Modifier, size: Dp = 40.dp, action: String? = null, onAction: (() -> Unit)? = null) {
+    val theme = LocalTheme.current
+    var appearanceTarget by remember(title, theme.id) { mutableStateOf<TvApp?>(null) }
     Panel(modifier, title, action, onAction) {
         if (list.isEmpty()) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -334,31 +424,49 @@ fun AppRowPanel(ui: UiCtx, title: String, list: List<TvApp>, empty: String, modi
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.focusGroup(),
                 contentPadding = PaddingValues(horizontal = 2.dp)
-            ) { items(list.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, size) } }
+            ) {
+                items(list.distinctBy { it.pkg }, key = { it.pkg }) { app ->
+                    AppTile(app, ui, size, onLongClick = { appearanceTarget = app })
+                }
+            }
         }
+    }
+    appearanceTarget?.let { app ->
+        ThemeElementAppearanceDialog(themeId = theme.id, elementId = "app.${app.pkg}",
+            title = app.label, onDismiss = { appearanceTarget = null }, defaultRadius = 4)
     }
 }
 
 // ───────────────────────── Saat ─────────────────────────
 @Composable
-fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false, editable: Boolean = true, forceDate: Boolean = false) {
+fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSize: TextUnit = 12.sp, shadow: Boolean = false, editable: Boolean = true, forceDate: Boolean = false, compactDate: Boolean = false) {
     val context = LocalContext.current
     ClockAppearancePrefs.load(context)
     val scale = ClockAppearancePrefs.sizeScale()
     val oceanTheme = LocalTheme.current.id == "ember"
-    val clockColor = if (oceanTheme && ClockAppearancePrefs.color.intValue == 0) LocalTheme.current.hues.a else when (ClockAppearancePrefs.color.intValue) {
+    val clockColor = if (ClockAppearancePrefs.color.intValue == -1) LocalTheme.current.hues.a else when (ClockAppearancePrefs.color.intValue) {
         0 -> Color.White
         1 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
         2 -> themeColor(Color(0xFF72D8FF), LocalTheme.current)
         3 -> themeColor(Color(0xFF79E0B0), LocalTheme.current)
         4 -> themeColor(Color(0xFFC8A6FF), LocalTheme.current)
         5 -> themeColor(Color(0xFFFF8D83), LocalTheme.current)
-        else -> LocalTheme.current.hues.a
+        6 -> themeColor(Color(0xFF55D6C2), LocalTheme.current)
+        7 -> themeColor(Color(0xFF5D8DFF), LocalTheme.current)
+        8 -> themeColor(Color(0xFFB7A0FF), LocalTheme.current)
+        9 -> themeColor(Color(0xFFFFA45B), LocalTheme.current)
+        10 -> themeColor(Color(0xFFFF78B7), LocalTheme.current)
+        11 -> themeColor(Color(0xFFFF5252), LocalTheme.current)
+        12 -> themeColor(Color(0xFFB9C2CF), LocalTheme.current)
+        else -> themeColor(Color(0xFFE4E85B), LocalTheme.current)
     }
-    val clockStyle = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
-    val now = rememberNow(if (clockStyle >= 10) 1_000L else 10_000L)
+    val clockStyle = ClockAppearancePrefs.style.intValue.coerceIn(0, 49)
+    val artTheme = LocalTheme.current
+    val now = rememberNow(if (clockStyle in 10..39 || clockStyle == 40) 1_000L else 10_000L)
     val d = Date(now)
     val rawTime = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm" else "h:mm", trLocale).format(d)
+    val rawTimeSeconds = SimpleDateFormat(if (ui.cfg.clock24.value) "HH:mm:ss" else "h:mm:ss", trLocale).format(d)
+    val rawTime12 = SimpleDateFormat("h:mm a", trLocale).format(d).uppercase(trLocale)
     val time = when (clockStyle) {
         1 -> rawTime.replace(":", "  :  ")
         2 -> rawTime.replace(":", " · ")
@@ -369,39 +477,63 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
         7 -> rawTime.replace(":", "  /  ")
         8 -> rawTime.replace(":", "  —  ")
         9 -> rawTime.replace(":", "     ")
+        40 -> rawTimeSeconds
+        41 -> rawTime12
+        42 -> rawTime.replace(":", " • ")
+        43 -> rawTime.replace(":", " ／ ")
+        44 -> rawTime.replace(":", " — ")
+        45 -> rawTime.replace(":", "  :  ")
+        46 -> rawTime.replace(":", " ")
+        47 -> "[ $rawTime ]"
+        48 -> "▌ $rawTime ▐"
+        49 -> "⌁ $rawTime ⌁"
         else -> rawTime
     }
-    val date = SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
+    val date = if (compactDate) SimpleDateFormat("EEEE", trLocale).format(d).replaceFirstChar { it.uppercase(trLocale) } + " • " + SimpleDateFormat("d MMMM", trLocale).format(d) else SimpleDateFormat("d MMMM yyyy", trLocale).format(d) + "  " + SimpleDateFormat("EEEE", trLocale).format(d)
+    if(artTheme.isArtReferenceTheme() && clockStyle == 0) {
+        WidgetLongPressHost("clock",ui,modifier,editable) { ArtClockFace(artTheme,rawTime,if(ui.cfg.showDate.value||forceDate) date else null,size.value>=20f,Modifier.wrapContentWidth()) }
+        return
+    }
     val st = if (shadow) TextStyle(shadow = Shadow(themeColor(Color(0x99000000), LocalTheme.current), Offset(0f, 2f), 8f)) else TextStyle.Default
-    val offsetX = when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
+    val offsetX = if (compactDate) 0.dp else when (ClockAppearancePrefs.position.intValue) { 0 -> (-28).dp; 2 -> 28.dp; else -> 0.dp }
     WidgetLongPressHost("clock", ui, modifier.offset(x = offsetX).wrapContentWidth(), editable) {
         Column(Modifier.wrapContentWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (clockStyle >= 10) {
+            if (clockStyle in 10..39) {
                 val analogColor = when (clockStyle) {
-                    11, 15 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
-                    13, 19 -> themeColor(Color(0xFF62D9FF), LocalTheme.current)
-                    16 -> themeColor(Color(0xFF79E0B0), LocalTheme.current)
-                    18 -> Color.White
+                    11, 15, 20, 30 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
+                    13, 19, 21, 31 -> themeColor(Color(0xFF62D9FF), LocalTheme.current)
+                    16, 22, 32 -> themeColor(Color(0xFF79E0B0), LocalTheme.current)
+                    18, 23, 33 -> Color.White
+                    24, 34 -> themeColor(Color(0xFFC8A6FF), LocalTheme.current)
+                    25, 35 -> themeColor(Color(0xFFFF8D83), LocalTheme.current)
                     else -> clockColor
                 }
                 val oceanHues = LocalTheme.current.hues
-                Canvas(Modifier.size((size.value * 1.55f).coerceIn(54f, 112f).dp)) {
+                Canvas(Modifier.size((size.value * 1.55f).coerceIn(if (compactDate) 28f else 54f, if (compactDate) 56f else 112f).dp)) {
                     val radius = this.size.minDimension * 0.46f
                     val center = Offset(this.size.width / 2f, this.size.height / 2f)
                     val sw = (this.size.minDimension * if (clockStyle == 17) 0.035f else 0.022f).coerceAtLeast(1f)
                     drawCircle(analogColor.copy(alpha = 0.16f), radius, center)
                     if (oceanTheme) drawCircle(brush = Brush.sweepGradient(listOf(oceanHues.a, oceanHues.b, oceanHues.c, oceanHues.a)), radius = radius, center = center, style = Stroke(sw * 1.55f))
                     drawCircle(analogColor, radius, center, style = Stroke(sw))
-                    if (clockStyle == 17) drawCircle(analogColor.copy(alpha = 0.55f), radius * 0.82f, center, style = Stroke(sw * 0.65f))
+                    if (clockStyle == 17 || clockStyle in 20..39 && clockStyle % 4 == 0) drawCircle(analogColor.copy(alpha = 0.55f), radius * 0.82f, center, style = Stroke(sw * 0.65f))
+                    if (clockStyle in 20..39 && clockStyle % 3 == 0) drawCircle(analogColor.copy(alpha = 0.16f), radius * 0.70f, center, style = Stroke(sw * 0.55f))
                     for (i in 0 until 60) {
                         val angle = Math.toRadians(i * 6.0 - 90.0)
                         val major = i % 5 == 0
-                        val inner = radius * if (major) 0.78f else 0.88f
+                        val cardinal = i % 15 == 0
+                        val inner = radius * when {
+                            clockStyle in 20..39 && clockStyle % 5 == 0 && cardinal -> 0.68f
+                            major -> 0.78f
+                            clockStyle in 20..39 && clockStyle % 5 == 1 -> 0.91f
+                            else -> 0.88f
+                        }
                         val outer = radius * 0.94f
                         val p1 = Offset(center.x + inner * kotlin.math.cos(angle).toFloat(), center.y + inner * kotlin.math.sin(angle).toFloat())
                         val p2 = Offset(center.x + outer * kotlin.math.cos(angle).toFloat(), center.y + outer * kotlin.math.sin(angle).toFloat())
-                        if (clockStyle == 11 && major) drawCircle(analogColor, sw * 1.15f, p2)
-                        else drawLine(if (major) analogColor else analogColor.copy(alpha = 0.48f), p1, p2, if (major) sw * 1.6f else sw * 0.65f, cap = StrokeCap.Round)
+                        if ((clockStyle == 11 || clockStyle in 20..39 && clockStyle % 5 == 2) && major) drawCircle(analogColor, sw * 1.15f, p2)
+                        else if (clockStyle in 20..39 && clockStyle % 5 == 3 && major) drawCircle(analogColor, sw * 1.45f, p2)
+                        else drawLine(if (major || cardinal) analogColor else analogColor.copy(alpha = 0.48f), p1, p2, if (major || cardinal) sw * 1.6f else sw * 0.65f, cap = StrokeCap.Round)
                     }
                     val cal = Calendar.getInstance().apply { timeInMillis = now }
                     fun hand(degrees: Float, length: Float, width: Float, color: Color) {
@@ -410,7 +542,7 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
                     }
                     hand((cal.get(Calendar.HOUR) + cal.get(Calendar.MINUTE) / 60f) * 30f, 0.48f, sw * 2.8f, clockColor)
                     hand(cal.get(Calendar.MINUTE) * 6f, 0.72f, sw * 1.7f, clockColor)
-                    if (clockStyle != 12 && clockStyle != 18) hand(cal.get(Calendar.SECOND) * 6f, 0.82f, sw * 0.7f, analogColor)
+                    if (clockStyle != 12 && clockStyle != 18 && clockStyle % 3 != 0) hand(cal.get(Calendar.SECOND) * 6f, 0.82f, sw * 0.7f, analogColor)
                     drawCircle(analogColor, sw * 2.2f, center)
                 }
             } else {
@@ -426,6 +558,8 @@ fun ClockBlock(ui: UiCtx, size: TextUnit, modifier: Modifier = Modifier, dateSiz
 // ───────────────────────── Hava durumu ─────────────────────────
 @Composable
 fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, windy: Boolean = false) {
+    val artTheme=LocalTheme.current
+    if(artTheme.isArtReferenceTheme()) { ArtWeatherGlyph(artTheme,code,modifier.size(46.dp),windy); return }
     val transition = rememberInfiniteTransition(label = "weather-motion")
     val phase by transition.animateFloat(0f, 1f, animationSpec = infiniteRepeatable(tween(1400), repeatMode = RepeatMode.Restart), label = "weather-phase")
     val isSnow = code in setOf(71, 73, 75, 77, 85, 86)
@@ -471,28 +605,32 @@ fun AnimatedWeatherGlyph(code: Int, tint: Color, modifier: Modifier = Modifier, 
 }
 
 @Composable
-fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, forecastDays: Int = 5, editable: Boolean = true, title: String? = null) {
+fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = false, forecastDays: Int = 5, editable: Boolean = true, title: String? = null, accentOverride: Color? = null) {
+    val theme = LocalTheme.current
+    val art = theme.isArtReferenceTheme()
     WidgetLongPressHost("weather", ui, modifier, editable) {
-        val h = LocalTheme.current.hues
+        val weatherAccent = accentOverride ?: LocalTheme.current.hues.a
         val w = ui.live.weather
-        Panel(Modifier.fillMaxSize(), title?.takeIf { it.isNotBlank() }) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val narrow = maxWidth < 180.dp
+            Panel(Modifier.fillMaxSize(), title?.takeIf { it.isNotBlank() }) {
             if (w == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Public, null, tint = Ink.muted, modifier = Modifier.size(28.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Rounded.Public, null, tint = if(art) homeMuted(theme) else Ink.muted, modifier = Modifier.size(if (narrow) 20.dp else 28.dp))
+                    Spacer(Modifier.width(if (narrow) 4.dp else 8.dp))
                     Column {
-                        Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = Ink.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Text(ui.city.name + " • internet gerekir", color = Ink.muted, fontSize = 9.sp)
+                        Text(if (ui.live.weatherFailed) "Hava verisi alınamadı" else "Hava yükleniyor…", color = if(art) homeInk(theme) else Ink.text, fontSize = if (narrow) 9.sp else 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(ui.city.name + " • internet gerekir", color = if(art) homeMuted(theme) else Ink.muted, fontSize = if (narrow) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AnimatedWeatherGlyph(w.code, h.a, Modifier.size(38.dp), windy = w.wind >= 25)
+                    AnimatedWeatherGlyph(w.code, weatherAccent, Modifier.size(if (narrow) 25.dp else 38.dp), windy = w.wind >= 25)
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text(w.temp.toString() + "°C", color = Ink.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                        Text(wxText(w.code), color = Ink.text, fontSize = 10.sp)
-                        Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind.toString() + " km/sa", color = Ink.muted, fontSize = 8.sp, maxLines = 1)
+                        Text(w.temp.toString() + "°C", color = if(art) homeInk(theme) else Ink.text, fontSize = if (narrow) 17.sp else if(art) 32.sp else 24.sp, fontFamily = artTitleFont(theme), fontWeight = if(art) FontWeight.Normal else FontWeight.Bold)
+                        Text(wxText(w.code), color = if(art) homeInk(theme) else Ink.text, fontSize = if (narrow) 8.sp else 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(ui.city.name + " • nem %" + w.humidity + " • " + w.wind.toString() + " km/sa", color = if(art) homeMuted(theme) else Ink.muted, fontSize = if (narrow) 6.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 val updatedMinutes = ((System.currentTimeMillis() - w.fetchedAt).coerceAtLeast(0L) / 60_000L).toInt()
@@ -502,7 +640,7 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                         updatedMinutes == 1 -> "1 dakika önce güncellendi"
                         else -> updatedMinutes.toString() + " dakika önce güncellendi"
                     },
-                    color = Ink.muted, fontSize = 7.sp, maxLines = 1
+                    color = if(art) homeMuted(theme) else Ink.muted, fontSize = 7.sp, maxLines = 1
                 )
                 if (forecast && w.days.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
@@ -511,19 +649,20 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
                             Column(
                                 Modifier.width(if (forecastDays <= 5) 62.dp else 48.dp)
                                     .clip(RoundedCornerShape(11.dp))
-                                    .background(Color.White.copy(alpha = .045f))
+                                    .then(if(art) Modifier.artUtilitySurface(theme) else Modifier.background(Color.White.copy(alpha = .045f)))
                                     .padding(vertical = 7.dp, horizontal = 3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Text(d.label.replaceFirstChar { it.uppercase(Locale("tr")) }, color = Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
-                                AnimatedWeatherGlyph(d.code, h.a, Modifier.size(if (forecastDays <= 5) 25.dp else 20.dp), windy = w.wind >= 25)
-                                Text(d.max.toString() + "°", color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text(d.min.toString() + "°", color = Ink.muted, fontSize = 8.sp)
+                                Text(d.label.replaceFirstChar { it.uppercase(Locale("tr")) }, color = if(art) homeMuted(theme) else Ink.muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                                AnimatedWeatherGlyph(d.code, weatherAccent, Modifier.size(if (forecastDays <= 5) 25.dp else 20.dp), windy = w.wind >= 25)
+                                Text(d.max.toString() + "°", color = if(art) homeInk(theme) else Ink.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(d.min.toString() + "°", color = if(art) homeMuted(theme) else Ink.muted, fontSize = 8.sp)
                             }
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -531,8 +670,8 @@ fun WeatherPanel(ui: UiCtx, modifier: Modifier = Modifier, forecast: Boolean = f
 
 // ───────────────────────── Namaz vakitleri ─────────────────────────
 @Composable
-fun PrayerPanel(ui: UiCtx, modifier: Modifier = Modifier, list: Boolean = false, editable: Boolean = true, fullDashboard: Boolean = false, expanded: Boolean = false) {
-    WidgetLongPressHost("prayer", ui, modifier, editable) { if (fullDashboard) PrayerDashboard(ui, Modifier.fillMaxSize(), expanded) else PrayerMiniPanel(ui, Modifier.fillMaxSize()) }
+fun PrayerPanel(ui: UiCtx, modifier: Modifier = Modifier, list: Boolean = false, editable: Boolean = true, fullDashboard: Boolean = false, expanded: Boolean = false, accentOverride: Color? = null) {
+    WidgetLongPressHost("prayer", ui, modifier, editable) { if (fullDashboard) PrayerDashboard(ui, Modifier.fillMaxSize(), expanded) else PrayerMiniPanel(ui, Modifier.fillMaxSize(), accentOverride) }
 }
 
 // ───────────────────────── Sistem durumu ─────────────────────────
@@ -598,10 +737,12 @@ fun SystemPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tr
 
 // ───────────────────────── Medya ─────────────────────────
 @Composable
-fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = true) {
+fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = true, accentOverride: Color? = null) {
     WidgetLongPressHost("media", ui, modifier, editable) {
-    val h = LocalTheme.current.hues
+    val mediaAccent = accentOverride ?: LocalTheme.current.hues.a
     val m = ui.live.media
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val narrow = maxWidth < 180.dp
     Panel(Modifier.fillMaxSize(), "Şu an çalıyor") {
         when {
             !ui.live.mediaPermission -> {
@@ -609,23 +750,23 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
                 Spacer(Modifier.height(4.dp))
                 GlassButton("İzin ver", Icons.Rounded.Notifications) { ui.go("permissions") }
             }
-            m == null -> Text("Çalan medya yok.", color = Ink.muted, fontSize = 10.sp)
+            m == null -> Text("Çalan medya yok.", color = Ink.muted, fontSize = if (narrow) 8.sp else 10.sp, maxLines = 1)
             else -> Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(Ink.glass)) {
+                    Box(Modifier.size(if (narrow) 30.dp else 46.dp).clip(RoundedCornerShape(10.dp)).background(Ink.glass)) {
                         if (m.art != null) Image(m.art, null, Modifier.fillMaxSize())
-                        else Icon(Icons.Rounded.ViewInAr, null, tint = h.a, modifier = Modifier.align(Alignment.Center).size(22.dp))
+                        else Icon(Icons.Rounded.ViewInAr, null, tint = mediaAccent, modifier = Modifier.align(Alignment.Center).size(22.dp))
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(m.title, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (m.artist.isBlank()) m.app else m.artist + " • " + m.app, color = Ink.muted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            MiniIcon(Icons.Rounded.SkipPrevious) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
-                            MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) {
+                        Text(m.title, color = Ink.text, fontSize = if (narrow) 8.sp else 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (m.artist.isBlank()) m.app else m.artist + " • " + m.app, color = Ink.muted, fontSize = if (narrow) 6.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            MiniIcon(Icons.Rounded.SkipPrevious, size = if (narrow) 20.dp else 26.dp, tintOverride = mediaAccent) { try { m.controller.transportControls.skipToPrevious() } catch (_: Exception) {} }
+                            MiniIcon(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, size = if (narrow) 20.dp else 26.dp, tintOverride = mediaAccent) {
                                 try { if (m.playing) m.controller.transportControls.pause() else m.controller.transportControls.play() } catch (_: Exception) {}
                             }
-                            MiniIcon(Icons.Rounded.SkipNext) { try { m.controller.transportControls.skipToNext() } catch (_: Exception) {} }
+                            MiniIcon(Icons.Rounded.SkipNext, size = if (narrow) 20.dp else 26.dp, tintOverride = mediaAccent) { try { m.controller.transportControls.skipToNext() } catch (_: Exception) {} }
                         }
                     }
                 }
@@ -639,14 +780,15 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
         }
     }
     }
+    }
 }
 
 @Composable
-fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, size: Dp = 26.dp, tintOverride: Color? = null, onClick: () -> Unit) {
     val h = LocalTheme.current.hues
-    FocusBox(Modifier.size(26.dp), CircleShape, onClick = onClick) { f ->
+    FocusBox(Modifier.size(size), CircleShape, onClick = onClick) { f ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(15.dp))
+            Icon(icon, null, tint = if (f) Color.White else (tintOverride ?: h.a), modifier = Modifier.size(15.dp))
         }
     }
 }
@@ -674,38 +816,83 @@ fun QuickPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
 
 // ───────────────────────── Durum simgeleri ─────────────────────────
 @Composable
-private fun StatusBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, onClick: () -> Unit) {
-    val h = LocalTheme.current.hues
-    FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = onClick) { focused ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (focused) Color.White else tint, modifier = Modifier.size(16.dp))
-            if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
-                .clip(RoundedCornerShape(2.dp)).background(h.a))
+private fun StatusBtn(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    compact: Boolean = false,
+    appearanceKey: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    val theme = LocalTheme.current
+    val context = LocalContext.current
+    val appearance = if (appearanceKey != null) ThemeElementAppearancePrefs.get(context, theme.id, "top.$appearanceKey") else ThemeElementAppearance()
+    val shape = RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
+    val baseSize = if (compact) 19.dp else 24.dp
+    val width = baseSize * (0.85f + appearance.width * 0.075f)
+    val height = baseSize * (0.85f + appearance.height * 0.075f)
+    val customSurface = appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
+    var showAppearance by remember(theme.id, appearanceKey) { mutableStateOf(false) }
+    FocusBox(
+        Modifier.size(width, height).then(if (appearanceKey != null) themeElementMotion(appearance) else Modifier),
+        shape,
+        showFocusBorder = !customSurface,
+        bareSurface = customSurface,
+        onLongClick = { if (onLongClick != null) onLongClick() else showAppearance = true },
+        onClick = onClick
+    ) { focused ->
+        val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color.Transparent
+        Box(
+            Modifier.fillMaxSize().clip(shape)
+                .then(if (appearance.backgroundPack > 0) Modifier.background(themeElementBackgroundBrush(appearance, base, tint), shape)
+                    else if (appearance.background != 0x332A3548) Modifier.background(base, shape) else Modifier)
+                .then(if (appearance.border != 0x667E9AB8) Modifier.border(1.dp, Color(appearance.border), shape) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null,
+                tint = if (focused) Color.White else themeElementIconTint(appearance, if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else tint, tint),
+                modifier = Modifier.size(if (compact) minOf(width, height) * .68f else minOf(width, height) * .70f))
+            if (focused) Box(Modifier.align(Alignment.BottomCenter).width(if (compact) 10.dp else 12.dp).height(2.dp)
+                .clip(RoundedCornerShape(2.dp)).background(tint))
         }
     }
+    if (showAppearance && appearanceKey != null) ThemeElementAppearanceDialog(
+        themeId = theme.id,
+        elementId = "top.$appearanceKey",
+        title = when (appearanceKey) {
+            "wifi" -> "Wi-Fi"
+            "bluetooth" -> "Bluetooth"
+            "sound" -> "Ses"
+            "notifications" -> "Bildirimler"
+            else -> appearanceKey
+        },
+        onDismiss = { showAppearance = false }
+    )
 }
 
 @Composable
-fun StatusIcons(ui: UiCtx) {
+fun StatusIcons(
+    ui: UiCtx,
+    accentOverride: Color? = null,
+    compact: Boolean = false,
+    onLongClick: ((String) -> Unit)? = null
+) {
     val h = LocalTheme.current.hues
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        StatusBtn(Icons.Rounded.Wifi, Color(0xFF55C9F5)) { ui.quick() }
-        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, Color(0xFF62DDA7)) { ui.quick() }
-        FocusBox(Modifier.size(24.dp), RoundedCornerShape(0.dp), onClick = { ui.go("notif") }) { focused ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Notifications, null, tint = if (focused) Color.White else Color(0xFFFFB45F), modifier = Modifier.size(18.dp))
-                if (ui.live.notifCount > 0) Box(Modifier.align(Alignment.TopEnd).size(5.dp).clip(CircleShape).background(themeColor(Color(0xFFFF4D5E), LocalTheme.current)))
-                if (focused) Box(Modifier.align(Alignment.BottomCenter).width(12.dp).height(2.dp)
-                    .clip(RoundedCornerShape(2.dp)).background(h.a))
-            }
-        }
+    val statusAccent = accentOverride ?: h.a
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 7.dp)) {
+        StatusBtn(Icons.Rounded.Wifi, statusAccent, compact, "wifi", { onLongClick?.invoke("wifi") }) { ui.quick() }
+        StatusBtn(Icons.Rounded.Bluetooth, statusAccent, compact, "bluetooth", { onLongClick?.invoke("bluetooth") }) { ui.quick() }
+        StatusBtn(if (ui.live.muted || ui.live.volumePct == 0) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+            statusAccent, compact, "sound", { onLongClick?.invoke("sound") }) { ui.quick() }
+        StatusBtn(Icons.Rounded.Notifications, statusAccent, compact, "notifications",
+            { onLongClick?.invoke("notifications") }) { ui.go("notif") }
     }
 }
 
 @Composable
 fun ThemeChip(ui: UiCtx) {
     val t = LocalTheme.current
-    GlassButton(t.title, Icons.Rounded.Palette) { ui.cfg.cycle("theme", ui.cfg.theme, Themes.size) }
+    GlassButton("Temalar", Icons.Rounded.Palette) { ui.go("theme_install") }
 }
 
 @Composable
@@ -866,7 +1053,7 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier, expanded: Boolean = false) {
+fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifier, expanded: Boolean = false, fullDetail: Boolean = false) {
     val feedItems = remember(snapshot.items) {
         snapshot.items.distinctBy { item ->
             item.title.trim().lowercase(trLocale).replace(Regex("[^\\p{L}\\p{N}]"), "")
@@ -895,14 +1082,16 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
     }
     Panel(modifier, title = title, pad = 7.dp) {
         if (expanded) {
+            if (fullDetail && snapshot.error != null && feedItems.isNotEmpty()) Text(snapshot.error.orEmpty(), color = homeMuted(LocalTheme.current), fontSize = 12.sp)
+
             if (feedItems.isEmpty()) {
-                Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp)
+                Text(snapshot.error ?: "Akış yükleniyor…", color = homeMuted(LocalTheme.current), fontSize = 9.sp)
             } else {
                 LazyColumn(
                     Modifier.fillMaxWidth().weight(1f).focusGroup(),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    items(feedItems.take(8)) { item ->
+                    items(if (fullDetail) feedItems else feedItems.take(8)) { item ->
                         FocusBox(
                             Modifier.fillMaxWidth(),
                             RoundedCornerShape(8.dp),
@@ -917,17 +1106,27 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                val marketMark = when (item.title.trim().lowercase(trLocale)) {
+                                    "bitcoin" -> "₿"
+                                    "ethereum" -> "Ξ"
+                                    "altın" -> "Au"
+                                    "borsa istanbul 100" -> "BIST"
+                                    "dolar" -> "$"
+                                    "euro" -> "€"
+                                    "sterlin" -> "£"
+                                    else -> "i"
+                                }
                                 val thumbnail = rememberFeedThumbnail(item.imageUrl, item.link)
                                 if (thumbnail != null) {
                                     Image(thumbnail, contentDescription = null, modifier = Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                 } else {
                                     Box(Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)).background(themeColor(Color(0x332D3B50), LocalTheme.current)), contentAlignment = Alignment.Center) {
-                                        Text("i", color = Ink.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(marketMark, color = if (marketMark == "i") Ink.muted else LocalTheme.current.hues.a, fontSize = if (marketMark == "BIST") 9.sp else 16.sp, fontWeight = FontWeight.ExtraBold)
                                     }
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(item.title, color = homeInk(LocalTheme.current), fontSize = if (fullDetail) 14.sp else 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (item.detail.isNotBlank()) Text(item.detail, color = LocalTheme.current.hues.a, fontSize = if (fullDetail) 11.sp else 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -948,11 +1147,11 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                 )
                 Box(Modifier.width(1.dp).height(15.dp).background(Ink.line))
                 if (tickerText.isBlank()) {
-                    Text(snapshot.error ?: "Akış yükleniyor…", color = Ink.muted, fontSize = 9.sp, maxLines = 1)
+                    Text(snapshot.error ?: "Akış yükleniyor…", color = homeMuted(LocalTheme.current), fontSize = 9.sp, maxLines = 1)
                 } else {
                     Text(
                         tickerText,
-                        color = Ink.text,
+                        color = homeInk(LocalTheme.current),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -966,7 +1165,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                         }
                     )
                 }
-                Text(if (snapshot.error != null) "ÖNB." else "CANLI", color = Ink.muted, fontSize = 7.sp, maxLines = 1)
+                Text(if (snapshot.error != null) "ÖNB." else "CANLI", color = homeMuted(LocalTheme.current), fontSize = 7.sp, maxLines = 1)
             }
         }
     }
@@ -974,7 +1173,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
         Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(themeColor(Color(0xFF101827), LocalTheme.current))) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
+                    Text(item.title, color = homeInk(LocalTheme.current), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
                     GlassButton("Kapat", Icons.Rounded.Stop) { opened = null }
                 }
                 AndroidView(factory = { context -> WebView(context).apply {
@@ -1118,19 +1317,22 @@ private fun ReferenceDockTile(
     iconSize: Dp,
     label: Boolean,
     focusScaleFactor: Float,
-    tileIndex: Int
+    tileIndex: Int,
+    onLongClick: (() -> Unit)? = null
 ) {
     val shape = remember { ReferenceDockTileShape() }
     val activeTheme = LocalTheme.current
-    val referenceDockPalette = listOf(
-        Color(0xFFE32636), Color(0xFFB71936), Color(0xFF1769B5), Color(0xFF3157A5),
-        Color(0xFF078B78), Color(0xFF174A91), Color(0xFF7434B5), Color(0xFFB58A28),
-        Color(0xFF267C9B), Color(0xFF8A315B)
-    )
+    val context = LocalContext.current
+    val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
+    val itemShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else shape
+    val widthScale = 0.85f + appearance.width * 0.075f
+    val heightScale = 0.85f + appearance.height * 0.075f
+    val customBackground = appearance.background != 0x332A3548 || appearance.backgroundPack > 0
+    val customBorder = appearance.border != 0x667E9AB8
     // Referans renkleri yalnızca özgün Mosaic temasında kullanılır.
     // Diğer temalarda bütün dock kutuları seçili temanın ana/ikincil renklerinden üretilir.
-    val accent = if (activeTheme.id == "midnight") referenceDockPalette[tileIndex.mod(referenceDockPalette.size)]
-        else if (tileIndex % 2 == 0) activeTheme.hues.a else activeTheme.hues.b
+    val palette = homeDockPalette(activeTheme)
+    val accent = palette[tileIndex.mod(palette.size)]
     val secondary = Color(
         red = (accent.red * .72f).coerceIn(0f, 1f),
         green = (accent.green * .72f).coerceIn(0f, 1f),
@@ -1144,9 +1346,9 @@ private fun ReferenceDockTile(
         alpha = 1f
     )
     FocusBox(
-        Modifier.width(tileWidth).height(34.dp),
-        shape,
-        onLongClick = { ui.sheet(app) },
+        Modifier.width(tileWidth * widthScale).height(48.dp * heightScale).then(themeElementMotion(appearance)),
+        itemShape, bareSurface = true, showFocusBorder = false,
+        onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) },
         onClick = { ui.open(app) }
     ) { focused ->
         val scale by animateFloatAsState(
@@ -1157,34 +1359,43 @@ private fun ReferenceDockTile(
         Column(
             Modifier.fillMaxSize()
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(shape)
+                .then(if (appearance.shadow > 1 || appearance.glow > 0) Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, itemShape) else Modifier)
+                .clip(itemShape)
                 .background(
-                    Brush.verticalGradient(
+                    if (customBackground) {
+                        val base = Color(appearance.background)
+                        if (appearance.backgroundPack > 0) themeElementBackgroundBrush(appearance, base, accent)
+                        else Brush.verticalGradient(listOf(base, base.copy(alpha = .82f)))
+                    } else Brush.verticalGradient(
                         if (focused) listOf(accent.copy(red = (accent.red * 1.12f).coerceAtMost(1f),
                             green = (accent.green * 1.12f).coerceAtMost(1f),
                             blue = (accent.blue * 1.12f).coerceAtMost(1f)), secondary)
+                        else if (activeTheme.light) listOf(androidx.compose.ui.graphics.lerp(accent, Color.White, .68f), androidx.compose.ui.graphics.lerp(accent, Color.White, .88f))
                         else listOf(accent.copy(alpha = .92f), deepAccent.copy(alpha = .96f))
-                    )
+                    ),
+                    itemShape
                 )
                 .border(
                     if (focused) 2.dp else 1.2.dp,
-                    Brush.horizontalGradient(
+                    if (customBorder) Brush.horizontalGradient(listOf(Color(appearance.border), Color(appearance.border)))
+                    else Brush.horizontalGradient(
                         if (focused) listOf(Color.White.copy(alpha = .95f), accent, Color.White.copy(alpha = .95f))
                         else listOf(accent, secondary.copy(alpha = .92f), accent)
                     ),
-                    shape
+                    itemShape
                 )
                 .padding(horizontal = 2.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Image(rememberAppIcon(app), app.label, Modifier.size(iconSize.coerceIn(22.dp, 26.dp)).clip(RoundedCornerShape(8.dp)))
+            Image(rememberAppIcon(app), app.label, Modifier.size(iconSize.coerceIn(22.dp, 29.dp)).clip(RoundedCornerShape(8.dp)))
             if (label) {
                 Text(
                     app.label,
-                    color = if (focused) Color.White else themeColor(Color(0xFFE9DFCB), LocalTheme.current),
-                    fontSize = 6.sp,
+                    color = if (activeTheme.light && !focused) homeInk(activeTheme) else Color.White,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
+                    fontFamily = themeElementFontFamily(appearance),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
@@ -1195,14 +1406,15 @@ private fun ReferenceDockTile(
 }
 
 @Composable
-private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp) {
+private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp, onLongClick: () -> Unit = {}) {
     val shape = remember { ReferenceDockTileShape() }
     val theme = LocalTheme.current
-    val accent = if (theme.id == "midnight") Color(0xFFE4B93F) else theme.hues.a
-    val deep = if (theme.id == "midnight") Color(0xFF8D6418) else theme.hues.b
+    val accent = if (theme.light) Color(0xFFB8C6D6) else homeDockPalette(theme).last()
+    val deep = if (theme.light) Color(0xFFE8EDF4) else androidx.compose.ui.graphics.lerp(accent, Color.Black, .64f)
     FocusBox(
-        Modifier.width(tileWidth).height(34.dp),
-        shape,
+        Modifier.width(tileWidth).height(48.dp),
+        shape, bareSurface = true, showFocusBorder = false,
+        onLongClick = onLongClick,
         onClick = { ui.goApps("Tümü") }
     ) { focused ->
         Column(
@@ -1225,16 +1437,32 @@ private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp) {
             Icon(
                 Icons.Rounded.Apps,
                 contentDescription = "Tüm uygulamalar",
-                tint = Color.White,
+                tint = if (theme.light && !focused) homeInk(theme) else Color.White,
                 modifier = Modifier.size(iconSize.coerceIn(18.dp, 22.dp))
             )
             Text(
                 "TÜMÜ",
-                color = Color.White,
-                fontSize = 6.sp,
+                color = if (theme.light && !focused) homeInk(theme) else Color.White,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1
             )
+        }
+    }
+}
+
+@Composable
+private fun DockAllAppsButton(onLongClick: () -> Unit, onClick: () -> Unit) {
+    val theme = LocalTheme.current
+    FocusBox(Modifier.width(58.dp).height(36.dp), RoundedCornerShape(11.dp),
+        onLongClick = onLongClick, onClick = onClick) { focused ->
+        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+            .background(hayalSurfaceBrush(theme,focused))
+            .border(if (focused) 1.5.dp else 1.dp, if (focused) Color.White else theme.hues.a.copy(alpha = .55f), RoundedCornerShape(11.dp))
+            .padding(horizontal = 5.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Apps, null, tint = homeInk(theme), modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(3.dp))
+            Text("Tümü", color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1244,18 +1472,29 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val glassTheme = t.id == "glass-label"
-    val oceanTheme = t.id == "ember"
+    val oceanTheme = false
     val themedGlass = glassTheme || oceanTheme
     val g = LocalGlass.current
     val context = LocalContext.current
-    val advanced = remember(context) { AdvancedPrefs(context) }
+    val advanced = remember(context) { AdvancedPrefs.get(context) }
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
-    val iconShapeKind = if (angledTiles) 2 else dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
+    val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
+    var showDockAppearance by remember { mutableStateOf(false) }
+    var dockAppearanceRevision by remember { mutableIntStateOf(0) }
+    val appearanceRevision = dockAppearanceRevision
+    val iconShapeKind = if (angledTiles) 2 else dockPrefs.getInt("iconShape", if (t.isParchmentTheme()) 1 else 0).coerceIn(0, 4)
     val showIconRing = if (themedGlass) false else dockPrefs.getBoolean("showIconRing", true)
-    val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
+    val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", if (angledTiles) 7 else 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
+    val dockWidthScale = if (t.isSignatureTheme()) 1f else dockPrefs.getFloat("dockWidthScale", 1f).coerceIn(.7f, 1.3f)
+    val dockHeightScale = dockPrefs.getFloat("dockHeightScale", 1f).coerceIn(.7f, 1.3f)
+    val customLabelColorIndex = dockPrefs.getInt("customLabelColor", -1)
+    val customTileColorIndex = dockPrefs.getInt("customTileColor", -1)
+    val dockLabelSize = (7 + dockPrefs.getInt("labelSize", 4).coerceIn(0, 6)).sp
+    val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else if (t.isArtReferenceTheme() || t.isSignatureTheme()) homeInk(t) else null
+    val dockTileColor = if (customTileColorIndex in dockPalette.indices) dockPalette[customTileColorIndex] else null
     val itemGap = if (angledTiles) 0.dp else dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
-    val showLabels = dockPrefs.getBoolean("showLabels", false)
+    val showLabels = dockPrefs.getBoolean("showLabels", true)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
     val macStyle = visualStyle == 4 || visualStyle == 5
@@ -1282,7 +1521,8 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         }
     }
     val fill = t.panelFill.copy(alpha = (t.panelFill.alpha * g * backgroundAlpha).coerceIn(0f, 0.97f))
-    val borderBrush = if (themedGlass) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else if (angledTiles) Brush.horizontalGradient(listOf(themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0xFF8D681A), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current))) else when (visualStyle) {
+    val customBorderIndex = dockPrefs.getInt("customBorderColor", -1)
+    val borderBrush = if (customBorderIndex in dockPalette.indices) Brush.horizontalGradient(listOf(dockPalette[customBorderIndex], dockPalette[customBorderIndex].copy(alpha = .55f))) else if (themedGlass) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else if (angledTiles) Brush.horizontalGradient(listOf(themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0xFF8D681A), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current))) else when (visualStyle) {
         1 -> Brush.verticalGradient(listOf(Color.White.copy(alpha = .55f), t.border1.copy(alpha = .35f)))
         2 -> Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c))
         4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDF7FAFF), LocalTheme.current), themeColor(Color(0x88AAB8CC), LocalTheme.current)))
@@ -1294,7 +1534,8 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         10 -> Brush.horizontalGradient(listOf(themeColor(Color(0xFFB7C6D8), LocalTheme.current), themeColor(Color(0xFF64748B), LocalTheme.current)))
         else -> Brush.horizontalGradient(listOf(t.border1, t.border2))
     }
-    val dockBackground = if (themedGlass) Brush.linearGradient(listOf(t.hues.a.copy(alpha = .22f), Color(0xF51B2939), t.hues.b.copy(alpha = .19f), Color(0xF50A1422), t.hues.c.copy(alpha = .13f))) else if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
+    val customBackgroundIndex = dockPrefs.getInt("customBackgroundColor", -1)
+    val dockBackground = if (customBackgroundIndex in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[customBackgroundIndex].copy(alpha = backgroundAlpha), dockPalette[customBackgroundIndex].copy(alpha = backgroundAlpha * .72f))) else if (t.isArtReferenceTheme() || t.isSignatureTheme()) hayalSurfaceBrush(t) else if (themedGlass) Brush.linearGradient(listOf(t.hues.a.copy(alpha = .22f), Color(0xF51B2939), t.hues.b.copy(alpha = .19f), Color(0xF50A1422), t.hues.c.copy(alpha = .13f))) else if (angledTiles) Brush.verticalGradient(listOf(themeColor(Color(0xEE15110A), LocalTheme.current), themeColor(Color(0xF5070708), LocalTheme.current))) else when (visualStyle) {
         2 -> Brush.horizontalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .28f), t.hues.b.copy(alpha = backgroundAlpha * .38f), t.hues.c.copy(alpha = backgroundAlpha * .28f)))
         4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE9EDF5), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xB8AAB6C9), LocalTheme.current).copy(alpha = backgroundAlpha)))
         5 -> Brush.linearGradient(listOf(themeColor(Color(0xDD173B38), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD1B2C59), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xDD40265C), LocalTheme.current).copy(alpha = backgroundAlpha)))
@@ -1307,14 +1548,16 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         else -> Brush.verticalGradient(listOf(fill, fill))
     }
     BoxWithConstraints(
-        modifier = if (angledTiles && !themedGlass) modifier else modifier.clip(shape).background(dockBackground)
-            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && (themedGlass || !angledTiles)) Modifier.border(if (themedGlass || visualStyle == 2 || macStyle) 1.5.dp else 1.dp, if (themedGlass) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else borderBrush, shape) else Modifier)
+        modifier = (if (angledTiles && !themedGlass && customBackgroundIndex !in dockPalette.indices) modifier else modifier.clip(shape).background(dockBackground)
+            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && (themedGlass || !angledTiles || customBorderIndex in dockPalette.indices) && dockPrefs.getInt("borderWidth", 2) > 0) Modifier.border((dockPrefs.getInt("borderWidth", 2).coerceIn(0, 4) * .5f).dp, if (customBorderIndex in dockPalette.indices) borderBrush else if (themedGlass) Brush.horizontalGradient(listOf(t.hues.a, t.hues.b, t.hues.c, t.hues.a)) else borderBrush, shape) else Modifier))
             .padding(
                 horizontal = if (angledTiles) 2.dp else if (dockPadding >= 0) dockPadding.dp else if (macStyle) 14.dp else 10.dp,
                 vertical = if (angledTiles) 1.dp else if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
-            )
+            ).graphicsLayer { scaleX = dockWidthScale; scaleY = dockHeightScale }
     ) {
         val uniqueDockItems = dockItems.distinctBy { it.pkg }
+        val iconBudget = ((maxHeight - (dockRows-1).coerceAtLeast(0).dp) / dockRows.coerceAtLeast(1) - if(showLabels) 30.dp else 8.dp).coerceAtLeast(18.dp)
+        val dockIconSize=(size*iconScale).coerceIn(20.dp,52.dp).coerceAtMost(iconBudget)
         val tilesPerRow = if (dockRows == 1) uniqueDockItems.size else
             (uniqueDockItems.size + dockRows.coerceIn(2, 3) - 1) / dockRows.coerceIn(2, 3)
         val overlapRatio = .18f
@@ -1322,44 +1565,52 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         val referenceTileWidth = if (tilesPerRow <= 0) 72.dp else
             (availableTileWidth / (tilesPerRow - overlapRatio * (tilesPerRow - 1).coerceAtLeast(0))).coerceIn(48.dp, 140.dp)
         val angledItemGap = if (angledTiles) -(referenceTileWidth * overlapRatio) else itemGap
+        // Fit every visible app across the actual row; overflow remains horizontally scrollable.
+        fun fullDockTileWidth(count: Int, hasAll: Boolean): Dp? {
+            if (!t.isSignatureTheme() || angledTiles || count <= 0) return null
+            val rowWidth = maxWidth - (if (hasAll) 60.dp else 0.dp)
+            return ((rowWidth - itemGap * (count - 1)) / count).coerceAtLeast(82.dp)
+        }
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (dockItems.isEmpty()) {
-                    GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
+                    DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
                 } else {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
-                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing) }
+                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton), onLongClick = { ui.sheet(app) }) }
                     }
                     if (showAllButton) {
-                        if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size)
-                        else GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                        if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
+                        else DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
                     }
                 }
             }
         } else {
             val rows = dockRows.coerceIn(2, 3)
-            val perRow = (dockItems.size + rows - 1) / rows
+            val perRow = (uniqueDockItems.size + rows - 1) / rows
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 repeat(rows) { rowIndex ->
-                    Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val rowItems = uniqueDockItems.drop(rowIndex * perRow).take(perRow)
+                    Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         LazyRow(
                             Modifier.weight(1f).fillMaxWidth().focusGroup(),
                             horizontalArrangement = Arrangement.spacedBy(angledItemGap),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            itemsIndexed(uniqueDockItems.drop(rowIndex * perRow).take(perRow), key = { _, app -> app.pkg }) { index, app ->
-                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing)
+                            itemsIndexed(rowItems, key = { _, app -> app.pkg }) { index, app ->
+                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(rowItems.size, rowIndex == rows - 1 && showAllButton), onLongClick = { ui.sheet(app) })
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) {
-                            if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size)
-                            else GlassButton("Tümü", Icons.Rounded.Apps) { ui.goApps("Tümü") }
+                            if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
+                            else DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
                         }
                     }
                 }
             }
         }
     }
+    if (showDockAppearance) DockAppearanceDialog(onDismiss = { showDockAppearance = false }, onChanged = { dockAppearanceRevision++ })
 }
 
 /** Dikey dock (Midnight Ocean). */
@@ -1370,14 +1621,24 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val g = LocalGlass.current
     val context = LocalContext.current
     val dockPrefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    var showDockAppearance by remember { mutableStateOf(false) }
+    var dockAppearanceRevision by remember { mutableIntStateOf(0) }
+    val appearanceRevision = dockAppearanceRevision
+    val dockPalette = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
     val iconShapeKind = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
     val showIconRing = dockPrefs.getBoolean("showIconRing", true)
     val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 1.5f)
+    val customLabelColorIndex = dockPrefs.getInt("customLabelColor", -1)
+    val customTileColorIndex = dockPrefs.getInt("customTileColor", -1)
+    val dockLabelSize = (7 + dockPrefs.getInt("labelSize", 4).coerceIn(0, 6)).sp
+    val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else null
+    val dockTileColor = if (customTileColorIndex in dockPalette.indices) dockPalette[customTileColorIndex] else null
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
     val showLabels = dockPrefs.getBoolean("showLabels", false)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
+    val customBorderIndex = dockPrefs.getInt("customBorderColor", -1)
     val showAllButton = dockPrefs.getBoolean("showAllButton", true)
     val showBrandMark = dockPrefs.getBoolean("showBrandMark", true)
     val showBorder = dockPrefs.getBoolean("showBorder", true)
@@ -1393,7 +1654,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
         10 -> RoundedCornerShape(6.dp)
         else -> RoundedCornerShape(30.dp)
     }
-    val railBackground = when (visualStyle) {
+    val railBackground = if (dockPrefs.getInt("customBackgroundColor", -1) in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[dockPrefs.getInt("customBackgroundColor", -1)].copy(alpha = backgroundAlpha), dockPalette[dockPrefs.getInt("customBackgroundColor", -1)].copy(alpha = backgroundAlpha * .72f))) else when (visualStyle) {
         2 -> Brush.verticalGradient(listOf(t.hues.a.copy(alpha = backgroundAlpha * .3f), t.hues.b.copy(alpha = backgroundAlpha * .4f), t.hues.c.copy(alpha = backgroundAlpha * .3f)))
         4 -> Brush.verticalGradient(listOf(themeColor(Color(0xDDE9EDF5), LocalTheme.current).copy(alpha = backgroundAlpha), themeColor(Color(0xB8AAB6C9), LocalTheme.current).copy(alpha = backgroundAlpha)))
         8 -> Brush.verticalGradient(listOf(themeColor(Color(0x3323CFFF), LocalTheme.current), themeColor(Color(0x443D2BFF), LocalTheme.current), themeColor(Color(0x33FF4D9D), LocalTheme.current)))
@@ -1404,26 +1665,28 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     }
     Column(
         modifier.clip(shape).background(railBackground)
-            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3) Modifier.border(if (visualStyle == 2 || visualStyle == 4 || visualStyle == 5) 1.5.dp else 1.dp, Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
+            .then(if (showBorder && backgroundAlpha > 0f && visualStyle != 3 && dockPrefs.getInt("borderWidth", 2) > 0) Modifier.border((dockPrefs.getInt("borderWidth", 2).coerceIn(0, 4) * .5f).dp, if (customBorderIndex in dockPalette.indices) Brush.verticalGradient(listOf(dockPalette[customBorderIndex], dockPalette[customBorderIndex].copy(alpha = .55f))) else Brush.verticalGradient(listOf(t.border1, t.border2)), shape) else Modifier)
             .padding(vertical = railPadding.dp, horizontal = (railPadding / 2).dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         if (showBrandMark) HLogo(34.dp)
         if (dockItems.isEmpty()) {
-            FocusBox(Modifier.size(42.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { focused ->
+            FocusBox(Modifier.size(42.dp), CircleShape, onLongClick = { showDockAppearance = true }, onClick = { ui.goApps("Tümü") }) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Add, null, tint = if (focused) t.hues.a else Ink.text, modifier = Modifier.size(21.dp))
                 }
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
-                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { AppTile(it, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing) }
+                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { app -> AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, onLongClick = { ui.sheet(app) }) }
             }
         }
-        if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape, onClick = { ui.goApps("Tümü") }) { f ->
+        if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape,
+            onLongClick = { showDockAppearance = true }, onClick = { ui.goApps("Tümü") }) { f ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null, tint = if (f) t.hues.a else Ink.text, modifier = Modifier.size(20.dp)) }
         }
     }
+    if (showDockAppearance) DockAppearanceDialog(onDismiss = { showDockAppearance = false }, onChanged = { dockAppearanceRevision++ })
 }
 
 @Composable
@@ -1443,7 +1706,7 @@ fun BrandMark(logo: Dp = 34.dp) {
 @Composable
 fun AnalogClockPanel(modifier: Modifier = Modifier) {
     val h = LocalTheme.current.hues
-    val style = ClockAppearancePrefs.style.intValue.coerceIn(0, 19)
+    val style = ClockAppearancePrefs.style.intValue.coerceIn(0, 49)
     val now = rememberNow(1000)
     val accent = when (style) {
         11, 15 -> themeColor(Color(0xFFFFD479), LocalTheme.current)
@@ -1548,7 +1811,7 @@ fun CalendarPanel(modifier: Modifier = Modifier) {
     }
 }
 @Composable
-fun WorldClockPanel(modifier: Modifier = Modifier) {
+fun WorldClockPanel(modifier: Modifier = Modifier, fullDetail: Boolean = false) {
     val h = LocalTheme.current.hues
     val now = rememberNow(1_000)
     val zones = listOf(
@@ -1558,22 +1821,16 @@ fun WorldClockPanel(modifier: Modifier = Modifier) {
         "Tokyo" to "Asia/Tokyo",
         "Dubai" to "Asia/Dubai"
     )
-    val localDay = Calendar.getInstance().apply {
-        timeInMillis = now
-        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }
+    val instant = java.time.Instant.ofEpochMilli(now)
+    val localDay = instant.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     Panel(modifier, "Dünya saati", pad = 9.dp) {
         zones.forEach { (city, zoneId) ->
             val zone = java.util.TimeZone.getTimeZone(zoneId)
             val cityCalendar = Calendar.getInstance(zone).apply { timeInMillis = now }
             val clock = SimpleDateFormat("HH:mm:ss", Locale.US).apply { timeZone = zone }
             val date = SimpleDateFormat("EEE, d MMM", trLocale).apply { timeZone = zone }
-            val cityDay = (cityCalendar.clone() as Calendar).apply {
-                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            }
-            val dayDelta = ((cityDay.timeInMillis - localDay.timeInMillis) / 86_400_000L).toInt()
+            val cityDay = instant.atZone(java.time.ZoneId.of(zoneId)).toLocalDate()
+            val dayDelta = java.time.temporal.ChronoUnit.DAYS.between(localDay, cityDay).toInt()
             val dayLabel = when (dayDelta) {
                 -1 -> "Dün"
                 0 -> "Bugün"
@@ -1582,16 +1839,16 @@ fun WorldClockPanel(modifier: Modifier = Modifier) {
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(city, color = Ink.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${date.format(cityCalendar.time)} · $dayLabel", color = Ink.muted, fontSize = 7.sp)
+                    Text(city, color = Ink.text, fontSize = if (fullDetail) 16.sp else 9.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${date.format(cityCalendar.time)} · $dayLabel", color = Ink.muted, fontSize = if (fullDetail) 12.sp else 7.sp)
                 }
-                Text(clock.format(Date(now)), color = if (zoneId == "Europe/Istanbul") h.a else Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(clock.format(Date(now)), color = if (zoneId == "Europe/Istanbul") h.a else Ink.text, fontSize = if (fullDetail) 21.sp else 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 @Composable
-fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier, fullDetail: Boolean = false) {
     Panel(modifier, "Kişisel not", "Düzenle", { ui.editNote() }) {
         val note = ui.cfg.note.value.trim()
         if (note.isBlank()) {
@@ -1601,7 +1858,11 @@ fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier) {
                 GlassButton("Not yaz", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { ui.editNote() }
             }
         } else {
-            Text(note, color = Ink.text, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            if (fullDetail) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Text(note, color = homeInk(LocalTheme.current), fontSize = 16.sp, lineHeight = 23.sp)
+                }
+            } else Text(note, color = Ink.text, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${note.length} karakter", color = Ink.muted, fontSize = 7.sp, modifier = Modifier.weight(1f))
                 GlassButton("Düzenle", Icons.Rounded.Edit) { ui.editNote() }
@@ -1610,41 +1871,30 @@ fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     }
 }
 @Composable
-fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier) {
+fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier, fullDetail: Boolean = false) {
     val h = LocalTheme.current.hues
-    val ctx = LocalContext.current
     val now = rememberNow(1_000L)
     val end = ui.live.timerEnd
-    LaunchedEffect(end) {
-        if (end > 0L) {
-            val remaining = end - System.currentTimeMillis()
-            if (remaining > 0L) delay(remaining)
-            if (ui.live.timerEnd == end) {
-                ui.live.timerEnd = 0L
-                runCatching {
-                    val alarmTone = android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
-                    val toneStarted = alarmTone.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1_500)
-                    if (toneStarted) {
-                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ alarmTone.release() }, 1_600L)
-                    } else {
-                        alarmTone.release()
-                    }
-                }
-                android.widget.Toast.makeText(ctx, "Zamanlayıcı doldu", android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
-    }
     Panel(modifier, "Zamanlayıcı") {
         if (end > 0L) {
             val seconds = ((end - now + 999L) / 1_000L).coerceAtLeast(0L)
             val display = if (seconds >= 3_600L) {
                 "%02d:%02d:%02d".format(seconds / 3_600L, (seconds % 3_600L) / 60L, seconds % 60L)
             } else "%02d:%02d".format(seconds / 60L, seconds % 60L)
-            Text(display, color = h.a, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(display, color = h.a, fontSize = if (fullDetail) 48.sp else 25.sp, fontWeight = FontWeight.Bold)
             Text("Kalan süre", color = Ink.muted, fontSize = 8.sp)
             GlassButton("Zamanlayıcıyı durdur", Icons.Rounded.Stop) { ui.live.timerEnd = 0L }
         } else {
-            Text("Hızlı zamanlayıcı başlat", color = Ink.muted, fontSize = 8.sp)
+            Text("Hızlı zamanlayıcı başlat", color = Ink.muted, fontSize = if (fullDetail) 14.sp else 8.sp)
+            if (fullDetail) {
+                var customMinutes by remember { mutableIntStateOf(10) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlassButton("−", Icons.Rounded.Timer) { customMinutes = (customMinutes - 1).coerceAtLeast(1) }
+                    Text("$customMinutes dk", color = homeInk(LocalTheme.current), fontSize = 18.sp)
+                    GlassButton("+", Icons.Rounded.Timer) { customMinutes = (customMinutes + 1).coerceAtMost(720) }
+                    GlassButton("Başlat", Icons.Rounded.Timer) { ui.live.timerEnd = System.currentTimeMillis() + customMinutes * 60_000L }
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(listOf(1, 3, 5, 10), listOf(15, 30, 45, 60)).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1660,3 +1910,159 @@ fun TimerPanel(ui: UiCtx, modifier: Modifier = Modifier) {
     }
 }
 
+
+
+@Composable
+private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE) }
+    var revision by remember { mutableIntStateOf(0) }
+    var dockGroup by remember{mutableIntStateOf(0)}
+    val colors = listOf(Color(0xFFFFD36F), Color(0xFF75D8FF), Color(0xFFC5A2FF), Color(0xFF72DDAA), Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4), Color(0xFFFFB86B), Color(0xFFE6EDF7))
+    fun setInt(key: String, value: Int) { prefs.edit().putInt(key, value).apply(); revision++; onChanged() }
+    fun setFloat(key: String, value: Float) { prefs.edit().putFloat(key, value).apply(); revision++; onChanged() }
+    fun setBool(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).apply(); revision++; onChanged() }
+    val colorNames = listOf("Altın", "Buz mavisi", "Lavanta", "Zümrüt", "Mercan", "Pembe", "Mavi", "Turkuaz", "Turuncu", "Gümüş")
+    @Composable fun palettePicker(title: String, key: String) {
+        val selected = prefs.getInt(key, -1)
+        Text("$title • Seçili: ${if (selected < 0) "Tema rengi" else colorNames[selected.coerceIn(0, colors.lastIndex)]}", color = Color(0xFFB8C7D9), fontSize = 10.sp)
+        colors.chunked(5).forEachIndexed { rowIndex, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                row.forEachIndexed { columnIndex, color ->
+                    val index = rowIndex * 5 + columnIndex
+                    FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(8.dp), selected = selected == index, onClick = { setInt(key, index) }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(13.dp).clip(CircleShape).background(color))
+                            Text(colorNames[index], color = Color.White, fontSize = 10.sp, maxLines = 2)
+                        }
+                    }
+                }
+            }
+        }
+        FocusBox(Modifier.fillMaxWidth().height(28.dp), RoundedCornerShape(7.dp), selected = selected < 0, onClick = { setInt(key, -1) }) {
+            Text("Tema rengini kullan", color = Color.White, fontSize = 9.sp)
+        }
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(.94f).widthIn(max = 650.dp).heightIn(max = 660.dp).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C)).border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Dock görünüm ayarları",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
+            listOf("Hazır tasarım","Boyut / köşeler","Renkler","İkon / yazı","İçerik").withIndex().toList().chunked(3).forEach{row->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    row.forEach{(i,name)->FocusBox(Modifier.weight(1f).height(36.dp),RoundedCornerShape(7.dp),selected=dockGroup==i,onClick={dockGroup=i}){Text(name,color=Color.White,fontSize=11.sp)}}
+                    repeat(3-row.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+            if(dockGroup==0){
+            Text("HAZIR DOCK TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            listOf(
+                "Aurora cam" to mapOf("visualStyle" to 5, "iconScale" to 1.15f, "itemGap" to 6, "roundness" to 26, "dockWidthScale" to 1f, "dockHeightScale" to 1.08f, "backgroundAlpha" to .72f, "labelSize" to 4),
+                "Neon çerçeve" to mapOf("visualStyle" to 2, "iconScale" to 1.2f, "itemGap" to 4, "roundness" to 14, "dockWidthScale" to 1f, "dockHeightScale" to 1f, "backgroundAlpha" to .86f, "labelSize" to 4),
+                "Minimal" to mapOf("visualStyle" to 3, "iconScale" to .9f, "itemGap" to 2, "roundness" to 8, "dockWidthScale" to .92f, "dockHeightScale" to .9f, "backgroundAlpha" to .3f, "labelSize" to 3),
+                "Klasik tema" to mapOf("visualStyle" to 0, "iconScale" to 1f, "itemGap" to 4, "roundness" to 22, "dockWidthScale" to 1f, "dockHeightScale" to 1f, "backgroundAlpha" to .72f, "labelSize" to 4)
+            ).chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (name, values) ->
+                        FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(9.dp), onClick = {
+                            values.forEach { (key, value) ->
+                                when (value) {
+                                    is Int -> setInt(key, value)
+                                    is Float -> setFloat(key, value)
+                                }
+                            }
+                        }) {
+                            Column(Modifier.fillMaxWidth().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.fillMaxWidth(.75f).height(13.dp).clip(RoundedCornerShape(7.dp))
+                                    .background(Brush.horizontalGradient(listOf(colors[(name.length + 1) % colors.size], colors[(name.length + 5) % colors.size]))))
+                                Text(name, color = Color.White, fontSize = 8.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Görünüm stili", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Tema", "Cam", "Neon", "Minimal", "macOS", "Aurora").forEachIndexed { i, label ->
+                    FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("visualStyle", 0) == i, onClick = { setInt("visualStyle", i) }) { Text(label, color = Color.White, fontSize = 8.sp) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Gece", "Kontur", "Prizma", "Gece Camı", "Titanyum").forEachIndexed { i, label ->
+                    val value = i + 6
+                    FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp), selected = prefs.getInt("visualStyle", 0) == value, onClick = { setInt("visualStyle", value) }) { Text(label, color = Color.White, fontSize = 8.sp) }
+                }
+            }
+            }
+            if(dockGroup==1){
+            Text("Simge boyutu: " + (prefs.getFloat("iconScale", 1f) * 100).toInt() + "%", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("iconScale", (prefs.getFloat("iconScale", 1f) - .1f).coerceAtLeast(.65f)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("iconScale", (prefs.getFloat("iconScale", 1f) + .1f).coerceAtMost(2f)) }) { Text("+", color = Color.White) }
+            }
+            Text("Simge aralığı: " + prefs.getInt("itemGap", 4) + " dp", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("itemGap", (prefs.getInt("itemGap", 4) - 2).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("itemGap", (prefs.getInt("itemGap", 4) + 2).coerceAtMost(16)) }) { Text("+", color = Color.White) }
+            }
+            Text("Köşe yuvarlaklığı: " + prefs.getInt("roundness", 22) + " dp", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("roundness", (prefs.getInt("roundness", 22) - 4).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("roundness", (prefs.getInt("roundness", 22) + 4).coerceAtMost(44)) }) { Text("+", color = Color.White) }
+            }
+
+            Text("Dock genişliği: %100 (ekranla hizalı)", color = Color(0xFFB8C7D9))
+            Text("Dock yüksekliği: " + (prefs.getFloat("dockHeightScale", 1f) * 100).toInt() + "%", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockHeightScale", (prefs.getFloat("dockHeightScale", 1f) - .05f).coerceAtLeast(.7f)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setFloat("dockHeightScale", (prefs.getFloat("dockHeightScale", 1f) + .05f).coerceAtMost(1.3f)) }) { Text("+", color = Color.White) }
+            }
+            }
+            if(dockGroup==3){
+            Text("Uygulama adı yazı boyutu: " + (7 + prefs.getInt("labelSize", 4).coerceIn(0, 6)) + " sp", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("labelSize", (prefs.getInt("labelSize", 4) - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("labelSize", (prefs.getInt("labelSize", 4) + 1).coerceAtMost(6)) }) { Text("+", color = Color.White) }
+            }
+            }
+            if(dockGroup==2){
+            palettePicker("Dock arka plan rengi", "customBackgroundColor")
+            palettePicker("Uygulama kartı vurgu rengi", "customTileColor")
+            palettePicker("Uygulama adı yazı rengi", "customLabelColor")
+            palettePicker("Dock çerçeve rengi", "customBorderColor")
+            }
+            if(dockGroup==3){
+            Text("Simge biçimi",color=Color.White,fontSize=12.sp)
+            listOf("Yuvarlak","Kare","Kesik köşe","Oval","Yumuşak kare").withIndex().toList().chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{(i,label)->FocusBox(Modifier.weight(1f).height(35.dp),RoundedCornerShape(7.dp),selected=prefs.getInt("iconShape",0)==i,onClick={setInt("iconShape",i)}){Text(label,color=Color.White,fontSize=10.sp)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}
+            }
+            if(dockGroup==4){
+            listOf(Triple("Uygulama adları", "showLabels", true), Triple("Simge halkası", "showIconRing", true), Triple("Dock çerçevesi", "showBorder", true), Triple("Tümü düğmesi", "showAllButton", true), Triple("Dikey dock logosu", "showBrandMark", true)).forEach { item ->
+                val enabled = prefs.getBoolean(item.second, item.third)
+                FocusBox(Modifier.fillMaxWidth().height(34.dp), RoundedCornerShape(8.dp), selected = enabled, onClick = { setBool(item.second, !enabled) }) { Text(item.first + ": " + if (enabled) "AÇIK" else "KAPALI", color = Color.White, fontSize = 11.sp) }
+            }
+            }
+            if(dockGroup==2){
+            Text("Arka plan yoğunluğu: " + (prefs.getFloat("backgroundAlpha", .72f) * 100).toInt() + "%", color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(0f, .2f, .4f, .6f, .8f, 1f).forEach { v -> FocusBox(Modifier.weight(1f).height(28.dp), RoundedCornerShape(7.dp), selected = kotlin.math.abs(prefs.getFloat("backgroundAlpha", .72f) - v) < .03f, onClick = { setFloat("backgroundAlpha", v) }) { Text((v * 100).toInt().toString(), color = Color.White, fontSize = 8.sp) } }
+            }
+            }
+            if(dockGroup==4){
+            Text("Uygulama sayısı: " + prefs.getInt("maxItems", 9), color = Color(0xFFB8C7D9))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("maxItems", (prefs.getInt("maxItems", 9) - 1).coerceAtLeast(4)) }) { Text("−", color = Color.White) }
+                FocusBox(Modifier.weight(1f).height(30.dp), RoundedCornerShape(7.dp), onClick = { setInt("maxItems", (prefs.getInt("maxItems", 9) + 1).coerceAtMost(16)) }) { Text("+", color = Color.White) }
+            }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                FocusBox(Modifier.weight(1f).height(36.dp), RoundedCornerShape(8.dp), onClick = {
+                    prefs.edit().clear().apply()
+                    revision++
+                    onChanged()
+                }) { Text("VARSAYILANA DÖN", color = Color(0xFFB8C7D9), fontSize = 9.sp) }
+                FocusBox(Modifier.weight(1f).height(36.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
+                    Text("TAMAM", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+            Text(revision.toString(), color = Color.Transparent, fontSize = 1.sp)
+        }
+    }
+}

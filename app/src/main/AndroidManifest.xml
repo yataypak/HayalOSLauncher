@@ -2,7 +2,10 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
@@ -14,6 +17,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
@@ -22,12 +26,18 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+        <package android:name="com.hayalos.launcher.component.speech" />
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
+        <intent><action android:name="android.speech.RecognitionService"/></intent>
         <package android:name="com.netflix.ninja" />
         <package android:name="com.netflix.mediaclient" />
         <package android:name="com.google.android.youtube.tv" />
@@ -55,14 +65,17 @@
         <package android:name="tv.twitch.android.app" />
         <package android:name="com.tubitv" />
         <package android:name="tv.pluto.android" />
+        <package android:name="io.github.byredoxxx.redoxgaming" />
+        <package android:name="com.swordfish.lemuroid" />
+        <package android:name="com.birth1mark.picoplay.full" />
     </queries>
     <application
-        android:extractNativeLibs="true"
+        android:extractNativeLibs="false"
         android:allowBackup="false"
         android:banner="@drawable/banner_hayalos"
         android:label="HayalOS"
-        android:icon="@drawable/ic_hayalos"
-        android:roundIcon="@drawable/ic_hayalos"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.HayalOS"
         android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize|layoutDirection|locale" android:supportsPictureInPicture="true" android:resizeableActivity="true">
@@ -76,7 +89,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- Paylaşılan web bağlantılarını HayTv Player'a gönder; genel web adreslerini sahiplenme. -->
+            <!-- HayBook: yalnızca kitap MIME türleri, okuma izni ile içe aktarılır. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/x-fictionbook+xml" />
+                <data android:mimeType="application/vnd.comicbook+zip" />
+            </intent-filter>
+            <!-- Paylaşılan web bağlantıları; genel web adreslerini sahiplenme. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -96,6 +118,21 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/x-mpegURL" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.apple.mpegurl" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -125,21 +162,21 @@
                 <data android:scheme="content" android:mimeType="application/dash+xml" />
             </intent-filter>
         </activity>
+        <activity android:name=".HayCastPhoneShareActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
+        <activity android:name=".HayCastCapturePermissionActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
+        <activity android:name=".ComponentInstallActivity" android:exported="false" android:screenOrientation="unspecified" />
+        <provider android:name=".HayalComponentFileProvider" android:authorities="${applicationId}.components" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/component_file_paths" />
+        </provider>
+        <activity android:name=".RetroGameActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
         <activity android:name=".TvInputActivity" android:exported="false" android:screenOrientation="landscape" />
-        <activity android:name=".HayalVpnActivity" android:exported="false" android:screenOrientation="unspecified" />
+
         <receiver android:name=".PrayerAlarmReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <receiver android:name=".HayalUpdateInstallReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <receiver android:name=".HayalInstallStatusReceiver" android:enabled="true" android:exported="false" />
-        <service
-            android:name="de.blinkt.openvpn.core.OpenVPNService"
-            android:permission="android.permission.BIND_VPN_SERVICE"
-            android:foregroundServiceType="connectedDevice"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.net.VpnService" />
-            </intent-filter>
-        </service>
         <service android:name=".AdhanPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".HayCastCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <service android:name=".HayCastWebRtcCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <service android:name=".service.HayalNotificationListener" android:label="HayalOS Bildirim Köprüsü" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>

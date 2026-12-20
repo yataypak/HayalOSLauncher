@@ -1,19 +1,10 @@
 name: HayalOS gerçek uygulama ekran görüntüleri
 
 on:
-  push:
-    branches: ["4.2.0"]
-    paths:
-      - ".github/workflows/capture-app-screenshots.yml"
-      - "scripts/capture-app-screenshots.py"
-  workflow_run:
-    workflows: ["HayalOS Android APK"]
-    types: [completed]
-    branches: ["4.2.0"]
   workflow_dispatch:
     inputs:
       build_run_id:
-        description: "APK derleme Actions çalıştırma kimliği (boşsa son başarılı 4.2.0 derlemesi)"
+        description: "APK derleme Actions çalıştırma kimliği (boşsa seçilen dalın son başarılı derlemesi)"
         required: false
         type: string
 
@@ -24,27 +15,23 @@ permissions:
 jobs:
   capture:
     name: 1080p yatay TV düzeninde gerçek arayüzü yakala
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      TARGET_BRANCH: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.ref_name }}
+      TARGET_BRANCH: ${{ github.ref_name }}
     steps:
       - name: Kaynak kodunu al
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: APK derleme çalıştırmasını belirle
         id: source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
           INPUT_RUN_ID: ${{ inputs.build_run_id }}
         run: |
-          if [ -n "$EVENT_RUN_ID" ]; then
-            RUN_ID="$EVENT_RUN_ID"
-          elif [ -n "$INPUT_RUN_ID" ]; then
+          if [ -n "$INPUT_RUN_ID" ]; then
             RUN_ID="$INPUT_RUN_ID"
           else
             RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?branch=$TARGET_BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].id')

@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 package com.hayalos.launcher
 
 import androidx.compose.foundation.background
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,7 +77,7 @@ internal fun LiveSeriesDetail(
                 Text("Bu dizi için bölüm bulunamadı. Kaynağı yenileyip tekrar deneyebilirsin.", color=Color(0xFF91A2B8), fontSize=11.sp)
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.fillMaxSize().focusRestorer(), verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 episodes.groupBy { it.group.ifBlank { "Bölümler" } }.toSortedMap(compareBy { it.removePrefix("Sezon ").toIntOrNull() ?: Int.MAX_VALUE })
                     .forEach { (season, itemsInSeason) ->
                         item(key="season-$season") {

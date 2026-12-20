@@ -309,9 +309,31 @@ class HayalFeedRepository(context: Context) {
             } else null
         }.getOrNull()
         val bitcoinTry = runCatching {
-            val priceUsd = JSONObject(request("https://api.gold-api.com/price/BTC", timeoutMs = 3000))
+            val priceUsd = JSONObject(request("https://api.gold-api.com/price/BTC", timeoutMs = 4000))
                 .optDouble("price", Double.NaN)
             if (priceUsd.isFinite() && priceUsd > 0.0 && usdTry != null) priceUsd * usdTry else null
+        }.getOrNull()
+        val ethereumTry = runCatching {
+            val priceUsd = JSONObject(request("https://api.gold-api.com/price/ETH", timeoutMs = 4000))
+                .optDouble("price", Double.NaN)
+            if (priceUsd.isFinite() && priceUsd > 0.0 && usdTry != null) priceUsd * usdTry else null
+        }.getOrNull()
+        val bist100 = runCatching {
+            val chart = JSONObject(request(
+                "https://query1.finance.yahoo.com/v8/finance/chart/%5EXU100?range=1d&interval=1d",
+                timeoutMs = 4000
+            )).optJSONObject("chart")
+            val quote = chart?.optJSONArray("result")?.optJSONObject(0) ?: JSONObject()
+            val meta = quote.optJSONObject("meta") ?: JSONObject()
+            val price = meta.optDouble("regularMarketPrice", Double.NaN)
+            val previous = meta.optDouble("chartPreviousClose",
+                meta.optDouble("previousClose", Double.NaN))
+            if (price.isFinite() && price > 0.0) {
+                val change = if (previous.isFinite() && previous > 0.0)
+                    " (%+.2f%%)".format(java.util.Locale.US, (price - previous) / previous * 100.0)
+                else ""
+                String.format(java.util.Locale("tr", "TR"), "%,.2f", price) + change
+            } else null
         }.getOrNull()
         buildList {
             addAll(forexItems)
@@ -320,6 +342,12 @@ class HayalFeedRepository(context: Context) {
             }
             bitcoinTry?.let {
                 add(FeedItem("Bitcoin", String.format(java.util.Locale("tr", "TR"), "%,.0f TL", it), "https://www.gold-api.com/"))
+            }
+            ethereumTry?.let {
+                add(FeedItem("Ethereum", String.format(java.util.Locale("tr", "TR"), "%,.0f TL", it), "https://www.gold-api.com/"))
+            }
+            bist100?.let {
+                add(FeedItem("Borsa İstanbul 100", it + " puan", "https://www.borsaistanbul.com/"))
             }
         }
     }

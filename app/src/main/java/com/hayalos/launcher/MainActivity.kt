@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +29,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -37,13 +40,21 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import android.os.SystemClock
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -58,22 +69,158 @@ import com.hayalos.launcher.service.HayalRemoteAccessibilityService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
+    "keytest", "guide", "about", "contact", "update", "wallpaper", "icons","theme_settings",
+    "advanced", "advanced_remote", "advanced_security", "setup",
+    "modules", "phone_edit", "quran", "prayer_settings", "studio", "notif", "theme_install"
+)
+
+internal object HayalPhysicalKeys {
+    private var menuBinding=""
+    private var backBinding=""
+    private fun signature(e:android.view.KeyEvent):String= listOf(e.device?.descriptor.orEmpty(),e.keyCode.toString(),e.scanCode.toString()).joinToString("|")
+    fun load(ctx:Context){val p=ctx.getSharedPreferences("hayal_physical_keys",Context.MODE_PRIVATE);menuBinding=p.getString("menu","").orEmpty();backBinding=p.getString("back","").orEmpty()}
+    fun save(ctx:Context,action:String,e:android.view.KeyEvent):Boolean{
+        if(action !in setOf("menu","back")||e.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_HOME,android.view.KeyEvent.KEYCODE_POWER,android.view.KeyEvent.KEYCODE_VOLUME_UP,android.view.KeyEvent.KEYCODE_VOLUME_DOWN))return false
+        val value=signature(e);if(value==if(action=="menu")backBinding else menuBinding)return false
+        ctx.getSharedPreferences("hayal_physical_keys",Context.MODE_PRIVATE).edit().putString(action,value).apply();load(ctx);return true
+    }
+    fun matches(action:String,event:android.view.KeyEvent):Boolean{val stored=if(action=="menu")menuBinding else backBinding;return stored.isNotBlank()&&stored==signature(event)}
+    fun clear(ctx:Context){ctx.getSharedPreferences("hayal_physical_keys",Context.MODE_PRIVATE).edit().clear().apply();load(ctx)}
+}
+internal fun isHayalBackKey(e:android.view.KeyEvent):Boolean=e.keyCode in setOf(android.view.KeyEvent.KEYCODE_BACK,android.view.KeyEvent.KEYCODE_ESCAPE,android.view.KeyEvent.KEYCODE_BUTTON_B)||(e.keyCode==android.view.KeyEvent.KEYCODE_UNKNOWN&&e.scanCode==158)||HayalPhysicalKeys.matches("back",e)
+internal fun isHayalMenuKey(event: android.view.KeyEvent): Boolean {
+    val key=event.keyCode
+    return HayalPhysicalKeys.matches("menu",event)||key==android.view.KeyEvent.KEYCODE_MENU || key==android.view.KeyEvent.KEYCODE_MEDIA_TOP_MENU || key==android.view.KeyEvent.KEYCODE_TV_CONTENTS_MENU || key==android.view.KeyEvent.KEYCODE_TV_MEDIA_CONTEXT_MENU ||
+        ((key==android.view.KeyEvent.KEYCODE_UNKNOWN || (event.device?.vendorId==0x2717&&event.device?.productId==0x32b9)) && event.scanCode in setOf(127,139))
+}
+
 class MainActivity : ComponentActivity() {
+    internal var launcherMenuHandler: ((android.view.KeyEvent) -> Boolean)? = null
+    private val handledMenuKeys=mutableSetOf<Pair<Int,Int>>()
+    internal var keyDiagnosticsActive=false
+    private val backKeysDown=mutableSetOf<Pair<Int,Int>>()
+    companion object {
+        private var focusedActivity:java.lang.ref.WeakReference<MainActivity>?=null
+        internal fun routeMenuFromAccessibility(event:android.view.KeyEvent):Boolean =
+            focusedActivity?.get()?.takeIf{it.hasWindowFocus()}?.routeLauncherMenu(event)==true
+    }
+    private fun routeLauncherMenu(event:android.view.KeyEvent):Boolean{
+        if(!isHayalMenuKey(event)&&event.keyCode!=android.view.KeyEvent.KEYCODE_APP_SWITCH)return false
+        val id=event.deviceId to event.keyCode
+        if(event.action==android.view.KeyEvent.ACTION_UP)return handledMenuKeys.remove(id)
+        if(event.action!=android.view.KeyEvent.ACTION_DOWN)return false
+        if(event.repeatCount>0)return id in handledMenuKeys
+        if(launcherMenuHandler?.invoke(event)!=true)return false
+        handledMenuKeys.add(id)
+        return true
+    }
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if(keyDiagnosticsActive)return super.dispatchKeyEvent(event)
+        if(routeLauncherMenu(event))return true
+        val menu=isHayalMenuKey(event)
+        val backFallback=isHayalBackKey(event)&&event.keyCode!=android.view.KeyEvent.KEYCODE_BACK
+        if(!keyDiagnosticsActive&&(event.keyCode==android.view.KeyEvent.KEYCODE_BACK||backFallback)){
+            val key=event.deviceId to event.keyCode
+            if(event.action==android.view.KeyEvent.ACTION_DOWN){backKeysDown.add(key);return true}
+            if(event.action==android.view.KeyEvent.ACTION_UP){backKeysDown.remove(key);if(!event.isCanceled)onBackPressedDispatcher.onBackPressed();return true}
+        }
+        if((menu&&event.keyCode!=android.view.KeyEvent.KEYCODE_MENU)||backFallback){
+            val normalized=android.view.KeyEvent(event.downTime,event.eventTime,event.action,if(backFallback)android.view.KeyEvent.KEYCODE_BACK else android.view.KeyEvent.KEYCODE_MENU,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source)
+            return super.dispatchKeyEvent(normalized)
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    // Only the active HayTv page registers this listener. Other launcher pages retain Android input handling.
+    internal var hayTvJoystickHandler: ((android.view.MotionEvent) -> Boolean)? = null
+    internal var bookJoystickHandler: ((android.view.MotionEvent) -> Boolean)? = null
+
+    private val remotePadHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val remotePadAxes = FloatArray(4)
+    private val releaseLeftPad = Runnable { remotePadAxes[0] = 0f; remotePadAxes[1] = 0f; dispatchRemotePadAxes() }
+    private val releaseRightPad = Runnable { remotePadAxes[2] = 0f; remotePadAxes[3] = 0f; dispatchRemotePadAxes() }
+
+    private fun dispatchRemotePadAxes() {
+        if (!hasWindowFocus()) return
+        val properties = android.view.MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = android.view.MotionEvent.TOOL_TYPE_UNKNOWN
+        }
+        val coordinates = android.view.MotionEvent.PointerCoords().apply {
+            x = remotePadAxes[0]
+            y = remotePadAxes[1]
+            setAxisValue(android.view.MotionEvent.AXIS_Z, remotePadAxes[2])
+            setAxisValue(android.view.MotionEvent.AXIS_RZ, remotePadAxes[3])
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        val event = android.view.MotionEvent.obtain(
+            now, now, android.view.MotionEvent.ACTION_MOVE, 1, arrayOf(properties), arrayOf(coordinates),
+            0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_JOYSTICK, 0
+        )
+        try { dispatchGenericMotionEvent(event) } finally { event.recycle() }
+    }
+
+    internal fun dispatchNativeRemoteGamepad(action: String) {
+        if (!hasWindowFocus() || !HayTvPhoneRemote.isNativeGamepadAction(action)) return
+        if (action.startsWith("axis_")) {
+            val parts = action.split('_')
+            val offset = if (parts[1] == "l") 0 else 2
+            remotePadAxes[offset] = parts[2].toInt() / 100f
+            remotePadAxes[offset + 1] = parts[3].toInt() / 100f
+            val reset = if (offset == 0) releaseLeftPad else releaseRightPad
+            remotePadHandler.removeCallbacks(reset)
+            remotePadHandler.postDelayed(reset, 750L)
+            dispatchRemotePadAxes()
+            return
+        }
+        val keyCode = when (action) {
+            "gamepad_a" -> android.view.KeyEvent.KEYCODE_BUTTON_A
+            "gamepad_b" -> android.view.KeyEvent.KEYCODE_BUTTON_B
+            "gamepad_x" -> android.view.KeyEvent.KEYCODE_BUTTON_X
+            "gamepad_y" -> android.view.KeyEvent.KEYCODE_BUTTON_Y
+            "gamepad_l1" -> android.view.KeyEvent.KEYCODE_BUTTON_L1
+            "gamepad_r1" -> android.view.KeyEvent.KEYCODE_BUTTON_R1
+            "gamepad_l2" -> android.view.KeyEvent.KEYCODE_BUTTON_L2
+            "gamepad_r2" -> android.view.KeyEvent.KEYCODE_BUTTON_R2
+            "gamepad_l3" -> android.view.KeyEvent.KEYCODE_BUTTON_THUMBL
+            "gamepad_r3" -> android.view.KeyEvent.KEYCODE_BUTTON_THUMBR
+            "gamepad_start" -> android.view.KeyEvent.KEYCODE_BUTTON_START
+            "gamepad_select" -> android.view.KeyEvent.KEYCODE_BUTTON_SELECT
+            "gamepad_up" -> android.view.KeyEvent.KEYCODE_DPAD_UP
+            "gamepad_down" -> android.view.KeyEvent.KEYCODE_DPAD_DOWN
+            "gamepad_left" -> android.view.KeyEvent.KEYCODE_DPAD_LEFT
+            "gamepad_right" -> android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+            else -> return
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        for (eventAction in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+            dispatchKeyEvent(android.view.KeyEvent(now, now, eventAction, keyCode, 0, 0, 0, 0, 0, android.view.InputDevice.SOURCE_GAMEPAD))
+        }
+    }
+
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_MOVE &&
+            (event.source and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK &&
+            (bookJoystickHandler?.invoke(event) == true || hayTvJoystickHandler?.invoke(event) == true)) return true
+        return super.dispatchGenericMotionEvent(event)
+    }
+
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
     private val incomingMediaSignal = mutableIntStateOf(0)
     private val incomingMediaUrl = mutableStateOf("")
-    private val firstRunNotificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
-            .edit().putBoolean("notification_prompt_completed", true).apply()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        HayalPhysicalKeys.load(this)
         runCatching { HayalDiagnostics.installCrashHandler(applicationContext) }
+        // Remove only the obsolete HayalOS DNS preference file. Android's own DNS setting belongs to the user.
+        runCatching { deleteSharedPreferences("hayalos_network_privacy") }
         // Bazı TV üretici yazılımlarında alarm/servis API'leri beklenmeyen istisna döndürebilir.
         // Bu yardımcı servislerin hatası launcher'ın açılışını durdurmamalı.
         runCatching { PrayerReminderScheduler.scheduleNext(this) }
@@ -91,34 +238,37 @@ class MainActivity : ComponentActivity() {
                 // Uzak içerik denetimi başarısız olsa da uygulama açılışı etkilenmez.
             }
         }
+        applyLauncherFullscreen()
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
         handleIncomingMediaIntent(intent)
         setContent { HayalApp(homeSignal.intValue, updateSignal.intValue, incomingMediaSignal.intValue, incomingMediaUrl.value) }
-        // İlk kurulumda yalnızca gerçekten kullanılan çalışma zamanı izinlerini sırayla iste.
-        // Özel erişimler (bildirim köprüsü, erişilebilirlik vb.) kullanıcı onayıyla İzin Merkezi'nden açılır.
-        val permissionPrefs = getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
-        if (!permissionPrefs.getBoolean("first_run_prompts_started", false)) {
-            permissionPrefs.edit().putBoolean("first_run_prompts_started", true).apply()
-            lifecycleScope.launch {
-                delay(900L)
-                if (isFinishing) return@launch
-                if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    // Mikrofon izni yalnızca canlı altyazı kullanıcı tarafından açıldığında istenir.
-                    runCatching { firstRunNotificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
-                }
-            }
-        }
+        // İlk kurulum izinleri, otomatik sistem pencereleriyle kesilmez; açıklamalı sihirbazdan kullanıcı seçer.
     }
 
     override fun onDestroy() {
-
+        // HayCast sunucusu ekran/ayar sayfasından ayrılırken kapanmamalı.
+        // Bağlantı yalnızca HayCast merkezindeki "Bağlantıyı Kapat" veya QR yenileme ile sonlandırılır.
         super.onDestroy()
+    }
+
+    private fun applyLauncherFullscreen() {
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) { focusedActivity=java.lang.ref.WeakReference(this); applyLauncherFullscreen() }
+        else { if(focusedActivity?.get()===this)focusedActivity=null;handledMenuKeys.clear() }
     }
 
     override fun onResume() {
         super.onResume()
+        applyLauncherFullscreen()
         // Android TV / Mi Box bazı üretici ROM'larında bildirim dinleyicisini uyku sonrası ayırabiliyor.
         runCatching { HayalNotificationListener.rebindIfAllowed(applicationContext) }
     }
@@ -139,30 +289,63 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingMediaIntent(source: Intent?) {
         if (source == null) return
-        val candidates = mutableListOf<String>()
-        source.dataString?.let(candidates::add)
-        source.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
-            Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
-                .findAll(sharedText).forEach { candidates += it.value.trimEnd('.', ',', ')', ']', '}', '!', '?') }
-        }
-        val sharedUri = if (android.os.Build.VERSION.SDK_INT >= 33) {
+        val extraStream = if (android.os.Build.VERSION.SDK_INT >= 33) {
             source.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
         } else {
             @Suppress("DEPRECATION")
             source.getParcelableExtra(Intent.EXTRA_STREAM) as? android.net.Uri
         }
-        sharedUri?.toString()?.let(candidates::add)
-        val accepted = candidates.firstOrNull { candidate ->
-            val uri = runCatching { android.net.Uri.parse(candidate) }.getOrNull()
-            uri != null && uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()
-        } ?: sharedUri?.takeIf {
-            val mime = source.type.orEmpty().lowercase()
+        val clipUri = runCatching {
+            source.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        }.getOrNull()
+        val sharedUri = extraStream ?: source.data ?: clipUri
+        fun validWebUrl(raw: String?): String? {
+            val uri = raw?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() } ?: return null
+            return raw.takeIf { uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank() }
+        }
+        val sharedWebUrl = validWebUrl(source.dataString) ?: validWebUrl(sharedUri?.toString())
+        val textWebUrl = source.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
+            Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+                .find(sharedText)?.value?.trimEnd('.', ',', ')', ']', '}', '!', '?')
+        }?.let(::validWebUrl)
+        val acceptedContentUri = sharedUri?.takeIf { uri ->
             val hasReadGrant = source.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
-            it.scheme == "content" && hasReadGrant &&
-                (mime.startsWith("video/") || mime in setOf("application/vnd.apple.mpegurl", "application/x-mpegurl", "application/dash+xml"))
-        }?.toString() ?: return
+            val mime = (source.type ?: runCatching { contentResolver.getType(uri) }.getOrNull())
+                .orEmpty().substringBefore(';').trim().lowercase()
+            val isPlayableMime = mime.startsWith("video/") || mime.startsWith("audio/") ||
+                mime in setOf(
+                    "application/vnd.apple.mpegurl",
+                    "application/x-mpegurl",
+                    "application/dash+xml"
+                )
+            uri.scheme == "content" && hasReadGrant && (isPlayableMime || HayBookLibrary.isBookUri(this,uri))
+        }
+        if (acceptedContentUri != null &&
+            source.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0
+        ) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    acceptedContentUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
+        // If a sender includes both a file and descriptive text with a URL, prefer the file.
+        val accepted = acceptedContentUri?.toString() ?: sharedWebUrl ?: textWebUrl ?: return
         incomingMediaUrl.value = accepted
         incomingMediaSignal.intValue++
+    }
+}
+
+internal fun dispatchPhoneRemoteKey(context: Context, keyCode: Int) {
+    var current: Context? = context
+    while (current != null) {
+        if (current is android.app.Activity) {
+            current.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
+            current.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+            return
+        }
+        current = (current as? android.content.ContextWrapper)?.baseContext
     }
 }
 
@@ -173,8 +356,30 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val cfg = remember { Cfg(prefs, settingsRepository) }
     val store = remember { Store(prefs, ctx) }
-    val advanced = remember { AdvancedPrefs(ctx) }
+    val advanced = remember { AdvancedPrefs.get(ctx) }
     val live = remember { Live() }
+    // Tek zamanlayıcı sahibi: ekran değişse de çalışan launcher oturumu boyunca alarm sürer.
+    val timerEnd = live.timerEnd
+    LaunchedEffect(timerEnd) {
+        if (timerEnd > 0L) {
+            val remaining = timerEnd - System.currentTimeMillis()
+            if (remaining > 0L) delay(remaining)
+            if (live.timerEnd == timerEnd) {
+                live.timerEnd = 0L
+                runCatching {
+                    val alarmTone = android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
+                    val toneStarted = alarmTone.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1_500)
+                    if (toneStarted) {
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ alarmTone.release() }, 1_600L)
+                    } else {
+                        alarmTone.release()
+                    }
+                }
+                android.widget.Toast.makeText(ctx, "Zamanlayıcı doldu", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     val feedRepository = remember { HayalFeedRepository(ctx) }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
     LaunchedEffect(theme.id) {
@@ -254,24 +459,29 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             live.dockOrientation = DockOrientation.HORIZONTAL
         }
     }
-    LaunchedEffect(
-        feedRepository, cfg.feedRefreshMinutes.intValue,
-        cfg.moduleNews.value, cfg.moduleSports.value
-    ) {
-        // Haber ve spor akışları döviz verisinin ilk yüklenmesini geciktirmesin.
+    // Her veri kaynağı kendi yenileme döngüsünde çalışır; bir RSS hatası diğer akışı durdurmaz.
+    LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue, cfg.moduleNews.value) {
         delay(1800)
-        while (cfg.moduleNews.value || cfg.moduleSports.value) {
+        while (cfg.moduleNews.value) {
             try {
-                if (cfg.moduleNews.value) {
-                    live.newsFeed = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
-                }
-                if (cfg.moduleSports.value) {
-                    live.sportsFeed = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
-                }
+                live.newsFeed = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                // Ağ/RSS hataları ana ekranı etkilemez.
+                live.newsFeed = live.newsFeed.copy(error = "Haber kaynağına erişilemedi; yeniden denenecek.")
+            }
+            delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
+        }
+    }
+    LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue, cfg.moduleSports.value) {
+        delay(1800)
+        while (cfg.moduleSports.value) {
+            try {
+                live.sportsFeed = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                live.sportsFeed = live.sportsFeed.copy(error = "Spor kaynağına erişilemedi; yeniden denenecek.")
             }
             delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
         }
@@ -287,7 +497,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel
                 } catch (_: Exception) {
-                    live.exchangeFeed = FeedSnapshot(error = "Döviz verisi alınamadı; yeniden denenecek.")
+                    live.exchangeFeed = live.exchangeFeed.copy(error = "Döviz verisi alınamadı; yeniden denenecek.")
                 }
                 delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
             }
@@ -305,6 +515,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 live.usb = readUsb(ctx); live.bluetooth = readBluetooth(ctx)
                 readVolume(ctx).let { live.volumePct = it.first; live.muted = it.second }
                 live.notifCount = HayalNotificationListener.items.size
+                if (!HayalNotificationListener.connected) HayalNotificationListener.rebindIfAllowed(ctx)
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -341,19 +552,23 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val permissionOnboardingPrefs = remember(ctx) {
         ctx.getSharedPreferences("hayalos_permission_onboarding", Context.MODE_PRIVATE)
     }
-    val firstRunPermissionCenter = remember {
-        val alreadySeen = permissionOnboardingPrefs.getBoolean("permission_center_seen", false)
-        if (!alreadySeen) permissionOnboardingPrefs.edit().putBoolean("permission_center_seen", true).apply()
-        !alreadySeen
+    val needsInitialSetup = remember {
+        !isHayalSetupComplete(permissionOnboardingPrefs)
     }
-    var permissionReturnPage by remember { mutableStateOf(if (firstRunPermissionCenter) "home" else "settings") }
-    // Gezinme durumu
-    var page by remember { mutableStateOf(if (firstRunPermissionCenter) "permissions" else "home") }
+    var setupReturnPage by remember { mutableStateOf(if (needsInitialSetup) "home" else "settings") }
+    var permissionReturnPage by remember { mutableStateOf("settings") }
+    // İlk kurulum ve normal izin merkezi ayrı sayfalardır.
+    var page by remember { mutableStateOf(if (needsInitialSetup) "setup" else "home") }
     var pendingSharedMedia by remember { mutableStateOf("") }
+    var pendingBookUri by remember { mutableStateOf("") }
+    var pendingCastConfirmation by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
     var perfReturnPage by remember { mutableStateOf("settings") }
+    var recentReturnPage by remember { mutableStateOf("home") }
+    var settingsSubpageReturnPage by remember { mutableStateOf("home") }
     var appsTab by remember { mutableStateOf("Tümü") }
     var sheet by remember { mutableStateOf<TvApp?>(null) }
+    var appearanceTarget by remember { mutableStateOf<TvApp?>(null) }
     var renaming by remember { mutableStateOf<TvApp?>(null) }
     var quick by remember { mutableStateOf(false) }
     var noteEdit by remember { mutableStateOf(false) }
@@ -363,9 +578,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     var remoteTapCounts by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     var remoteKeysDown by remember { mutableStateOf(setOf<Int>()) }
     var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
+    var lastMenuTapAt by remember { mutableLongStateOf(0L) }
 
 
-    LaunchedEffect(page, cfg.moduleMedia.value, cfg.wMedia.value, cfg.wContinue.value, advanced.profile) {
+    LaunchedEffect(page, cfg.moduleMedia.value, cfg.wMedia.value, cfg.wContinue.value, advanced.profile,HayalSections.enabled(ctx,"player")) {
         // Medya oturumu sorgusunu ilk çizimden sonraya bırak.
         delay(1400)
         val saved = ctx.getSharedPreferences("hayalos_continue", 0)
@@ -381,7 +597,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 live.lastMedia = LastMediaInfo(savedTitle, saved.getString("artist", "").orEmpty(), saved.getString("app", "").orEmpty(), saved.getString("package", "").orEmpty())
             }
         }
-        while (cfg.moduleMedia.value && (cfg.wMedia.value || cfg.wContinue.value || page == "nowplaying")) {
+        while (HayalSections.enabled(ctx,"player")&&cfg.moduleMedia.value && (cfg.wMedia.value || cfg.wContinue.value || page == "nowplaying")) {
             val r = try {
                 withContext(Dispatchers.Default) { readMedia(ctx) }
             } catch (cancel: kotlinx.coroutines.CancellationException) {
@@ -431,13 +647,257 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         consumedRemoteComboKeys = emptySet()
     }
     LaunchedEffect(homeSignal) { if (homeSignal > 0) { page = "home"; sheet = null; renaming = null } }
-    LaunchedEffect(incomingMediaSignal) {
-        if (incomingMediaSignal > 0 && incomingMediaUrl.startsWith("http", ignoreCase = true)) {
-            pendingSharedMedia = incomingMediaUrl
-            page = "haytv"
+    LaunchedEffect(Unit) {
+        var lastConsentPhone = ""
+        var lastConsentAt = 0L
+        HayTvPhoneRemote.relaySignals.collect { event ->
+            if(!HayalSections.enabled(ctx,"cast"))return@collect
+            val signal = event.optJSONObject("signal") ?: return@collect
+            val phoneHash = event.optString("phoneHash")
+            if (!phoneHash.matches(Regex("[a-f0-9]{64}"))) return@collect
+            if (HayCastPhoneShareActivity.isActiveFor(phoneHash)) {
+                HayCastPhoneShareActivity.deliverSignal(event)
+                return@collect
+            }
+            if (event.optString("kind") == "offer" && signal.optString("type") == "offer") {
+                if (HayCastWebRtcCaptureService.isStreaming(ctx) || HayCastPhoneShareActivity.isActive()) {
+                    HayCastRelayClient.sendWebRtcSignal(phoneHash, "ice", org.json.JSONObject().put("type", "stream_busy"))
+                } else {
+                    runCatching { HayCastPhoneShareActivity.open(ctx, phoneHash, signal) }
+                        .onFailure { HayCastRelayClient.sendWebRtcSignal(phoneHash, "ice", org.json.JSONObject().put("type", "permission_prompt_unavailable")) }
+                }
+                return@collect
+            }
+            if (event.optString("kind") != "ice" || signal.optString("type") != "viewer_ready") return@collect
+            if (HayCastWebRtcCaptureService.isStreaming(ctx)) {
+                val active = HayCastWebRtcCaptureService.activePhoneHash(ctx)
+                if (active == phoneHash) return@collect
+                HayCastRelayClient.sendWebRtcSignal(phoneHash, "ice", org.json.JSONObject().put("type", "stream_busy"))
+                return@collect
+            }
+            val now = System.currentTimeMillis()
+            if (lastConsentPhone == phoneHash && now - lastConsentAt < 8000L) return@collect
+            lastConsentPhone = phoneHash
+            lastConsentAt = now
+            runCatching {
+                HayCastCapturePermissionActivity.requestLiveStreamConsent(ctx, phoneHash)
+            }.onFailure {
+                HayCastRelayClient.sendWebRtcSignal(phoneHash, "ice", org.json.JSONObject().put("type", "permission_prompt_unavailable"))
+                Toast.makeText(ctx, "Canlı ekran aktarımı için TV'de ekran izni penceresi açılamadı.", Toast.LENGTH_LONG).show()
+            }
         }
     }
-    LaunchedEffect(updateSignal) { if (updateSignal > 0) { page = "update"; sheet = null; renaming = null } }
+    var pendingHayCastActions by remember { mutableStateOf<List<String>>(emptyList()) }
+    fun enqueueHayCastPlayerAction(action: String) {
+        if (pendingHayCastActions.size >= 16) {
+            Toast.makeText(ctx, "HayCast komut kuyruğu dolu; tekrar dene.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        pendingHayCastActions = pendingHayCastActions + action
+    }
+    LaunchedEffect(page) {
+        if (page != "haytv") {
+            pendingHayCastActions = emptyList()
+            return@LaunchedEffect
+        }
+        while (true) {
+            val pending = androidx.compose.runtime.snapshotFlow { pendingHayCastActions.firstOrNull() }
+                .first { it != null } ?: continue
+            var delivered = false
+            for (attempt in 0 until 20) {
+                if (HayTvPhoneRemote.forwardPlayerCommand(pending)) {
+                    delivered = true
+                    break
+                }
+                delay(75)
+            }
+            pendingHayCastActions = pendingHayCastActions.drop(1)
+            if (!delivered) Toast.makeText(ctx, "HayTv henüz hazır değil. Komutu yeniden gönder.", Toast.LENGTH_SHORT).show()
+        }
+    }
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.commands.collect { action ->
+            if(!HayalSections.enabled(ctx,"cast"))return@collect
+            val externalNavigation = action in setOf("up", "down", "left", "right", "ok", "select", "a", "back", "b") &&
+                HayalRemoteAccessibilityService.connected &&
+                HayalRemoteAccessibilityService.foregroundPackageName.isNotBlank() &&
+                HayalRemoteAccessibilityService.foregroundPackageName != ctx.packageName
+            if (HayTvPhoneRemote.isNativeGamepadAction(action)) {
+                var owner: Context? = ctx
+                while (owner != null && owner !is MainActivity) owner = (owner as? android.content.ContextWrapper)?.baseContext
+                (owner as? MainActivity)?.dispatchNativeRemoteGamepad(action)
+            } else if (externalNavigation) {
+                ctx.sendBroadcast(
+                    Intent(HayalRemoteAccessibilityService.ACTION_REMOTE_KEY)
+                        .setPackage(ctx.packageName)
+                        .putExtra(HayalRemoteAccessibilityService.EXTRA_REMOTE_KEY, action)
+                )
+            } else if (action == "recent") {
+                if (HayalRemoteAccessibilityService.connected) {
+                    ctx.sendBroadcast(
+                        Intent(HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName)
+                    )
+                } else { recentReturnPage = "home"; page = "recent" }
+            } else if (action == "device_home") {
+                if (HayalRemoteAccessibilityService.connected) {
+                    ctx.sendBroadcast(
+                        Intent(HayalRemoteAccessibilityService.ACTION_DEVICE_HOME).setPackage(ctx.packageName)
+                    )
+                } else {
+                    Toast.makeText(ctx, "Cihaz ana ekranı için HayalOS Erişilebilirlik hizmetini TV ayarlarından etkinleştir.", Toast.LENGTH_LONG).show()
+                }
+            } else if (action in setOf("open_haytv", "open_hayapps", "open_haygame", "open_hayfeed")) {
+                when (action) {
+                    "open_haytv" -> page = "haytv"
+                    "open_hayapps" -> { appsTab = "Tümü"; page = "apps" }
+                    "open_haygame" -> { appsTab = "Oyun"; page = "apps" }
+                    "open_hayfeed" -> page = "hayfeed"
+                }
+                sheet = null; renaming = null; quick = false
+            } else if (action == "home" || action == "exit") {
+                pendingSharedMedia = ""; page = "home"; sheet = null; renaming = null; quick = false
+            } else if (action == "apps") {
+                pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false
+            } else if (action == "quick_settings") {
+                quick = true
+            } else if (action == "vol_up" || action == "vol_down") {
+                (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    if (action == "vol_up") android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, 0
+                )
+            } else if (page == "haytv") {
+                if (action != "open_haytv") enqueueHayCastPlayerAction(action)
+            } else {
+                when (action) {
+                    "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
+                    "open_haytv", "color_red" -> { page = "haytv"; sheet = null; renaming = null; quick = false }
+                    "sources", "epg", "tools", "library" -> {
+                        if(page in setOf("hayfeed","haylife","haybook") && action in setOf("tools","library")) dispatchPhoneRemoteKey(ctx,android.view.KeyEvent.KEYCODE_MENU)
+                        else { enqueueHayCastPlayerAction(action); page = "haytv"; sheet = null; renaming = null; quick = false }
+                    }
+                    "exit" -> { page = "home"; sheet = null; renaming = null; quick = false }
+                    "color_green" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
+                    "color_yellow" -> { page = "search"; quick = false }
+                    "color_blue" -> { page = "settings"; quick = false }
+                    "apps" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
+                    "settings" -> { page = "settings"; quick = false }
+                    "search" -> { page = "search"; quick = false }
+                    "back", "b" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_BACK)
+                    "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else if (page in setOf("hayfeed","haylife","haybook")) dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_MENU) else quick = true
+                    "quick_settings" -> quick = true
+                    "up" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_UP)
+                    "down" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+                    "left" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+                    "right" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+                    "ok", "select", "a" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+                    "vol_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
+                    "vol_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
+                    "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
+                    "x", "y" -> dispatchPhoneRemoteKey(ctx, if (action == "x") android.view.KeyEvent.KEYCODE_BUTTON_X else android.view.KeyEvent.KEYCODE_BUTTON_Y)
+                    "open_haybook" -> { page = "haybook"; sheet = null; renaming = null; quick = false }
+                    "book_read", "book_pause", "book_scroll_up", "book_scroll_down", "book_a", "book_b", "book_c", "book_d", "book_e", "book_next", "book_previous", "book_library" -> {
+                        if(page in setOf("haybook","hayfeed","haylife")){
+                            val keys=listOf("book_read","book_pause","book_scroll_up","book_scroll_down","book_a","book_b","book_c","book_d","book_e","book_next","book_previous","book_library")
+                            dispatchPhoneRemoteKey(ctx,android.view.KeyEvent.KEYCODE_F1+keys.indexOf(action))
+                        }else Toast.makeText(ctx,"Önce HayBook'u aç.",Toast.LENGTH_SHORT).show()
+                    }
+                    "page_next", "page_prev" -> if(page in setOf("haybook","hayfeed","haylife")) dispatchPhoneRemoteKey(ctx,if(action=="page_next")android.view.KeyEvent.KEYCODE_PAGE_DOWN else android.view.KeyEvent.KEYCODE_PAGE_UP) else if(page=="haytv")enqueueHayCastPlayerAction(action)
+                    "play_pause", "stop", "seek_back", "seek_forward", "prev", "next", "item_prev", "item_next" -> {
+                        val code = when (action) {
+                            "play_pause" -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                            "stop" -> android.view.KeyEvent.KEYCODE_MEDIA_STOP
+                            "seek_back" -> android.view.KeyEvent.KEYCODE_MEDIA_REWIND
+                            "seek_forward" -> android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+                            "prev", "item_prev" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                            else -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
+                        }
+                        if (page in setOf("hayfeed","haylife","haybook")) {
+                            dispatchPhoneRemoteKey(ctx,code)
+                            return@collect
+                        }
+                        val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+                        audio?.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+                        audio?.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+                    }
+                    else -> when {
+                        action.startsWith("digit_") -> action.lastOrNull()?.digitToIntOrNull()?.let { dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_0 + it) }
+                        HayTvPhoneRemote.isPlayerRemoteAction(action) -> { enqueueHayCastPlayerAction(action); page = "haytv"; sheet = null; renaming = null; quick = false }
+                        else -> Toast.makeText(ctx, "Bu komut bu ekranda desteklenmiyor.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.appLaunchRequests.collect { packageName ->
+            val launchIntent = runCatching { ctx.packageManager.getLeanbackLaunchIntentForPackage(packageName) ?: ctx.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
+            if (launchIntent == null) {
+                Toast.makeText(ctx, "Bu uygulama artık başlatılamıyor.", Toast.LENGTH_SHORT).show()
+            } else {
+                runCatching {
+                    ctx.startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure {
+                    Toast.makeText(ctx, "Uygulama açılamadı: ${it.message ?: packageName}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.textRequests.collect { remoteText ->
+            if (HayalRemoteAccessibilityService.connected) {
+                ctx.sendBroadcast(
+                    Intent(HayalRemoteAccessibilityService.ACTION_INSERT_TEXT)
+                        .setPackage(ctx.packageName)
+                        .putExtra(HayalRemoteAccessibilityService.EXTRA_TEXT, remoteText)
+                )
+            } else {
+                Toast.makeText(ctx, "Telefondan metin yazmak için HayalOS Erişilebilirlik hizmetini etkinleştir.", Toast.LENGTH_LONG).show()
+                page = "permissions"
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.castRequests.collect { sharedUrl ->
+            if (pendingCastConfirmation.isNotBlank()) {
+                Toast.makeText(ctx, "Önce TV'deki bekleyen HayCast isteğini yanıtlayın.", Toast.LENGTH_LONG).show()
+                return@collect
+            }
+            // Web sayfasından yalnızca açıkça sunulan HTML5 medya adreslerini çöz.
+            // DRM lisanslarını, uygulama içi özel API'leri veya korumalı oynatıcıları aşmaya çalışma.
+            val mediaUrl = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                HayCastMediaResolver.resolve(sharedUrl)
+            }
+            if (mediaUrl != null) {
+                pendingCastConfirmation = mediaUrl
+            } else {
+                android.widget.Toast.makeText(
+                    ctx,
+                    "Bu sayfada doğrudan oynatılabilir medya bulunamadı. DRM veya kapalı uygulama içerikleri desteklenmeyebilir.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        HayTvPhoneRemote.contentRequests.collect { key ->
+            val sourceId = key.substringBefore("|")
+            val itemId = key.substringAfter("|", "")
+            if (sourceId.isBlank() || itemId.isBlank()) return@collect
+            // Player zaten açıksa kendi isteği dinler; kapalıysa güvenli metadata
+            // deposuna bırakıp Player sayfasını aç. Yayın URL'si burada saklanmaz.
+            if (page != "haytv") {
+                IptvHomeContentRepository.requestOpen(ctx, sourceId, itemId)
+                pendingSharedMedia = ""
+                page = "haytv"
+            }
+        }
+    }
+    LaunchedEffect(incomingMediaSignal) {
+        if (incomingMediaSignal > 0 && (incomingMediaUrl.startsWith("http://", ignoreCase = true) || incomingMediaUrl.startsWith("https://", ignoreCase = true) || incomingMediaUrl.startsWith("content://", ignoreCase = true))) {
+            if (incomingMediaUrl.startsWith("content://") && HayBookLibrary.isBookUri(ctx,android.net.Uri.parse(incomingMediaUrl))) { pendingBookUri=incomingMediaUrl;page="haybook" } else { pendingSharedMedia = incomingMediaUrl;page="haytv" }
+        }
+    }
+    LaunchedEffect(updateSignal) { if (updateSignal > 0) { settingsSubpageReturnPage = page; page = "update"; sheet = null; renaming = null } }
     BackHandler(enabled = true) {
         when {
             // Kapatma sırası, aşağıdaki çizim sırasıyla aynı olmalı:
@@ -447,11 +907,18 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             quick -> quick = false
             sheet != null -> sheet = null
             page == "perf" -> page = perfReturnPage
+            page == "recent" -> page = recentReturnPage
             page == "permissions" -> page = permissionReturnPage
-            page in setOf("keytest", "guide", "about", "contact", "update", "wallpaper", "icons", "advanced", "advanced_remote", "advanced_security", "network_privacy") -> page = "settings"
+            page == "setup" -> page = setupReturnPage
+            isSettingsSubpage(page) -> page = settingsSubpageReturnPage
             page == "settings" -> page = "home"
             page != "home" -> page = "home"
         }
+    }
+
+    val pageEnabled=HayalSections.pageEnabled(ctx,page)
+    LaunchedEffect(page,pageEnabled){
+        if(!pageEnabled){pendingSharedMedia="";pendingBookUri="";page="home";Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlar > Modüler özellik yönetimi ile açabilirsin.",Toast.LENGTH_SHORT).show()}
     }
 
     val apps = rawApps.map { a -> store.names[a.pkg]?.let { a.copy(label = it) } ?: a }
@@ -467,9 +934,18 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
         { p ->
+            if (!HayalSections.pageEnabled(ctx,p)) {Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlardan etkinleştir.",Toast.LENGTH_SHORT).show()}
+            else {
             if (p == "perf") perfReturnPage = page
+            if (p == "recent") recentReturnPage = page
+            if (isSettingsSubpage(p)) settingsSubpageReturnPage = page
             if (p == "permissions") permissionReturnPage = page
-            page = p
+            if (p == "setup" && page != "setup") {
+                setupReturnPage = page
+                pageStateHolder.removeState("setup")
+            }
+            page = when (p) { "store", "haylife" -> "hayfeed"; "games" -> "haycast"; else -> p }
+            }
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },
         { AppCache.clear(); tick++ }
@@ -480,14 +956,42 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             chosen,
             { page = it },
             { tab -> appsTab = tab; page = "apps" },
-            { pkg -> ui.apps.firstOrNull { it.pkg == pkg }?.let { ui.open(it) } },
+            { pkg ->
+                if (!advanced.canLaunch(pkg)) {
+                    Toast.makeText(ctx, "Bu uygulama mevcut profilde engellenmiş.", Toast.LENGTH_SHORT).show()
+                } else {
+                    val pm = ctx.packageManager
+                    val launchIntent = runCatching { pm.getLeanbackLaunchIntentForPackage(pkg) }.getOrNull()
+                        ?: runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()
+                    if (launchIntent != null) runCatching {
+                        ctx.startActivity(launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.onFailure {
+                        Toast.makeText(ctx, "Uygulama açılamadı: $pkg", Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(ctx, "Uygulama bu cihazda bulunamadı: $pkg", Toast.LENGTH_SHORT).show()
+                }
+            },
             { operation ->
-                when (operation) {
+                if (page == "haytv" && operation in setOf(
+                    "volume_up", "volume_down", "mute", "media_toggle", "media_play",
+                    "media_pause", "media_stop", "media_rewind", "media_fast_forward",
+                    "media_next", "media_previous"
+                )) {
+                    HayTvRemoteActionBus.dispatch(operation)
+                } else when (operation) {
                     "volume_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
                     "volume_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
                     "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
+                    "media_toggle" -> runCatching {
+                        val controller = ui.live.media?.controller ?: return@runCatching
+                        val state = controller.playbackState?.state
+                        if (state == 3 || state == 6) controller.transportControls?.pause()
+                        else controller.transportControls?.play()
+                    }
                     "media_play" -> runCatching { ui.live.media?.controller?.transportControls?.play() }
                     "media_pause" -> runCatching { ui.live.media?.controller?.transportControls?.pause() }
+                    "media_stop" -> runCatching { ui.live.media?.controller?.transportControls?.stop() }
+                    "media_rewind" -> runCatching { ui.live.media?.controller?.transportControls?.rewind() }
+                    "media_fast_forward" -> runCatching { ui.live.media?.controller?.transportControls?.fastForward() }
                     "media_next" -> runCatching { ui.live.media?.controller?.transportControls?.skipToNext() }
                     "media_previous" -> runCatching { ui.live.media?.controller?.transportControls?.skipToPrevious() }
                     "open_apps" -> {
@@ -498,10 +1002,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                                         .setPackage(ctx.packageName)
                                 )
                             }.onFailure {
+                                recentReturnPage = "home"
                                 page = "recent"
                                 Toast.makeText(ctx, "Sistem uygulama değiştiricisi açılamadı.", Toast.LENGTH_SHORT).show()
                             }
                         } else {
+                            recentReturnPage = "home"
                             page = "recent"
                             Toast.makeText(ctx, "Gerçek açık pencere görünümü için İzinler > Erişilebilirlik bölümünden HayalOS Sistem Uygulama Değiştirici'ni etkinleştir.", Toast.LENGTH_LONG).show()
                         }
@@ -512,6 +1018,39 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
 
 
+    // Activity-level routing still works when no Compose child currently holds focus.
+    val menuActivity = remember(ctx) {
+        var owner: Context? = ctx
+        while(owner != null && owner !is MainActivity) owner=(owner as? android.content.ContextWrapper)?.baseContext
+        owner as? MainActivity
+    }
+    val menuHandler = rememberUpdatedState<(android.view.KeyEvent)->Boolean>({ event ->
+        val appSwitch=event.keyCode==android.view.KeyEvent.KEYCODE_APP_SWITCH
+        if(page=="keytest" || (page=="haytv"&&HayTvRemoteActionBus.capturingKey)) false
+        else {
+            if(event.action==android.view.KeyEvent.ACTION_DOWN && event.repeatCount==0 && !event.isCanceled){
+                val now=SystemClock.elapsedRealtime()
+                when{
+                    renaming!=null -> renaming=null
+                    noteEdit -> noteEdit=false
+                    quick -> quick=false
+                    sheet!=null -> sheet=null
+                    appSwitch -> {if(page!="recent"){recentReturnPage=page;page="recent"};lastMenuTapAt=0L}
+                    page=="home" -> {appsTab="Tümü";page="apps";lastMenuTapAt=now}
+                    page=="apps" && lastMenuTapAt>0L && now-lastMenuTapAt<=700L -> {recentReturnPage="home";page="recent";lastMenuTapAt=0L}
+                    page=="apps" -> {page="home";lastMenuTapAt=0L}
+                    page=="recent" -> {page=recentReturnPage;lastMenuTapAt=0L}
+                    else -> {appsTab="Tümü";page="apps";lastMenuTapAt=now}
+                }
+            }
+            true
+        }
+    })
+    LaunchedEffect(page,menuActivity){menuActivity?.keyDiagnosticsActive=page=="keytest"}
+    DisposableEffect(menuActivity){
+        menuActivity?.launcherMenuHandler={event->menuHandler.value(event)}
+        onDispose{menuActivity?.launcherMenuHandler=null;menuActivity?.keyDiagnosticsActive=false}
+    }
     val dens = LocalDensity.current
     val densityFactors = floatArrayOf(0.92f, 1f, 1.08f)
     val density = Density(
@@ -520,31 +1059,96 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     )
     val glass = floatArrayOf(0.6f, 1f, 1.35f)[cfg.glass.intValue.coerceIn(0, 2)]
     val grow = floatArrayOf(1.03f, 1.06f, 1.10f)[cfg.focusGrow.intValue.coerceIn(0, 2)]
+    val localNavigationPage = page in setOf("settings","theme_settings","modules","home", "apps", "recent", "haytv", "hayfeed", "haylife", "haybook", "keytest", "advanced", "advanced_remote", "advanced_security")
+    val remoteLongOnlyKeys = if (localNavigationPage) emptySet()
+        else advanced.mappedRemoteKeyCodes().filter { code ->
+            (isRemoteConfirmKey(code) && advanced.remoteAction(code, true) != "none") || (advanced.remoteAction(code, false) == "none" &&
+                advanced.remoteAction(code, true) != "none" &&
+                advanced.remoteDoubleAction(code) == "none" &&
+                advanced.remoteTripleAction(code) == "none" &&
+                advanced.remoteCombos().none { it.first == code || it.second == code })
+        }.toSet()
 
     CompositionLocalProvider(
         LocalDensity provides density, LocalTheme provides theme, LocalHues provides theme.hues,
         LocalGlass provides glass, LocalFocusGrow provides grow,
+        LocalRemoteLongPressKeys provides remoteLongOnlyKeys,
         LocalBrandName provides cfg.brandName.value, LocalBrandMark provides cfg.brandMark.value,
         LocalBrandTagline provides cfg.brandTagline.value, LocalUiCtx provides ui
     ) {
+        ArtMaterialScope(theme, video = page == "haytv") {
+        val focusManager = LocalFocusManager.current
+        val television = (LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION || ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+        val windowFocused = LocalWindowInfo.current.isWindowFocused
+        var pageHasFocus by remember(page) { mutableStateOf(false) }
+        val overlayOpen = sheet != null || appearanceTarget != null || renaming != null || quick || noteEdit || pendingCastConfirmation.isNotBlank() || showBootAnimation
+        // Recover once on screen/window entry, never steal focus during a directional transition.
+        LaunchedEffect(page, windowFocused, overlayOpen, television) {
+            if (television && windowFocused && !overlayOpen) {
+                withFrameNanos {}
+                if (!pageHasFocus) runCatching { focusManager.moveFocus(FocusDirection.Next) }
+            }
+        }
         Box(
             Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                 val native = e.nativeKeyEvent
-                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu && native.repeatCount == 0 && page != "keytest") {
+                val isPhysicalMenuKey = isHayalMenuKey(native) || e.key == Key.Menu
+                val isPhysicalAppSwitchKey = native.keyCode == android.view.KeyEvent.KEYCODE_APP_SWITCH
+                if (e.type == KeyEventType.KeyDown && native.repeatCount == 0 && page != "keytest" &&
+                    (isPhysicalMenuKey || isPhysicalAppSwitchKey)) {
                     when {
+                        isPhysicalAppSwitchKey -> {
+                            dispatchRemoteAction("open_apps")
+                            lastMenuTapAt = 0L
+                        }
                         renaming != null -> renaming = null
                         noteEdit -> noteEdit = false
                         quick -> quick = false
                         sheet != null -> sheet = null
-                        page == "home" -> page = "control"
-                        page == "control" -> page = "home"
-                        // Diğer ekranlarda Menu tuşu FocusBox uzun basma davranışına ulaşabilsin.
+                        page == "home" -> {
+                            appsTab = "Tümü"
+                            page = "apps"
+                            lastMenuTapAt = SystemClock.elapsedRealtime()
+                        }
+                        page == "apps" -> {
+                            val now = SystemClock.elapsedRealtime()
+                            if (lastMenuTapAt > 0L && now - lastMenuTapAt <= 650L) {
+                                // Çift MENU: gerçek Android son uygulamalar ekranını açmayı dene.
+                                // Erişilebilirlik servisi kapalıysa sistem güvenlik sınırı nedeniyle
+                                // launcher içindeki son uygulamalar görünümüne geri dön.
+                                dispatchRemoteAction("open_apps")
+                                lastMenuTapAt = 0L
+                            } else {
+                                page = "home"
+                                lastMenuTapAt = now
+                            }
+                        }
+                        // MENU ana ekranda uygulama çekmecesini, çift basışta çalışan uygulamaları açar.
+                        // Diğer sayfalarda tuşun yerel davranışı korunur.
                         else -> return@onPreviewKeyEvent false
                     }
                     true
                 // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
                 // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
+                } else if (page in setOf("hayfeed","haylife","haybook") && (native.keyCode in android.view.KeyEvent.KEYCODE_F1..android.view.KeyEvent.KEYCODE_F12 || native.keyCode == android.view.KeyEvent.KEYCODE_VOICE_ASSIST)) {
+                    false
+                } else if (page in setOf("hayfeed","haylife","haybook") && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_PAGE_UP,android.view.KeyEvent.KEYCODE_PAGE_DOWN,android.view.KeyEvent.KEYCODE_BUTTON_L1,android.view.KeyEvent.KEYCODE_BUTTON_R1,android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS,android.view.KeyEvent.KEYCODE_MEDIA_NEXT,android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,android.view.KeyEvent.KEYCODE_MEDIA_STOP,android.view.KeyEvent.KEYCODE_MEDIA_REWIND,android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,android.view.KeyEvent.KEYCODE_MENU)) {
+                    false // HayBook owns reader and media keys; global mappings must not intercept them.
+                } else if (page in setOf("hayfeed","haylife","haybook") && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_BACK,android.view.KeyEvent.KEYCODE_BUTTON_A,android.view.KeyEvent.KEYCODE_BUTTON_B,android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_X,android.view.KeyEvent.KEYCODE_BUTTON_Y)) {
+                    false // Keep essential in-section navigation local; global Home and app-switch still work.
+                } else if (native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                    false // Directions always reach Compose or the local player immediately; never wait for custom tap mappings.
+                } else if (native.keyCode==android.view.KeyEvent.KEYCODE_BACK || native.keyCode==android.view.KeyEvent.KEYCODE_ESCAPE) {
+                    false // Back is owned by Android and the active screen, never by delayed shortcut mappings.
+                } else if (isRemoteConfirmKey(native.keyCode)) {
+                    // OK/A/Enter must reach the focused item. Only a dedicated long shortcut is permitted.
+                    val longAction = advanced.remoteAction(native.keyCode, true)
+                    if (!localNavigationPage && longAction != "none" && e.type == KeyEventType.KeyUp && !native.isCanceled && native.eventTime - native.downTime >= 550L) {
+                        dispatchRemoteAction(longAction)
+                        true
+                    } else false
                 } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security") &&
+                    !(page == "haytv" && HayTvRemoteActionBus.capturingKey) &&
                     native.keyCode in advanced.mappedRemoteKeyCodes()) {
                     val code = native.keyCode
                     val shortAction = advanced.remoteAction(code, false)
@@ -645,26 +1249,39 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         ) {
             ThemeBackground(theme, cfg.anim.value, cfg.motionSpeed.intValue)
             WallpaperLayer()
+            Box(Modifier.fillMaxSize().onFocusChanged { pageHasFocus = it.hasFocus }.focusGroup()) {
             pageStateHolder.SaveableStateProvider(page) {
-                when (page) {
-                "apps" -> AppsPage(ui, visibleApps, appsTab) { page = "home" }
-                "recent" -> RecentAppsPage(ui) { page = "home" }
+                when (if(pageEnabled)page else "home") {
+                "apps" -> HayalCenterShell(ui, "apps") { AppsPage(ui, apps.filter { advanced.canLaunch(it.pkg) }, appsTab) { page = "home" } }
+                "recent" -> RecentAppsPage(ui) { page = recentReturnPage }
                 "control" -> ControlCenterPage(ui) { page = "home" }
-                "settings" -> SettingsPage(ui, apps) { page = "home" }
-                "store" -> HayStorePage { page = "home" }
+                "settings" -> HayalCenterShell(ui, "settings") { SettingsPage(ui, apps) { page = "home" } }
+                "theme_settings" -> HayalCenterShell(ui,"settings"){SettingsPage(ui,apps,initialAppearance=true){page="apps"}}
+                "phone_edit", "haycast" -> HayalCenterShell(ui, "haycast") {
+                    PhoneEditCenterPage(
+                        onBack = { page = if (page == "phone_edit") settingsSubpageReturnPage else "home" },
+                        onOpenMedia = { uri -> if(uri.startsWith("content://") && HayBookLibrary.isBookUri(ctx,android.net.Uri.parse(uri))) { pendingBookUri=uri;page="haybook" } else { pendingSharedMedia=uri;page="haytv" } }
+                    )
+                }
+                "hayfeed", "haylife", "haybook" -> HayBookPage(initialUri = pendingBookUri, onBack = { pendingBookUri = ""; page = "home" })
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
-                "games" -> GamesPage { page = "home" }
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
-                "network_privacy" -> NetworkPrivacyPage { page = "settings" }
-                "modules" -> ModuleManagerPage(ui) { page = "settings" }
-                "search" -> SearchPage(ui, visibleApps) { page = "home" }
-                "notif" -> NotifPage(ui) { page = "home" }
+                "modules" -> ModuleManagerPage(ui) { page = settingsSubpageReturnPage }
+                "search" -> HayalCenterShell(ui, "search") { SearchPage(ui, visibleApps) { page = "home" } }
+                "notif" -> HayalCenterShell(ui, "notif") { NotifPage(ui) { page = "settings" } }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
-                "haytv" -> HayTvPlayerPage(onBack = { pendingSharedMedia = ""; page = "home" }, initialStreamUrl = pendingSharedMedia)
-                "permissions" -> PermissionCenterPage(ui) { page = permissionReturnPage }
+                "haytv" -> HayTvPlayerPage(
+                    onBack = { pendingSharedMedia = ""; page = "home" },
+                    initialStreamUrl = pendingSharedMedia,
+                    onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" },
+                    onOpenHayCast = { page = "haycast" }
+                )
+                "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage })
+                "setup" -> HayalSetupPage(ui, onFinish = { page = setupReturnPage }, onExit = { page = setupReturnPage })
+                "theme_install" -> ThemeInstallPage(ui) { page = "settings" }
                 "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
-                "quran" -> QuranPage(ui) { page = "home" }
-                "prayer_settings" -> PrayerSettingsPage { page = "settings" }
+                "quran" -> QuranPage(ui) { page = settingsSubpageReturnPage }
+                "prayer_settings" -> PrayerSettingsPage { page = settingsSubpageReturnPage }
                 "update" -> UpdateCenterPage(ui) { page = "settings" }
                 "guide" -> HayalGuidePage(ui) { page = "settings" }
                 "about" -> HayalAboutPage { page = "settings" }
@@ -679,13 +1296,40 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     else -> HomeLayout(ui, theme)
                 }
             }
+            }
             sheet?.let { app ->
                 AppSheet(
                     app, store, { sheet = null },
                     { sheet = null; open(app) },
                     { sheet = null; renaming = app },
                     { appInfo(ctx, app.pkg); sheet = null },
-                    { uninstall(ctx, app.pkg); sheet = null }
+                    { uninstall(ctx, app.pkg); sheet = null },
+                    { appearanceTarget = app; sheet = null }
+                )
+            }
+            appearanceTarget?.let { target ->
+                ThemeElementAppearanceDialog(
+                    themeId = LocalTheme.current.id,
+                    elementId = "app.${target.pkg}",
+                    title = target.label,
+                    onDismiss = { appearanceTarget = null }
+                )
+            }
+            if (pendingCastConfirmation.isNotBlank()) {
+                AlertDialog(
+                    onDismissRequest = { pendingCastConfirmation = "" },
+                    title = { Text("HayCast • Player'a yansıt") },
+                    text = { Text("Telefondan bir site veya uygulama bağlantısı geldi. HayCast açık video akışını buldu. Video HayTv Player'da açılacak ve mevcut oynatmayı değiştirebilir. Devam edilsin mi?") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            pendingSharedMedia = pendingCastConfirmation
+                            pendingCastConfirmation = ""
+                            page = "haytv"
+                        }) { Text("Player'a yansıt") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingCastConfirmation = "" }) { Text("Vazgeç") }
+                    }
                 )
             }
             if (quick) QuickSettingsDialog(ui) { quick = false }
@@ -695,6 +1339,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
             }
             if (showBootAnimation) HayalBootScreenOverlay()
+        }
         }
     }
 }

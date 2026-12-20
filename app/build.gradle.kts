@@ -28,6 +28,8 @@ android {
             storePassword = System.getenv("HAYALOS_STORE_PASSWORD")!!
             keyAlias = System.getenv("HAYALOS_KEY_ALIAS")!!
             keyPassword = System.getenv("HAYALOS_KEY_PASSWORD")!!
+            enableV1Signing = true
+            enableV2Signing = true
         }
     }
     buildTypes {
@@ -54,17 +56,17 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    sourceSets["main"].java.srcDir(rootProject.file("component-api/src/main/java"))
     buildFeatures { compose = true; buildConfig = true }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-        jniLibs { useLegacyPackaging = true }
+        jniLibs { useLegacyPackaging = false }
     }
 }
 
 dependencies {
     // Resumable GitHub release downloads and system-installer handoff are maintained in :updater.
     implementation(project(":updater"))
-    implementation(project(":vpnLib"))
     implementation(platform("androidx.compose:compose-bom:2025.01.00"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
@@ -84,17 +86,20 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    // Verify APK signer certificates directly; Android TV vendor PackageManager APIs can omit archive signatures.
+    implementation("com.android.tools.build:apksig:8.7.3")
     // Nuvio-compatible JS plugin engine and its HTML/network bridge.
     implementation("io.github.dokar3:quickjs-kt-android:1.0.0-alpha13")
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.jsoup:jsoup:1.17.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Apache-2.0 prebuilt WebRTC core used for consent-based HayCast screen streaming.
+    implementation("io.getstream:stream-webrtc-android:1.3.9")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")
-    // Turkish offline speech recognition (Apache-2.0 Vosk engine).
-    implementation("com.alphacephei:vosk-android:0.3.47")
     implementation("com.google.mlkit:translate:17.0.3")
-    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
@@ -104,6 +109,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.11.1")
     implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

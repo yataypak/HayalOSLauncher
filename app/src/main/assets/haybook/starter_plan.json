@@ -1,0 +1,501 @@
+[
+  {
+    "id": -100,
+    "title": "Kürk Mantolu Madonna",
+    "author": "Sabahattin Ali",
+    "category": "Türkçe roman",
+    "language": "tr",
+    "wikiPage": "Kürk Mantolu Madonna",
+    "minChars": 65000
+  },
+  {
+    "id": -101,
+    "title": "Kuyucaklı Yusuf",
+    "author": "Sabahattin Ali",
+    "category": "Türkçe roman",
+    "language": "tr",
+    "wikiPage": "Kuyucaklı Yusuf",
+    "minChars": 65000
+  },
+  {
+    "id": -102,
+    "title": "Efruz Bey",
+    "author": "Ömer Seyfettin",
+    "category": "Türkçe roman",
+    "language": "tr",
+    "wikiPage": "Efruz Bey",
+    "minChars": 30000
+  },
+  {
+    "id": -103,
+    "title": "Mai ve Siyah",
+    "author": "Halid Ziya Uşaklıgil",
+    "category": "Türkçe roman",
+    "language": "tr",
+    "wikiPage": "Mai ve Siyah",
+    "minChars": 65000
+  },
+  {
+    "id": -104,
+    "title": "Aşk-ı Memnu",
+    "author": "Halid Ziya Uşaklıgil",
+    "category": "Türkçe roman",
+    "language": "tr",
+    "wikiPage": "Aşk-ı Memnu",
+    "minChars": 65000
+  },
+  {
+    "id": -105,
+    "title": "Nutuk",
+    "author": "Mustafa Kemal Atatürk",
+    "category": "Tarih ve biyografi",
+    "language": "tr",
+    "wikiPage": "Nutuk",
+    "minChars": 150000
+  },
+  {
+    "id": -106,
+    "title": "Yalnız Efe",
+    "author": "Ömer Seyfettin",
+    "category": "Türkçe hikâye",
+    "language": "tr",
+    "wikiPage": "Yalnız Efe",
+    "minChars": 12000
+  },
+  {
+    "id": -107,
+    "title": "Falaka",
+    "author": "Ömer Seyfettin",
+    "category": "Türkçe hikâye",
+    "language": "tr",
+    "wikiPage": "Falaka",
+    "minChars": 3000
+  },
+  {
+    "id": -108,
+    "title": "Diyet",
+    "author": "Ömer Seyfettin",
+    "category": "Türkçe hikâye",
+    "language": "tr",
+    "wikiPage": "Diyet",
+    "minChars": 3000
+  },
+  {
+    "id": -109,
+    "title": "Forsa",
+    "author": "Ömer Seyfettin",
+    "category": "Türkçe hikâye",
+    "language": "tr",
+    "wikiPage": "Forsa",
+    "minChars": 3000
+  },
+  {
+    "id": -110,
+    "title": "And",
+    "author": "Ömer Seyfettin",
+    "category": "Türkçe hikâye",
+    "language": "tr",
+    "wikiPage": "And",
+    "minChars": 3000
+  },
+  {
+    "id": 11,
+    "title": "Alice's Adventures in Wonderland",
+    "author": "Lewis Carroll",
+    "category": "Çocuk ve masal",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 16,
+    "title": "Peter Pan",
+    "author": "James M. Barrie",
+    "category": "Çocuk ve masal",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 45,
+    "title": "Anne of Green Gables",
+    "author": "Lucy Maud Montgomery",
+    "category": "Çocuk ve masal",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 55,
+    "title": "The Wonderful Wizard of Oz",
+    "author": "L. Frank Baum",
+    "category": "Çocuk ve masal",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 514,
+    "title": "Little Women",
+    "author": "Louisa May Alcott",
+    "category": "Çocuk ve masal",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 15,
+    "title": "Moby-Dick",
+    "author": "Herman Melville",
+    "category": "Dünya klasikleri",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 27,
+    "title": "Far from the Madding Crowd",
+    "author": "Thomas Hardy",
+    "category": "Dünya klasikleri",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 33,
+    "title": "The Scarlet Letter",
+    "author": "Nathaniel Hawthorne",
+    "category": "Dünya klasikleri",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 84,
+    "title": "Frankenstein",
+    "author": "Mary Wollstonecraft (Godwin) Shelley",
+    "category": "Dünya klasikleri",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 82,
+    "title": "Ivanhoe",
+    "author": "Walter Scott",
+    "category": "Dünya klasikleri",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 20,
+    "title": "Paradise Lost",
+    "author": "John Milton",
+    "category": "Şiir ve tiyatro",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 58,
+    "title": "Paradise Regained",
+    "author": "John Milton",
+    "category": "Şiir ve tiyatro",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 136,
+    "title": "A Child's Garden of Verses",
+    "author": "Robert Louis Stevenson",
+    "category": "Şiir ve tiyatro",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 301,
+    "title": "The Ballad of Reading Gaol",
+    "author": "Oscar Wilde",
+    "category": "Şiir ve tiyatro",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 1934,
+    "title": "Songs of Innocence and of Experience",
+    "author": "William Blake",
+    "category": "Şiir ve tiyatro",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 35,
+    "title": "The Time Machine",
+    "author": "H. G. Wells",
+    "category": "Bilim kurgu",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 36,
+    "title": "The War of the Worlds",
+    "author": "H. G. Wells",
+    "category": "Bilim kurgu",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 83,
+    "title": "From the Earth to the Moon",
+    "author": "Jules Verne",
+    "category": "Bilim kurgu",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 164,
+    "title": "Twenty Thousand Leagues Under the Sea",
+    "author": "Jules Verne",
+    "category": "Bilim kurgu",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 1013,
+    "title": "The First Men in the Moon",
+    "author": "H. G. Wells",
+    "category": "Bilim kurgu",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 148,
+    "title": "The Autobiography of Benjamin Franklin",
+    "author": "Benjamin Franklin",
+    "category": "Tarih ve biyografi",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 699,
+    "title": "A Child's History of England",
+    "author": "Charles Dickens",
+    "category": "Tarih ve biyografi",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 1827,
+    "title": "The Life of Charlotte Brontë",
+    "author": "Elizabeth Gaskell",
+    "category": "Tarih ve biyografi",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 2484,
+    "title": "The Boys' and Girls' Plutarch",
+    "author": "Plutarch",
+    "category": "Tarih ve biyografi",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 4367,
+    "title": "Personal Memoirs of Ulysses S. Grant",
+    "author": "Ulysses S. Grant",
+    "category": "Tarih ve biyografi",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 10,
+    "title": "The King James Bible",
+    "author": "King James çevirisi",
+    "category": "Din ve düşünce",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 2017,
+    "title": "The Dhammapada",
+    "author": "F. Max Müller çevirisi",
+    "category": "Din ve düşünce",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 2388,
+    "title": "The Bhagavad-Gita",
+    "author": "Edwin Arnold çevirisi",
+    "category": "Din ve düşünce",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 216,
+    "title": "Tao Te Ching",
+    "author": "Laozi / James Legge çevirisi",
+    "category": "Din ve düşünce",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 4583,
+    "title": "Dialogues Concerning Natural Religion",
+    "author": "David Hume",
+    "category": "Din ve düşünce",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 74,
+    "title": "The Adventures of Tom Sawyer",
+    "author": "Mark Twain (Samuel Clemens)",
+    "category": "Macera ve gezi",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 76,
+    "title": "Adventures of Huckleberry Finn",
+    "author": "Mark Twain (Samuel Clemens)",
+    "category": "Macera ve gezi",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 120,
+    "title": "Treasure Island",
+    "author": "Robert Louis Stevenson",
+    "category": "Macera ve gezi",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 103,
+    "title": "Around the World in Eighty Days",
+    "author": "Jules Verne",
+    "category": "Macera ve gezi",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 1268,
+    "title": "The Mysterious Island",
+    "author": "Jules Verne",
+    "category": "Macera ve gezi",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 93,
+    "title": "Tom Sawyer, Detective",
+    "author": "Mark Twain (Samuel Clemens)",
+    "category": "Polisiye ve gizem",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 108,
+    "title": "The Adventures of Sherlock Holmes",
+    "author": "Arthur Conan Doyle",
+    "category": "Polisiye ve gizem",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 244,
+    "title": "A Study in Scarlet",
+    "author": "Arthur Conan Doyle",
+    "category": "Polisiye ve gizem",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 564,
+    "title": "The Mystery of Edwin Drood",
+    "author": "Charles Dickens",
+    "category": "Polisiye ve gizem",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 1651,
+    "title": "The Mystery of Orcival",
+    "author": "Emile Gaboriau",
+    "category": "Polisiye ve gizem",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 944,
+    "title": "The Voyage of the Beagle",
+    "author": "Charles Darwin",
+    "category": "Bilim ve teknoloji",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 1227,
+    "title": "The Expression of the Emotions in Man and Animals",
+    "author": "Charles Darwin",
+    "category": "Bilim ve teknoloji",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 1228,
+    "title": "On the Origin of Species",
+    "author": "Charles Darwin",
+    "category": "Bilim ve teknoloji",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 5726,
+    "title": "The fairy-land of science",
+    "author": "Arabella B. Buckley",
+    "category": "Bilim ve teknoloji",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 33224,
+    "title": "Principles of Geology",
+    "author": "Charles Lyell",
+    "category": "Bilim ve teknoloji",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 1998,
+    "title": "Thus Spoke Zarathustra",
+    "author": "Friedrich Nietzsche",
+    "category": "Felsefe",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 4363,
+    "title": "Beyond Good and Evil",
+    "author": "Friedrich Nietzsche",
+    "category": "Felsefe",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 10615,
+    "title": "An Essay Concerning Human Understanding",
+    "author": "John Locke",
+    "category": "Felsefe",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 14328,
+    "title": "The Consolation of Philosophy",
+    "author": "Boethius",
+    "category": "Felsefe",
+    "language": "en",
+    "minChars": 10000
+  },
+  {
+    "id": 19796,
+    "title": "Discourse on the Method",
+    "author": "René Descartes",
+    "category": "Felsefe",
+    "language": "en",
+    "minChars": 10000
+  }
+]

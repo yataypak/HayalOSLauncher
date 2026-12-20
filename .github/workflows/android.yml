@@ -2,12 +2,26 @@ name: HayalOS
 
 on:
   push:
-    branches: [ "**" ]
+    branches: [ "main" ]
     paths:
       - "app/**"
       - "updater/**"
-      - "third_party/OpenGateVPN/**"
-      - ".gitmodules"
+      - "component-api/**"
+      - "speechcomponent/**"
+      - "scripts/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - "gradle.properties"
+      - "gradlew"
+      - ".github/workflows/android.yml"
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "app/**"
+      - "updater/**"
+      - "component-api/**"
+      - "speechcomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -17,11 +31,10 @@ on:
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
-# Every branch can publish a verified signed APK. The repository-wide lock ensures
-# the newest successful branch build wins the moving latest/latest-debug aliases.
+# Main publication is serialized; branch and PR builds cannot cancel or queue ahead of it.
 concurrency:
-  group: hayalos-publish-global
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('hayalos-pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && 'hayalos-publish-main' || format('hayalos-build-{0}', github.ref)) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: write
@@ -36,7 +49,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: recursive
+
+      - name: Cache verified HayBook editions
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/haybook/starter
+          key: haybook-full-v1-${{ hashFiles('app/src/main/assets/haybook/starter_plan.json', 'scripts/prepare_haybook_starter.py') }}
+
+      - name: Prepare full offline HayBook books
+        run: python3 scripts/prepare_haybook_starter.py
+
+      - name: Check launcher source regression guards
+        run: python3 scripts/check_launcher_regressions.py
 
       - uses: actions/setup-java@v4
         with:
@@ -64,16 +88,18 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Kalıcı imza anahtarı tanımlı değil; yalnızca debug APK üretilecek, güncelleme Release'i yayımlanmayacak."
+            echo "::error::Kalıcı HayalOS imza anahtarı eksik. Debug ve Release APK birlikte üretilebilmesi için HAYALOS_KEYSTORE_BASE64, HAYALOS_STORE_PASSWORD, HAYALOS_KEY_ALIAS ve HAYALOS_KEY_PASSWORD zorunludur."
+            exit 1
           fi
 
+      # Emulator cores are downloaded on demand after installation, only when a game is launched.
       - name: Build debug APK
         run: |
           set -o pipefail
           : > build.log
           for attempt in 1 2 3; do
             echo "Debug derleme denemesi: $attempt/3"
-            if gradle --no-daemon --console=plain --stacktrace clean assembleDebug 2>&1 | tee -a build.log; then
+            if gradle --no-daemon --console=plain --stacktrace :app:clean :app:assembleDebug 2>&1 | tee -a build.log; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -86,7 +112,14 @@ jobs:
       - name: Report compiler errors
         if: failure()
         run: |
-          grep -E '^e: |error:|FAILED|What went wrong' -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::${l}"; done
+          if [ -f build.log ]; then
+            grep -E '^e: |error:|FAILED|What went wrong' -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::${l}"; done
+          else
+            echo 'APK derlemesi başlamadan önceki adım başarısız oldu; ilgili adımın logunu inceleyin.'
+          fi
+
+      - name: Verify HayCast transfer integrity
+        run: gradle --no-daemon --console=plain :app:testDebugUnitTest --tests com.hayalos.launcher.HayCastFileTransferStoreTest
 
       - name: Name debug APK as HayalOS
         run: |
@@ -101,10 +134,50 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish signed debug build for in-app debug updates
-        if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
+      # Separate, same-signer component packages are never included in the base APK.
+      - name: Build optional speech component
+        run: |
+          gradle --no-daemon --console=plain :speechcomponent:assembleRelease
+          mkdir -p "$RUNNER_TEMP/hayalos-components"
+          cp speechcomponent/build/outputs/apk/release/speechcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+            CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF); exit}')"
+            test "$CERT" = "ca85132dd80239f5bc03e1949e81728773d02ab827dedf1c19dfceb822ef6ba5"
+          done
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk" | grep -F "package: name='com.hayalos.launcher.component.speech'"
+          du -h "$RUNNER_TEMP/hayalos-components/"*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-optional-components-${{ github.run_number }}
+          path: ${{ runner.temp }}/hayalos-components/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish optional component ABI v1
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          TAG="hayalos-components-v1"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" "$RUNNER_TEMP/hayalos-components/"*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS İsteğe Bağlı Bileşenler v1" --notes "Ses tanıma. Ayrı APK; HayalOS imzası ve ABI sürümü doğrulanır. Yalnızca kullanıcı istediğinde kurulur."
+          else
+            for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
+              ASSET="$(basename "$APK")"
+              if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "$ASSET"; then
+                gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY"
+              fi
+            done
+          fi
+
+      - name: Publish signed debug build for in-app debug updates
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Debug Release yayımlanmadı: HAYALOS_RELEASE_TOKEN boş. APK Actions artifact olarak korundu."
@@ -126,9 +199,9 @@ jobs:
           fi
 
       - name: Update permanent latest debug APK link
-        if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Sabit debug APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."
@@ -154,17 +227,25 @@ jobs:
               sleep $((ATTEMPT * 5))
             done
           else
-            gh release create latest-debug "$RUNNER_TEMP/HayalOS-latest-debug.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS 4.4.0-debug.${GITHUB_RUN_NUMBER}" --notes "HayalOS güncelleme kanalı. Sürüm 4.4.0-debug.${GITHUB_RUN_NUMBER}. Test sürümüdür."
+            if ! gh release create latest-debug "$RUNNER_TEMP/HayalOS-latest-debug.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS 4.4.0-debug.${GITHUB_RUN_NUMBER}" --notes "HayalOS güncelleme kanalı. Sürüm 4.4.0-debug.${GITHUB_RUN_NUMBER}. Test sürümüdür."; then
+              echo "::warning::GitHub Release yazma izni yok veya yayın servisi erişilemiyor; debug APK Actions artifact olarak korundu."
+              exit 0
+            fi
           fi
           # The moving channel alias exposes the exact build version to the in-app updater.
           TAG="v4.4.0-debug.${GITHUB_RUN_NUMBER}"
           NOTES_FILE="$RUNNER_TEMP/hayalos-latest-debug-notes.md"
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$NOTES_FILE"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$NOTES_FILE"; then
+            echo "::warning::Sürüm notu kaynağı bulunamadı; debug APK Actions artifact olarak korundu."
+            exit 0
+          fi
           printf '\n\nHayalOS-Version: 4.4.0-debug.%s\n' "$GITHUB_RUN_NUMBER" >> "$NOTES_FILE"
-          gh release edit latest-debug --repo "$GITHUB_REPOSITORY" --title "HayalOS 4.4.0-debug.${GITHUB_RUN_NUMBER}" --notes-file "$NOTES_FILE"
+          if ! gh release edit latest-debug --repo "$GITHUB_REPOSITORY" --title "HayalOS 4.4.0-debug.${GITHUB_RUN_NUMBER}" --notes-file "$NOTES_FILE"; then
+            echo "::warning::Debug kanalının sürüm notları güncellenemedi; APK artifact olarak korundu."
+            exit 0
+          fi
 
       - name: Build signed release APK
-        if: ${{ steps.signing.outputs.available == 'true' }}
         env:
           HAYALOS_STORE_PASSWORD: ${{ secrets.HAYALOS_STORE_PASSWORD }}
           HAYALOS_KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
@@ -172,7 +253,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "Release derleme denemesi: $attempt/3"
-            if gradle --no-daemon assembleRelease; then
+            if gradle --no-daemon :app:assembleRelease; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -183,20 +264,36 @@ jobs:
           exit 1
 
       - name: Name signed release APK as HayalOS
-        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mv "$APK" "app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
 
+      - name: Verify lean APK and report component sizes
+        run: |
+          python3 - <<'PY'
+          import glob, os, zipfile
+          forbidden = {"libvosk.so", "libjnidispatch.so", "liblibretrodroid.so", "libopenvpn.so", "libovpnexec.so", "libovpnutil.so"}
+          required = {"libtranslate_jni.so", "libjingle_peerconnection_so.so"}
+          for apk in glob.glob("app/build/outputs/apk/*/HayalOS-*.apk"):
+              with zipfile.ZipFile(apk) as z:
+                  libs = {n.rsplit("/", 1)[-1] for n in z.namelist() if n.startswith("lib/")}
+              assert not (libs & forbidden), f"Optional or removed native library in {apk}: {libs & forbidden}"
+              assert required <= libs, f"Required built-in native library missing: {required-libs}"
+              print(f"{apk}: {os.path.getsize(apk)/1e6:.2f} MB")
+          for apk in glob.glob(os.environ["RUNNER_TEMP"] + "/hayalos-components/*.apk"):
+              print(f"{apk}: {os.path.getsize(apk)/1e6:.2f} MB")
+          PY
+
       - name: Verify and report release signing certificate
-        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           test -x "$APKSIGNER"
-          CERT_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          CERT_REPORT="$("$APKSIGNER" verify --min-sdk-version 23 --verbose --print-certs "$APK")"
+          printf '%s\n' "$CERT_REPORT" | grep -F "Verified using v1 scheme (JAR signing): true"
+          printf '%s\n' "$CERT_REPORT" | grep -F "Verified using v2 scheme (APK Signature Scheme v2): true"
           printf '%s\n' "$CERT_REPORT"
           EXPECTED_CERT_SHA256="ca85132dd80239f5bc03e1949e81728773d02ab827dedf1c19dfceb822ef6ba5"
           ACTUAL_CERT_SHA256="$(printf '%s\n' "$CERT_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF); exit}')"
@@ -213,7 +310,6 @@ jobs:
           echo "HayalOS kalıcı imza sertifikası doğrulandı: $ACTUAL_CERT_SHA256"
 
       - name: Validate APK structure and package metadata
-        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
@@ -229,7 +325,6 @@ jobs:
           echo "APK arşivi, hizalama, paket adı ve SDK metaverisi doğrulandı."
 
       - name: Verify APK signature and installable metadata
-        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
@@ -239,7 +334,6 @@ jobs:
           echo "APK imza, ZIP hizalama ve paket metaverisi kontrolleri başarılı."
 
       - uses: actions/upload-artifact@v4
-        if: ${{ steps.signing.outputs.available == 'true' }}
         with:
           name: HayalOS-signed-release-APK-${{ github.run_number }}
           path: app/build/outputs/apk/release/HayalOS-*.apk
@@ -247,9 +341,9 @@ jobs:
           retention-days: 30
 
       - name: Publish signed build for optional in-app update
-        if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Release yayımlanmadı: HAYALOS_RELEASE_TOKEN boş. İmzalı APK Actions artifact olarak korundu."
@@ -295,9 +389,9 @@ jobs:
           exit 0
 
       - name: Update permanent latest signed APK link
-        if: ${{ github.event_name == 'push' && steps.signing.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available == 'true' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Sabit imzalı APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."
@@ -333,9 +427,15 @@ jobs:
           # Refresh alias metadata only after the versioned signed release and APK exist.
           TAG="v4.4.0-ci.${GITHUB_RUN_NUMBER}"
           NOTES_FILE="$RUNNER_TEMP/hayalos-latest-release-notes.md"
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$NOTES_FILE"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$NOTES_FILE"; then
+            echo "::warning::Sürüm Release kaydı bulunamadı; imzalı APK Actions artifact olarak korundu."
+            exit 0
+          fi
           printf '\n\nHayalOS-Version: 4.4.0-ci.%s\n' "$GITHUB_RUN_NUMBER" >> "$NOTES_FILE"
-          gh release edit latest --repo "$GITHUB_REPOSITORY" --title "HayalOS 4.4.0-ci.${GITHUB_RUN_NUMBER}" --notes-file "$NOTES_FILE"
+          if ! gh release edit latest --repo "$GITHUB_REPOSITORY" --title "HayalOS 4.4.0-ci.${GITHUB_RUN_NUMBER}" --notes-file "$NOTES_FILE"; then
+            echo "::warning::Sabit imzalı APK kanalının notları güncellenemedi; APK artifact olarak korundu."
+            exit 0
+          fi
           exit 0
 
       - name: Preserve build history and published releases
@@ -344,4 +444,3 @@ jobs:
           echo "Build geçmişi ve yayımlanmış sürümler otomatik olarak silinmeyecek."
           echo "Eski APK'lar release varlıkları olarak korunur; Actions artifact saklama süresi GitHub repo ayarlarına tabidir."
 
-# Rebuild after enforcing signature verification for every HayStore install.

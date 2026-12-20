@@ -85,17 +85,40 @@ data class AppTheme(
     fun shape(extra: Dp = 0.dp): Shape = if (cut) CutCornerShape(corner + extra) else RoundedCornerShape(corner + extra)
 }
 
-// Yedi tema aynı ana ekran yapısını kullanır; yalnızca renk paleti değişir.
- // İlk yedi kimlik korunarak eski tercihlerin sırası mümkün olduğunca korunur.
-val Themes = listOf(
-    AppTheme("midnight", "RENKLİ", "Varsayılan renkli palet", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("aurora", "MONOKROM", "Grafit ve gümüş tonları", Hues("Monokrom", Color(0xFFC4CDD5), Color(0xFF65717D), Color(0xFFE5E9ED)), Color(0xCC151D2B), Color(0x66C4CDD5), Color(0x3365717D), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("ember", "OKYANUS MAVİSİ", "Derin mavi ve açık okyanus tonları", Hues("Okyanus Mavisi", Color(0xFF55B9E8), Color(0xFF1B658F), Color(0xFFB2E6FA)), Color(0xCC151D2B), Color(0x6655B9E8), Color(0x331B658F), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("mosaic-ruby", "KRALİYET MORU", "Asil mor ve lavanta tonları", Hues("Kraliyet Moru", Color(0xFFB59CFF), Color(0xFF6544A5), Color(0xFFDED0FF)), Color(0xCC151D2B), Color(0x66B59CFF), Color(0x336544A5), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("mosaic-violet", "ZÜMRÜT YEŞİLİ", "Canlı zümrüt ve koyu yeşil tonları", Hues("Zümrüt Yeşili", Color(0xFF49D69A), Color(0xFF176B55), Color(0xFFB9F4D6)), Color(0xCC151D2B), Color(0x6649D69A), Color(0x33176B55), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("horizon", "BORDO", "Derin bordo ve yakut tonları", Hues("Bordo", Color(0xFFF06A82), Color(0xFF8E2744), Color(0xFFFFC0CC)), Color(0xCC151D2B), Color(0x66F06A82), Color(0x338E2744), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("atlas", "TURKUAZ", "Turkuaz ve deniz camı tonları", Hues("Turkuaz", Color(0xFF48D5CF), Color(0xFF187C80), Color(0xFFB5F6EF)), Color(0xCC151D2B), Color(0x6648D5CF), Color(0x33187C80), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2),
-    AppTheme("glass-label", "CAM ETİKET", "Ana tema görünümü ve cam efektli kategori etiketleri", Hues("Renkli", Color(0xFFFFC36B), Color(0xFFB66A37), Color(0xFFFFE0A0)), Color(0xCC151D2B), Color(0x66FFC36B), Color(0x33B66A37), 16.dp, false, FontWeight.Bold, false, light = false, tile = 2, dockStyle = 2)
+// 19.12.2026 onaylanan mat lacivert ana görünüm.
+private val mainSignatureTheme = AppTheme("midnight", "HayalOS", "Mat lacivert • ana görünüm", Hues("HayalOS", Color(0xFF91CDDC), Color(0xFF142536), Color(0xFFE8D0A0)), Color(0xFF1B2B3B), Color(0xFF718798), Color(0xFF33485C), 9.dp, false, FontWeight.SemiBold, false, light = false, tile = 0, dockStyle = 1)
+
+internal data class SignatureSkin(val theme: AppTheme, val base: Color, val palette: List<Color>)
+private fun signatureSkin(id: String, title: String, description: String, base: Long, panel: Long, accent: Long, secondary: Long, outline: Long, p1: Long, p2: Long, p3: Long, p4: Long, p5: Long, light: Boolean): SignatureSkin {
+    val colors = listOf(p1,p2,p3,p4,p5).map { Color(it) }
+    val palette = colors + colors.map { androidx.compose.ui.graphics.lerp(it, Color(outline), .30f) }
+    return SignatureSkin(mainSignatureTheme.copy(id=id,title=title,tagline=description,hues=Hues(title,Color(accent),Color(base),Color(secondary)),panelFill=Color(panel),border1=Color(outline),border2=androidx.compose.ui.graphics.lerp(Color(panel),Color(outline),.40f),light=light), Color(base), palette)
+}
+internal val SignatureSkins = listOf(
+    signatureSkin("skin-nature", "Doğa", "Orman ve toprak", 0xFF172D21, 0xFF304A30, 0xFFC8E39A, 0xFFE1DEA8, 0xFF829B62, 0xFF50785A, 0xFF65894E, 0xFF87985D, 0xFF827457, 0xFF537F79, light = false),
+    signatureSkin("skin-love", "Aşk", "Gül ve mürdüm", 0xFF431C29, 0xFF632D3B, 0xFFF0A5B1, 0xFFF2C5A9, 0xFFB97581, 0xFF995D7A, 0xFFA56E89, 0xFFAD858C, 0xFF986A71, 0xFF745E8E, light = false),
+    signatureSkin("skin-islamic", "İslami", "Zümrüt ve altın", 0xFF082D34, 0xFF104D4C, 0xFFE7CB87, 0xFFB9E3D6, 0xFFC0A469, 0xFF4C8772, 0xFF648D79, 0xFF9E884F, 0xFF728766, 0xFF567B86, light = false),
+    signatureSkin("skin-space", "Uzay", "Yıldızlar ve yörünge", 0xFF0D122F, 0xFF202446, 0xFF97C9F5, 0xFFC0AFF4, 0xFF7577B1, 0xFF6263A0, 0xFF5D77AD, 0xFF7763A0, 0xFF477E9C, 0xFF8E729F, light = false),
+    signatureSkin("skin-light", "Light", "Fildişi ve grafit", 0xFFE6EDF3, 0xFFF7F9FC, 0xFF31789D, 0xFF8A6038, 0xFF9BB4C8, 0xFF527B9C, 0xFF598C80, 0xFF8B779C, 0xFFAB7958, 0xFF6D83A5, light = true),
+    signatureSkin("skin-tech", "Teknoloji", "Grafit ve turkuaz", 0xFF082A32, 0xFF123A42, 0xFF8EDDD9, 0xFFB5D8D9, 0xFF588F97, 0xFF397E89, 0xFF537F9F, 0xFF5C9090, 0xFF64856E, 0xFF7789AA, light = false),
+    signatureSkin("skin-art", "Sanat", "Mat boya ve tuval", 0xFF3A3030, 0xFF493F3B, 0xFFE4C8A3, 0xFFA9D6CC, 0xFFB4967B, 0xFFA26A73, 0xFF7C85A5, 0xFFA99066, 0xFF638B89, 0xFF976F9C, light = false),
+    signatureSkin("skin-animals", "Hayvanlar", "Safari ve doğal tonlar", 0xFF393420, 0xFF444B29, 0xFFD6E3A1, 0xFFE6C188, 0xFFA6A06C, 0xFF7E8456, 0xFFA28859, 0xFF708B72, 0xFFA17B60, 0xFF667E85, light = false),
+    signatureSkin("skin-history", "Tarih", "Taş ve bronz", 0xFF473323, 0xFF504033, 0xFFE5C891, 0xFFE6C497, 0xFFB2986F, 0xFF917451, 0xFFA28D68, 0xFF85766C, 0xFF8D8260, 0xFF9D6E62, light = false),
+    signatureSkin("skin-gs", "Galatasaray", "Sarı ve kırmızı", 0xFF301B21, 0xFF452831, 0xFFF0C873, 0xFFE69B8E, 0xFFB88969, 0xFFAC645D, 0xFFAF8A4C, 0xFF8E5664, 0xFF9D7658, 0xFFC09259, light = false),
+    signatureSkin("skin-fb", "Fenerbahçe", "Sarı ve lacivert", 0xFF12213B, 0xFF253654, 0xFFE6CB7B, 0xFFA6BCE1, 0xFF8B9FC5, 0xFF617CA9, 0xFFA99558, 0xFF728BB8, 0xFFB2A16D, 0xFF506D9A, light = false),
+    signatureSkin("skin-bjk", "Beşiktaş", "Siyah ve beyaz", 0xFF15191D, 0xFF292E34, 0xFFD7DCE1, 0xFFB0C0C7, 0xFF858F9B, 0xFF6E7987, 0xFF929AA4, 0xFF65777C, 0xFF9A9B97, 0xFF7B8493, light = false),
+    signatureSkin("skin-ts", "Trabzonspor", "Bordo ve mavi", 0xFF242337, 0xFF39334B, 0xFFA9D4E8, 0xFFE1A5B5, 0xFF8A91B3, 0xFF8A536E, 0xFF587FA5, 0xFFA66B83, 0xFF6C94AD, 0xFF776B94, light = false),
+    signatureSkin("skin-sunset", "Gün Batımı", "Mercan ve amber", 0xFF322225, 0xFF4A3338, 0xFFF2BD9B, 0xFFE7A68C, 0xFFC29280, 0xFFAD7562, 0xFFBB8C53, 0xFF9A677B, 0xFF837CA1, 0xFFAD806E, light = false),
+    signatureSkin("skin-sea", "Sahil", "Okyanus ve kum", 0xFF102D38, 0xFF224451, 0xFFA2DBDF, 0xFFE3D0A5, 0xFF79A6AB, 0xFF4B8C9F, 0xFF609E9C, 0xFF8E9C7C, 0xFF6284AA, 0xFF97A6A0, light = false),
+).associateBy { it.theme.id }
+val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map { it.theme }
+internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false): Int = if (artCatalog) index.coerceIn(0, Themes.lastIndex) else 0
+internal fun signatureLayoutId(id: String): String = if (id == "midnight" || id in SignatureSkins) "midnight" else id
+
+val HayalMainDockPalette = listOf(
+    Color(0xFF985666), Color(0xFF86596B), Color(0xFF497EA1), Color(0xFF516C9B),
+    Color(0xFF3D8176), Color(0xFF476F96), Color(0xFF766195), Color(0xFF8F7B4D),
+    Color(0xFF447C92), Color(0xFF825A7C)
 )
 
 val LocalTheme = compositionLocalOf { Themes[0] }
@@ -106,7 +129,7 @@ val LocalBrandMark = compositionLocalOf { "H" }
 val LocalBrandTagline = compositionLocalOf { "BEYOND THE SCREEN" }
 
 /** Cam Etiket, ana temanın tüm temel yüzey ve renk davranışını aynen kullanır. */
-fun AppTheme.isBaseVisualTheme(): Boolean = id == "midnight" || id == "glass-label"
+fun AppTheme.isBaseVisualTheme(): Boolean = id == "midnight"
 
 /** Temaya ait cam yüzey. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -157,6 +180,9 @@ fun Panel(
         )
     }
     var editing by remember(widgetKey, baseTheme.id) { mutableStateOf(false) }
+    val panelAppearanceId = "panel.${title?.hashCode() ?: 0}"
+    var showPanelAppearance by remember(panelAppearanceId, baseTheme.id) { mutableStateOf(false) }
+    val panelAppearance = ThemeElementAppearancePrefs.get(context, baseTheme.id, panelAppearanceId, defaultRadius = 2)
     // Kart, bir üst widget tarafından zaten yönetiliyorsa ikinci bir düzenleme katmanı ekleme.
     val hasOuterEditor = LocalWidgetEditorHost.current != null
     val screen = LocalConfiguration.current
@@ -170,62 +196,49 @@ fun Panel(
             Modifier.requiredHeight(WidgetLayoutState.height(widgetKey).coerceAtMost(maxHeight).dp)
         } else Modifier)
         else modifier
-    val panelInputModifier = if (widgetKey != null && !hasOuterEditor) {
-        sizedModifier.combinedClickable(onClick = {}, onLongClick = { editing = true })
-    } else sizedModifier
+    val panelInputModifier = when {
+        widgetKey != null && !hasOuterEditor -> sizedModifier.combinedClickable(onClick = {}, onLongClick = { editing = true })
+        widgetKey == null -> sizedModifier.combinedClickable(onClick = {}, onLongClick = { showPanelAppearance = true })
+        else -> sizedModifier
+    }
     CompositionLocalProvider(LocalTheme provides panelTheme) {
         val cardModifier = run {
-            val surfaceShape = panelTheme.shape()
+            val surfaceShape = if (panelAppearance.radius != 2) RoundedCornerShape((panelAppearance.radius.coerceIn(0, 5) * 4).dp) else if(panelTheme.isParchmentTheme()) RoundedCornerShape(8.dp) else if(panelTheme.isArtReferenceTheme()) RoundedCornerShape(12.dp) else panelTheme.shape()
             val surfaceAlpha = chosenAlpha.coerceIn(0f, 1f)
-            if (isTvOs) {
-                panelInputModifier.clip(surfaceShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                panelTheme.hues.a.copy(alpha = 0.55f * surfaceAlpha),
-                                themeColor(Color(0x66304058), panelTheme).copy(alpha = surfaceAlpha),
-                                panelTheme.hues.b.copy(alpha = 0.38f * surfaceAlpha)
-                            )
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                panelTheme.hues.a.copy(alpha = 0.60f * surfaceAlpha),
-                                themeColor(Color.White.copy(alpha = 0.14f), panelTheme).copy(alpha = surfaceAlpha)
-                            )
-                        ),
-                        surfaceShape
-                    )
-            } else {
-                panelInputModifier.clip(surfaceShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                panelTheme.hues.a.copy(alpha = 0.13f * surfaceAlpha),
-                                themeColor(Color(0xCC1D2939), panelTheme).copy(alpha = surfaceAlpha),
-                                themeColor(Color(0xAA121B28), panelTheme).copy(alpha = surfaceAlpha)
-                            )
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                panelTheme.hues.a.copy(alpha = 0.38f * surfaceAlpha),
-                                themeColor(Color.White.copy(alpha = 0.12f), panelTheme).copy(alpha = surfaceAlpha),
-                                panelTheme.hues.b.copy(alpha = 0.22f * surfaceAlpha)
-                            )
-                        ),
-                        surfaceShape
-                    )
+            val defaultBrush = Brush.linearGradient(
+                listOf(
+                    themeColor(Color(0xAA34465F), panelTheme).copy(alpha = surfaceAlpha),
+                    themeColor(Color(0x66202B3D), panelTheme).copy(alpha = surfaceAlpha),
+                    themeColor(Color(0x553D5270), panelTheme).copy(alpha = surfaceAlpha)
+                )
+            )
+            val panelBase = if (panelAppearance.background != 0x332A3548) Color(panelAppearance.background) else panelTheme.panelFill
+            val panelBrush = when {
+                panelAppearance.backgroundPack > 0 -> themeElementBackgroundBrush(panelAppearance, panelBase, panelTheme.hues.a)
+                panelAppearance.background != 0x332A3548 -> Brush.linearGradient(listOf(panelBase, panelBase.copy(alpha = .82f)))
+                else -> if (panelTheme.isArtReferenceTheme() || panelTheme.isSignatureTheme()) hayalSurfaceBrush(panelTheme) else defaultBrush
             }
+            val panelBorderBrush = if (panelAppearance.border != 0x667E9AB8) {
+                Brush.linearGradient(listOf(Color(panelAppearance.border), Color(panelAppearance.border)))
+            } else Brush.linearGradient(
+                listOf(
+                    panelTheme.hues.a.copy(alpha = 0.48f * surfaceAlpha),
+                    themeColor(Color.White.copy(alpha = 0.16f), panelTheme).copy(alpha = surfaceAlpha),
+                    panelTheme.hues.b.copy(alpha = 0.32f * surfaceAlpha)
+                )
+            )
+            panelInputModifier.then(themeElementMotion(panelAppearance)).then(themeElementSizeScale(panelAppearance)).clip(surfaceShape)
+                .background(panelBrush, surfaceShape)
+                .border(1.dp, panelBorderBrush, surfaceShape)
+                .artFrame(panelTheme)
         }
         Column(cardModifier.padding(pad)) {
             if (title != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(displayTitle, color = if (baseTheme.isBaseVisualTheme()) Ink.text else panelTheme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(displayTitle,
+                        color = if (panelAppearance.foreground != 0xFFFFFFFF.toInt()) Color(panelAppearance.foreground) else if (panelTheme.isArtReferenceTheme() || panelTheme.isSignatureTheme()) homeInk(panelTheme) else if (baseTheme.isBaseVisualTheme()) Ink.text else panelTheme.hues.a,
+                        fontSize = 12.sp, fontFamily = if(panelTheme.isArtReferenceTheme() && panelAppearance.font == 0) artTitleFont(panelTheme) else themeElementFontFamily(panelAppearance),
+                        fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
                     if (actionText != null && onAction != null) {
                         FocusBox(Modifier, RoundedCornerShape(10.dp), onClick = onAction) { focused ->
                             Text(actionText + " →", color = if (focused) Ink.text else panelTheme.hues.a, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
@@ -240,6 +253,13 @@ fun Panel(
     if (editing && widgetKey != null) {
         LocalUiCtx.current?.let { ui -> WidgetEditDialog(widgetKey, ui, context, baseTheme.id) { editing = false } }
     }
+    if (showPanelAppearance && widgetKey == null) ThemeElementAppearanceDialog(
+        themeId = baseTheme.id,
+        elementId = panelAppearanceId,
+        title = title ?: "Panel",
+        onDismiss = { showPanelAppearance = false },
+        defaultRadius = 2
+    )
 }
 
 private fun widgetKeyForPanelTitle(title: String?): String? {
@@ -319,6 +339,7 @@ fun ThemeBackground(theme: AppTheme, animate: Boolean, motionSpeed: Int = 1) {
 /** Temaya özel canlı arka plan çizimi. */
 @Composable
 private fun ThemeBackgroundCanvas(theme: AppTheme, animate: Boolean, motionSpeed: Int) {
+    if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) { UnifiedHomeBackdrop(theme); return }
     val transition = rememberInfiniteTransition(label = "tvThemeGlow")
     val animated = if (animate) {
         transition.animateFloat(

@@ -88,6 +88,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -126,6 +127,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import coil.compose.AsyncImage
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.Semaphore
@@ -167,10 +169,38 @@ internal data class IptvSource(
     val userAgent: String = "",
     val referer: String = "",
     val customHeaders: String = "",
-    val timeoutSeconds: Int = 20
+    val timeoutSeconds: Int = 20,
+    val portalModel: String = "MAG250",
+    val portalSerial: String = "",
+    val portalDeviceId: String = "",
+    val portalTimeZone: String = "Europe/Istanbul"
 )
 
 /** HayalOS'un M3U kullanmayan yerleşik Türkiye TV ve radyo katalogları. */
+internal fun hayRadioKind(kind:String,group:String,sourceId:String="",sourceType:String="",url:String=""):Boolean =
+    kind.equals("radio",true)||sourceType=="radio-browser"||sourceId=="radio-browser"||sourceId=="hayalos-builtin-radio-tr"||
+        (kind=="live"&&(group.contains("radyo",true)||group.contains("radio",true)||url.substringBefore('?').substringAfterLast('.').lowercase(Locale.ROOT) in setOf("mp3","aac","ogg","opus","m4a")))
+
+internal object HayTvSourceConsent {
+    private fun prefs(ctx:Context)=ctx.getSharedPreferences("haytv_source_consent_v2",Context.MODE_PRIVATE)
+    fun accepted(ctx:Context,address:String,type:String)=prefs(ctx).getBoolean(type+"|"+address.trim(),false)
+    fun accept(ctx:Context,address:String,type:String){prefs(ctx).edit().putBoolean(type+"|"+address.trim(),true).apply()}
+    fun builtInAllowed(ctx:Context,source:IptvSource)=source.type=="open-films"||accepted(ctx,source.address,source.type)
+}
+
+internal val HAYALOS_OPEN_FILMS = IptvSource("hayalos-open-films","Blender • Açık lisanslı kısa filmler","open-films","https://studio.blender.org/films/")
+internal fun hayOpenFilms():List<IptvEntry> = listOf(
+    IptvEntry("open-bbb","Big Buck Bunny","https://www.youtube.com/watch?v=YE7VzlLtp-4",group="Blender Foundation • CC BY 3.0",kind="movie",logo="https://i.ytimg.com/vi/YE7VzlLtp-4/hqdefault.jpg",description="© 2008 Blender Foundation / www.bigbuckbunny.org • CC BY 3.0; özgün film ve jenerik.",releaseYear="2008",genre="Animasyon",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-tos","Tears of Steel","https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov",group="Blender Foundation • CC BY 3.0",kind="movie",logo="https://i.ytimg.com/vi/R6MlUcmOul8/hqdefault.jpg",description="© Blender Foundation • CC BY 3.0; özgün film ve jenerik.",releaseYear="2012",genre="Bilim kurgu",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-sintel","Sintel","https://download.blender.org/demo/movies/Sintel.2010.1080p.mkv",group="Blender Foundation • CC BY 3.0",kind="movie",logo="https://i.ytimg.com/vi/eRsGyueVLvQ/hqdefault.jpg",description="© 2010 Blender Foundation • CC BY 3.0. Özgün jenerik ve lisans korunur.",releaseYear="2010",genre="Fantastik, Animasyon",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-spring","Spring","https://www.youtube.com/watch?v=WhWc3b3KhnY",group="Blender Studio • Açık film",kind="movie",logo="https://i.ytimg.com/vi/WhWc3b3KhnY/hqdefault.jpg",description="Blender Studio resmî yayınından; yapımın lisans ve atıf koşulları geçerlidir.",releaseYear="2019",genre="Animasyon",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-charge","Charge","https://www.youtube.com/watch?v=UXqq0ZvbOnk",group="Blender Studio • Açık film",kind="movie",logo="https://i.ytimg.com/vi/UXqq0ZvbOnk/hqdefault.jpg",description="Blender Studio resmî yayınından; yapımın lisans ve atıf koşulları geçerlidir.",releaseYear="2022",genre="Bilim kurgu",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-caminandes","Caminandes","",group="Blender • Açık animasyon dizisi",kind="series",seriesId="open-caminandes",logo="https://i.ytimg.com/vi/Z4C82eyhwgU/hqdefault.jpg",description="Blender yapımı üç kısa bölüm. Kaynak: https://caminandes.com/; özgün jenerik ve lisans koşulları geçerlidir.",releaseYear="2012",genre="Animasyon",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-caminandes-1","S01E01 • Llama Drama","https://www.youtube.com/watch?v=JOhiWY7XmoY",group="Sezon 1",kind="episode",seriesId="open-caminandes",logo="https://i.ytimg.com/vi/JOhiWY7XmoY/hqdefault.jpg",releaseYear="2012",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-caminandes-2","S01E02 • Gran Dillama","https://www.youtube.com/watch?v=Z4C82eyhwgU",group="Sezon 1",kind="episode",seriesId="open-caminandes",logo="https://i.ytimg.com/vi/Z4C82eyhwgU/hqdefault.jpg",releaseYear="2013",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-caminandes-3","S01E03 • Llamigos","https://www.youtube.com/watch?v=SkVqJ1SGeL0",group="Sezon 1",kind="episode",seriesId="open-caminandes",logo="https://i.ytimg.com/vi/SkVqJ1SGeL0/hqdefault.jpg",releaseYear="2016",sourceId=HAYALOS_OPEN_FILMS.id)
+)
+
 internal val HAYALOS_BUILTIN_IPTV_SOURCES = listOf(
     IptvSource(
         id = "hayalos-builtin-nexus-tr",
@@ -192,7 +222,9 @@ internal data class IptvProgram(
     val title: String,
     val startMillis: Long,
     val endMillis: Long,
-    val sourceId: String = ""
+    val sourceId: String = "",
+    val description: String = "",
+    val category: String = ""
 )
 
 internal data class IptvEntry(
@@ -215,7 +247,12 @@ internal data class IptvEntry(
     val epgId: String = "",
     val sourceId: String = "",
     /** Stalker portal command is kept separate from user-facing plot/description. */
-    val sourceCommand: String = ""
+    val sourceCommand: String = "",
+    val catchupTemplate: String = "",
+    val catchupDays: Int = 0,
+    val alternateUrls: List<String> = emptyList(),
+    val archiveTimeZone: String = "",
+    val portalEpisodeNumber: String = ""
 )
 
 /** Returns a usable station logo URL even when a playlist omits tvg-logo. */
@@ -273,7 +310,7 @@ internal object RadioBrowserCatalog {
                     group = if (country.equals("Turkey", true) || country.equals("Türkiye", true) || country == "TR")
                         "Türkiye • ${city.ifBlank { "Ulusal" }}" else "Radyo • $country",
                     logo = stationLogo,
-                    kind = "live", description = item.optString("language"),
+                    kind = "radio", description = item.optString("language"),
                     genre = item.optString("tags"), epgId = item.optString("countrycode"),
                     sourceId = "radio-browser"
                 ))
@@ -424,12 +461,14 @@ internal object IptvNexusCatalog {
         val parser = android.util.Xml.newPullParser()
         parser.setInput(StringReader(xml))
         val names = linkedMapOf<String, MutableList<String>>()
-        val byId = entries.associateBy { it.epgId.ifBlank { it.id } }
-        val byName = entries.associateBy { normalizeChannelName(it.name) }
+        val byId = entries.groupBy { it.epgId.ifBlank { it.id }.trim().lowercase(Locale.ROOT) }
+        val byName = entries.groupBy { normalizeChannelName(it.name) }
         val result = ArrayList<IptvProgram>()
         var channel = ""
         var programmeChannel = ""
         var title = ""
+        var description = ""
+        var category = ""
         var start = ""
         var stop = ""
         var event = parser.eventType
@@ -445,9 +484,11 @@ internal object IptvNexusCatalog {
                         programmeChannel = parser.getAttributeValue(null, "channel").orEmpty()
                         start = parser.getAttributeValue(null, "start").orEmpty()
                         stop = parser.getAttributeValue(null, "stop").orEmpty()
-                        title = ""
+                        title = ""; description = ""; category = ""
                     }
                     "title" -> if (programmeChannel.isNotBlank()) title = parser.nextText().trim()
+                    "desc" -> if (programmeChannel.isNotBlank()) description = parser.nextText().trim().take(4000)
+                    "category" -> if (programmeChannel.isNotBlank()) category = parser.nextText().trim().take(200)
                 }
                 org.xmlpull.v1.XmlPullParser.END_TAG -> when (parser.name.lowercase(Locale.ROOT)) {
                     "channel" -> channel = ""
@@ -455,10 +496,18 @@ internal object IptvNexusCatalog {
                         val startMs = parseXmlTvDateLocal(start)
                         val endMs = parseXmlTvDateLocal(stop)
                         val matched = if (matchByName) {
-                            names[programmeChannel].orEmpty().firstNotNullOfOrNull { byName[normalizeChannelName(it)] }
-                        } else byId[programmeChannel]
+                            names[programmeChannel].orEmpty().asSequence()
+                                .mapNotNull { displayName -> byName[normalizeChannelName(displayName)] }
+                                .firstOrNull { it.size == 1 }?.firstOrNull()
+                        } else {
+                            val idMatches = byId[programmeChannel.trim().lowercase(Locale.ROOT)].orEmpty()
+                            if (idMatches.size == 1) idMatches.first()
+                            else names[programmeChannel].orEmpty().asSequence()
+                                .mapNotNull { displayName -> byName[normalizeChannelName(displayName)] }
+                                .firstNotNullOfOrNull { candidates -> candidates.firstOrNull { it in idMatches } }
+                        }
                         if (matched != null && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
-                            result.add(IptvProgram(matched.epgId.ifBlank { matched.id }, title, startMs, endMs, sourceId))
+                            result.add(IptvProgram(matched.epgId.ifBlank { matched.id }, title, startMs, endMs, sourceId, description, category))
                         }
                         programmeChannel = ""
                     }
@@ -468,6 +517,14 @@ internal object IptvNexusCatalog {
         }
         return result
     }
+
+    /** Shared XMLTV matching seam for source-scoped EPG instrumentation tests. */
+    internal fun parseGuideForTest(
+        xml: String,
+        entries: List<IptvEntry>,
+        sourceId: String,
+        matchByName: Boolean = false
+    ): List<IptvProgram> = parseGuide(xml, entries, sourceId, matchByName)
 
     private fun parseXmlTvDateLocal(value: String): Long? = runCatching {
         val normalized = value.trim()
@@ -483,7 +540,8 @@ internal object IptvNexusCatalog {
             if (source.address.contains("/by-country/tr.json", true)) "https://dearbulut.github.io/iptv/epg/tr.xml"
             else "https://dearbulut.github.io/iptv/epg/guide.xml"
         }
-        val cacheKey = source.address + "|" + epgAddress
+        // Aynı URL'yi kullanan iki farklı kaynak birbirinin sourceId'li EPG önbelleğini paylaşmamalı.
+        val cacheKey = source.id + "|" + source.address + "|" + epgAddress
         if (cachedPrograms.isNotEmpty() && cachedEpgKey == cacheKey && now - cachedEpgAt < CACHE_MS) return@withContext cachedPrograms
         val entries = runCatching { load(source) }.getOrDefault(emptyList())
         val primary = runCatching {
@@ -491,16 +549,17 @@ internal object IptvNexusCatalog {
             parseGuide(xml, entries, source.id, matchByName = false)
         }.getOrDefault(emptyList())
         val fallback = runCatching {
-            val xml = IptvRepository.downloadText(EPG_FALLBACK_URL, source)
+            val xml = IptvRepository.downloadText(EPG_FALLBACK_URL)
             parseGuide(xml, entries, source.id, matchByName = true)
         }.getOrDefault(emptyList())
-        val merged = (primary + fallback).distinctBy { it.channelId + "|" + it.startMillis + "|" + it.endMillis }
+        val merged = (primary + fallback).distinctBy { it.sourceId + "|" + it.channelId + "|" + it.startMillis + "|" + it.endMillis }
         if (merged.isNotEmpty()) {
             cachedPrograms = merged
             cachedEpgAt = now
             cachedEpgKey = cacheKey
         }
-        merged.ifEmpty { cachedPrograms }
+        // Başka bir kaynağın son başarılı EPG verisini bu kaynağa sızdırma.
+        merged
     }
 }
 
@@ -517,17 +576,50 @@ data class IptvHomeItem(
     val genre: String = "",
     val releaseYear: String = "",
     val rating: String = "",
-    val imdbId: String = ""
+    val imdbId: String = "",
+    val cast: String = ""
 )
 
+/** Akış oynatıldığında Media3'ün gerçekten bildirdiği ses/altyazı dillerini kaynak bazında saklar. */
+data class HayTvTrackLanguages(val audio: List<String>, val subtitles: List<String>, val checked: Boolean)
+
+object HayTvStreamLanguageCache {
+    private const val PREFS = "hayalos_stream_track_languages"
+    private fun itemKey(sourceId: String, itemId: String): String = android.net.Uri.encode("$sourceId|$itemId")
+    fun save(context: Context, sourceId: String, itemId: String, audio: List<String>, subtitles: List<String>) {
+        if (sourceId.isBlank() || itemId.isBlank()) return
+        val key = itemKey(sourceId, itemId)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putStringSet("audio.$key", audio.filter { it.isNotBlank() }.toSet())
+            .putStringSet("subtitles.$key", subtitles.filter { it.isNotBlank() }.toSet())
+            .putLong("checked.$key", System.currentTimeMillis())
+            .apply()
+    }
+    fun read(context: Context, sourceId: String, itemId: String): HayTvTrackLanguages? {
+        if (sourceId.isBlank() || itemId.isBlank()) return null
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val key = itemKey(sourceId, itemId)
+        if (prefs.getLong("checked.$key", 0L) <= 0L) return null
+        return HayTvTrackLanguages(
+            prefs.getStringSet("audio.$key", emptySet())?.toList()?.sorted().orEmpty(),
+            prefs.getStringSet("subtitles.$key", emptySet())?.toList()?.sorted().orEmpty(),
+            true
+        )
+    }
+}
+
+
 object IptvHomeContentRepository {
+    private val previewStreamCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Map<String, String>>>()
+    private val latestEpisodePreviewCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()
+    private const val PREVIEW_STREAM_CACHE_MS = 10L * 60L * 1000L
     private const val PREFS = "hayalos_iptv_home_cache"
     // v3 preserves genre/year/rating from catalog providers; old cache records omitted them.
     private const val KEY_ITEMS = "catalog_items_v3"
-    private const val KEY_SOURCE_REFRESH_PREFIX = "catalog_refreshed_at_"
-    private const val KEY_SOURCE_REFRESH_SUCCESS_PREFIX = "catalog_refresh_success_"
+    private const val KEY_SOURCE_REFRESH_PREFIX = "catalog_refreshed_at_v2_"
+    private const val KEY_SOURCE_REFRESH_SUCCESS_PREFIX = "catalog_refresh_success_v2_"
     private const val CATALOG_REFRESH_INTERVAL_MS = 12L * 60L * 60L * 1000L
-    private const val CATALOG_FAILURE_RETRY_MS = 30L * 60L * 1000L
+    private const val CATALOG_FAILURE_RETRY_MS = 2L * 60L * 1000L
     private const val BUILTIN_CINEMETA_ID = "builtin-stremio-cinemeta"
     private const val BUILTIN_CINEMETA_MANIFEST = "https://v3-cinemeta.strem.io/manifest.json"
 
@@ -574,7 +666,7 @@ object IptvHomeContentRepository {
      */
     suspend fun refreshIfEmpty(context: Context) = refreshCatalogsIfStale(context)
 
-    suspend fun refreshCatalogsIfStale(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun refreshCatalogsIfStale(context: Context): Unit = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val preferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val builtin = IptvSource(
@@ -583,63 +675,113 @@ object IptvHomeContentRepository {
             type = "stremio",
             address = BUILTIN_CINEMETA_MANIFEST
         )
-        // Automatically discover video-catalog addons from Stremio's official GitHub index.
-        // Only HTTPS manifests advertising movie/series catalogs enter the home feed.
-        val officialAddonsIndex = "https://raw.githubusercontent.com/Stremio/stremio-official-addons/master/index.json"
-        val discoveredOfficial: List<IptvSource> = runCatching {
-            val index = JSONArray(IptvRepository.downloadText(officialAddonsIndex, builtin))
-            buildList<IptvSource> {
-                for (i in 0 until minOf(index.length(), 120)) {
-                    val descriptor: JSONObject = index.optJSONObject(i) ?: continue
-                    val manifest: JSONObject = descriptor.optJSONObject("manifest") ?: continue
-                    val transportUrl = descriptor.optString("transportUrl").trim()
-                    // Stremio addon transportUrl may be a manifest path or a versioned
-                    // base path (for example /stremio/v1); the protocol appends resources
-                    // to either form, so do not discard valid non-manifest suffixes.
-                    if (!transportUrl.startsWith("https://", true) ||
-                        Uri.parse(transportUrl).host.isNullOrBlank()) continue
-                    val catalogs: JSONArray = manifest.optJSONArray("catalogs") ?: continue
-                    val hasVideoCatalog = (0 until catalogs.length()).any { catalogIndex ->
-                        val catalog: JSONObject = catalogs.optJSONObject(catalogIndex) ?: return@any false
-                        catalog.optString("type") == "movie" || catalog.optString("type") == "series"
+        // Read every user-configured source, not just Stremio. Home preview does not exhaustively import every catalog.
+        val sources = (listOf(builtin,HAYALOS_OPEN_FILMS) + HAYALOS_BUILTIN_IPTV_SOURCES.filter{HayTvSourceConsent.builtInAllowed(appContext,it)} + IptvVault.load(appContext)).distinctBy { it.id }
+            .filterNot { it.type == "rtsp" }
+        val gate = Semaphore(3)
+        coroutineScope {
+            sources.map { source -> async {
+                gate.withPermit {
+                    val stampKey = KEY_SOURCE_REFRESH_PREFIX + source.id.hashCode()
+                    val successKey = KEY_SOURCE_REFRESH_SUCCESS_PREFIX + source.id.hashCode()
+                    val now = System.currentTimeMillis()
+                    val cachedCount = runCatching { catalogCount(appContext,source.id) }.getOrDefault(0L)
+                    val hasBothKinds = source.id != BUILTIN_CINEMETA_ID || runCatching {
+                        catalogCount(appContext, source.id, "movie") > 0L && catalogCount(appContext, source.id, "series") > 0L
+                    }.getOrDefault(false)
+                    val refreshedAt = preferences.getLong(stampKey,0L)
+                    val wasSuccessful = preferences.getBoolean(successKey,false)
+                    val retryAfter = if(wasSuccessful && cachedCount > 0L && hasBothKinds) CATALOG_REFRESH_INTERVAL_MS else CATALOG_FAILURE_RETRY_MS
+                    if(refreshedAt > 0L && now-refreshedAt in 0 until retryAfter && (cachedCount > 0L || !wasSuccessful)) return@withPermit
+                    val loaded = try {
+                        if(source.id != BUILTIN_CINEMETA_ID) {
+                            val cached = IptvVault.readCatalog(appContext,source,CATALOG_REFRESH_INTERVAL_MS)
+                            if(cached.isNotEmpty()) cached else if(source.type == "stremio") IptvRepository.loadStremio(source,homePreview=true) else IptvRepository.load(appContext,source)
+                        } else IptvRepository.loadPublicHomeCatalogue(source.copy(timeoutSeconds = 8))
+                    } catch(cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                      catch(_: Exception) { emptyList() }
+                    if(loaded.isNotEmpty() && (source.id == BUILTIN_CINEMETA_ID || source.type != "stremio" || cachedCount == 0L || loaded.size.toLong() >= cachedCount)) {
+                        // A partial public metadata response must not erase an already cached shelf.
+                        val complete = source.id != BUILTIN_CINEMETA_ID || (loaded.any { it.kind == "movie" } && loaded.any { it.kind == "series" })
+                        if (source.id == BUILTIN_CINEMETA_ID) {
+                            // Replace only a successfully returned kind; preserve the other kind on partial failure.
+                            runCatching { index(appContext).replaceSourceKinds(source, loaded.asSequence()) }
+                        } else if (complete || cachedCount == 0L) save(appContext,source,loaded)
                     }
-                    if (!hasVideoCatalog) continue
-                    val addonId = manifest.optString("id").ifBlank { transportUrl }
-                    if (addonId == "com.linvo.cinemeta") continue
-                    add(IptvSource(
-                        id = "stremio-official-" + addonId.hashCode(),
-                        name = "Stremio • " + manifest.optString("name").ifBlank { "Eklenti" },
-                        type = "stremio",
-                        address = transportUrl
-                    ))
+                    val saved = runCatching { catalogCount(appContext,source.id) > 0L && (source.id != BUILTIN_CINEMETA_ID || (catalogCount(appContext,source.id,"movie") > 0L && catalogCount(appContext,source.id,"series") > 0L)) }.getOrDefault(false)
+                    preferences.edit().putLong(stampKey,now).putBoolean(successKey,loaded.isNotEmpty() && saved).apply()
                 }
-            }
-        }.getOrDefault(emptyList())
-
-        val sources = buildList {
-            add(builtin)
-            addAll(discoveredOfficial)
-            addAll(IptvVault.load(appContext).filter { it.type.equals("stremio", true) })
-        }.distinctBy { it.id }.take(32)
-        val now = System.currentTimeMillis()
-        for (source in sources) {
-            val stampKey = KEY_SOURCE_REFRESH_PREFIX + source.id.hashCode()
-            val successKey = KEY_SOURCE_REFRESH_SUCCESS_PREFIX + source.id.hashCode()
-            val refreshedAt = preferences.getLong(stampKey, 0L)
-            val wasSuccessful = preferences.getBoolean(successKey, false)
-            val retryAfter = if (wasSuccessful) CATALOG_REFRESH_INTERVAL_MS else CATALOG_FAILURE_RETRY_MS
-            if (refreshedAt > 0L && now - refreshedAt in 0 until retryAfter) continue
-
-            val loaded = runCatching { IptvRepository.load(appContext, source) }.getOrNull()
-            if (!loaded.isNullOrEmpty()) save(appContext, source, loaded)
-            // Failed requests are throttled too, so a disconnected TV does not retry every 30 seconds.
-            preferences.edit()
-                .putLong(stampKey, now)
-                .putBoolean(successKey, !loaded.isNullOrEmpty())
-                .apply()
+            } }.awaitAll()
         }
     }
-    fun read(context: Context): List<IptvHomeItem> = runCatching {
+
+    /**
+     * Resolve a single live-card preview from the encrypted source vault.
+     * The stream URL is returned only to the focused UI and is never written to the home cache.
+     */
+    /**
+     * If a series has no trailer, resolve its latest episode from a user-configured
+     * Stremio catalog. The stream URL stays in memory and is used only by focused cards.
+     */
+    suspend fun resolveLatestEpisodePreview(context: Context, sourceId: String, itemId: String): String? =
+        withContext(Dispatchers.IO) {
+            if (sourceId.isBlank() || itemId.isBlank()) return@withContext null
+            val cacheKey = "$sourceId|$itemId"
+            val now = System.currentTimeMillis()
+            latestEpisodePreviewCache[cacheKey]?.let { cached ->
+                if (now - cached.first < PREVIEW_STREAM_CACHE_MS) {
+                    return@withContext cached.second.takeUnless { it == "!" }
+                }
+            }
+            val source = IptvVault.load(context).firstOrNull { it.id == sourceId }
+                ?.takeIf { it.type.lowercase(Locale.ROOT) in setOf("stremio", "xtream", "stalker") } ?: return@withContext null
+            val catalog = runCatching { IptvRepository.load(context.applicationContext, source) }
+                .getOrDefault(emptyList())
+            val series = catalog.firstOrNull { it.id == itemId && it.kind == "series" }
+                ?: return@withContext null
+            val latestEpisode = runCatching {
+                if (source.type.equals("stremio", true)) IptvRepository.loadStremioEpisodes(source, series).lastOrNull()
+                else IptvRepository.loadEpisodes(source, series.seriesId).lastOrNull()
+            }.getOrNull() ?: return@withContext null
+            val stream = runCatching {
+                when {
+                    source.type.equals("stremio", true) -> IptvRepository.resolveStremioStream(source, latestEpisode).streamUrl.trim()
+                    source.type.equals("stalker", true) -> IptvRepository.resolvePortalStream(source, latestEpisode).streamUrl.trim()
+                    else -> latestEpisode.streamUrl.trim()
+                }
+            }.getOrDefault("")
+            val safeStream = stream.takeIf {
+                val uri = runCatching { Uri.parse(it) }.getOrNull()
+                uri != null && (uri.scheme.equals("http", true) || uri.scheme.equals("https", true))
+            } ?: "!"
+            latestEpisodePreviewCache[cacheKey] = now to safeStream
+            safeStream.takeUnless { it == "!" }
+        }
+
+    suspend fun resolvePreviewStream(context: Context, sourceId: String, itemId: String): String? =
+        withContext(Dispatchers.IO) {
+            val source = IptvVault.load(context).firstOrNull { it.id == sourceId } ?: return@withContext null
+            val now = System.currentTimeMillis()
+            val cached = previewStreamCache[sourceId]
+            val streams = if (cached != null && now - cached.first < PREVIEW_STREAM_CACHE_MS) {
+                cached.second
+            } else {
+                val loaded = runCatching { IptvRepository.load(context.applicationContext, source) }.getOrNull()
+                    ?: return@withContext null
+                loaded.asSequence().filter { it.kind == "live" && it.streamUrl.isNotBlank() }
+                    .associate { it.id to it.streamUrl.trim() }
+                    .also { previewStreamCache[sourceId] = now to it }
+            }
+            val url = streams[itemId]?.trim().orEmpty()
+            if (url.isBlank()) return@withContext null
+            val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return@withContext null
+            url.takeIf {
+                (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
+                    !uri.host.isNullOrBlank()
+            }
+        }
+
+    private fun readLegacy(context: Context): List<IptvHomeItem> = runCatching {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_ITEMS, "[]") ?: "[]"
         val json = JSONArray(raw)
@@ -661,79 +803,48 @@ object IptvHomeContentRepository {
                     genre = item.optString("genre"),
                     releaseYear = item.optString("releaseYear"),
                     rating = item.optString("rating"),
-                    imdbId = item.optString("imdbId")
+                    imdbId = item.optString("imdbId"),
+                    cast = item.optString("cast")
                 ))
             }
         }
     }.getOrDefault(emptyList())
 
-    internal fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
-        runCatching {
-            val merged = read(context).filterNot { it.sourceId == source.id }.toMutableList()
-            entries.asSequence()
-                .filter { it.kind in setOf("live", "movie", "series") }
-                .distinctBy { it.id }
-                .forEach { entry ->
-                    merged.add(IptvHomeItem(
-                        id = entry.id,
-                        sourceId = source.id,
-                        sourceName = source.name,
-                        title = entry.name,
-                        group = entry.group,
-                        logo = entry.logo,
-                        kind = entry.kind,
-                        description = entry.description,
-                        genre = entry.genre,
-                        releaseYear = entry.releaseYear,
-                        rating = entry.imdbRating,
-                        imdbId = entry.imdbId.ifBlank {
-                            entry.seriesId.takeIf { it.startsWith("tt") }.orEmpty()
-                        }
-                    ))
-                }
-            val json = JSONArray()
-            merged.takeLast(1500).forEach { item ->
-                json.put(JSONObject()
-                    .put("id", item.id)
-                    .put("sourceId", item.sourceId)
-                    .put("sourceName", item.sourceName)
-                    .put("title", item.title)
-                    .put("group", item.group)
-                    .put("logo", item.logo)
-                    .put("kind", item.kind)
-                    .put("description", item.description)
-                    .put("genre", item.genre)
-                    .put("releaseYear", item.releaseYear)
-                    .put("rating", item.rating)
-                    .put("imdbId", item.imdbId))
-            }
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY_ITEMS, json.toString()).apply()
+    private fun index(context: Context): HayTvHomeIndex {
+        val index = HayTvHomeIndex.get(context)
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!preferences.getBoolean("sqlite_index_migrated_v1", false)) {
+            index.migrateLegacy(readLegacy(context))
+            preferences.edit().putBoolean("sqlite_index_migrated_v1", true).apply()
         }
+        return index
     }
 
-    fun removeSource(context: Context, sourceId: String) {
-        runCatching {
-            val json = JSONArray()
-            read(context).filterNot { it.sourceId == sourceId }.forEach { item ->
-                json.put(JSONObject()
-                    .put("id", item.id)
-                    .put("sourceId", item.sourceId)
-                    .put("sourceName", item.sourceName)
-                    .put("title", item.title)
-                    .put("group", item.group)
-                    .put("logo", item.logo)
-                    .put("kind", item.kind)
-                    .put("description", item.description)
-                    .put("genre", item.genre)
-                    .put("releaseYear", item.releaseYear)
-                    .put("rating", item.rating)
-                    .put("imdbId", item.imdbId))
-            }
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY_ITEMS, json.toString()).apply()
-        }
+    /** Existing launcher readers receive balanced previews, not the full database. */
+    fun read(context: Context): List<IptvHomeItem> = runCatching {
+        val db = index(context)
+        (db.selected(selectedHomeLiveChannels(context).orEmpty()) + db.page(kind = "live", limit = 500) + db.page(kind = "radio", limit = 500) +
+            db.page(kind = "movie", limit = 500) + db.page(kind = "series", limit = 500) +
+            db.page(sourceId = BUILTIN_CINEMETA_ID, kind = "movie", limit = 120) + db.page(sourceId = BUILTIN_CINEMETA_ID, kind = "series", limit = 120)).distinctBy { it.sourceId + "|" + it.id }
+    }.getOrElse { readLegacy(context) }
+
+    fun readPage(context: Context, sourceId: String? = null, kind: String? = null, offset: Int = 0, limit: Int = 100): List<IptvHomeItem> =
+        index(context).page(sourceId, kind, offset, limit)
+
+    fun catalogCount(context: Context, sourceId: String? = null, kind: String? = null): Long =
+        index(context).count(sourceId, kind)
+
+    @Synchronized
+    internal fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
+        if (entries.isEmpty()) return
+        runCatching { index(context).replaceSource(source, entries.asSequence()) }
     }
+
+    @Synchronized
+    fun removeSource(context: Context, sourceId: String) {
+        runCatching { index(context).removeSource(sourceId) }
+    }
+
 }
 
 internal object IptvVault {
@@ -775,6 +886,75 @@ internal object IptvVault {
         return cipher.doFinal(packed.copyOfRange(12, packed.size)).toString(Charsets.UTF_8)
     }
 
+    // Separate encrypted catalog cache; playback addresses may contain account credentials.
+    private fun catalogFile(context: Context, source: IptvSource): android.util.AtomicFile {
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(source.toString().toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
+        val dir = java.io.File(context.noBackupFilesDir, "haytv_catalogs").apply { mkdirs() }
+        return android.util.AtomicFile(java.io.File(dir, "$fingerprint.v2.cache"))
+    }
+    @Synchronized
+    fun readCatalog(context: Context, source: IptvSource, maxAgeMs: Long): List<IptvEntry> = runCatching {
+        val file = catalogFile(context, source)
+        if (!file.baseFile.isFile) return@runCatching emptyList()
+        val age = System.currentTimeMillis() - file.baseFile.lastModified()
+        if (age !in 0..maxAgeMs) return@runCatching emptyList()
+        val result = ArrayList<IptvEntry>()
+        file.openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
+            lines.forEach { encrypted ->
+                if (encrypted.isNotBlank()) {
+                    val array = JSONArray(open(encrypted))
+                    (0 until array.length()).mapNotNullTo(result) { i ->
+            val j = array.optJSONObject(i) ?: return@mapNotNullTo null
+            if (j.optString("id").isBlank()) return@mapNotNullTo null
+            IptvEntry(id = j.getString("id"), name = j.getString("name"), streamUrl = j.optString("url"),
+                group = j.optString("group"), logo = j.optString("logo"), kind = j.optString("kind", "live"),
+                seriesId = j.optString("series"), description = j.optString("description"), versionLabel = j.optString("version"),
+                imdbRating = j.optString("rating"), releaseYear = j.optString("year"), releaseDate = j.optString("date"),
+                cast = j.optString("cast"), director = j.optString("director"), genre = j.optString("genre"),
+                imdbId = j.optString("imdb"), epgId = j.optString("epg"), sourceId = source.id,
+                sourceCommand = j.optString("command"), catchupTemplate = j.optString("catchup"),
+                catchupDays = j.optInt("days"), archiveTimeZone = j.optString("archiveZone"), portalEpisodeNumber = j.optString("portalEpisode"),
+                alternateUrls = j.optJSONArray("alternates")?.let { urls -> (0 until urls.length()).map { urls.optString(it) }.filter { it.startsWith("https://", true) || it.startsWith("http://", true) }.take(5) }.orEmpty())
+                    }
+                }
+            }
+        }
+        result
+    }.getOrDefault(emptyList())
+
+    @Synchronized
+    fun saveCatalog(context: Context, source: IptvSource, entries: List<IptvEntry>) {
+        if (entries.isEmpty()) return
+        runCatching {
+            val file = catalogFile(context, source)
+            val stream = file.startWrite()
+            try {
+                val writer = stream.bufferedWriter(Charsets.UTF_8)
+                entries.asSequence().chunked(512).forEach { chunk ->
+                    val array = JSONArray()
+                    chunk.forEach { e ->
+                array.put(JSONObject().put("id", e.id).put("name", e.name).put("url", e.streamUrl)
+                    .put("group", e.group).put("logo", e.logo).put("kind", e.kind).put("series", e.seriesId)
+                    .put("description", e.description).put("version", e.versionLabel).put("rating", e.imdbRating)
+                    .put("year", e.releaseYear).put("date", e.releaseDate).put("cast", e.cast).put("director", e.director)
+                    .put("genre", e.genre).put("imdb", e.imdbId).put("epg", e.epgId).put("command", e.sourceCommand)
+                    .put("catchup", e.catchupTemplate).put("days", e.catchupDays).put("archiveZone", e.archiveTimeZone).put("portalEpisode", e.portalEpisodeNumber)
+                    .put("alternates", JSONArray(e.alternateUrls)))
+            }
+                    writer.write(seal(array.toString()))
+                    writer.newLine()
+                }
+                writer.flush()
+                file.finishWrite(stream)
+            } catch (e: Exception) { file.failWrite(stream); throw e }
+            // Keep all fresh source caches, regardless of the number of configured sources.
+            val cutoff = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L
+            file.baseFile.parentFile?.listFiles()?.filter { it.name.endsWith(".cache") && it.lastModified() < cutoff }
+                ?.forEach { it.delete() }
+        }
+    }
+
     fun load(context: Context): List<IptvSource> = runCatching {
         val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(DATA, null) ?: return emptyList()
@@ -794,7 +974,9 @@ internal object IptvVault {
                         userAgent = item.optString("userAgent"),
                         referer = item.optString("referer"),
                         customHeaders = item.optString("customHeaders"),
-                        timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60)
+                        timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60),
+                        portalModel = item.optString("portalModel", "MAG250"), portalSerial = item.optString("portalSerial"),
+                        portalDeviceId = item.optString("portalDeviceId"), portalTimeZone = item.optString("portalTimeZone", "Europe/Istanbul")
                     )
                 )
             }
@@ -824,11 +1006,61 @@ internal object IptvVault {
                     .put("referer", source.referer)
                     .put("customHeaders", source.customHeaders)
                     .put("timeoutSeconds", source.timeoutSeconds.coerceIn(5, 60))
+                    .put("portalModel", source.portalModel).put("portalSerial", source.portalSerial)
+                    .put("portalDeviceId", source.portalDeviceId).put("portalTimeZone", source.portalTimeZone)
             )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(DATA, seal(array.toString())).apply()
     }
+
+    /** Compatibility entry points use the unlimited, encrypted atomic chunk store. */
+    private fun compatibilityCacheSource(context: Context, sourceId: String): IptvSource =
+        load(context).firstOrNull { it.id == sourceId }
+            ?: IptvSource(sourceId, "", "cache", "")
+
+    fun saveCatalogCache(context: Context, sourceId: String, entries: List<IptvEntry>) {
+        if (sourceId.isBlank()) return
+        saveCatalog(context, compatibilityCacheSource(context, sourceId), entries)
+    }
+
+    fun loadCatalogCache(context: Context, sourceId: String): List<IptvEntry> {
+        if (sourceId.isBlank()) return emptyList()
+        val cached = readCatalog(context, compatibilityCacheSource(context, sourceId), 30L * 24L * 60L * 60L * 1000L)
+        return cached.ifEmpty { loadLegacyCatalogCache(context, sourceId) }
+    }
+
+    /** Returns the last known catalog immediately; stale entries remain usable while refresh runs. */
+    private fun loadLegacyCatalogCache(context: Context, sourceId: String): List<IptvEntry> = runCatching {
+        if (sourceId.isBlank()) return emptyList()
+        val key = "catalog_cache_" + sourceId.hashCode()
+        val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null)
+            ?: return emptyList()
+        val payload = JSONObject(open(encrypted))
+        val savedAt = payload.optLong("savedAt", 0L)
+        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > 30L * 24L * 60L * 60L * 1000L) return emptyList()
+        val items = payload.optJSONArray("items") ?: return emptyList()
+        buildList {
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val id = item.optString("id")
+                val name = item.optString("name")
+                val url = item.optString("streamUrl")
+                if (id.isBlank() || name.isBlank() || url.isBlank()) continue
+                add(IptvEntry(
+                    id = id, name = name, streamUrl = url, group = item.optString("group"),
+                    logo = item.optString("logo"), kind = item.optString("kind", "live"),
+                    seriesId = item.optString("seriesId"), description = item.optString("description"),
+                    versionLabel = item.optString("versionLabel"), imdbRating = item.optString("imdbRating"),
+                    releaseYear = item.optString("releaseYear"), releaseDate = item.optString("releaseDate"),
+                    cast = item.optString("cast"), director = item.optString("director"),
+                    genre = item.optString("genre"), imdbId = item.optString("imdbId"),
+                    epgId = item.optString("epgId"), sourceId = sourceId,
+                    sourceCommand = item.optString("sourceCommand")
+                ))
+            }
+        }
+    }.getOrDefault(emptyList())
 
     /**
      * Portable, password-protected backup. Unlike Android Keystore ciphertext, this
@@ -845,7 +1077,9 @@ internal object IptvVault {
                 .put("address", source.address).put("username", source.username)
                 .put("password", source.password).put("epgUrl", source.epgUrl)
                 .put("userAgent", source.userAgent).put("referer", source.referer)
-                .put("customHeaders", source.customHeaders).put("timeoutSeconds", source.timeoutSeconds))
+                .put("customHeaders", source.customHeaders).put("timeoutSeconds", source.timeoutSeconds)
+                .put("portalModel", source.portalModel).put("portalSerial", source.portalSerial)
+                .put("portalDeviceId", source.portalDeviceId).put("portalTimeZone", source.portalTimeZone))
         }
         val payload = JSONObject()
             .put("sources", sourceArray)
@@ -895,7 +1129,7 @@ internal object IptvVault {
                 val item = array.optJSONObject(i) ?: continue
                 val type = item.optString("type")
                 val address = item.optString("address")
-                if (type !in setOf("m3u", "url", "xtream", "stremio", "stalker", "json", "file", "nexus", "radio-browser")) continue
+                if (type !in setOf("m3u", "url", "hls", "dash", "rtsp", "txt", "archive", "enigma2", "tvheadend", "xtream", "stremio", "stalker", "json", "file", "nexus", "radio-browser")) continue
                 if (address.isBlank() || (type == "file" && address.startsWith("content://"))) continue
                 add(IptvSource(
                     id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
@@ -904,7 +1138,9 @@ internal object IptvVault {
                     password = item.optString("password"), epgUrl = item.optString("epgUrl"),
                     userAgent = item.optString("userAgent"), referer = item.optString("referer"),
                     customHeaders = item.optString("customHeaders"),
-                    timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60)
+                    timeoutSeconds = item.optInt("timeoutSeconds", 20).coerceIn(5, 60),
+                        portalModel = item.optString("portalModel", "MAG250"), portalSerial = item.optString("portalSerial"),
+                        portalDeviceId = item.optString("portalDeviceId"), portalTimeZone = item.optString("portalTimeZone", "Europe/Istanbul")
                 ))
             }
         }
@@ -1029,7 +1265,7 @@ internal object IptvPreferences {
 private const val IPTV_DEFAULT_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-private object IptvRepository {
+internal object IptvRepository {
     fun requestHeaders(source: IptvSource): Map<String, String> = buildMap {
         if (source.type in setOf("enigma2", "tvheadend") && source.username.isNotBlank()) {
             val credentials = Base64.encodeToString(
@@ -1094,7 +1330,7 @@ private object IptvRepository {
     suspend fun load(context: Context, source: IptvSource): List<IptvEntry> =
         withContext(Dispatchers.IO) {
             when (source.type) {
-                "url" -> {
+                "url", "hls", "dash" -> {
                     val address = source.address.trim()
                     require(address.startsWith("http://", true) || address.startsWith("https://", true)) {
                         "Yayın adresi http:// veya https:// ile başlamalı."
@@ -1106,8 +1342,10 @@ private object IptvRepository {
                         id = "url-" + address.hashCode(),
                         name = name,
                         streamUrl = address,
-                        group = "Tekil yayınlar",
-                        kind = "live",
+                        kind = classifyHomeMediaKind("", "", name, address),
+                        group = if (Uri.parse(address).lastPathSegment.orEmpty()
+                            .substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("mp3", "aac", "ogg", "opus", "m4a"))
+                            "Radyo • Tekil yayınlar" else "Tekil yayınlar",
                         versionLabel = Uri.parse(address).lastPathSegment.orEmpty()
                             .substringAfterLast('.', "").uppercase(Locale.ROOT).ifBlank { "AKIŞ" }
                     ))
@@ -1132,29 +1370,35 @@ private object IptvRepository {
                 }
                 "nexus" -> IptvNexusCatalog.load(source)
                 "radio-browser" -> RadioBrowserCatalog.load()
+                "open-films" -> hayOpenFilms()
                 "xtream" -> loadXtream(source)
                 "stremio" -> loadStremio(source)
                 "stalker" -> loadStalkerCatalog(source)
                 "enigma2" -> loadEnigma2(source)
                 "tvheadend" -> loadTvHeadend(source)
-                "archive" -> parseImportedBytes(readResponseBytes(normalizeRepositoryRawUrl(source.address), source), source.address)
+                "archive" -> importRemoteCatalog(context, source, normalizeRepositoryRawUrl(source.address))
                 "file" -> {
                     val uri = Uri.parse(source.address)
                     val input = context.contentResolver.openInputStream(uri)
                         ?: error("Seçilen liste dosyası açılamadı.")
-                    input.use { parseImportedBytes(it.readBytes(), source.address) }
+                    input.use { stream -> parseImportedStream(stream, source.address) }
                 }
                 "json" -> {
                     val value = source.address.trim()
                     if (value.startsWith("http://", true) || value.startsWith("https://", true)) {
-                        val downloaded = downloadText(normalizeRepositoryRawUrl(value), source).removePrefix("\uFEFF").trim()
-                        if (downloaded.startsWith("{") || downloaded.startsWith("[")) parseJsonPlaylist(downloaded, source.address)
-                        else parsePlaylist(downloaded, source.address)
+                        importRemoteCatalog(context, source, normalizeRepositoryRawUrl(value))
                     } else {
                         parseJsonPlaylist(value)
                     }
                 }
-                else -> parsePlaylist(downloadText(normalizeRepositoryRawUrl(source.address), source), source.address)
+                else -> {
+                    val value = source.address.trim()
+                    if (value.startsWith("#EXTM3U", true) || value.startsWith("#EXTINF", true) || source.type == "txt" && value.contains('\n')) parsePlaylist(value)
+                    else {
+                        val normalizedUrl = normalizeRepositoryRawUrl(value)
+                        importRemoteCatalog(context, source, normalizedUrl)
+                    }
+                }
             }
         }
 
@@ -1250,49 +1494,163 @@ private object IptvRepository {
         return result.distinctBy { it.id }
     }
 
-    private fun stalkerPortalUrl(source: IptvSource, parameters: Map<String, String>): String {
+    private class PortalHttpError(val status: Int) : Exception("Portal HTTP $status yanıtı verdi.")
+    private class PortalSession(val endpoint: String, val token: String, val created: Long)
+    private val portalSessions = linkedMapOf<IptvSource, PortalSession>()
+    private fun portalEndpoints(source: IptvSource): List<String> {
         val base = source.address.trim().trimEnd('/')
-        require(base.startsWith("http://", true) || base.startsWith("https://", true)) { "Stalker portal adresi http:// veya https:// ile başlamalı." }
         val uri = Uri.parse(base)
-        require(!uri.host.isNullOrBlank()) { "Stalker portal adresi geçersiz." }
-        val endpoint = if (uri.path.orEmpty().endsWith(".php", true)) base else base + "/portal.php"
-        val query = parameters.entries.joinToString("&") { (key, value) -> Uri.encode(key) + "=" + Uri.encode(value) }
-        return endpoint + (if (endpoint.contains('?')) "&" else "?") + query
+        require(uri.scheme in listOf("http", "https") && !uri.host.isNullOrBlank() && uri.userInfo.isNullOrBlank() && uri.query == null && uri.fragment == null) {
+            "Portal adresi geçerli HTTP(S) sunucu veya PHP uç noktası olmalı."
+        }
+        if (uri.path.orEmpty().endsWith(".php", true)) return listOf(base)
+        val root = base.removeSuffix("/c")
+        return if (root.endsWith("/stalker_portal")) listOf(root + "/server/load.php", root + "/portal.php")
+        else listOf(root + "/portal.php", root + "/server/load.php", root + "/stalker_portal/server/load.php")
     }
 
-    private fun stalkerRequest(source: IptvSource, token: String, parameters: Map<String, String>): JSONObject {
+    private fun portalRaw(source: IptvSource, endpoint: String, token: String, parameters: Map<String, String>): JSONObject {
         val mac = source.username.trim().uppercase(Locale.ROOT)
-        require(Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$").matches(mac)) { "Stalker MAC adresi AA:BB:CC:DD:EE:FF biçiminde olmalı." }
-        val url = stalkerPortalUrl(source, parameters + mapOf("JsHttpRequest" to "1-xml"))
-        val connection = URL(url).openConnection() as HttpURLConnection
+        require(Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$").matches(mac)) { "Sağlayıcının yetkilendirdiği MAC adresini AA:BB:CC:DD:EE:FF biçiminde girin." }
+        val model = source.portalModel.takeIf { it in setOf("MAG250", "MAG254", "MAG256", "MAG322", "MAG324", "MAG420", "MAG424") } ?: "MAG250"
+        val zone = source.portalTimeZone.takeIf { it in java.util.TimeZone.getAvailableIDs() } ?: "Europe/Istanbul"
+        val query = (parameters + mapOf("JsHttpRequest" to "1-xml")).entries.joinToString("&") { (k,v) -> Uri.encode(k) + "=" + Uri.encode(v) }
+        val connection = URL(endpoint + "?" + query).openConnection() as HttpURLConnection
         val timeout = source.timeoutSeconds.coerceIn(5, 60) * 1000
         connection.connectTimeout = timeout
         connection.readTimeout = timeout
-        connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", source.userAgent.ifBlank { "Mozilla/5.0 (QtEmbedded; U; Linux; C) MAG250" })
-        connection.setRequestProperty("X-User-Agent", "Model: MAG250; Link: Ethernet")
-        connection.setRequestProperty("Cookie", "mac=$mac; stb_lang=en; timezone=Europe%2FIstanbul")
+        connection.instanceFollowRedirects = false
+        requestHeaders(source).forEach { (k,v) -> if (!k.equals("Cookie", true) && !k.equals("Authorization", true)) connection.setRequestProperty(k,v) }
+        connection.setRequestProperty("User-Agent", source.userAgent.ifBlank { "Mozilla/5.0 (QtEmbedded; U; Linux; C) $model" })
+        connection.setRequestProperty("X-User-Agent", "Model: $model; Link: Ethernet")
+        connection.setRequestProperty("Cookie", "mac=$mac; stb_lang=tr; timezone=" + Uri.encode(zone))
         if (token.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
-        requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
         try {
             val status = connection.responseCode
-            if (status !in 200..299) error("Stalker portal HTTP $status yanıtı verdi.")
-            val payload = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-            return payload.optJSONObject("js") ?: payload
+            if (status !in 200..299) throw PortalHttpError(status)
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val out = StringBuilder()
+                val buf = CharArray(8192)
+                while (true) {
+                    val n = reader.read(buf)
+                    if (n < 0) break
+                    require(out.length.toLong() + n <= 64L * 1024 * 1024) { "Portal yanıtı 64 MB sınırını aşıyor." }
+                    out.append(buf, 0, n)
+                }
+                out.toString()
+            }
+            val payload = JSONObject(body)
+            val js = payload.opt("js")
+            val data = when (js) {
+                is JSONObject -> js
+                is JSONArray -> JSONObject().put("data", js)
+                else -> payload
+            }
+            val message = data.optString("error").lowercase(Locale.ROOT)
+            if (message.contains("not authorized") || message.contains("unauthorized") || message.contains("invalid token") ||
+                data.optString("status").equals("not_valid", true)) throw PortalHttpError(401)
+            return data
         } finally { connection.disconnect() }
     }
 
-    private fun stalkerHandshake(source: IptvSource): String {
-        val response = stalkerRequest(source, "", mapOf("type" to "stb", "action" to "handshake"))
-        return response.optString("token").takeIf { it.isNotBlank() }
-            ?: error("Stalker portal oturum anahtarı döndürmedi. MAC yetkisini ve portal adresini kontrol et.")
+    @Synchronized
+    private fun portalSession(source: IptvSource, renew: Boolean = false): PortalSession {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!renew) portalSessions[source]?.takeIf { now - it.created < 10 * 60_000L }?.let { return it }
+        portalSessions.remove(source)
+        for (endpoint in portalEndpoints(source)) {
+            val response = try { portalRaw(source, endpoint, "", mapOf("type" to "stb", "action" to "handshake")) }
+            catch (e: PortalHttpError) { if (e.status in setOf(404,405)) continue else throw e }
+            catch (_: org.json.JSONException) { continue }
+            val token = response.optString("token")
+            require(token.isNotBlank() && token != "null") { "Portal oturum anahtarı döndürmedi. Sağlayıcı yetkisini kontrol edin." }
+            // Send only explicitly supplied, provider-authorized device identifiers.
+            if (source.portalSerial.isNotBlank() || source.portalDeviceId.isNotBlank()) {
+                val profile = buildMap {
+                    put("type", "stb"); put("action", "get_profile")
+                    put("stb_type", source.portalModel)
+                    source.portalSerial.takeIf { it.isNotBlank() }?.let { put("sn", it) }
+                    source.portalDeviceId.takeIf { it.isNotBlank() }?.let { put("device_id", it) }
+                }
+                portalRaw(source, endpoint, token, profile)
+            }
+            val session = PortalSession(endpoint, token, now)
+            portalSessions[source] = session
+            while (portalSessions.size > 8) portalSessions.remove(portalSessions.keys.first())
+            return session
+        }
+        error("Uyumlu portal uç noktası bulunamadı. Sağlayıcının verdiği tam adresi girin.")
+    }
+
+    private fun stalkerHandshake(source: IptvSource): String = portalSession(source).token
+
+    private fun stalkerRequest(source: IptvSource, token: String, parameters: Map<String, String>): JSONObject {
+        val active = portalSession(source)
+        return try { portalRaw(source, active.endpoint, active.token, parameters) }
+        catch (e: PortalHttpError) {
+            if (e.status != 401) throw e
+            val renewed = portalSession(source, renew = true)
+            portalRaw(source, renewed.endpoint, renewed.token, parameters)
+        }
     }
 
     private fun stalkerData(response: JSONObject): JSONArray =
-        response.optJSONArray("data")
+        response.optJSONArray("data") ?: response.optJSONArray("items")
             ?: response.optJSONObject("data")?.optJSONArray("data")
             ?: response.optJSONObject("data")?.optJSONArray("items")
             ?: JSONArray()
+
+    private fun portalPages(source: IptvSource, token: String, params: Map<String, String>): Sequence<JSONObject> = sequence {
+        var page = 1
+        var consumed = 0L
+        val pageKeys = HashSet<List<String>>()
+        while (true) {
+            val response = stalkerRequest(source, token, params + ("p" to page.toString()))
+            val data = stalkerData(response)
+            if (data.length() == 0) {
+                val total = response.optLong("total_items", response.optJSONObject("data")?.optLong("total_items", -1L) ?: -1L)
+                require(total < 0 || consumed >= total) { "Portal katalog sayfaları tamamlanmadan boş yanıt verdi." }
+                break
+            }
+            val key = (0 until data.length()).map { i ->
+                val item = data.optJSONObject(i)
+                item?.optString("id").orEmpty() + "|" + item?.optString("cmd").orEmpty() + "|" + item?.optString("name").orEmpty()
+            }
+            if (!pageKeys.add(key)) {
+                val expected = response.optLong("total_items", response.optJSONObject("data")?.optLong("total_items", -1L) ?: -1L)
+                require(expected < 0 || consumed >= expected) { "Portal sayfalama sırasında aynı sayfayı döndürdü; katalog eksik." }
+                break
+            }
+            for (i in 0 until data.length()) data.optJSONObject(i)?.let { yield(it) }
+            consumed += data.length()
+            val total = response.optLong("total_items", response.optJSONObject("data")?.optLong("total_items", -1L) ?: -1L)
+            if (total >= 0 && consumed >= total) break
+            page = Math.addExact(page, 1)
+        }
+    }
+
+    private fun portalOptional(source: IptvSource, token: String, params: Map<String, String>): JSONObject? =
+        try { stalkerRequest(source, token, params) }
+        catch (e: PortalHttpError) { if (e.status in setOf(400,404,405,501)) null else throw e }
+
+    fun portalDiagnostics(source: IptvSource): String {
+        val session = portalSession(source)
+        val info = portalOptional(source, session.token, mapOf("type" to "account_info", "action" to "get_main_info"))
+        val profile = portalOptional(source, session.token, mapOf("type" to "stb", "action" to "get_profile"))
+        val version = portalOptional(source, session.token, mapOf("type" to "stb", "action" to "get_version"))
+        fun value(obj: JSONObject?, vararg keys: String): String = keys.firstNotNullOfOrNull { key ->
+            obj?.optString(key)?.takeIf { it.isNotBlank() && it != "null" && !it.contains("://") }?.take(160)
+        }.orEmpty()
+        return buildString {
+            append("Portal oturumu başarılı.\nUç nokta: ").append(Uri.parse(session.endpoint).path)
+            append("\nProfil: ").append(source.portalModel)
+            value(version, "version", "ver").ifBlank { value(profile, "version", "ver") }.takeIf { it.isNotBlank() }?.let { append("\nSürüm: ").append(it) }
+            value(info, "status", "account_status").takeIf { it.isNotBlank() }?.let { append("\nHesap durumu: ").append(it) }
+            value(info, "end_date", "expire_date", "expiration", "expire_billing_date").ifBlank { value(profile, "expire_billing_date") }
+                .takeIf { it.isNotBlank() }?.let { append("\nAbonelik sonu: ").append(it) }
+            if (info == null) append("\nAbonelik bilgisi portal tarafından sunulmadı.")
+        }
+    }
 
     private fun loadStalkerCatalog(source: IptvSource): List<IptvEntry> {
         val token = stalkerHandshake(source)
@@ -1313,34 +1671,32 @@ private object IptvRepository {
                 streamUrl = "",
                 group = item.optString("tv_genre_title").ifBlank { item.optString("genre_title", "Canlı TV") },
                 logo = item.optString("logo").ifBlank { item.optString("screenshot_uri") },
-                kind = "live", epgId = item.optString("xmltv_id"), description = "", sourceCommand = cmd
+                kind = "live", epgId = item.optString("xmltv_id").ifBlank { id }, description = "", sourceCommand = cmd,
+                catchupTemplate = item.optString("catchup_source").ifBlank { item.optString("catchup-source") },
+                catchupDays = item.optInt("catchup_days", item.optInt("tv_archive_duration", 0)).coerceIn(0,30)
             ))
         }
 
         // VOD categories are optional: some portals expose one default category only.
-        val categoryResponse = runCatching {
-            stalkerRequest(source, token, mapOf("type" to "vod", "action" to "get_categories"))
-        }.getOrNull()
+        for (catalogType in listOf("vod", "series")) {
+        val categoryResponse = portalOptional(source, token, mapOf("type" to catalogType, "action" to "get_categories"))
         val categories = categoryResponse?.let { stalkerData(it) } ?: JSONArray()
         val categoryPairs = buildList {
-            for (i in 0 until minOf(categories.length(), 80)) {
+            for (i in 0 until categories.length()) {
                 val category = categories.optJSONObject(i) ?: continue
                 val id = category.optString("id").ifBlank { category.optString("category_id") }
                 if (id.isNotBlank()) add(id to category.optString("title").ifBlank { category.optString("name", "Filmler") })
             }
         }
-        val vodCategories = if (categoryPairs.isEmpty()) listOf("0" to "Filmler") else categoryPairs
+        val vodCategories = if (categoryPairs.isEmpty()) listOf("0" to if (catalogType == "series") "Diziler" else "Filmler") else categoryPairs
         for ((categoryId, categoryName) in vodCategories) {
-            val response = runCatching {
-                stalkerRequest(source, token, mapOf("type" to "vod", "action" to "get_ordered_list", "category" to categoryId, "sortby" to "added"))
-            }.getOrNull() ?: continue
-            val items = stalkerData(response)
-            for (i in 0 until minOf(items.length(), 2500)) {
-                val item = items.optJSONObject(i) ?: continue
+            try {
+            for (item in portalPages(source, token, mapOf("type" to catalogType, "action" to "get_ordered_list", "category" to categoryId, "sortby" to "added"))) {
                 val id = item.optString("id").ifBlank { item.optString("movie_id") }
                 val cmd = item.optString("cmd").ifBlank { item.optString("url") }
-                if (id.isBlank() || cmd.isBlank()) continue
-                val isSeries = item.optString("is_series") == "1" || item.optString("type").equals("series", true) || item.optString("item_type").equals("series", true)
+                if (id.isBlank()) continue
+                val isSeries = catalogType == "series" || item.optString("is_series") == "1" || item.optString("type").equals("series", true) || item.optString("item_type").equals("series", true)
+                if (!isSeries && cmd.isBlank()) continue
                 val info = item.optJSONObject("info") ?: item
                 result.add(IptvEntry(
                     id = (if (isSeries) "stalker-series:" else "stalker-vod:") + id,
@@ -1355,6 +1711,10 @@ private object IptvRepository {
                     director = info.optString("director"), genre = info.optString("genre"), imdbId = info.optString("imdb_id")
                 ))
             }
+            } catch (e: PortalHttpError) {
+                if (categoryResponse != null || e.status !in setOf(400,404,405,501)) throw e
+            }
+        }
         }
         val unique = result.distinctBy { it.id }
         if (unique.isEmpty()) error("Stalker portal kanal veya VOD kataloğu döndürmedi. MAC yetkisini ve portalın MAG API desteğini kontrol et.")
@@ -1373,7 +1733,7 @@ private object IptvRepository {
             "type" to if (isLive) "itv" else "vod",
             "action" to "create_link",
             "cmd" to cmd,
-            "series" to if (isEpisode) "1" else "0",
+            "series" to if (isEpisode) entry.portalEpisodeNumber.ifBlank { "0" } else "0",
             "forced_storage" to "0",
             "disable_ad" to "0"
         ))
@@ -1390,7 +1750,44 @@ private object IptvRepository {
         return "$clean/$resourcePath" + if (query.isNotBlank()) "?$query" else ""
     }
 
-    private suspend fun loadStremio(source: IptvSource): List<IptvEntry> = coroutineScope {
+    // The public Cinemeta metadata feed does not need any installed streaming app.
+    // Fetch movie and series independently so a slow/failed request cannot suppress the other shelf.
+    internal suspend fun loadPublicHomeCatalogue(source: IptvSource): List<IptvEntry> = coroutineScope {
+        listOf("movie", "series").map { kind ->
+            async(Dispatchers.IO) {
+                suspend fun fetch(catalogId: String): List<IptvEntry> {
+                    val response = try {
+                        jsonRequest(stremioEndpoint(source.address, "catalog/$kind/$catalogId.json"), source)
+                    } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                    catch (_: Exception) { return emptyList() }
+                    val metas = response.optJSONArray("metas") ?: return emptyList()
+                    return buildList {
+                        for (index in 0 until minOf(metas.length(), 100)) {
+                            val meta = metas.optJSONObject(index) ?: continue
+                            val id = meta.optString("id").trim()
+                            val title = meta.optString("name").trim()
+                            if (!id.matches(Regex("tt[0-9]+")) || title.isBlank()) continue
+                            val genres = meta.optJSONArray("genres")
+                            val genre = if (genres == null) "" else (0 until genres.length()).map { genres.optString(it) }.filter { it.isNotBlank() }.joinToString(" • ")
+                            val cast = meta.optJSONArray("cast")
+                            add(IptvEntry(
+                                id = "stremio:$kind:$id", name = title, streamUrl = "", group = "Katalog önerisi",
+                                logo = meta.optString("poster").ifBlank { meta.optString("background") },
+                                kind = kind, description = meta.optString("description"),
+                                imdbRating = meta.optString("imdbRating"), releaseYear = meta.optString("releaseInfo").take(4),
+                                genre = genre, imdbId = id, seriesId = id, epgId = kind,
+                                cast = if (cast == null) "" else (0 until cast.length()).map { cast.optString(it) }.filter { it.isNotBlank() }.joinToString(", ")
+                            ))
+                        }
+                    }
+                }
+                val popular = fetch("top")
+                if (popular.isNotEmpty()) popular else fetch("imdbRating")
+            }
+        }.awaitAll().flatten().distinctBy { it.id }
+    }
+
+    internal suspend fun loadStremio(source: IptvSource, homePreview: Boolean = false): List<IptvEntry> = coroutineScope {
         require(source.address.startsWith("https://", true) || source.address.startsWith("http://", true)) {
             "Stremio manifest adresi http:// veya https:// ile başlamalı."
         }
@@ -1408,7 +1805,7 @@ private object IptvRepository {
             val catalogName: String,
             val genre: String? = null,
             val skip: Int = 0,
-            val maxItems: Int = 100
+            val paged: Boolean = false
         )
 
         fun stringArray(array: JSONArray?): List<String> =
@@ -1416,7 +1813,7 @@ private object IptvRepository {
                 .map { array.optString(it).trim() }.filter { it.isNotBlank() }
 
         val requests = mutableListOf<CatalogRequest>()
-        for (index in 0 until minOf(catalogs.length(), 12)) {
+        for (index in 0 until catalogs.length()) {
             val catalog = catalogs.optJSONObject(index) ?: continue
             val type = catalog.optString("type").ifBlank { "movie" }
             val catalogId = catalog.optString("id")
@@ -1449,16 +1846,7 @@ private object IptvRepository {
             val catalogName = catalog.optString("name").ifBlank { addonName }
 
             if (required.isEmpty()) {
-                val basePages = if (supportsSkip) 3 else 1
-                for (page in 0 until basePages) {
-                    requests += CatalogRequest(
-                        type = type,
-                        catalogId = catalogId,
-                        catalogName = catalogName,
-                        skip = page * 100,
-                        maxItems = 100
-                    )
-                }
+                requests += CatalogRequest(type = type, catalogId = catalogId, catalogName = catalogName, paged = supportsSkip)
             }
 
             if (supportsGenre) {
@@ -1472,9 +1860,7 @@ private object IptvRepository {
                     }
                 }
                 val genreOptions = (optionsFromCatalog + optionsFromExtra).distinct()
-                val selectedOptions = if (required.contains("genre") &&
-                    genreOptions.all { it.matches(Regex("[0-9]{4}")) }
-                ) genreOptions.take(6) else genreOptions.take(24)
+                val selectedOptions = if (homePreview) genreOptions.take(3) else genreOptions
 
                 selectedOptions.forEach { genre ->
                     requests += CatalogRequest(
@@ -1482,11 +1868,10 @@ private object IptvRepository {
                         catalogId = catalogId,
                         catalogName = catalogName,
                         genre = genre,
-                        maxItems = 20
+                        paged = supportsSkip
                     )
                 }
             }
-            if (requests.size >= 80) break
         }
 
         if (requests.isEmpty()) {
@@ -1508,24 +1893,30 @@ private object IptvRepository {
         // Katalog çağrıları sınırlı paralellikle yapılır; TV ana ekranının tek tek 40
         // HTTP isteğini seri şekilde beklemesi engellenir.
         val semaphore = Semaphore(4)
-        val responses = requests.map { request ->
-            async(Dispatchers.IO) {
-                semaphore.withPermit {
-                    runCatching { jsonRequest(requestUrl(request), source) }
-                        .getOrNull()?.let { request to it }
-                }
-            }
-        }.awaitAll().filterNotNull()
-
         val result = ArrayList<IptvEntry>()
-        for ((request, response) in responses) {
-            val metas = response.optJSONArray("metas") ?: continue
-            for (metaIndex in 0 until minOf(metas.length(), request.maxItems)) {
+        val seenCatalogIds = HashSet<String>()
+        // A provider declaring skip is traversed until it returns an empty/repeated page.
+        // No fixed item or page count is applied. Surface network failure rather than report a partial import as complete.
+        for (base in if (homePreview) requests.sortedBy { it.genre != null } else requests) {
+            var skip = 0
+            val seenPages = HashSet<List<String>>()
+            while (true) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val request = base.copy(skip = skip)
+                val response = try { semaphore.withPermit { withContext(Dispatchers.IO) { jsonRequest(requestUrl(request), source) } } }
+                catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                catch (e: Exception) { if (homePreview) break else throw e }
+                val metas = response.optJSONArray("metas") ?: if (homePreview) break else error("Katalog geçerli metas listesi döndürmedi.")
+                if (metas.length() == 0) break
+                val pageIds = (0 until metas.length()).map { metas.optJSONObject(it)?.optString("id").orEmpty() }
+                if (!seenPages.add(pageIds)) break
+                for (metaIndex in 0 until metas.length()) {
                 val meta = metas.optJSONObject(metaIndex) ?: continue
                 val id = meta.optString("id")
                 val title = meta.optString("name")
                 if (id.isBlank() || title.isBlank()) continue
                 val contentType = meta.optString("type").ifBlank { request.type }
+                if (!seenCatalogIds.add("$contentType:$id")) continue
                 val kind = when (contentType) {
                     "series" -> "series"
                     "tv" -> "live"
@@ -1549,13 +1940,20 @@ private object IptvRepository {
                     releaseYear = year,
                     genre = genres,
                     imdbId = id.takeIf { it.startsWith("tt") }.orEmpty(),
+                    cast = meta.optJSONArray("cast")?.let { castArray ->
+                        (0 until castArray.length()).map { castArray.optString(it).trim() }
+                            .filter { it.isNotBlank() }.distinct().joinToString(", ")
+                    }.orEmpty(),
                     seriesId = id,
                     epgId = contentType
                 ))
             }
+                if (!base.paged || homePreview) break
+                skip = Math.addExact(skip, metas.length())
+            }
         }
         if (result.isEmpty()) error("Stremio manifest okundu ancak desteklenen film, dizi veya TV kataloğu bulunamadı.")
-        result.distinctBy { it.id }.take(2000)
+        result.distinctBy { it.id }
     }
 
     suspend fun resolvePortalStream(source: IptvSource, entry: IptvEntry): IptvEntry =
@@ -1576,7 +1974,10 @@ private object IptvRepository {
                     val stream = candidate.optString("url")
                     stream.startsWith("https://", true) || stream.startsWith("http://", true)
                 } ?: error("Eklenti bu içerik için doğrudan HTTP(S) yayını döndürmedi. Harici bağlantı veya P2P akışı otomatik oynatılamaz.")
-            entry.copy(streamUrl = selected.optString("url"), versionLabel = selected.optString("name"))
+            entry.copy(streamUrl = selected.optString("url"), versionLabel = selected.optString("name"),
+                alternateUrls = (0 until streams.length()).mapNotNull { streams.optJSONObject(it)?.optString("url") }
+                    .filter { it.startsWith("https://", true) || it.startsWith("http://", true) }.distinct()
+                    .filterNot { it == selected.optString("url") }.take(5))
         }
 
     suspend fun loadStremioEpisodes(source: IptvSource, series: IptvEntry): List<IptvEntry> =
@@ -1608,39 +2009,87 @@ private object IptvRepository {
         }
 
     suspend fun loadEpg(source: IptvSource): List<IptvProgram> = withContext(Dispatchers.IO) {
-        if (source.epgUrl.isBlank()) return@withContext emptyList()
-        val xml = downloadText(source.epgUrl, source)
+        val address = source.epgUrl.ifBlank {
+            if (source.type == "xtream" && source.username.isNotBlank() && source.password.isNotBlank()) {
+                source.address.trimEnd('/') + "/xmltv.php?username=" + Uri.encode(source.username) + "&password=" + Uri.encode(source.password)
+            } else ""
+        }
+        if (address.isBlank()) {
+            if (source.type != "stalker") return@withContext emptyList()
+            val token = stalkerHandshake(source)
+            val response = portalOptional(source, token, mapOf("type" to "itv", "action" to "get_epg_info", "period" to "24")) ?: return@withContext emptyList()
+            val result = ArrayList<IptvProgram>()
+            val guide = response.optJSONObject("data") ?: response
+            val keys = guide.keys()
+            while (keys.hasNext()) {
+                val channel = keys.next()
+                val items = guide.optJSONArray(channel) ?: continue
+                for (i in 0 until items.length()) {
+                    val item = items.optJSONObject(i) ?: continue
+                    val title = item.optString("name").ifBlank { item.optString("title") }
+                    fun time(vararg fields: String): Long? = fields.firstNotNullOfOrNull { field ->
+                        item.optString(field).toLongOrNull()?.takeIf { it > 0L }?.let { if (it < 100_000_000_000L) it * 1000L else it }
+                    }
+                    val start = time("start_timestamp", "start_ts", "start") ?: continue
+                    val end = time("stop_timestamp", "end_timestamp", "stop_ts", "end", "stop") ?: continue
+                    if (title.isNotBlank() && end > start) result.add(IptvProgram(channel, title, start, end, source.id,item.optString("description").ifBlank{item.optString("descr")}.take(4000),item.optString("category").take(200)))
+                }
+            }
+            return@withContext result
+        }
+        val bytes = readResponseBytes(address, source)
+        val xml = if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
+            java.util.zip.GZIPInputStream(bytes.inputStream()).use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    require(out.size() + n <= 50 * 1024 * 1024) { "Açılmış EPG 50 MB sınırını aşıyor." }
+                    out.write(buffer, 0, n)
+                }
+                out.toString("UTF-8")
+            }
+        } else bytes.toString(Charsets.UTF_8)
+        parseXmlTvPrograms(xml, source.id)
+    }
+
+    internal fun parseXmlTvPrograms(xml: String, sourceId: String): List<IptvProgram> {
         val parser = android.util.Xml.newPullParser()
         parser.setInput(StringReader(xml))
         val result = ArrayList<IptvProgram>()
         var channel = ""
         var title = ""
+        var description = ""
+        var category = ""
         var start = ""
         var stop = ""
         var event = parser.eventType
         while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
             when (event) {
-                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name.lowercase()) {
+                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name.lowercase(Locale.ROOT)) {
                     "programme" -> {
                         channel = parser.getAttributeValue(null, "channel").orEmpty()
                         start = parser.getAttributeValue(null, "start").orEmpty()
                         stop = parser.getAttributeValue(null, "stop").orEmpty()
-                        title = ""
+                        title = ""; description = ""; category = ""
                     }
                     "title" -> if (channel.isNotBlank()) title = parser.nextText().trim()
+                    "desc" -> if (channel.isNotBlank()) description = parser.nextText().trim().take(4000)
+                    "category" -> if (channel.isNotBlank()) category = parser.nextText().trim().take(200)
                 }
                 org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name.equals("programme", true)) {
                     val startMs = parseXmlTvDate(start)
                     val endMs = parseXmlTvDate(stop)
                     if (channel.isNotBlank() && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
-                        result.add(IptvProgram(channel, title, startMs, endMs, source.id))
+                        result.add(IptvProgram(channel, title, startMs, endMs, sourceId, description, category))
                     }
                     channel = ""
                 }
             }
             event = parser.next()
         }
-        result
+        return result
     }
 
     private fun parseXmlTvDate(value: String): Long? = runCatching {
@@ -1687,44 +2136,117 @@ private object IptvRepository {
         }
     }
 
-    private fun parseImportedBytes(bytes: ByteArray, baseAddress: String = ""): List<IptvEntry> {
-        require(bytes.size <= 50 * 1024 * 1024) { "Liste dosyası 50 MB sınırını aşıyor." }
-        val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF").trim()
-        if (text.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) }) {
-            return parseEnigma2Bouquet(text)
+    private fun importRemoteCatalog(context: Context, source: IptvSource, address: String): List<IptvEntry> {
+        require(address.startsWith("http://", true) || address.startsWith("https://", true)) { "Geçerli bir liste URL'si girin." }
+        val connection = URL(address).openConnection() as HttpURLConnection
+        val timeout = source.timeoutSeconds.coerceIn(5, 60) * 1000
+        connection.connectTimeout = timeout
+        connection.readTimeout = timeout
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", source.userAgent.ifBlank { IPTV_DEFAULT_USER_AGENT })
+        requestHeaders(source).forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        val temp = java.io.File.createTempFile("haytv-import-", ".list", context.cacheDir)
+        try {
+            val status = connection.responseCode
+            require(status in 200..299) { "Liste sunucusu HTTP $status yanıtı verdi." }
+            val finalAddress = connection.url.toString()
+            require(finalAddress.startsWith("http://", true) || finalAddress.startsWith("https://", true))
+            connection.inputStream.use { input ->
+                temp.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        require(total <= 512L * 1024 * 1024) { "İndirilen liste 512 MB sınırını aşıyor. Listeyi birden fazla dosyaya ayırın." }
+                        output.write(buffer, 0, n)
+                    }
+                }
+            }
+            // A media manifest is one stream, not a catalog of segment URLs.
+            val prefix = temp.inputStream().use { input ->
+                val data = ByteArray(64 * 1024)
+                val n = input.read(data).coerceAtLeast(0)
+                String(data, 0, n, Charsets.UTF_8)
+            }
+            if (prefix.trimStart().removePrefix("\uFEFF").startsWith("#EXTM3U", true) &&
+                prefix.lineSequence().any { it.trimStart().startsWith("#EXT-X-", true) }) {
+                return listOf(IptvEntry(id = "hls-" + address.hashCode(), name = source.name, streamUrl = finalAddress,
+                    group = "Tekil yayınlar", kind = "live", versionLabel = "HLS"))
+            }
+            return temp.inputStream().use { parseImportedStream(it, finalAddress) }
+        } finally {
+            connection.disconnect()
+            temp.delete()
         }
-        if (text.startsWith("PK")) {
-            java.util.zip.ZipInputStream(bytes.inputStream()).use { archive ->
+    }
+
+    private fun parseImportedBytes(bytes: ByteArray, baseAddress: String = ""): List<IptvEntry> =
+        parseImportedStream(bytes.inputStream(), baseAddress)
+
+    private fun parseImportedStream(input: java.io.InputStream, baseAddress: String = ""): List<IptvEntry> {
+        val stream = java.io.BufferedInputStream(input, 64 * 1024)
+        stream.mark(8)
+        val first = stream.read()
+        val second = stream.read()
+        stream.reset()
+        if (first == 0x50 && second == 0x4b) {
+            val result = ArrayList<IptvEntry>()
+            var totalExpanded = 0L
+            java.util.zip.ZipInputStream(stream).use { archive ->
                 var entry = archive.nextEntry
                 while (entry != null) {
-                    if (!entry.isDirectory && entry.name.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8", "json", "txt", "tv", "radio")) {
-                        val out = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = archive.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 50 * 1024 * 1024) { "ZIP içindeki liste 50 MB sınırını aşıyor." }
-                            out.write(buffer, 0, count)
+                    val name = entry.name
+                    val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                    if (!entry.isDirectory && extension in setOf("m3u", "m3u8", "json", "txt", "tv", "radio")) {
+                        val member = object : java.io.FilterInputStream(archive) {
+                            override fun close() {}
+                            override fun read(): Int {
+                                val n = super.read()
+                                if (n >= 0) { totalExpanded++; require(totalExpanded <= 512L * 1024 * 1024) { "ZIP açılmış veri sınırını aşıyor (512 MB)." } }
+                                return n
+                            }
+                            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                                val n = super.read(b, off, len)
+                                if (n > 0) { totalExpanded += n; require(totalExpanded <= 512L * 1024 * 1024) { "ZIP açılmış veri sınırını aşıyor (512 MB)." } }
+                                return n
+                            }
                         }
-                        val imported = out.toString("UTF-8").removePrefix("\uFEFF").trim()
-                        return when {
-                            entry.name.substringAfterLast('.', "").lowercase() in setOf("tv", "radio") ||
-                                imported.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) } -> parseEnigma2Bouquet(imported)
-                            entry.name.substringAfterLast('.', "").equals("json", true) ||
-                                imported.startsWith("{") || imported.startsWith("[") -> parseJsonPlaylist(imported, baseAddress)
-                            else -> parsePlaylist(imported, baseAddress)
-                        }
+                        val loaded = parseListReader(member.bufferedReader(Charsets.UTF_8), baseAddress)
+                        val prefix = "zip-" + result.size + "-" + name.hashCode() + "-"
+                        result.addAll(loaded.map { it.copy(id = prefix + it.id,
+                            seriesId = if (it.seriesId.isBlank()) "" else prefix + it.seriesId) })
                     }
                     archive.closeEntry()
                     entry = archive.nextEntry
                 }
             }
-            error("ZIP içinde desteklenen M3U veya JSON listesi bulunamadı.")
+            require(result.isNotEmpty()) { "ZIP içinde desteklenen içerik bulunamadı." }
+            return result
         }
-        return if (text.startsWith("{") || text.startsWith("[")) parseJsonPlaylist(text, baseAddress)
-        else parsePlaylist(text, baseAddress)
+        return parseListReader(stream.bufferedReader(Charsets.UTF_8), baseAddress)
+    }
+
+    private fun parseListReader(reader: java.io.BufferedReader, baseAddress: String): List<IptvEntry> {
+        var first = reader.readLine()
+        while (first != null && first.trim().removePrefix("\uFEFF").isBlank()) first = reader.readLine()
+        val head = first?.trim()?.removePrefix("\uFEFF") ?: error("Liste dosyası boş.")
+        val lines = sequenceOf(head) + reader.lineSequence()
+        if (head.startsWith("#EXTM3U", true) || head.startsWith("#EXTINF", true)) {
+            return parseM3uLines(lines, baseAddress)
+        }
+        val text = buildString {
+            lines.forEach { line ->
+                require(length.toLong() + line.length + 1 <= 256L * 1024 * 1024) { "Liste metni 256 MB sınırını aşıyor." }
+                append(line).append('\n')
+            }
+        }
+        return when {
+            text.lineSequence().any { it.trimStart().startsWith("#SERVICE ", true) } -> parseEnigma2Bouquet(text)
+            head.startsWith("{") || head.startsWith("[") -> parseJsonPlaylist(text, baseAddress)
+            else -> parsePlaylist(text, baseAddress)
+        }
     }
 
     /**
@@ -1817,10 +2339,12 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         }
         val parsed: List<IptvEntry> = when {
             normalized.startsWith("#EXTM3U", true) ||
-                normalized.lineSequence().any { it.trim().startsWith("#EXTINF", true) } ->
-                runCatching { parseM3u(normalized, baseAddress) }.getOrNull()
-                    ?: parsePlainTextPlaylist(normalized)
+                normalized.lineSequence().any { it.trim().startsWith("#EXTINF", true) } -> {
+                val m3uEntries = parseM3u(normalized, baseAddress)
+                if (m3uEntries.isNotEmpty()) m3uEntries
+                else parsePlainTextPlaylist(normalized)
                     ?: error("M3U içinde oynatılabilir yayın URL'si bulunamadı.")
+            }
             normalized.startsWith("{") || normalized.startsWith("[") -> parseJsonPlaylist(normalized, baseAddress)
             else -> parsePlainTextPlaylist(normalized)
                 ?: error("TXT listesinde geçerli http:// veya https:// yayın adresi bulunamadı.")
@@ -1830,6 +2354,10 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         }
         return parsed
     }
+
+    /** Stable parser entry point used by the dedicated IPTV instrumentation tests. */
+    internal fun parsePlaylistForTest(text: String, baseAddress: String = ""): List<IptvEntry> =
+        parsePlaylist(text, baseAddress)
 
 
     /** Plain TXT playlists: one URL per line, or name|URL / name,URL rows. */
@@ -1886,24 +2414,27 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
      */
     private fun classifyHomeMediaKind(typeHint: String, group: String, name: String, rawUrl: String): String {
         val hint = typeHint.trim().lowercase(Locale.ROOT).replace('_', ' ').replace('-', ' ')
-        val groupText = group.trim().lowercase(Locale.ROOT).replace('_', ' ').replace('-', ' ')
+        val groupText = java.text.Normalizer.normalize(group.trim().lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "").replace('_', ' ').replace('-', ' ')
         val cleanUrl = rawUrl.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
         val path = runCatching { Uri.parse(cleanUrl).path.orEmpty() }.getOrDefault(cleanUrl)
         val extension = path.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        if (hint in setOf("live", "channel", "tv", "tv channel", "linear", "canli", "canlı")) return "live"
-        if (hint in setOf("movie", "film", "vod", "video on demand")) return "movie"
-        if (hint in setOf("series", "tv show", "show", "episode", "season", "dizi")) return "series"
+        if (hint in setOf("live", "channel", "tv", "tv channel", "linear", "canli", "canlı", "itv")) return "live"
+        if (hint in setOf("movie", "film", "vod", "video on demand", "movies")) return "movie"
+        if (hint in setOf("series", "tv show", "show", "episode", "season", "dizi", "serial")) return "series"
         if (Regex("(^|/)live(/|$)").containsMatchIn(path)) return "live"
-        if (Regex("(^|/)movie(/|$)").containsMatchIn(path)) return "movie"
-        if (Regex("(^|/)series(/|$)").containsMatchIn(path)) return "series"
-        if (extension in setOf("ts", "m3u8", "aac", "mp3", "mpd")) return "live"
+        if (Regex("(^|/)(movie|movies|vod)(/|$)").containsMatchIn(path)) return "movie"
+        if (Regex("(^|/)(series|shows|episodes)(/|$)").containsMatchIn(path)) return "series"
         if (Regex("(?i)(^|[ ._-])(S[0-9]{1,2}E[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})([ ._-]|$)").containsMatchIn(name)) return "series"
-        val isSeriesGroup = listOf("series", "dizi", "season", "sezon", "tv show").any { groupText.contains(it) }
+        val isSeriesGroup = listOf("series", "dizi", "season", "sezon", "tv show", "episode", "bolum", "bölüm").any { groupText.contains(it) }
         val isMovieGroup = listOf("movie", "film", "filmler", "vod", "sinema", "video on demand").any { groupText.contains(it) }
-        val videoExtension = extension in setOf("mp4", "mkv", "avi", "mov", "m4v", "wmv", "webm")
-        if (isSeriesGroup && (videoExtension || extension.isBlank() || extension == "php")) return "series"
-        if (isMovieGroup && (videoExtension || extension.isBlank() || extension == "php")) return "movie"
-        if (videoExtension) return "movie"
+        val isLiveGroup = listOf("live", "canli", "tv", "kanal", "broadcast", "linear").any { groupText == it || groupText.startsWith("$it ") || groupText.endsWith(" $it") }
+        // Kategori bilgisi, VOD için kullanılan HLS (.m3u8/.ts) akış uzantısından daha güvenilirdir.
+        if (isSeriesGroup) return "series"
+        if (isMovieGroup) return "movie"
+        if (isLiveGroup) return "live"
+        if (extension in setOf("ts", "m3u8", "aac", "mp3", "mpd")) return "live"
+        if (extension in setOf("mp4", "mkv", "avi", "mov", "m4v", "wmv", "webm")) return "movie"
         return "live"
     }
 /** M3U/JSON logoları göreli verilmişse kaynak adresine göre mutlaklaştır. */
@@ -1918,12 +2449,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         }.getOrDefault(logo)
     }
 
-        private fun parseJsonPlaylist(text: String, baseAddress: String = ""): List<IptvEntry> {
-        val root: Any = try {
-            if (text.trimStart().startsWith("[")) JSONArray(text) else JSONObject(text)
-        } catch (_: Exception) { error("JSON biçimi geçersiz veya eksik.") }
+    private fun parseJsonPlaylist(text: String, baseAddress: String = ""): List<IptvEntry> {
         val result = ArrayList<IptvEntry>()
-        val visited = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any, Boolean>())
         fun field(obj: JSONObject, keys: List<String>): String {
             for (key in keys) {
                 val value = obj.opt(key)
@@ -1933,7 +2460,7 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             return ""
         }
         fun walk(value: Any, inheritedGroup: String = "", depth: Int = 0) {
-            if (depth > 12 || result.size >= 100000 || !visited.add(value)) return
+            if (depth > 128) error("JSON iç içe yapı sınırını aşıyor.")
             when (value) {
                 is JSONArray -> for (i in 0 until value.length()) {
                     val child = value.opt(i) ?: continue
@@ -1942,7 +2469,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                 is JSONObject -> {
                     val group = field(value, listOf("group-title", "group", "category", "category_name", "genre", "folder", "section", "country", "region")).ifBlank { inheritedGroup }
                     val name = field(value, listOf("name", "title", "channel_name", "stream_name", "label", "displayName"))
-                    val url = field(value, listOf("url", "stream_url", "streamUrl", "link", "file", "play_url", "playUrl", "src", "source"))
+                    val rawUrl = field(value, listOf("url", "stream_url", "streamUrl", "link", "file", "play_url", "playUrl", "src", "source"))
+                    val url = if (rawUrl.isBlank()) "" else runCatching { java.net.URI(baseAddress).resolve(rawUrl).toString() }.getOrDefault(rawUrl)
                     val logo = field(value, listOf("tvg-logo", "logo", "icon", "thumbnail", "poster", "cover", "image"))
                     val quality = field(value, listOf("quality", "resolution", "format"))
                     val channelId = field(value, listOf("channel", "channel_id", "tvg-id", "tvg_id", "epg_id"))
@@ -1955,7 +2483,12 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                             streamUrl = url, group = group, logo = resolvePlaylistLogo(baseAddress, logo), kind = kind,
                             description = field(value, listOf("description", "plot", "overview", "summary")),
                             versionLabel = quality,
-                            epgId = channelId
+                            epgId = channelId,
+                            catchupTemplate = field(value, listOf("catchup-source", "catchup_source")),
+                            catchupDays = field(value, listOf("catchup-days", "catchup_days")).toIntOrNull()?.coerceIn(0, 30) ?: 0,
+                            alternateUrls = listOf("alternate_urls", "backup_urls", "fallback_urls").flatMap { key ->
+                                value.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+                            }.filter { it.startsWith("http://", true) || it.startsWith("https://", true) }.filterNot { it == url }.distinct().take(5)
                         ))
                     }
                     val keys = value.keys()
@@ -1970,9 +2503,55 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                 }
             }
         }
-        walk(root)
+        // Flat JSON catalogs are read one element at a time, not as a second
+        // entire in-memory JSONArray. Nested object metadata retains its old semantics.
+        fun readNode(reader: android.util.JsonReader, depth: Int): Any {
+            require(depth <= 128) { "JSON iç içe yapı sınırını aşıyor." }
+            return when (reader.peek()) {
+                android.util.JsonToken.BEGIN_OBJECT -> {
+                    val obj = JSONObject()
+                    reader.beginObject()
+                    while (reader.hasNext()) {
+                        val key = reader.nextName()
+                        obj.put(key, readNode(reader, depth + 1))
+                    }
+                    reader.endObject()
+                    obj
+                }
+                android.util.JsonToken.BEGIN_ARRAY -> {
+                    val array = JSONArray()
+                    reader.beginArray()
+                    while (reader.hasNext()) array.put(readNode(reader, depth + 1))
+                    reader.endArray()
+                    array
+                }
+                android.util.JsonToken.STRING, android.util.JsonToken.NUMBER -> reader.nextString()
+                android.util.JsonToken.BOOLEAN -> reader.nextBoolean()
+                android.util.JsonToken.NULL -> { reader.nextNull(); JSONObject.NULL }
+                else -> error("JSON değeri geçersiz.")
+            }
+        }
+        try {
+            android.util.JsonReader(java.io.StringReader(text)).use { reader ->
+                if (reader.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                    reader.beginArray()
+                    while (reader.hasNext()) {
+                        val item = readNode(reader, 1)
+                        if (item is JSONObject || item is JSONArray) walk(item, depth = 1)
+                    }
+                    reader.endArray()
+                } else {
+                    val root = readNode(reader, 0)
+                    require(root is JSONObject) { "JSON kökü nesne veya liste olmalıdır." }
+                    walk(root)
+                }
+                require(reader.peek() == android.util.JsonToken.END_DOCUMENT) { "JSON sonunda fazladan veri var." }
+            }
+        } catch (e: Exception) {
+            throw IllegalArgumentException("JSON biçimi geçersiz veya eksik: " + (e.message ?: "okuma hatası"), e)
+        }
         if (result.isEmpty()) error("JSON okundu ancak yayın URL'si bulunamadı. name/title ve url/stream_url/link alanları aranır.")
-        return normalizeSeriesEpisodes(result.distinctBy { it.streamUrl })
+        return normalizeSeriesEpisodes(result)
     }
 
     /** Playlist içindeki S01E02 ve 1x02 adlarını dizi, sezon ve bölüm yapısına dönüştürür. */
@@ -1994,21 +2573,37 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             val key = title.lowercase(Locale.ROOT)
             grouped.getOrPut(key) { mutableListOf() }.add(ParsedEpisode(entry, title, season, episode))
         }
-        if (grouped.isEmpty()) return entries
-        val convertedIds = grouped.values.flatten().map { it.entry.id }.toSet()
-        val output = entries.filterNot { it.id in convertedIds }.toMutableList()
+        val convertedIds = grouped.values.flatten().map { it.entry.id }.toMutableSet()
+        val output = entries.filterNot { it.id in convertedIds || (it.kind == "series" && it.streamUrl.isNotBlank()) }.toMutableList()
         grouped.forEach { (key, episodes) ->
             val first = episodes.first().entry
             val seriesId = "playlist-series-" + key.hashCode()
             output += IptvEntry(id = seriesId, name = episodes.first().title, streamUrl = "", group = first.group.ifBlank { "Diziler" }, logo = first.logo, kind = "series", seriesId = seriesId, description = first.description)
             episodes.sortedWith(compareBy<ParsedEpisode> { it.season }.thenBy { it.episode }).forEach { parsed ->
-                output += parsed.entry.copy(kind = "episode", seriesId = seriesId, group = "Sezon ${parsed.season}")
+                output += parsed.entry.copy(kind = "episode", seriesId = seriesId, group = "Sezon " + parsed.season)
             }
         }
+        entries.filter { it.kind == "series" && it.streamUrl.isNotBlank() && it.id !in convertedIds }
+            .forEach { entry ->
+                val seriesId = entry.seriesId.ifBlank {
+                    "playlist-series-" + (entry.sourceId + "|" + entry.group + "|" + entry.name).hashCode()
+                }
+                output += entry.copy(id = seriesId, streamUrl = "", kind = "series", seriesId = seriesId)
+                output += entry.copy(
+                    id = entry.id + "-episode",
+                    kind = "episode",
+                    seriesId = seriesId,
+                    group = entry.group.ifBlank { "Sezon 1" }
+                )
+            }
         return output
     }
 
-    private fun parseM3u(text: String, baseAddress: String = ""): List<IptvEntry> {
+    private fun parseM3u(text: String, baseAddress: String = ""): List<IptvEntry> = parseM3uLines(text.lineSequence(), baseAddress)
+
+    private fun parseM3uLines(lines: Sequence<String>, baseAddress: String = ""): List<IptvEntry> {
+        var hlsManifest = false
+        var isVod = false
         val result = ArrayList<IptvEntry>()
         var info = ""
         var group = ""
@@ -2016,8 +2611,16 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
         var tvgId = ""
         var channelName = ""
         val attrRegex = Regex("""([\w-]+)\s*=\s*["']([^"']*)["']""")
-        text.lineSequence().forEach { raw ->
+        lines.forEach { raw ->
             val line = raw.trim().removePrefix("\uFEFF")
+            val marker = line.uppercase(Locale.ROOT)
+            if (marker.startsWith("#EXT-X-TARGETDURATION") || marker.startsWith("#EXT-X-MEDIA-SEQUENCE") ||
+                marker.startsWith("#EXT-X-STREAM-INF") || marker.startsWith("#EXT-X-PLAYLIST-TYPE") || marker == "#EXT-X-ENDLIST") {
+                if (!hlsManifest) result.clear()
+                hlsManifest = true
+                if (marker == "#EXT-X-ENDLIST" || marker.startsWith("#EXT-X-PLAYLIST-TYPE:VOD")) isVod = true
+            }
+            if (hlsManifest) return@forEach
             when {
                 line.startsWith("#EXTINF", true) -> {
                     info = line
@@ -2040,17 +2643,26 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     val typeHint = listOf("type", "tvg-type", "media-type", "content-type", "kind")
                         .mapNotNull { metadata[it] }.joinToString(" ")
                     val kind = classifyHomeMediaKind(typeHint, group, channelName, line)
-                    val extension = line.substringBefore('?').substringBefore('#')
+                    val resolvedStream = if (baseAddress.startsWith("http://", true) || baseAddress.startsWith("https://", true)) {
+                        runCatching { URL(URL(baseAddress), line).toString() }.getOrDefault(line)
+                    } else line
+                    if (!resolvedStream.startsWith("http://", true) && !resolvedStream.startsWith("https://", true) && !resolvedStream.startsWith("rtsp://", true)) {
+                        info = ""; return@forEach
+                    }
+                    val extension = resolvedStream.substringBefore('?').substringBefore('#')
                         .substringAfterLast('.', "").takeIf { it.length <= 8 }.orEmpty()
                     result.add(
                         IptvEntry(
                             id = "m3u-" + result.size + "-" + line.hashCode(),
                             name = channelName.ifBlank { line.substringAfterLast('/') },
-                            streamUrl = line,
-                            group = group,
+                            streamUrl = resolvedStream,
+                            group = if (extension.lowercase(Locale.ROOT) in setOf("mp3", "aac", "ogg", "opus", "m4a") &&
+                                !group.contains("radio", true) && !group.contains("radyo", true)) "Radyo" else group,
                             logo = resolvePlaylistLogo(baseAddress, logo),
                             kind = kind,
                             epgId = tvgId,
+                            catchupTemplate = attrRegex.findAll(info).firstOrNull { it.groupValues[1].equals("catchup-source", true) }?.groupValues?.get(2).orEmpty(),
+                            catchupDays = metadata["catchup-days"]?.toIntOrNull()?.coerceIn(0, 30) ?: 0,
                             versionLabel = extension.uppercase().ifBlank { "Akış" }
                         )
                     )
@@ -2060,6 +2672,22 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     channelName = ""
                 }
             }
+        }
+        if (hlsManifest) {
+            require(baseAddress.startsWith("http://", true) || baseAddress.startsWith("https://", true)) {
+                "Bu dosya kanal listesi değil, HLS yayın manifesti. Oynatmak için manifestin doğrudan HTTPS/HTTP adresini kaynak olarak ekleyin."
+            }
+            val name = Uri.parse(baseAddress).lastPathSegment.orEmpty()
+                .substringBefore('?').substringBeforeLast('.').replace(Regex("[-_]+"), " ")
+                .ifBlank { "HLS Yayını" }
+            return listOf(IptvEntry(
+                id = "hls-manifest-" + baseAddress.hashCode(),
+                name = name,
+                streamUrl = baseAddress,
+                group = if (isVod) "Filmler" else "Tekil yayınlar",
+                kind = if (isVod) "movie" else "live",
+                versionLabel = "HLS"
+            ))
         }
         if (result.isEmpty()) {
             error("M3U dosyasında #EXTINF sonrasında http:// veya https:// yayın adresi bulunamadı.")
@@ -2146,6 +2774,21 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             userInfo?.optString("status")?.equals("Disabled", true) == true
         ) error("Xtream hesabı etkin değil veya kullanıcı bilgileri hatalı.")
 
+        fun loadCategoryNames(action: String): Map<String, String> = runCatching {
+            val categories = arrayRequest(source, action)
+            buildMap {
+                for (index in 0 until categories.length()) {
+                    val category = categories.optJSONObject(index) ?: continue
+                    val id = category.optString("category_id").trim()
+                    val name = category.optString("category_name").trim()
+                    if (id.isNotBlank() && name.isNotBlank()) put(id, name)
+                }
+            }
+        }.getOrDefault(emptyMap())
+
+        val liveCategories = loadCategoryNames("get_live_categories")
+        val movieCategories = loadCategoryNames("get_vod_categories")
+        val seriesCategories = loadCategoryNames("get_series_categories")
         val live = arrayRequest(source, "get_live_streams")
         val movies = arrayRequest(source, "get_vod_streams")
         val series = arrayRequest(source, "get_series")
@@ -2163,10 +2806,14 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     streamUrl = source.address.trimEnd('/') + "/live/" +
                         Uri.encode(source.username) + "/" + Uri.encode(source.password) +
                         "/" + id + "." + extension,
-                    group = item.optString("category_name", "Canlı TV"),
+                    group = item.optString("category_name").ifBlank {
+                        liveCategories[item.optString("category_id")] ?: "Canlı TV"
+                    },
                     logo = item.optString("stream_icon"),
                     kind = "live",
-                    epgId = item.optString("epg_channel_id")
+                    epgId = item.optString("epg_channel_id"),
+                    catchupDays = if (item.optInt("tv_archive", 0) == 1) item.optInt("tv_archive_duration", 0).coerceIn(0, 30) else 0,
+                    archiveTimeZone = auth.optJSONObject("server_info")?.optString("timezone").orEmpty()
                 )
             )
         }
@@ -2183,7 +2830,9 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     streamUrl = source.address.trimEnd('/') + "/movie/" +
                         Uri.encode(source.username) + "/" + Uri.encode(source.password) +
                         "/" + id + "." + extension,
-                    group = item.optString("category_name", "Filmler"),
+                    group = item.optString("category_name").ifBlank {
+                        movieCategories[item.optString("category_id")] ?: "Filmler"
+                    },
                     logo = item.optString("stream_icon"),
                     kind = "movie",
                     description = info.optString("plot").ifBlank { item.optString("plot") },
@@ -2214,7 +2863,9 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     id = "series-" + id,
                     name = item.optString("name", "Dizi " + id),
                     streamUrl = "",
-                    group = item.optString("category_name", "Diziler"),
+                    group = item.optString("category_name").ifBlank {
+                        seriesCategories[item.optString("category_id")] ?: "Diziler"
+                    },
                     logo = item.optString("cover"),
                     kind = "series",
                     seriesId = id,
@@ -2242,12 +2893,12 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             mapOf("type" to "series", "action" to "get_ordered_list", "category" to cleanId),
             mapOf("type" to "vod", "action" to "get_ordered_list", "category" to cleanId)
         )
-        val data = responses.asSequence().mapNotNull { parameters ->
-            runCatching { stalkerData(stalkerRequest(source, token, parameters)) }.getOrNull()
-        }.firstOrNull { it.length() > 0 } ?: JSONArray()
+        val data = responses.asSequence().map { parameters ->
+            try { portalPages(source, token, parameters).toList() }
+            catch (e: PortalHttpError) { if (e.status in setOf(400,404,405,501)) emptyList() else throw e }
+        }.firstOrNull { it.isNotEmpty() }.orEmpty()
         val result = ArrayList<IptvEntry>()
-        for (i in 0 until minOf(data.length(), 1500)) {
-            val item = data.optJSONObject(i) ?: continue
+        for ((i, item) in data.withIndex()) {
             val id = item.optString("id").ifBlank { item.optString("episode_id") }
             val cmd = item.optString("cmd").ifBlank { item.optString("url") }
             if (id.isBlank() || cmd.isBlank()) continue
@@ -2263,6 +2914,7 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                 seriesId = cleanId,
                 description = "",
                 sourceCommand = cmd,
+                portalEpisodeNumber = episode,
                 releaseYear = item.optString("year").take(4).filter(Char::isDigit)
             ))
         }
@@ -2407,7 +3059,9 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     var epgStatus by remember { mutableStateOf("EPG bağlantısı yapılandırılmadı") }
     var guideDayOffset by rememberSaveable { mutableStateOf(0) }
     var refreshInterval by remember { mutableStateOf(IptvPreferences.refreshMinutes(context)) }
+    var refreshGeneration by remember { mutableStateOf(0) }
     var playerEntry by remember { mutableStateOf<IptvEntry?>(null) }
+    var playerResolveGeneration by remember { mutableStateOf(0) }
     var highlightedLiveId by remember { mutableStateOf("") }
     var liveClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var addError by remember { mutableStateOf("") }
@@ -2447,6 +3101,8 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     }
 
     fun refresh() {
+        refreshGeneration += 1
+        val requestGeneration = refreshGeneration
         val chosenTargets = when (sourceDisplayMode) {
             "all" -> sources
             "selected" -> sources.filter { it.id in selectedSourceIds }
@@ -2469,11 +3125,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
             val failed = mutableListOf<String>()
             for (target in targets) {
                 val result = runCatching { IptvRepository.load(context, target) }
+                if (requestGeneration != refreshGeneration) return@launch
                 result.onSuccess { items ->
                     loaded += target to items
                     IptvHomeContentRepository.save(context, target, items)
                 }.onFailure { failed += target.name }
             }
+            if (requestGeneration != refreshGeneration) return@launch
             // Başarılı kaynakları yenile; geçici bağlantı hatası yaşayanların
             // daha önce yüklenmiş kataloğunu ekranda tut.
             val successfulIds = loaded.map { it.first.id }.toSet()
@@ -2489,13 +3147,17 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
             else if (entries.isEmpty()) error = "Kaynaklar açıldı ancak oynatılabilir içerik bulunamadı."
             // Her başarılı IPTV kaynağının EPG'si kendi sourceId değeriyle birleştirilir.
             // Böylece aynı tvg-id farklı sağlayıcılarda kullanılsa bile programlar karışmaz.
-            val epgTargets = loaded.map { it.first }.filter { it.epgUrl.isNotBlank() }
+            val epgTargets = loaded.map { it.first }.filterNot { it.type.equals("radio-browser", true) }
             if (epgTargets.isNotEmpty()) {
                 epgStatus = "EPG rehberleri yükleniyor…"
                 val mergedPrograms = mutableListOf<IptvProgram>()
                 val epgFailures = mutableListOf<String>()
                 epgTargets.forEach { epgSource ->
-                    runCatching { IptvRepository.loadEpg(epgSource) }
+                    runCatching {
+                        if (epgSource.type.equals("nexus", true)) IptvNexusCatalog.loadEpg(epgSource)
+                        else IptvRepository.loadEpg(epgSource)
+                    }
+                        .also { if (requestGeneration != refreshGeneration) return@launch }
                         .onSuccess { mergedPrograms += it }
                         .onFailure { epgFailures += epgSource.name }
                 }
@@ -2507,7 +3169,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             } else {
                 epgPrograms = emptyList()
-                epgStatus = "Seçili IPTV kaynaklarında XMLTV / EPG adresi eklenmedi"
+                epgStatus = "EPG destekli TV/VOD kaynağı seçilmedi veya kaynaklarda program verisi bulunamadı"
             }
             loading = false
         }
@@ -2588,7 +3250,10 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                     sourceTestMessage = "${source.name}: ${catalog.exceptionOrNull()?.message ?: "liste bağlantısı başarısız"}"
                 } else {
                     val guideResult = if (source.epgUrl.isNotBlank()) {
-                        runCatching { IptvRepository.loadEpg(source).size }
+                        runCatching {
+                            if (source.type.equals("nexus", true)) IptvNexusCatalog.loadEpg(source).size
+                            else IptvRepository.loadEpg(source).size
+                        }
                     } else null
                     val guideStatus = when {
                         guideResult == null -> "EPG adresi eklenmemiş"
@@ -2739,95 +3404,17 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     BackHandler(enabled = playerEntry != null) { playerEntry = null }
 
     if (playerEntry != null) {
-        if (extractYouTubeVideoId(playerEntry!!.streamUrl) != null) {
-            IptvPlayerScreen(
-            entry = playerEntry!!,
-            entries = entries,
-            source = playerSource,
-            epgPrograms = epgPrograms,
-            favorites = favorites,
-            onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
-            onSelect = { item ->
-                val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                if (item.kind == "series" && item.seriesId.isNotBlank() && itemSource?.type == "xtream") {
-                    scope.launch {
-                        loading = true
-                        runCatching { IptvRepository.loadEpisodes(itemSource, item.seriesId) }
-                            .onSuccess { episodes ->
-                                if (episodes.isEmpty()) {
-                                    error = "Bu dizi için kaynakta sezon veya bölüm bulunamadı."
-                                } else {
-                                    entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId } +
-                                        episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
-                                    playerEntry = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
-                                    activeGroup = "Tümü"
-                                }
-                            }
-                            .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
-                        loading = false
-                    }
-                } else if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
-                    scope.launch {
-                        loading = true
-                        runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
-                            .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                            .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
-                        loading = false
-                    }
-                } else if (item.streamUrl.isNotBlank()) {
-                    playerEntry = item
-                }
+        HayTvPlayerPage(
+            onBack = {
+                playerResolveGeneration++
+                playerEntry = null
+                refreshInterval = IptvPreferences.refreshMinutes(context)
             },
-            onBack = { playerEntry = null }
+            initialEntry = playerEntry,
+            initialCatalog = entries,
+            initialSources = sources,
+            initialPrograms = epgPrograms
         )
-        } else {
-            LiveTvCinemaPlayerModern(
-                entry = playerEntry!!,
-                entries = entries,
-                source = playerSource,
-                favorites = favorites,
-                programs = epgPrograms,
-                onFavorite = { id, sourceId -> favorites = IptvVault.toggleFavorite(context, id, sourceId) },
-                onSelect = { item ->
-                    val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                    if (itemSource != null && item.kind == "series" && item.seriesId.isNotBlank() && itemSource.type in setOf("xtream", "stremio")) {
-                        scope.launch {
-                            loading = true
-                            val episodeResult = runCatching {
-                                if (itemSource.type == "stremio") IptvRepository.loadStremioEpisodes(itemSource, item)
-                                else IptvRepository.loadEpisodes(itemSource, item.seriesId)
-                            }
-                            episodeResult
-                                .onSuccess { episodes ->
-                                    if (episodes.isEmpty()) error = "Bu dizi için sezon veya bölüm bulunamadı."
-                                    else {
-                                        entries = entries.filterNot { it.kind == "episode" && it.seriesId == item.seriesId && it.sourceId == item.sourceId } +
-                                            episodes.map { it.copy(sourceId = item.sourceId, seriesId = item.seriesId) }
-                                        val first = episodes.first().copy(sourceId = item.sourceId, seriesId = item.seriesId)
-                                        if (first.id.startsWith("stremio:") && first.streamUrl.isBlank()) {
-                                            runCatching { IptvRepository.resolveStremioStream(itemSource, first) }
-                                                .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                                                .onFailure { error = it.message ?: "Bölüm yayını açılamadı." }
-                                        } else playerEntry = first
-                                        activeGroup = "Tümü"
-                                    }
-                                }
-                                .onFailure { error = it.message ?: "Dizi bölümleri alınamadı." }
-                            loading = false
-                        }
-                    } else if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
-                        scope.launch {
-                            loading = true
-                            runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
-                                .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                                .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
-                            loading = false
-                        }
-                    } else if (item.streamUrl.isNotBlank()) playerEntry = item
-                },
-                onBack = { playerEntry = null }
-            )
-        }
         return
     }
 
@@ -2875,7 +3462,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         it.kind == "episode" && it.seriesId == item.seriesId && it.sourceId == item.sourceId
                     }
                     when (itemSource.type) {
-                        "stremio", "xtream" -> scope.launch {
+                        "stremio", "xtream", "stalker" -> scope.launch {
                             loading = true
                             error = ""
                             val episodeResult = runCatching {
@@ -2898,12 +3485,12 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
             },
             onPlay = { item ->
                 val itemSource = sources.firstOrNull { it.id == item.sourceId } ?: currentSource
-                if (item.id.startsWith("stremio:") && item.streamUrl.isBlank() && itemSource != null) {
+                if ((item.id.startsWith("stremio:") || item.id.startsWith("stalker:") || item.id.startsWith("stalker-vod:") || item.id.startsWith("stalker-episode:")) && item.streamUrl.isBlank() && itemSource != null) {
                     scope.launch {
                         loading = true
-                        runCatching { IptvRepository.resolveStremioStream(itemSource, item) }
+                        runCatching { IptvRepository.resolvePortalStream(itemSource, item) }
                             .onSuccess { playerEntry = it.copy(sourceId = item.sourceId) }
-                            .onFailure { error = it.message ?: "Stremio yayını açılamadı." }
+                            .onFailure { error = it.message ?: "Portal yayını açılamadı." }
                         loading = false
                     }
                 } else if (item.streamUrl.isNotBlank()) playerEntry = item
@@ -2929,6 +3516,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         singleLine = true,
                         label = { Text("HTTPS depo adresi") }
                     )
+                    TvTextEditActions(cloudStreamRepoUrl, onValueChange = { cloudStreamRepoUrl = it })
                 }
             },
             confirmButton = {
@@ -3009,6 +3597,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         Text("GitHub / GitLab bağlantısı veya kendi M3U adresin için aşağıdaki adres alanını kullanabilirsin.", color = Ink.muted, fontSize = 9.sp)
                     }
                     OutlinedTextField(value = sourceName, onValueChange = { sourceName = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kaynak adı") }, singleLine = true)
+                    TvTextEditActions(sourceName, onValueChange = { sourceName = it })
                     OutlinedTextField(
                         value = sourceAddress,
                         onValueChange = { sourceAddress = it; addError = "" },
@@ -3019,16 +3608,22 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         minLines = if (sourceType == "json") 5 else 1,
                         maxLines = if (sourceType == "json") 8 else 1
                     )
+                    TvTextEditActions(sourceAddress, onValueChange = { sourceAddress = it; addError = "" })
                     if (sourceType == "xtream") {
                         OutlinedTextField(value = sourceUser, onValueChange = { sourceUser = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Kullanıcı adı") }, singleLine = true)
                         OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Şifre") }, singleLine = true)
                     }
                     Text("Gelişmiş kaynak seçenekleri", color = Ink.text, fontSize = 12.sp)
                     OutlinedTextField(value = sourceEpgUrl, onValueChange = { sourceEpgUrl = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("XMLTV / EPG adresi (isteğe bağlı)") }, singleLine = true)
+                    TvTextEditActions(sourceEpgUrl, onValueChange = { sourceEpgUrl = it })
                     OutlinedTextField(value = sourceUserAgent, onValueChange = { sourceUserAgent = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Özel User-Agent") }, singleLine = true)
+                    TvTextEditActions(sourceUserAgent, onValueChange = { sourceUserAgent = it })
                     OutlinedTextField(value = sourceReferer, onValueChange = { sourceReferer = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Referer adresi") }, singleLine = true)
+                    TvTextEditActions(sourceReferer, onValueChange = { sourceReferer = it })
                     OutlinedTextField(value = sourceCustomHeaders, onValueChange = { sourceCustomHeaders = it }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Özel HTTP başlıkları • Her satır: Ad: Değer") }, minLines = 2, maxLines = 4)
+                    TvTextEditActions(sourceCustomHeaders, onValueChange = { sourceCustomHeaders = it })
                     OutlinedTextField(value = sourceTimeout, onValueChange = { sourceTimeout = it.filter(Char::isDigit).take(2) }, readOnly = !sourceInputEnabled, modifier = Modifier.fillMaxWidth().then(sourceInputGate), label = { Text("Bağlantı zaman aşımı (5–60 sn)") }, singleLine = true)
+                    TvTextEditActions(sourceTimeout, onValueChange = { sourceTimeout = it.filter(Char::isDigit).take(2) })
                     if (addError.isNotBlank()) Text(addError, color = themeColor(Color(0xFFFFB4A9), LocalTheme.current), fontSize = 11.sp)
                     Text(
                         when (sourceType) {
@@ -3057,10 +3652,19 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
     }
 }
 
-private fun epgMatches(entry: IptvEntry, program: IptvProgram): Boolean =
-    (entry.sourceId.isBlank() || program.sourceId == entry.sourceId) &&
-        (if (entry.epgId.isNotBlank()) program.channelId.equals(entry.epgId, true)
-        else program.channelId.equals(entry.name.trim(), true))
+private fun normalizeEpgMatchKey(value: String): String =
+    java.text.Normalizer.normalize(value.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .replace(Regex("\\b(hd|sd|uhd|4k|tv)\\b"), "")
+        .filter { it.isLetterOrDigit() }
+
+private fun epgMatches(entry: IptvEntry, program: IptvProgram): Boolean {
+    if (entry.sourceId.isNotBlank() && !program.sourceId.equals(entry.sourceId, true)) return false
+    val candidates = listOf(entry.epgId, entry.id, entry.name).filter { it.isNotBlank() }
+    if (candidates.any { it.equals(program.channelId.trim(), true) }) return true
+    val normalized = candidates.map(::normalizeEpgMatchKey).filter { it.isNotBlank() }.toSet()
+    return normalizeEpgMatchKey(program.channelId) in normalized
+}
 
 private fun iptvEpgLine(entry: IptvEntry, programs: List<IptvProgram>, dayOffset: Int = 0): String {
     if (entry.kind != "live" || programs.isEmpty()) return ""
@@ -3267,7 +3871,7 @@ private fun IptvEntryRow(
 }
 
 /** YouTube sayfa adreslerinden video kimliğini çıkarır; kanal/playlist sayfalarını tahmin etmez. */
-private fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
+internal fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
     val uri = Uri.parse(rawUrl.trim())
     val host = uri.host?.lowercase(Locale.ROOT) ?: return@runCatching null
     val isYouTubeHost = host == "youtu.be" ||
@@ -3285,51 +3889,79 @@ private fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
 }.getOrNull()
 
 @Composable
-private fun YouTubeStreamSurface(
+internal fun YouTubeStreamSurface(
     videoId: String,
     autoPlay: Boolean,
     onPlayerReady: (YouTubePlayer) -> Unit,
     onPlayerError: (String) -> Unit,
-    onTap: () -> Unit
+    onTap: () -> Unit,
+    onPlayingChanged: (Boolean) -> Unit = {},
+    onCurrentSecond: (Float) -> Unit = {},
+    surfaceModifier: Modifier = Modifier.fillMaxSize(),
+    embeddedTrailer: Boolean = false,
+    startSecond: Float = 0f,
+    onFullscreenRequest: (() -> Unit)? = null
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    val readyCallback by rememberUpdatedState(onPlayerReady)
+    val errorCallback by rememberUpdatedState(onPlayerError)
+    val stateCallback by rememberUpdatedState(onPlayingChanged)
+    val secondCallback by rememberUpdatedState(onCurrentSecond)
+    val fullscreenCallback by rememberUpdatedState(onFullscreenRequest)
     var playerView by remember { mutableStateOf<YouTubePlayerView?>(null) }
     var player by remember { mutableStateOf<YouTubePlayer?>(null) }
 
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = surfaceModifier,
         factory = { viewContext ->
             YouTubePlayerView(viewContext).apply {
                 enableAutomaticInitialization = false
-                isFocusable = true
-                isFocusableInTouchMode = true
+                isFocusable = !embeddedTrailer
+                isFocusableInTouchMode = !embeddedTrailer
+                if(embeddedTrailer)descendantFocusability=android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 keepScreenOn = true
                 lifecycleOwner.lifecycle.addObserver(this)
                 val options = IFramePlayerOptions.Builder(viewContext)
                     .controls(1)
-                    .fullscreen(0)
+                    .fullscreen(if(embeddedTrailer)1 else 0)
+                    .origin("https://"+viewContext.packageName)
                     .autoplay(0)
                     .build()
+                if(embeddedTrailer)addFullscreenListener(object:com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.FullscreenListener{
+                    override fun onEnterFullscreen(fullscreenView:android.view.View,exitFullscreen:()->Unit){
+                        exitFullscreen()
+                        fullscreenCallback?.invoke()
+                    }
+                    override fun onExitFullscreen(){}
+                })
                 initialize(object : AbstractYouTubePlayerListener() {
                     override fun onReady(youTubePlayer: YouTubePlayer) {
                         player = youTubePlayer
-                        onPlayerReady(youTubePlayer)
+                        readyCallback(youTubePlayer)
                     }
 
                     override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
-                        onPlayerError(error.name)
+                        errorCallback(error.name)
+                    }
+
+                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
+                        secondCallback(second)
+                    }
+
+                    override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+                        stateCallback(state == PlayerConstants.PlayerState.PLAYING)
                     }
                 }, options)
-                setOnClickListener { onTap() }
+                if(!embeddedTrailer)setOnClickListener { onTap() }
                 playerView = this
             }
         },
-        update = { view -> view.setOnClickListener { onTap() } }
+        update = { view -> if(!embeddedTrailer)view.setOnClickListener { onTap() } }
     )
 
     LaunchedEffect(player, videoId, autoPlay) {
         player?.let {
-            if (autoPlay) it.loadVideo(videoId, 0f) else it.cueVideo(videoId, 0f)
+            if (autoPlay) it.loadVideo(videoId, startSecond) else it.cueVideo(videoId, startSecond)
         }
     }
 
@@ -3346,1223 +3978,47 @@ private fun YouTubeStreamSurface(
 }
 
 
-@Composable
-private fun IptvPlayerAction(
-    label: String,
-    selected: Boolean = false,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val accent = LocalTheme.current.hues.a
-    FocusBox(modifier.height(32.dp), RoundedCornerShape(9.dp), selected = selected, onClick = onClick) { focused ->
-        Box(
-            Modifier.fillMaxSize()
-                .background(if (focused || selected) accent.copy(alpha = if (focused) .42f else .22f) else Color.White.copy(alpha = .055f), RoundedCornerShape(9.dp))
-                .border(1.dp, if (focused || selected) accent.copy(alpha = .70f) else Color.White.copy(alpha = .09f), RoundedCornerShape(9.dp))
-                .padding(horizontal = 7.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(label, color = Color.White, fontSize = 10.sp, fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun IptvPlayerScreen(
-    entry: IptvEntry,
-    entries: List<IptvEntry>,
-    source: IptvSource?,
-    epgPrograms: List<IptvProgram>,
-    favorites: Set<String>,
-    onFavorite: (String, String) -> Unit,
-    onSelect: (IptvEntry) -> Unit,
-    onBack: () -> Unit
-) {
-    val context = LocalContext.current
-    val screenWidth = LocalConfiguration.current.screenWidthDp
-    val audio = remember(context) {
-        context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-    }
-    // Player ve track selector içerik değişirken korunur; yalnızca medya kaynağı değiştirilir.
-    val preferredAudioLanguages = IptvPreferences.preferredAudioLanguages(context)
-    val preferredTextLanguages = IptvPreferences.preferredTextLanguages(context)
-    val trackSelector = remember(context, preferredAudioLanguages, preferredTextLanguages) {
-        DefaultTrackSelector(context).apply {
-            // Dil tercihleri değiştiğinde yeni seçici oluşturulur; eski parça seçimi takılı kalmaz.
-            setParameters(
-                buildUponParameters()
-                    .setPreferredAudioLanguages(*preferredAudioLanguages.toTypedArray())
-                    .setPreferredTextLanguages(*preferredTextLanguages.toTypedArray())
-                    .build()
-            )
-        }
-    }
-    val bufferProfile = IptvPreferences.bufferProfile(context)
-    val mediaDataSourceFactory = remember(context, source?.userAgent, source?.referer, source?.timeoutSeconds) {
-        val headers = source?.let { IptvRepository.requestHeaders(it) }.orEmpty()
-        val timeoutMs = (source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent(source?.userAgent?.takeIf { it.isNotBlank() } ?: IPTV_DEFAULT_USER_AGENT)
-            .setConnectTimeoutMs(timeoutMs)
-            .setReadTimeoutMs(timeoutMs)
-            .setDefaultRequestProperties(headers)
-        DefaultDataSource.Factory(context, httpFactory)
-    }
-    val loadControl = remember(bufferProfile) {
-        val values = when (bufferProfile) {
-            "fast" -> intArrayOf(2_000, 12_000, 500, 1_000)
-            "stable" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
-            else -> intArrayOf(15_000, 50_000, 1_500, 3_000)
-        }
-        DefaultLoadControl.Builder()
-            .setBufferDurationsMs(values[0], values[1], values[2], values[3])
-            .build()
-    }
-    val exoPlayer = remember(context, source?.id, source?.userAgent, source?.referer, source?.timeoutSeconds, bufferProfile) {
-        ExoPlayer.Builder(context)
-            .setTrackSelector(trackSelector)
-            .setLoadControl(loadControl)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(mediaDataSourceFactory))
-            .build()
-    }
-    val youtubeVideoId = remember(entry.streamUrl) { extractYouTubeVideoId(entry.streamUrl) }
-    var youtubePlayer by remember(entry.id) { mutableStateOf<YouTubePlayer?>(null) }
-    var youtubeCurrentSecond by remember(entry.id) { mutableStateOf(0f) }
-    var youtubePlaybackError by remember(entry.id) { mutableStateOf("") }
-    var overlayVisible by remember { mutableStateOf(false) }
-    var overlayActivity by remember { mutableStateOf(0) }
-    var epgClockMillis by remember { mutableStateOf(System.currentTimeMillis()) }
-    val controlsFocusRequester = remember { FocusRequester() }
-    val listFocusRequester = remember { FocusRequester() }
-    val playerRootFocusRequester = remember { FocusRequester() }
-    var playerFocusTarget by remember { mutableStateOf("list") }
-    LaunchedEffect(entry.id, entry.kind, epgPrograms, overlayVisible) {
-        if (entry.kind == "live" && overlayVisible && epgPrograms.isNotEmpty()) {
-            while (true) {
-                epgClockMillis = System.currentTimeMillis()
-                delay(30_000L)
-            }
-        }
-    }
-    LaunchedEffect(Unit) {
-        delay(120)
-        runCatching { playerRootFocusRequester.requestFocus() }
-    }
-    LaunchedEffect(overlayVisible, playerFocusTarget) {
-        if (overlayVisible) {
-            delay(180)
-            if (playerFocusTarget == "controls") {
-                runCatching { controlsFocusRequester.requestFocus() }
-                    .onFailure { runCatching { listFocusRequester.requestFocus() } }
-            } else {
-                runCatching { listFocusRequester.requestFocus() }
-                    .onFailure { runCatching { controlsFocusRequester.requestFocus() } }
-            }
-        } else {
-            delay(80)
-            runCatching { playerRootFocusRequester.requestFocus() }
-        }
-    }
-    // Oynatıcı bilgi ve kontrol katmanı, kumanda etkileşimi kesilince kendini gizler.
-    LaunchedEffect(overlayVisible, overlayActivity, entry.id) {
-        if (overlayVisible) {
-            delay(7_000L)
-            overlayVisible = false
-        }
-    }
-    var zapInfoVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(entry.id, zapInfoVisible) { if (zapInfoVisible) { delay(1800); zapInfoVisible = false } }
-    var selectedKind by remember { mutableStateOf(if (entry.kind == "episode") "episode" else entry.kind) }
-    var playerChannelGroup by remember(entry.id) { mutableStateOf("Tümü") }
-    var playerChannelQuery by remember(entry.id) { mutableStateOf("") }
-    val recentLiveChannels = remember { androidx.compose.runtime.mutableStateListOf<IptvEntry>() }
-    var selectedSeason by remember { mutableStateOf("Tümü") }
-    var selectedSeriesId by remember(entry.id) { mutableStateOf(entry.seriesId) }
-    var muted by remember { mutableStateOf(false) }
-    var volumeLevel by remember { mutableStateOf(audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)) }
-    var volumeVisible by remember { mutableStateOf(false) }
-    var showQualityInfo by remember { mutableStateOf(false) }
-    var showProgramInfo by remember { mutableStateOf(false) }
-    var showChannelActions by remember { mutableStateOf(false) }
-    var lastChannel by remember { mutableStateOf<IptvEntry?>(null) }
-    var showSleepDialog by remember { mutableStateOf(false) }
-    var sleepMinutes by remember { mutableStateOf(0) }
-    val maxVolume = remember(audio) { audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
-    val adjustVolume: (Int) -> Unit = { direction ->
-        audio.adjustStreamVolume(
-            android.media.AudioManager.STREAM_MUSIC,
-            if (direction > 0) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER,
-            android.media.AudioManager.FLAG_SHOW_UI
-        )
-        volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
-        muted = volumeLevel == 0
-        volumeVisible = true
-    }
-    LaunchedEffect(volumeVisible, volumeLevel) {
-        if (volumeVisible) { delay(1900); volumeVisible = false }
-    }
-    LaunchedEffect(sleepMinutes) {
-        if (sleepMinutes > 0) {
-            delay(sleepMinutes * 60_000L)
-            if (youtubeVideoId != null) youtubePlayer?.pause() else exoPlayer.pause()
-            sleepMinutes = 0
-            overlayVisible = true
-        }
-    }
-    LaunchedEffect(entry.kind, entry.seriesId) {
-        selectedKind = if (entry.kind == "episode") "episode" else entry.kind
-        if (entry.kind == "episode") selectedSeriesId = entry.seriesId
-    }
-
-    LaunchedEffect(entry.streamUrl, youtubeVideoId) {
-        youtubePlaybackError = ""
-        youtubePlayer = null
-        if (youtubeVideoId == null && entry.streamUrl.isNotBlank()) {
-            val path = runCatching { Uri.parse(entry.streamUrl).path.orEmpty() }.getOrDefault("")
-            val extension = path.substringAfterLast('.', "").lowercase(Locale.ROOT)
-            val explicitType = when (extension) {
-                "m3u8" -> MimeTypes.APPLICATION_M3U8
-                "mpd" -> MimeTypes.APPLICATION_MPD
-                else -> null
-            }
-            val detectedType = explicitType ?: if (extension.isBlank()) {
-                withContext(Dispatchers.IO) { IptvRepository.detectStreamMimeType(entry.streamUrl, source) }
-            } else null
-            val mediaItem = MediaItem.Builder()
-                .setUri(entry.streamUrl)
-                .apply { detectedType?.let { setMimeType(it) } }
-                .build()
-            exoPlayer.setMediaItem(mediaItem)
-            exoPlayer.prepare()
-            exoPlayer.playWhenReady = IptvPreferences.autoPlay(context)
-        } else {
-            exoPlayer.stop()
-            exoPlayer.clearMediaItems()
-        }
-    }
-    DisposableEffect(exoPlayer) {
-        onDispose { exoPlayer.release() }
-    }
-    DisposableEffect(youtubePlayer) {
-        val activePlayer = youtubePlayer
-        val listener = object : AbstractYouTubePlayerListener() {
-            override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
-                youtubeCurrentSecond = second
-            }
-        }
-        activePlayer?.addListener(listener)
-        onDispose { activePlayer?.removeListener(listener) }
-    }
-    BackHandler {
-        if (overlayVisible) overlayVisible = false else onBack()
-    }
-
-    fun seekBy(deltaMillis: Long) {
-        if (youtubeVideoId != null) {
-            youtubePlayer?.seekTo((youtubeCurrentSecond + deltaMillis / 1000f).coerceAtLeast(0f))
-        } else {
-            val target = (exoPlayer.currentPosition + deltaMillis).coerceAtLeast(0L)
-            val duration = exoPlayer.duration
-            exoPlayer.seekTo(if (duration > 0L) target.coerceAtMost(duration) else target)
-        }
-        overlayVisible = true
-        overlayActivity++
-    }
-
-    val availableKinds = listOf("live", "movie", "series", "episode")
-        .filter { kind -> entries.any { it.kind == kind } }
-    val selectedSeriesEpisodes = entries.filter {
-        it.kind == "episode" && (selectedSeriesId.isBlank() || it.seriesId == selectedSeriesId)
-    }
-    val availableSeasons = selectedSeriesEpisodes.map { it.group }.filter { it.isNotBlank() }.distinct()
-        .sortedBy { Regex("\\d+").find(it)?.value?.toIntOrNull() ?: Int.MAX_VALUE }
-    val initialCategory = when {
-        entries.any { it.kind == "live" } -> "live"
-        entries.any { it.kind == "movie" } -> "movie"
-        else -> "series"
-    }
-    val visibleItems = entries.distinctBy { it.sourceId + "|" + it.id }.filter { item ->
-        when (selectedKind) {
-            "episode" -> item.kind == "episode" &&
-                (selectedSeriesId.isBlank() || item.seriesId == selectedSeriesId) &&
-                (selectedSeason == "Tümü" || item.group == selectedSeason)
-            "series" -> item.kind == "series"
-            else -> item.kind == selectedKind
-        }
-    }.filterNot { item ->
-        IptvPreferences.hideAdult(context) &&
-            (item.name + " " + item.group).contains(Regex("(?i)(\\bxxx\\b|\\badult\\b|18\\+|porn|porno|erotik|\\bsex\\b|\\bhot\\b)"))
-    }
-    val currentIndex = visibleItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }.coerceAtLeast(0)
-    val playerChannelGroups = remember(visibleItems, selectedKind, favorites) {
-        val groups = visibleItems.filter { it.kind == "live" }
-            .map { it.group.ifBlank { "Diğer" } }.distinct().sorted()
-        buildList {
-            add("Tümü")
-            if (visibleItems.any { it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId) }) add("Favoriler")
-            addAll(groups)
-        }
-    }
-    val playerVisibleItems = remember(visibleItems, selectedKind, playerChannelGroup, favorites) {
-        when {
-            selectedKind != "live" || playerChannelGroup == "Tümü" -> visibleItems
-            playerChannelGroup == "Favoriler" -> visibleItems.filter {
-                it.kind == "live" && IptvVault.isFavorite(favorites, it.id, it.sourceId)
-            }
-            else -> visibleItems.filter { it.kind != "live" || it.group.ifBlank { "Diğer" } == playerChannelGroup }
-        }
-    }
-    val playerFilteredItems = remember(playerVisibleItems, playerChannelQuery) {
-        if (playerChannelQuery.isBlank()) playerVisibleItems
-        else playerVisibleItems.filter { item ->
-            item.name.contains(playerChannelQuery.trim(), ignoreCase = true) ||
-                item.group.contains(playerChannelQuery.trim(), ignoreCase = true) ||
-                iptvEpgLine(item, epgPrograms).contains(playerChannelQuery.trim(), ignoreCase = true)
-        }
-    }
-    val playbackItems = visibleItems.filter { it.streamUrl.isNotBlank() }
-    val playbackIndex = playbackItems.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
-    val selectChannel: (IptvEntry) -> Unit = { nextEntry ->
-        if (nextEntry.id != entry.id || nextEntry.sourceId != entry.sourceId) {
-            if (entry.kind == "live") {
-                lastChannel = entry
-                recentLiveChannels.removeAll { it.id == entry.id && it.sourceId == entry.sourceId }
-                recentLiveChannels.add(0, entry)
-                while (recentLiveChannels.size > 8) recentLiveChannels.removeAt(recentLiveChannels.lastIndex)
-            }
-            onSelect(nextEntry)
-        }
-    }
-    val stepPlayback: (Int) -> Unit = { step ->
-        val candidates = if (selectedKind == "live") {
-            visibleItems.filter { it.kind == "live" && it.streamUrl.isNotBlank() }
-        } else playbackItems
-        val index = candidates.indexOfFirst { it.id == entry.id && it.sourceId == entry.sourceId }
-        if (index >= 0) candidates.getOrNull(index + step)?.let(selectChannel)
-    }
-    // Native PlayerView dokunma olaylarını doğrudan alır; Compose katmanına
-    // bağlı kalmadan gerçek parmak hareketinden kanal/medya eylemi üretir.
-    val playerTouchOrigin = remember(entry.id) { FloatArray(2) }
-    var playerTouchMoved by remember(entry.id) { mutableStateOf(false) }
-    val handlePlayerSwipe: (Float, Float) -> Unit = { dx, dy ->
-        when {
-            selectedKind == "live" -> {
-                val step = if (kotlin.math.abs(dy) >= kotlin.math.abs(dx)) {
-                    if (dy < 0f) 1 else -1
-                } else {
-                    if (dx < 0f) 1 else -1
-                }
-                stepPlayback(step)
-                zapInfoVisible = IptvPreferences.zapInfo(context)
-            }
-            kotlin.math.abs(dx) >= kotlin.math.abs(dy) && selectedKind == "episode" -> {
-                stepPlayback(if (dx < 0f) 1 else -1)
-                overlayVisible = true
-                playerFocusTarget = "controls"
-            }
-            kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> {
-                seekBy(if (dx < 0f) 10_000L else -10_000L)
-            }
-            else -> {
-                overlayVisible = true
-                playerFocusTarget = "controls"
-                overlayActivity++
-            }
-        }
-    }
-    val nativePlayerTouch: (MotionEvent) -> Boolean = { event ->
-        val threshold = 48f * context.resources.displayMetrics.density
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                playerTouchOrigin[0] = event.x
-                playerTouchOrigin[1] = event.y
-                playerTouchMoved = false
-                true
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val dx = event.x - playerTouchOrigin[0]
-                val dy = event.y - playerTouchOrigin[1]
-                if (!playerTouchMoved && maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) > threshold) {
-                    playerTouchMoved = true
-                    handlePlayerSwipe(dx, dy)
-                }
-                true
-            }
-            MotionEvent.ACTION_UP -> {
-                if (!playerTouchMoved) overlayVisible = !overlayVisible
-                true
-            }
-            MotionEvent.ACTION_CANCEL -> true
-            else -> true
-        }
-    }
-    val currentEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, epgClockMillis) {
-        if (entry.kind != "live") null else epgPrograms.firstOrNull { program ->
-            epgMatches(entry, program) &&
-                epgClockMillis >= program.startMillis && epgClockMillis < program.endMillis
-        }
-    }
-    val nextEpgProgram = remember(entry.id, entry.epgId, entry.name, epgPrograms, currentEpgProgram) {
-        if (entry.kind != "live") null else epgPrograms.filter { program ->
-            epgMatches(entry, program) &&
-                program.startMillis >= (currentEpgProgram?.endMillis ?: epgClockMillis)
-        }.minByOrNull { it.startMillis }
-    }
-    var retryCount by remember(entry.streamUrl) { mutableStateOf(0) }
-    DisposableEffect(exoPlayer, entry.id, visibleItems) {
-        val listener = object : androidx.media3.common.Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == androidx.media3.common.Player.STATE_ENDED &&
-                    entry.kind == "episode" && IptvPreferences.autoNext(context)) {
-                    visibleItems.getOrNull(currentIndex + 1)?.takeIf { it.streamUrl.isNotBlank() }?.let(selectChannel)
-                }
-            }
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                if (IptvPreferences.autoReconnect(context) && retryCount < 3) {
-                    retryCount++
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                        if (exoPlayer.isPlaying || exoPlayer.playbackState != androidx.media3.common.Player.STATE_IDLE) {
-                            exoPlayer.seekTo(0)
-                            exoPlayer.prepare()
-                            exoPlayer.playWhenReady = true
-                        } else {
-                            exoPlayer.prepare()
-                            exoPlayer.playWhenReady = true
-                        }
-                    }, 1500L)
-                }
-            }
-        }
-        exoPlayer.addListener(listener)
-        onDispose { exoPlayer.removeListener(listener) }
-    }
-
-    Box(
-        Modifier.fillMaxSize()
-            .background(Color.Black)
-            .focusRequester(playerRootFocusRequester)
-            .focusable()
-            .pointerInput(entry.id, selectedKind, youtubeVideoId) {
-                // YouTube web görünümü alt WebView tarafından yönetilir; burada
-                // Compose Initial pass üzerinden hareketleri yakalamaya devam et.
-                if (youtubeVideoId != null) {
-                    awaitEachGesture {
-                    val down = awaitFirstDown(
-                        requireUnconsumed = false,
-                        pass = PointerEventPass.Initial
-                    )
-                    var dragX = 0f
-                    var dragY = 0f
-                    var actionDone = false
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        val delta = change.position - change.previousPosition
-                        dragX += delta.x
-                        dragY += delta.y
-                        val horizontal = kotlin.math.abs(dragX)
-                        val vertical = kotlin.math.abs(dragY)
-                        if (!actionDone && maxOf(horizontal, vertical) > 48f) {
-                            change.consume()
-                            when {
-                                selectedKind == "live" -> {
-                                    // Canlı TV: dört yöndeki kaydırma kanal değiştirir.
-                                    val step = if (vertical >= horizontal) {
-                                        if (dragY < 0f) 1 else -1
-                                    } else {
-                                        if (dragX < 0f) 1 else -1
-                                    }
-                                    stepPlayback(step)
-                                    zapInfoVisible = IptvPreferences.zapInfo(context)
-                                }
-                                horizontal >= vertical && selectedKind == "episode" -> {
-                                    stepPlayback(if (dragX < 0f) 1 else -1)
-                                    overlayVisible = true
-                                    playerFocusTarget = "controls"
-                                }
-                                horizontal >= vertical -> {
-                                    seekBy(if (dragX < 0f) 10_000L else -10_000L)
-                                }
-                                else -> {
-                                    overlayVisible = true
-                                    playerFocusTarget = "controls"
-                                    overlayActivity++
-                                }
-                            }
-                            actionDone = true
-                        }
-                    }
-                    }
-                }
-            }
-            .onPreviewKeyEvent { event: androidx.compose.ui.input.key.KeyEvent ->
-                if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) {
-                    false
-                } else {
-                    if (overlayVisible) overlayActivity++
-                    when (event.key) {
-                        androidx.compose.ui.input.key.Key.VolumeUp -> { adjustVolume(1); true }
-                        androidx.compose.ui.input.key.Key.VolumeDown -> { adjustVolume(-1); true }
-                        androidx.compose.ui.input.key.Key.VolumeMute -> {
-                            muted = !muted
-                            audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
-                                if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE,
-                                android.media.AudioManager.FLAG_SHOW_UI)
-                            volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
-                            volumeVisible = true
-                            true
-                        }
-                        androidx.compose.ui.input.key.Key.ChannelUp,
-                        androidx.compose.ui.input.key.Key.MediaNext -> {
-                            if (selectedKind == "live") {
-                                stepPlayback(1)
-                                overlayVisible = true
-                                playerFocusTarget = "controls"
-                                zapInfoVisible = IptvPreferences.zapInfo(context)
-                                true
-                            } else {
-                                stepPlayback(1)
-                                true
-                            }
-                        }
-                        androidx.compose.ui.input.key.Key.ChannelDown,
-                        androidx.compose.ui.input.key.Key.MediaPrevious -> {
-                            if (selectedKind == "live") {
-                                // Kanal aşağı / önceki kanal her zaman listedeki bir önceki kanala gider.
-                                // Son izlenen kanala atlama davranışı ayrı bir kısayol olarak kalmalıdır.
-                                stepPlayback(-1)
-                                overlayVisible = true
-                                playerFocusTarget = "controls"
-                                zapInfoVisible = IptvPreferences.zapInfo(context)
-                                true
-                            } else {
-                                stepPlayback(-1)
-                                true
-                            }
-                        }
-                        androidx.compose.ui.input.key.Key.DirectionUp,
-                        androidx.compose.ui.input.key.Key.DirectionDown -> {
-                            if (overlayVisible) false
-                            else if (selectedKind == "live") {
-                                stepPlayback(if (event.key == androidx.compose.ui.input.key.Key.DirectionDown) 1 else -1)
-                                zapInfoVisible = IptvPreferences.zapInfo(context)
-                                true
-                            } else {
-                                overlayVisible = true
-                                playerFocusTarget = "controls"
-                                true
-                            }
-                        }
-                        androidx.compose.ui.input.key.Key.DirectionLeft -> {
-                            if (overlayVisible) false
-                            else if (selectedKind == "live") {
-                                playerFocusTarget = "list"
-                                overlayVisible = true
-                                true
-                            } else if (selectedKind == "episode") {
-                                stepPlayback(-1)
-                                overlayVisible = true
-                                playerFocusTarget = "controls"
-                                true
-                            } else {
-                                playerFocusTarget = "controls"
-                                seekBy(-10_000L)
-                                true
-                            }
-                        }
-                        androidx.compose.ui.input.key.Key.DirectionRight -> {
-                            if (overlayVisible) false
-                            else if (selectedKind == "live") {
-                                playerFocusTarget = "controls"
-                                overlayVisible = true
-                                true
-                            } else if (selectedKind == "episode") {
-                                stepPlayback(1)
-                                overlayVisible = true
-                                playerFocusTarget = "controls"
-                                true
-                            } else {
-                                playerFocusTarget = "controls"
-                                seekBy(10_000L)
-                                true
-                            }
-                        }
-                        androidx.compose.ui.input.key.Key.MediaPlayPause -> {
-                            if (youtubeVideoId != null) {
-                                if (youtubePlayer != null) {
-                                    if (exoPlayer.isPlaying) youtubePlayer?.pause() else youtubePlayer?.play()
-                                }
-                            } else if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                            overlayVisible = true
-                            playerFocusTarget = "controls"
-                            true
-                        }
-                        androidx.compose.ui.input.key.Key.MediaPlay -> {
-                            if (youtubeVideoId != null) youtubePlayer?.play() else exoPlayer.play()
-                            overlayVisible = true
-                            playerFocusTarget = "controls"
-                            true
-                        }
-                        androidx.compose.ui.input.key.Key.MediaPause,
-                        androidx.compose.ui.input.key.Key.MediaStop -> {
-                            if (youtubeVideoId != null) youtubePlayer?.pause() else exoPlayer.pause()
-                            overlayVisible = true
-                            playerFocusTarget = "controls"
-                            true
-                        }
-                        androidx.compose.ui.input.key.Key.Enter,
-                        androidx.compose.ui.input.key.Key.DirectionCenter -> {
-                            if (overlayVisible) false
-                            else {
-                                overlayVisible = true
-                                playerFocusTarget = "controls"
-                                true
-                            }
-                        }
-                        androidx.compose.ui.input.key.Key.Menu,
-                        androidx.compose.ui.input.key.Key.Info -> {
-                            playerFocusTarget = "list"
-                            overlayVisible = true
-                            true
-                        }
-                        else -> false
-                    }
-                }
-            }
-    ) {
-        if (youtubeVideoId != null) {
-            key(entry.id) {
-                YouTubeStreamSurface(
-                    videoId = youtubeVideoId,
-                    autoPlay = IptvPreferences.autoPlay(context),
-                    onPlayerReady = { youtubePlayer = it },
-                    onPlayerError = { youtubePlaybackError = "YouTube oynatma hatası: $it" },
-                    onTap = { overlayVisible = !overlayVisible }
-                )
-            }
-            if (youtubePlaybackError.isNotBlank()) {
-                Text(
-                    youtubePlaybackError,
-                    color = themeColor(Color(0xFFFFB4AB), LocalTheme.current),
-                    fontSize = 11.sp,
-                    modifier = Modifier.align(Alignment.TopCenter)
-                        .padding(14.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(themeColor(Color(0xDD251C1C), LocalTheme.current))
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                )
-            }
-        } else {
-            AndroidView(
-                factory = { viewContext ->
-                    PlayerView(viewContext).apply {
-                        setPlayer(exoPlayer)
-                        useController = false
-                        isFocusable = false
-                        isFocusableInTouchMode = false
-                        setOnClickListener { overlayVisible = !overlayVisible }
-                        // Hem gerçek video yüzeyi hem PlayerView aynı hareket işleyicisini kullanır.
-                        videoSurfaceView?.setOnTouchListener { _, event -> nativePlayerTouch(event) }
-                        setOnTouchListener { _, event -> nativePlayerTouch(event) }
-                        resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        keepScreenOn = true
-                    }
-                },
-                update = {
-                    it.setPlayer(exoPlayer)
-                    it.resizeMode = if (IptvPreferences.fillScreen(context)) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    it.setOnClickListener { overlayVisible = !overlayVisible }
-                    it.videoSurfaceView?.setOnTouchListener { _, event -> nativePlayerTouch(event) }
-                    it.setOnTouchListener { _, event -> nativePlayerTouch(event) }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-
-        if (volumeVisible) {
-            Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
-                    .width(210.dp).height(34.dp).clip(RoundedCornerShape(9.dp))
-                    .background(themeColor(Color(0x9916202D), LocalTheme.current))
-                    .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .22f), RoundedCornerShape(9.dp))
-                    .padding(horizontal = 9.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                androidx.compose.material3.Icon(
-                    if (muted || volumeLevel == 0) Icons.Rounded.VolumeOff
-                    else if (volumeLevel < maxVolume / 2) Icons.Rounded.VolumeDown else Icons.Rounded.VolumeUp,
-                    contentDescription = "Ses seviyesi", tint = Color.White, modifier = Modifier.size(17.dp)
-                )
-                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(8.dp)).background(themeColor(Color(0xFF465365), LocalTheme.current)),
-                    contentAlignment = Alignment.CenterStart) {
-                    Box(Modifier.fillMaxWidth((volumeLevel.toFloat() / maxVolume).coerceIn(0f, 1f))
-                        .fillMaxHeight().clip(RoundedCornerShape(8.dp))
-                        .background(LocalTheme.current.hues.a))
-                }
-                Text("${(volumeLevel * 100 / maxVolume)}%", color = Color.White, fontSize = 9.sp)
-            }
-        }
-        if (showSleepDialog) {
-            AlertDialog(
-                onDismissRequest = { showSleepDialog = false },
-                title = { Text("Uyku zamanlayıcısı") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Süre dolduğunda yayın duraklatılır.", color = Ink.muted, fontSize = 11.sp)
-                        listOf(0 to "Kapalı", 15 to "15 dakika", 30 to "30 dakika", 45 to "45 dakika", 60 to "1 saat", 90 to "1,5 saat").forEach { option ->
-                            TextButton(onClick = {
-                                sleepMinutes = option.first
-                                showSleepDialog = false
-                            }) {
-                                Text(if (sleepMinutes == option.first) "✓ ${option.second}" else option.second, color = Color.White)
-                            }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showSleepDialog = false }) { Text("Tamam") } }
-            )
-        }
-        if (showQualityInfo) {
-            AlertDialog(
-                onDismissRequest = { showQualityInfo = false },
-                title = { Text("Görüntü kalitesi") },
-                text = { Text("Bu yayında ayrı kalite seçenekleri sunulmuyor. Kalite seçenekleri yayın kaynağının sağladığı görüntü izlerine bağlıdır.") },
-                confirmButton = { TextButton(onClick = { showQualityInfo = false }) { Text("Tamam") } }
-            )
-        }
-        if (showChannelActions && selectedKind == "live") {
-            AlertDialog(
-                onDismissRequest = { showChannelActions = false },
-                title = { Text("Kanal işlemleri") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(entry.name, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text(entry.group.ifBlank { "Kategori bilgisi yok" }, color = Ink.muted, fontSize = 12.sp)
-                    }
-                },
-                confirmButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = {
-                            onFavorite(entry.id, entry.sourceId)
-                            showChannelActions = false
-                        }) { Text(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "Favorilerden çıkar" else "Favorilere ekle") }
-                        TextButton(onClick = {
-                            showChannelActions = false
-                            showProgramInfo = true
-                        }) { Text("Program rehberi") }
-                    }
-                },
-                dismissButton = { TextButton(onClick = { showChannelActions = false }) { Text("Kapat") } }
-            )
-        }
-        if (showProgramInfo && selectedKind == "live") {
-            val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-            AlertDialog(
-                onDismissRequest = { showProgramInfo = false },
-                title = { Text(entry.name, fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("ŞİMDİ", color = LocalTheme.current.hues.a, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                        Text(currentEpgProgram?.title ?: "Şu anki program bilgisi bulunmuyor.", color = Color.White)
-                        currentEpgProgram?.let { program ->
-                            Text("${timeFormat.format(java.util.Date(program.startMillis))} – ${timeFormat.format(java.util.Date(program.endMillis))}", color = Ink.muted, fontSize = 11.sp)
-                            val progress = ((epgClockMillis - program.startMillis).toFloat() / (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = .14f))) {
-                                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(LocalTheme.current.hues.a, RoundedCornerShape(5.dp)))
-                            }
-                        }
-                        Text("SIRADAKİ PROGRAM", color = LocalTheme.current.hues.a, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                        Text(nextEpgProgram?.title ?: "Sıradaki program bilgisi bulunmuyor.", color = Color.White)
-                        nextEpgProgram?.let { program ->
-                            Text("${timeFormat.format(java.util.Date(program.startMillis))} – ${timeFormat.format(java.util.Date(program.endMillis))}", color = Ink.muted, fontSize = 11.sp)
-                        }
-                        if (entry.group.isNotBlank()) Text("Kategori: ${entry.group}", color = Ink.muted, fontSize = 11.sp)
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showProgramInfo = false }) { Text("Kapat") } }
-            )
-        }
-        if (zapInfoVisible) {
-            Row(
-                Modifier.align(Alignment.TopStart).padding(14.dp)
-                    .clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xCC101722), LocalTheme.current))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (entry.logo.isNotBlank()) AsyncImage(model = entry.logo, contentDescription = entry.name,
-                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-                Column {
-                    Text(entry.name, color = Color.White, fontSize = 12.sp, maxLines = 1)
-                    Text(iptvEpgLine(entry, epgPrograms).ifBlank { "Kanal değiştirildi" }, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 9.sp, maxLines = 1)
-                }
-            }
-        }
-        if (overlayVisible) {
-            // Yayın bilgisi HUD'u: video kapanmadan kanal ve program bilgisi görünür.
-            Row(
-                Modifier.align(Alignment.TopEnd)
-                    .padding(start = if (selectedKind == "live") 204.dp else 350.dp, top = 16.dp, end = 18.dp)
-                    .widthIn(max = if (screenWidth >= 1200) 620.dp else 430.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xE6101926), Color(0xB8101722))))
-                    .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(15.dp))
-                    .padding(horizontal = 13.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(11.dp)
-            ) {
-                if (entry.logo.isNotBlank()) {
-                    AsyncImage(model = entry.logo, contentDescription = entry.name,
-                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(9.dp))
-                            .background(Color(0xFF101A29)), contentScale = ContentScale.Fit)
-                } else {
-                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.Icon(Icons.Rounded.LiveTv, null,
-                            tint = LocalTheme.current.hues.a, modifier = Modifier.size(22.dp))
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(if (entry.kind == "live") "CANLI YAYIN" else "ŞİMDİ OYNATILIYOR",
-                            color = LocalTheme.current.hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black)
-                        Text(entry.name, color = Color.White, fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(currentEpgProgram?.title ?: iptvEpgLine(entry, epgPrograms).ifBlank { "Program bilgisi bulunmuyor" },
-                        color = themeColor(Color(0xFFD4DCE7), LocalTheme.current), fontSize = 9.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (currentEpgProgram != null) {
-                        val program = currentEpgProgram
-                        val progress = ((epgClockMillis - program.startMillis).toFloat() /
-                            (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(5.dp))
-                            .background(Color.White.copy(alpha = .16f))) {
-                            Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
-                                .background(LocalTheme.current.hues.a, RoundedCornerShape(5.dp)))
-                        }
-                    }
-                }
-                Text(if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★" else "●",
-                    color = if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) Color(0xFFFFD36F) else Color(0xFF43D39E),
-                    fontSize = 12.sp, fontWeight = FontWeight.Black)
-            }
-            // İnce sağ içerik gezgini: kanal, film, dizi, sezon ve bölüm listesi.
-            Column(
-                Modifier.align(Alignment.CenterStart)
-                    .padding(start = 9.dp, top = 8.dp, bottom = 8.dp)
-                    .width(if (selectedKind == "live") { if (screenWidth >= 1200) 316.dp else 258.dp } else { if (screenWidth >= 1200) 340.dp else 270.dp })
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(if (selectedKind == "live") 14.dp else 20.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xF20A1420), Color(0xD9142232))))
-                    .border(1.dp, LocalTheme.current.hues.a.copy(alpha = if (selectedKind == "live") .68f else .34f), RoundedCornerShape(if (selectedKind == "live") 10.dp else 16.dp))
-                    .padding(horizontal = if (selectedKind == "live") 10.dp else 14.dp, vertical = 12.dp)
-                    .focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when (selectedKind) {
-                            "live" -> "KANALLAR"
-                            "movie" -> "FİLM BİLGİLERİ"
-                            "series", "episode" -> "DİZİ REHBERİ"
-                            else -> "İÇERİKLER"
-                        },
-                        color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(if (selectedKind == "episode") "${visibleItems.size} bölüm" else "${visibleItems.size} içerik",
-                        color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 7.sp)
-                }
-                Text(entry.name, color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 8.sp, maxLines = 1)
-                if (selectedKind == "live" && currentEpgProgram != null) {
-                    val program = currentEpgProgram
-                    val progress = ((epgClockMillis - program.startMillis).toFloat() /
-                        (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                            .background(LocalTheme.current.hues.a.copy(alpha = .12f))
-                            .padding(horizontal = 9.dp, vertical = 7.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text("ŞİMDİ", color = LocalTheme.current.hues.a, fontSize = 7.sp, fontWeight = FontWeight.Black)
-                        Text(program.title, color = Color.White, fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(timeFormat.format(java.util.Date(program.startMillis)), color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
-                            Spacer(Modifier.weight(1f))
-                            Text(timeFormat.format(java.util.Date(program.endMillis)), color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
-                        }
-                        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(5.dp))
-                            .background(Color.White.copy(alpha = .14f))) {
-                            Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
-                                .background(LocalTheme.current.hues.a, RoundedCornerShape(5.dp)))
-                        }
-                    }
-                }
-                if (selectedKind == "live" && nextEpgProgram != null) {
-                    val nextProgram = nextEpgProgram
-                    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                            .background(Color.White.copy(alpha = .055f))
-                            .padding(horizontal = 9.dp, vertical = 7.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text("SIRADAKİ PROGRAM", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
-                            fontSize = 7.sp, fontWeight = FontWeight.Black)
-                        Text(nextProgram.title, color = Color.White, fontSize = 8.sp,
-                            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(timeFormat.format(java.util.Date(nextProgram.startMillis)) + " – " +
-                            timeFormat.format(java.util.Date(nextProgram.endMillis)),
-                            color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
-                    }
-                } else if (selectedKind == "live" && currentEpgProgram == null) {
-                    Text("Şu anda yayınlanan program bilgisi bulunamadı.",
-
-                        color = themeColor(Color(0xFF9EADBF), LocalTheme.current), fontSize = 7.sp,
-                        maxLines = 2)
-                }
-                if (selectedKind == "movie" || selectedKind == "series" || selectedKind == "episode") {
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .background(Color.White.copy(alpha = .055f)).padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        val genre = entry.genre.ifBlank { entry.group }.ifBlank { "Tür bilgisi kaynakta yok" }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(genre, color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
-                                fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
-                            if (entry.imdbRating.isNotBlank()) {
-                                Text("IMDb ★ ${entry.imdbRating}", color = themeColor(Color(0xFFFFD36F), LocalTheme.current),
-                                    fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        if (entry.releaseYear.isNotBlank() || entry.versionLabel.isNotBlank()) {
-                            Text(listOf(entry.releaseYear, entry.versionLabel).filter { it.isNotBlank() }.joinToString(" · "),
-                                color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp)
-                        }
-                        Text(entry.description.ifBlank { "İçerik konusu kaynak tarafından sağlanmamış." },
-                            color = Color.White.copy(alpha = .9f), fontSize = 8.sp, maxLines = 5)
-                        if (entry.director.isNotBlank()) Text("Yönetmen: ${entry.director}",
-                            color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp, maxLines = 1)
-                        if (entry.cast.isNotBlank()) Text("Oyuncular: ${entry.cast}",
-                            color = themeColor(Color(0xFFB8C4D3), LocalTheme.current), fontSize = 7.sp, maxLines = 2)
-                        if (entry.imdbId.isNotBlank()) Text("IMDb: ${entry.imdbId}",
-                            color = themeColor(Color(0xFF9AA9BC), LocalTheme.current), fontSize = 6.sp, maxLines = 1)
-                    }
-                }
-                if (selectedKind != "live") {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        if (entries.any { it.kind == "movie" }) IptvPlayerAction("Filmler", selectedKind == "movie", Modifier.weight(1f)) {
-                            selectedKind = "movie"; selectedSeason = "Tümü"; selectedSeriesId = ""
-                        }
-                        if (entries.any { it.kind == "series" || it.kind == "episode" }) IptvPlayerAction("Diziler", selectedKind == "series" || selectedKind == "episode", Modifier.weight(1f)) {
-                            selectedKind = "series"; selectedSeason = "Tümü"; selectedSeriesId = ""
-                        }
-                    }
-                }
-                if (selectedKind == "episode" && availableSeasons.isNotEmpty()) {
-                    Text("SEZON", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        item {
-                            IptvPlayerAction("Tümü", selectedSeason == "Tümü") { selectedSeason = "Tümü" }
-                        }
-                        items(availableSeasons) { season ->
-                            IptvPlayerAction(season, selectedSeason == season) { selectedSeason = season }
-                        }
-                    }
-                    Text("BÖLÜM SEÇ", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                }
-                if (selectedKind == "live") {
-                    androidx.compose.material3.OutlinedTextField(
-                        value = playerChannelQuery,
-                        onValueChange = { playerChannelQuery = it },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        singleLine = true,
-                        placeholder = { Text("Kanal veya program ara", fontSize = 9.sp, color = Ink.muted) },
-                        leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null,
-                            tint = LocalTheme.current.hues.a, modifier = Modifier.size(15.dp)) },
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 10.sp),
-                        shape = RoundedCornerShape(9.dp),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = LocalTheme.current.hues.a,
-                            unfocusedBorderColor = Color.White.copy(alpha = .12f),
-                            focusedContainerColor = Color.White.copy(alpha = .045f),
-                            unfocusedContainerColor = Color.White.copy(alpha = .035f),
-                            cursorColor = LocalTheme.current.hues.a
-                        )
-                    )
-                    if (playerChannelQuery.isBlank() && recentLiveChannels.isNotEmpty()) {
-                        Text("SON KANALLAR", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
-                            fontSize = 7.sp, fontWeight = FontWeight.Black)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            items(recentLiveChannels, key = { "recent-${it.sourceId}-${it.id}" }) { recent ->
-                                IptvPlayerAction(recent.name, false) { selectChannel(recent) }
-                            }
-                        }
-                    }
-                }
-                if (selectedKind == "live" && playerChannelGroups.size > 1) {
-                    Text("KANAL GRUPLARI", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current),
-                        fontSize = 7.sp, fontWeight = FontWeight.Black)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.fillMaxWidth()) {
-                        items(playerChannelGroups) { group ->
-                            IptvPlayerAction(group, playerChannelGroup == group) {
-                                playerChannelGroup = group
-                            }
-                        }
-                    }
-                    Text("${playerFilteredItems.count { it.kind == "live" }} kanal",
-                        color = themeColor(Color(0xFF9EADBF), LocalTheme.current), fontSize = 7.sp)
-                }
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    items(playerFilteredItems, key = { it.sourceId + "|" + it.id }) { item ->
-                        val selected = item.id == entry.id && item.sourceId == entry.sourceId
-                        val episodeCount = if (item.kind == "series") entries.count {
-                            it.kind == "episode" && it.seriesId == item.seriesId
-                        } else 0
-                        val rowNowProgram = if (item.kind == "live") epgPrograms.firstOrNull { program ->
-                            epgMatches(item, program) &&
-                                epgClockMillis >= program.startMillis && epgClockMillis < program.endMillis
-                        } else null
-                        val rowNextProgram = if (item.kind == "live") epgPrograms.filter { program ->
-                            epgMatches(item, program) &&
-                                program.startMillis >= (rowNowProgram?.endMillis ?: epgClockMillis)
-                        }.minByOrNull { it.startMillis } else null
-                        FocusBox(
-                            Modifier.fillMaxWidth().height(if (item.kind == "series") 64.dp else if (screenWidth >= 1200) 58.dp else 50.dp)
-                                .then(if (item == playerFilteredItems.firstOrNull()) Modifier.focusRequester(listFocusRequester) else Modifier),
-                            RoundedCornerShape(8.dp),
-                            selected = selected,
-                            onClick = {
-                                if (item.kind == "series") {
-                                    selectedSeriesId = item.seriesId
-                                    selectedKind = "episode"
-                                    selectedSeason = "Tümü"
-                                    selectChannel(item)
-                                } else selectChannel(item)
-                            }
-                        ) { focused ->
-                            Row(
-                                Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                if (item.logo.isNotBlank()) {
-                                    AsyncImage(
-                                        model = item.logo,
-                                        contentDescription = item.name,
-                                        modifier = Modifier.size(if (screenWidth >= 1200) 42.dp else 34.dp).clip(RoundedCornerShape(8.dp)),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                } else {
-                                    Box(
-                                        Modifier.size(if (screenWidth >= 1200) 40.dp else 32.dp).clip(RoundedCornerShape(8.dp)).background(themeColor(Color(0xFF26364A), LocalTheme.current)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        androidx.compose.material3.Icon(
-                                            if (item.kind == "movie" || item.kind == "series") Icons.Rounded.Movie else Icons.Rounded.LiveTv,
-                                            null, tint = Color.White, modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text(item.name, color = Color.White, fontSize = if (screenWidth >= 1200) 11.sp else 9.sp,
-                                        fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 2)
-                                    val subtitle = when {
-                                        item.kind == "series" && episodeCount > 0 -> "$episodeCount bölüm • Sezonları aç"
-                                        item.kind == "series" -> "Sezon ve bölümleri aç"
-                                        item.kind == "episode" -> item.group
-                                        item.kind == "live" -> iptvEpgLine(item, epgPrograms).ifBlank { item.group.ifBlank { "Canlı yayın" } }
-                                        else -> item.group.ifBlank { item.versionLabel }
-                                    }
-                                    if (subtitle.isNotBlank()) Text(
-                                        if (item.kind == "live" && rowNowProgram != null) rowNowProgram.title else subtitle,
-                                        color = if (item.kind == "live" && rowNowProgram != null)
-                                            themeColor(Color(0xFF8DE1D2), LocalTheme.current)
-                                        else themeColor(Color(0xFFB8C4D3), LocalTheme.current),
-                                        fontSize = 7.sp, maxLines = 1)
-                                    if (item.kind == "live" && rowNowProgram != null) {
-                                        val rowProgress = ((epgClockMillis - rowNowProgram.startMillis).toFloat() /
-                                            (rowNowProgram.endMillis - rowNowProgram.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                                        Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape)
-                                            .background(Color.White.copy(alpha = .12f))) {
-                                            Box(Modifier.fillMaxWidth(rowProgress).fillMaxHeight()
-                                                .background(LocalTheme.current.hues.a, CircleShape))
-                                        }
-                                    } else if (item.kind == "live" && rowNextProgram != null) {
-                                        Text("Sıradaki: ${rowNextProgram.title}", color = Ink.muted,
-                                            fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                                if (selected) Text("▶", color = themeColor(Color(0xFF8DE1D2), LocalTheme.current), fontSize = 9.sp)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Sinematik alt kontrol paneli: yayın bilgisi, oynatma ve ses/görüntü araçları.
-            Column(
-                Modifier.align(Alignment.BottomCenter)
-                    .padding(
-                        start = if (selectedKind == "live") { if (screenWidth >= 1200) 330.dp else 270.dp } else { if (screenWidth >= 1200) 360.dp else 286.dp },
-                        end = if (screenWidth >= 1200) 28.dp else 14.dp,
-                        bottom = if (screenWidth >= 1200) 22.dp else 12.dp
-                    )
-                    .fillMaxWidth()
-                    .widthIn(max = if (screenWidth >= 1200) 1120.dp else 820.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xD9101D2B), Color(0xF5081019))))
-                    .border(1.dp, Color.White.copy(alpha = .17f), RoundedCornerShape(20.dp))
-                    .padding(horizontal = if (screenWidth >= 1200) 20.dp else 12.dp,
-                        vertical = if (screenWidth >= 1200) 14.dp else 9.dp),
-                verticalArrangement = Arrangement.spacedBy(if (screenWidth >= 1200) 10.dp else 7.dp)
-            ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    Box(
-                        Modifier.clip(RoundedCornerShape(6.dp))
-                            .background(if (selectedKind == "live") Color(0xFFB83C48) else LocalTheme.current.hues.a)
-                            .padding(horizontal = 7.dp, vertical = 4.dp)
-                    ) {
-                        Text(if (selectedKind == "live") "CANLI" else "ŞİMDİ OYNATILIYOR",
-                            color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Black)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(entry.name, color = Color.White,
-                            fontSize = if (screenWidth >= 1200) 14.sp else 11.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            if (selectedKind == "live") currentEpgProgram?.title ?: "Canlı yayın"
-                            else entry.description.ifBlank { entry.group.ifBlank { "Oynatılıyor" } },
-                            color = Color.White.copy(alpha = .76f), fontSize = 8.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (selectedKind == "live" && nextEpgProgram != null) {
-                        Column(Modifier.widthIn(max = 190.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("SIRADAKİ", color = LocalTheme.current.hues.a,
-                                fontSize = 6.sp, fontWeight = FontWeight.Black)
-                            Text(nextEpgProgram.title, color = Color.White.copy(alpha = .82f),
-                                fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    IptvPlayerAction(
-                        if (IptvVault.isFavorite(favorites, entry.id, entry.sourceId)) "★ Favori" else "☆ Favori",
-                        IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
-                    ) { onFavorite(entry.id, entry.sourceId) }
-                    if (selectedKind == "live") {
-                        lastChannel?.takeIf { it.kind == "live" }?.let { previous ->
-                            IptvPlayerAction("↶ Son kanal", false) { selectChannel(previous) }
-                        }
-                        IptvPlayerAction("Bilgi", false) { showProgramInfo = true }
-                        IptvPlayerAction("⋯", false) { showChannelActions = true }
-                    }
-                    IptvPlayerAction("✕", false) { overlayVisible = false }
-                }
-                if (selectedKind == "live" && currentEpgProgram != null) {
-                    val program = currentEpgProgram
-                    val progress = ((epgClockMillis - program.startMillis).toFloat() /
-                        (program.endMillis - program.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                    Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
-                        .background(Color.White.copy(alpha = .14f))) {
-                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
-                            .background(LocalTheme.current.hues.a, CircleShape))
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (selectedKind == "live") {
-                        IptvPlayerAction("◀ Önceki kanal", false,
-                            Modifier.weight(1.15f).focusRequester(controlsFocusRequester)) {
-                            stepPlayback(-1)
-                        }
-                        IptvPlayerAction("Kanal listesi", false, Modifier.weight(1f)) {
-                            overlayVisible = true
-                            listFocusRequester.requestFocus()
-                        }
-                        IptvPlayerAction("Sonraki kanal ▶", false, Modifier.weight(1.15f)) {
-                            stepPlayback(1)
-                        }
-                    } else {
-                        IptvPlayerAction("−10 sn", false, Modifier.weight(1f)) {
-                            if (youtubeVideoId != null) youtubePlayer?.let { it.seekTo((youtubeCurrentSecond - 10f).coerceAtLeast(0f)) }
-                            else exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
-                        }
-                        IptvPlayerAction("▶ Oynat", false, Modifier.weight(1f)) {
-                            if (youtubeVideoId != null) youtubePlayer?.play() else exoPlayer.play()
-                        }
-                        IptvPlayerAction("Duraklat", false, Modifier.weight(1f)) {
-                            if (youtubeVideoId != null) youtubePlayer?.pause() else exoPlayer.pause()
-                        }
-                        IptvPlayerAction("+10 sn", false, Modifier.weight(1f)) {
-                            if (youtubeVideoId != null) youtubePlayer?.let { it.seekTo(youtubeCurrentSecond + 10f) }
-                            else exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L)
-                        }
-                        IptvPlayerAction("Sonraki içerik", false, Modifier.weight(1f)) {
-                            playbackItems.getOrNull(playbackIndex + 1)?.let(selectChannel)
-                        }
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IptvPlayerAction(if (muted) "Sesi aç" else "Sessiz", muted, Modifier.weight(1f)) {
-                        muted = !muted
-                        audio.adjustStreamVolume(
-                            android.media.AudioManager.STREAM_MUSIC,
-                            if (muted) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE,
-                            android.media.AudioManager.FLAG_SHOW_UI
-                        )
-                        volumeLevel = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
-                        volumeVisible = true
-                    }
-                    IptvPlayerAction("CC  Altyazı", false, Modifier.weight(1f)) {
-                        TrackSelectionDialogBuilder(context, "Altyazı dili", exoPlayer, C.TRACK_TYPE_TEXT)
-                            .setShowDisableOption(true).build().show()
-                    }
-                    IptvPlayerAction("♫  Ses dili", false, Modifier.weight(1f)) {
-                        TrackSelectionDialogBuilder(context, "Ses dili", exoPlayer, C.TRACK_TYPE_AUDIO)
-                            .setShowDisableOption(false).build().show()
-                    }
-                    IptvPlayerAction("HD  Kalite", false, Modifier.weight(1f)) {
-                        val videoGroups = trackSelector.currentMappedTrackInfo?.getTrackGroups(C.TRACK_TYPE_VIDEO)
-                        if (videoGroups == null || videoGroups.length == 0) showQualityInfo = true
-                        else TrackSelectionDialogBuilder(context, "Görüntü kalitesi", exoPlayer, C.TRACK_TYPE_VIDEO)
-                            .setShowDisableOption(false).build().show()
-                    }
-                    IptvPlayerAction("Uyku zamanlayıcı", sleepMinutes > 0, Modifier.weight(1.15f)) {
-                        showSleepDialog = true
-                    }
-                }
-            } 
-        }
-    }
-}
-
-
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
-internal suspend fun loadHayTvEntries(context: Context, source: IptvSource): List<IptvEntry> {
-    val entries = IptvRepository.load(context, source)
-    return HayTvLogoCatalog.enrich(context, entries)
+internal suspend fun loadHayTvEntries(context: Context, source: IptvSource, preferCache: Boolean = false): List<IptvEntry> {
+    if(source.id in HAYALOS_BUILTIN_IPTV_SOURCES.map{it.id}&&!HayTvSourceConsent.builtInAllowed(context,source))error("Bu hazır kaynak için önce yayın ve telif onayı gerekli.")
+    if (preferCache && !source.address.startsWith("content://")) {
+        val cached = withContext(Dispatchers.IO) { IptvVault.readCatalog(context, source, 15 * 60_000L) }
+        if (cached.isNotEmpty()) return cached
+    }
+    val entries = IptvRepository.load(context, source).map{e->if(hayRadioKind(e.kind,e.group,source.id,source.type,e.streamUrl))e.copy(kind="radio")else e}
+    val enriched = HayTvLogoCatalog.enrich(context, entries)
+    if (!source.address.startsWith("content://") && source.type != "stalker") {
+        withContext(Dispatchers.IO) { IptvVault.saveCatalog(context, source, enriched) }
+    }
+    return enriched
+}
+
+/** Explicit M3U archive templates only: no invented endpoint or unavailable recordings. */
+internal fun hayTvArchiveUrl(entry: IptvEntry, program: IptvProgram, now: Long = System.currentTimeMillis(), source: IptvSource? = null): String? {
+    if (entry.catchupDays <= 0 || program.endMillis > now || program.endMillis <= program.startMillis ||
+        now - program.startMillis > entry.catchupDays * 86_400_000L) return null
+    if (source?.type == "xtream" && entry.id.startsWith("live-")) {
+        val streamId = entry.id.removePrefix("live-")
+        if (streamId.isBlank() || !streamId.all(Char::isDigit)) return null
+        val zoneId = entry.archiveTimeZone.takeIf { it in java.util.TimeZone.getAvailableIDs() } ?: return null
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone(zoneId) }
+        val minutes = ((program.endMillis - program.startMillis + 59_999L) / 60_000L).coerceAtLeast(1L)
+        return source.address.trimEnd('/') + "/timeshift/" + Uri.encode(source.username) + "/" + Uri.encode(source.password) + "/" + minutes + "/" + format.format(java.util.Date(program.startMillis)) + "/" + streamId + ".ts"
+    }
+    val template = entry.catchupTemplate
+    if (!template.startsWith("https://", true) && !template.startsWith("http://", true)) return null
+    if (!template.contains("{utc}") && !template.contains("{start}")) return null
+    val start = (program.startMillis / 1000).toString()
+    val end = (program.endMillis / 1000).toString()
+    val duration = ((program.endMillis - program.startMillis) / 1000).toString()
+    val dollar = 36.toChar().toString()
+    val url = template.replace(dollar + "{start}", start).replace(dollar + "{end}", end)
+        .replace(dollar + "{duration}", duration).replace(dollar + "{utc}", start)
+        .replace(dollar + "{utcend}", end)
+        .replace("{utc}", start).replace("{start}", start).replace("{end}", end)
+        .replace("{utcend}", end).replace("{duration}", duration)
+    if (url.contains('{') || url.contains('}')) return null
+    return url
 }
 
 /**
@@ -4678,6 +4134,10 @@ private object HayTvLogoCatalog {
     }
 }
 
+
+/** Oynatıcı için uzantısız yayın adreslerinde HLS/DASH türünü arka planda algılar. */
+internal fun detectIptvStreamMimeType(address: String, source: IptvSource?): String? =
+    IptvRepository.detectStreamMimeType(address, source)
 
 /** HayTv Player için XMLTV program rehberi yükleyicisi. */
 internal suspend fun loadHayTvEpg(source: IptvSource): List<IptvProgram> =

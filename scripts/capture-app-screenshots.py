@@ -209,20 +209,20 @@ else:
 
 # Additional first-level TV pages. These are real app screens; empty states are retained as-is.
 if tap("Ana ekran", 8):
-    if tap("Oyunlar", 8):
-        shot("37-oyun-merkezi", "HayalOS yerleşik Oyun Merkezi; dört yerel oyunun gerçek seçim ekranı.")
+    if tap("HayLife", 8):
+        shot("37-haylife", "HayLife yaşam merkezi.")
     else:
-        print("WARN Oyun Merkezi açılamadı; bu görüntü atlandı.")
+        print("WARN HayLife açılamadı; bu görüntü atlandı.")
 
 if tap("Ana ekran", 8):
-    if tap("Canlı TV", 8):
+    if tap("HayPlayer", 8):
         shot("38-canli-tv", "Canlı TV / IPTV ekranı; test ortamında kişisel yayın kaynağı eklenmemiştir.")
     else:
         print("WARN Canlı TV açılamadı; bu görüntü atlandı.")
 
 if tap("Ana ekran", 8):
-    if tap("Kütüphane", 8):
-        shot("39-medya-kutuphanesi", "Medya Merkezi / Kütüphane ekranı; test ortamında medya oturumu bulunmayabilir.")
+    if tap("HayCast", 8):
+        shot("39-haycast", "HayCast bağlantı ve dosya merkezi.")
     else:
         print("WARN Kütüphane açılamadı; bu görüntü atlandı.")
 

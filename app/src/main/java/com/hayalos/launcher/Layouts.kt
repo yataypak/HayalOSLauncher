@@ -138,7 +138,7 @@ private fun MobileHomeLayout(ui: UiCtx, theme: AppTheme, phone: Boolean) {
                     .background(Color(0xFF243B5A)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("H", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                HayalBrandMark(Modifier.fillMaxSize())
             }
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {

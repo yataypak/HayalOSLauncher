@@ -13,6 +13,33 @@ import org.junit.runner.RunWith
 class LauncherSettingsAndWidgetStateTest {
 
     @Test
+    fun settingsSubpagesReturnToSettingsOnBack() {
+        listOf(
+            "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
+            "advanced", "advanced_remote", "advanced_security", "setup",
+            "modules", "phone_edit", "prayer_settings", "studio", "notif"
+        ).forEach { page ->
+            assertTrue("$page Ayarlar alt ekranı olarak tanınmadı", isSettingsSubpage(page))
+        }
+        assertTrue(!isSettingsSubpage("home"))
+        assertTrue(!isSettingsSubpage("iptv"))
+        assertTrue(!isSettingsSubpage("haylife"))
+        assertTrue(!isSettingsSubpage("haycast"))
+    }
+
+    @Test
+    fun everyVisibleSettingsCategoryBelongsToExactlyOneMainGroup() {
+        val categoryIds = HAYALOS_SETTINGS_GROUPS.flatMap { it.second }
+        assertEquals(categoryIds.size, categoryIds.toSet().size)
+        assertEquals(
+            listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 18),
+            categoryIds.sorted()
+        )
+        val groupNames = HAYALOS_SETTINGS_GROUPS.map { it.first }
+        assertEquals(groupNames.size, groupNames.toSet().size)
+    }
+
+    @Test
     fun everyWidgetCanBeShownHiddenResizedAndReordered() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val themeId = "android_test_widget_layout"
@@ -28,15 +55,15 @@ class LauncherSettingsAndWidgetStateTest {
             val before = WidgetLayoutState.isVisible(key)
             WidgetLayoutState.toggleVisibility(context, themeId, key)
             assertEquals("Görünürlük değişmedi: $key", !before, WidgetLayoutState.isVisible(key))
-            val savedVisible = prefs.getString("visible.$themeId", "").orEmpty().split(",").toSet()
+            val savedVisible = prefs.getString("visible.shared", "").orEmpty().split(",").toSet()
             assertEquals("Görünürlük kaydedilmedi: $key", !before, key in savedVisible)
         }
 
         WidgetLayoutState.resize(context, themeId, "clock", width = 414, height = 222)
         assertEquals(414, WidgetLayoutState.width("clock"))
         assertEquals(222, WidgetLayoutState.height("clock"))
-        assertEquals(414, prefs.getInt("width.$themeId.clock", -1))
-        assertEquals(222, prefs.getInt("height.$themeId.clock", -1))
+        assertEquals(414, prefs.getInt("width.shared.clock", -1))
+        assertEquals(222, prefs.getInt("height.shared.clock", -1))
 
         val widthBeforeSizeAction = WidgetLayoutState.width("clock")
         val heightBeforeSizeAction = WidgetLayoutState.height("clock")
@@ -59,8 +86,15 @@ class LauncherSettingsAndWidgetStateTest {
         WidgetLayoutState.moveVisibleDirectional(context, themeId, "clock", 0, -1, 3, allVisible)
         assertEquals(orderBefore, WidgetLayoutState.order.toList())
 
-        val savedOrder = prefs.getString("order.$themeId", "").orEmpty().split(",")
+        val savedOrder = prefs.getString("order.shared", "").orEmpty().split(",")
         assertEquals(WidgetLayoutState.order.toList(), savedOrder)
+        val sharedOrder = WidgetLayoutState.order.toList()
+        val sharedClockWidth = WidgetLayoutState.width("clock")
+        val sharedClockVisible = WidgetLayoutState.isVisible("clock")
+        WidgetLayoutState.load(context, "aurora")
+        assertEquals(sharedOrder, WidgetLayoutState.order.toList())
+        assertEquals(sharedClockWidth, WidgetLayoutState.width("clock"))
+        assertEquals(sharedClockVisible, WidgetLayoutState.isVisible("clock"))
     }
 
     @Test
@@ -71,7 +105,7 @@ class LauncherSettingsAndWidgetStateTest {
 
         val cfg = Cfg(prefs)
         cfg.applyPreset("work")
-        assertEquals(1, cfg.theme.intValue)
+        assertEquals("aurora", Themes[cfg.theme.intValue].id)
         assertTrue(cfg.wClock.value)
         assertTrue(cfg.wCalendar.value)
         assertTrue(cfg.wFav.value)
@@ -80,7 +114,7 @@ class LauncherSettingsAndWidgetStateTest {
         assertTrue(cfg.wTimer.value)
 
         cfg.applyPreset("news")
-        assertEquals(2, cfg.theme.intValue)
+        assertEquals("horizon", Themes[cfg.theme.intValue].id)
         assertTrue(cfg.wNews.value)
         assertTrue(cfg.wSports.value)
         assertTrue(cfg.wExchange.value)
@@ -100,7 +134,7 @@ class LauncherSettingsAndWidgetStateTest {
         assertEquals(false, prefs.getBoolean("wNews", true))
 
         cfg.applyPreset("family")
-        assertEquals(1, cfg.theme.intValue)
+        assertEquals("aurora", Themes[cfg.theme.intValue].id)
         assertTrue(cfg.modulePrayer.value)
         assertTrue(cfg.wPrayer.value)
         assertTrue(cfg.wQuran.value)

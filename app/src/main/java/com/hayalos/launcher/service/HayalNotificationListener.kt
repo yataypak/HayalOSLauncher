@@ -33,7 +33,7 @@ class HayalNotificationListener : NotificationListenerService() {
         lastError = ""
         restore(applicationContext)
         runCatching {
-            activeNotifications?.forEach { add(it) }
+            activeNotifications?.sortedBy { it.postTime }?.forEach { add(it, announce = false) }
         }.onFailure { lastError = it.message.orEmpty() }
         persist(applicationContext)
     }
@@ -60,9 +60,9 @@ class HayalNotificationListener : NotificationListenerService() {
         }
     }
 
-    private fun add(sbn: StatusBarNotification) {
+    private fun add(sbn: StatusBarNotification, announce: Boolean = true) {
         val notification = sbn.notification ?: return
-        val extras = notification.extras ?: return
+        val extras = notification.extras ?: android.os.Bundle.EMPTY
         val title = (
             extras.getCharSequence(Notification.EXTRA_TITLE)
                 ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
@@ -76,7 +76,9 @@ class HayalNotificationListener : NotificationListenerService() {
             )?.toString()?.trim().orEmpty().ifBlank { lines }
         val mediaPlayback = notification.category == Notification.CATEGORY_TRANSPORT ||
             extras.containsKey("android.mediaSession")
-        if (title.isBlank() && body.isBlank()) return
+        val appName = runCatching { applicationContext.packageManager.getApplicationLabel(applicationContext.packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
+        val displayTitle = title.ifBlank { appName }
+        val displayBody = body.ifBlank { notification.tickerText?.toString().orEmpty() }
 
         @Suppress("DEPRECATION")
         val image = runCatching {
@@ -98,9 +100,10 @@ class HayalNotificationListener : NotificationListenerService() {
                 ) else bitmap
             }
         }.getOrNull()
-        items.removeAll { it.key == sbn.key }
-        items.add(0, Notice(sbn.key, title.ifBlank { sbn.packageName }, body, sbn.packageName, sbn.postTime, image, mediaPlayback))
-        while (items.size > MAX_ITEMS) items.removeAt(items.lastIndex)
+        val previous = items.firstOrNull { it.key == sbn.key }
+        val notice = Notice(sbn.key, displayTitle, displayBody, sbn.packageName, sbn.postTime, image, mediaPlayback)
+        storeNotice(notice)
+        if (announce && (previous == null || previous.title != notice.title || previous.body != notice.body || previous.time != notice.time) && !mediaPlayback) publishEvent(notice)
         persist(applicationContext)
     }
 
@@ -120,6 +123,31 @@ class HayalNotificationListener : NotificationListenerService() {
         private const val MAX_ITEMS = 60
 
         val items = CopyOnWriteArrayList<Notice>()
+        data class NoticeEvent(val id: Long, val notice: Notice)
+        private val eventSequence = java.util.concurrent.atomic.AtomicLong(0)
+        private val eventHistory = CopyOnWriteArrayList<NoticeEvent>()
+        fun latestEventId(): Long = eventSequence.get()
+        fun eventsAfter(id: Long): List<NoticeEvent> = eventHistory.filter { it.id > id }.sortedBy { it.id }
+        @Synchronized private fun publishEvent(notice: Notice) {
+            eventHistory.add(NoticeEvent(eventSequence.incrementAndGet(), notice))
+            while (eventHistory.size > MAX_ITEMS) eventHistory.removeAt(0)
+        }
+        @Synchronized private fun storeNotice(notice: Notice) {
+            items.removeAll { it.key == notice.key }
+            items.add(0, notice)
+            while (items.size > MAX_ITEMS) items.removeAt(items.lastIndex)
+        }
+        fun testInApp(context: Context) {
+            appContext = context.applicationContext
+            val now = System.currentTimeMillis()
+            val notice = Notice("hayalos-test:$now", "HayalOS bildirim testi", "Uygulama içi bildirim sistemi çalışıyor.", context.packageName, now)
+            storeNotice(notice); publishEvent(notice); persist()
+        }
+        fun accessAllowed(context: Context): Boolean = runCatching {
+            val component = ComponentName(context, HayalNotificationListener::class.java)
+            if (Build.VERSION.SDK_INT >= 27) (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).isNotificationListenerAccessGranted(component)
+            else Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
+        }.getOrDefault(false)
         @Volatile var instance: HayalNotificationListener? = null
             private set
         @Volatile var connected: Boolean = false
@@ -127,19 +155,23 @@ class HayalNotificationListener : NotificationListenerService() {
         @Volatile var lastError: String = ""
             private set
         @Volatile private var appContext: Context? = null
+        @Volatile private var lastRebindAttempt = -30_000L
 
         /** Kullanıcı erişimi daha önce açtıysa TV/Mi Box üretici yazılımı servisi ayırdığında yeniden bağlanmayı ister. */
-        fun rebindIfAllowed(context: Context) {
-            if (Build.VERSION.SDK_INT < 24) return
+        @Synchronized fun rebindIfAllowed(context: Context) {
+            if (Build.VERSION.SDK_INT < 24 || connected || !accessAllowed(context)) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastRebindAttempt < 15_000L) return
+            lastRebindAttempt = now
             val component = ComponentName(context, HayalNotificationListener::class.java)
             val enabled = Settings.Secure.getString(
                 context.contentResolver,
                 "enabled_notification_listeners"
             ).orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
-            if (enabled) runCatching { NotificationListenerService.requestRebind(component) }
+            if (enabled || accessAllowed(context)) runCatching { NotificationListenerService.requestRebind(component) }
         }
 
-        fun restore(context: Context) {
+        @Synchronized fun restore(context: Context) {
             appContext = context.applicationContext
             if (items.isNotEmpty()) return
             runCatching {
@@ -195,6 +227,59 @@ class HayalNotificationListener : NotificationListenerService() {
                 true
             }.getOrDefault(false)
         }
+
+        /** Only explicit, current notification actions; never fabricate a reply or reaction. */
+        data class FeedAction(val index: Int, val title: String, val reply: Boolean)
+        private fun currentNotification(key: String, pkg: String): StatusBarNotification? =
+            runCatching { instance?.activeNotifications?.firstOrNull { it.key == key && it.packageName == pkg } }.getOrNull()
+
+        /** Messaging sources are opt-in and limited to currently active notifications.
+         * Do not restore dismissed messages from the general notification history. */
+        fun activeFeedMessages(context: Context, packages: Set<String>): List<Notice> {
+            if (packages.isEmpty() || !accessAllowed(context)) return emptyList()
+            return runCatching {
+                val active = instance?.activeNotifications.orEmpty().filter { sbn ->
+                    sbn.packageName in packages &&
+                        (sbn.notification.category == Notification.CATEGORY_MESSAGE ||
+                            sbn.notification.actions.orEmpty().any { action -> action.remoteInputs.orEmpty().any { it.allowFreeFormInput } }) &&
+                        (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0
+                }.associateBy { it.key }
+                items.filter { notice -> active[notice.key]?.let { it.packageName == notice.packageName && it.postTime == notice.time } == true && !notice.isMediaPlayback }
+            }.getOrDefault(emptyList())
+        }
+
+        fun feedActions(context: Context, key: String, pkg: String, timestamp: Long): List<FeedAction> {
+            if (!accessAllowed(context)) return emptyList()
+            val notification = currentNotification(key, pkg)?.takeIf { it.postTime == timestamp }?.notification ?: return emptyList()
+            return notification.actions.orEmpty().mapIndexedNotNull { index, action ->
+                if (action.actionIntent == null) return@mapIndexedNotNull null
+                val inputs = action.remoteInputs.orEmpty()
+                if (inputs.isNotEmpty() && (inputs.size != 1 || !inputs[0].allowFreeFormInput)) return@mapIndexedNotNull null
+                // Expose only direct text reply and reactions expressly supplied by the source.
+                val semantic = if (Build.VERSION.SDK_INT >= 28) action.semanticAction else 0
+                if (inputs.isEmpty() && semantic !in setOf(Notification.Action.SEMANTIC_ACTION_THUMBS_UP, Notification.Action.SEMANTIC_ACTION_THUMBS_DOWN)) return@mapIndexedNotNull null
+                FeedAction(index, action.title?.toString().orEmpty().ifBlank { if (inputs.isNotEmpty()) "Yanıtla" else "Tepki ver" }, inputs.isNotEmpty())
+            }
+        }
+
+        fun sendFeedAction(context: Context, key: String, pkg: String, timestamp: Long, chosen: FeedAction, message: String): Boolean = runCatching {
+            if (!feedActions(context, key, pkg, timestamp).contains(chosen)) return false
+            val notification = currentNotification(key, pkg)?.takeIf { it.postTime == timestamp }?.notification ?: return false
+            val action = notification.actions?.getOrNull(chosen.index) ?: return false
+            val pending = action.actionIntent ?: return false
+            if (pending.creatorPackage != pkg) return false
+            if (chosen.reply) {
+                val inputs = action.remoteInputs ?: return false
+                val input = inputs.singleOrNull()?.takeIf { it.allowFreeFormInput } ?: return false
+                val body = message.trim().take(4000)
+                if (body.isBlank()) return false
+                val intent = android.content.Intent()
+                val results = android.os.Bundle().apply { putCharSequence(input.resultKey, body) }
+                android.app.RemoteInput.addResultsToIntent(inputs, intent, results)
+                pending.send(context, 0, intent)
+            } else pending.send()
+            true
+        }.getOrDefault(false)
 
         /** Tek bildirimi HayalOS geçmişinden ve izin varsa Android bildirim çekmecesinden kaldırır. */
         fun dismiss(key: String): Boolean {

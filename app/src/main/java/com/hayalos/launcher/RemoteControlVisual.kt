@@ -60,26 +60,42 @@ fun RemoteControlVisual(
         accent: Color = RemoteKey,
         height: androidx.compose.ui.unit.Dp = 32.dp
     ) {
-        val mapped = code in configured
-        FocusBox(
-            modifier.height(height),
-            shape,
-            selected = mapped,
-            onClick = { onSelect(code) }
-        ) { focused ->
+        val systemHandled = isRemoteKeySystemHandled(code)
+        val mapped = !systemHandled && code in configured
+        if (systemHandled) {
             Box(
-                Modifier.fillMaxWidth().clip(shape).background(
-                    if (focused || mapped) themeColor(Color(0xFF087F78), LocalTheme.current) else themeColor(accent, LocalTheme.current)
-                ).padding(horizontal = 5.dp, vertical = 5.dp),
+                modifier.height(height).clip(shape)
+                    .background(themeColor(Color(0xFF20242A), LocalTheme.current))
+                    .border(1.dp, themeColor(Color(0xFF414750), LocalTheme.current), shape)
+                    .padding(horizontal = 5.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    label,
-                    color = if (focused || mapped) Color.White else themeColor(RemoteText, LocalTheme.current),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(label, color = themeColor(RemoteMuted, LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("SİSTEM", color = themeColor(Color(0xFF8A929D), LocalTheme.current), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            FocusBox(
+                modifier.height(height),
+                shape,
+                selected = mapped,
+                onClick = { onSelect(code) }
+            ) { focused ->
+                Box(
+                    Modifier.fillMaxWidth().clip(shape).background(
+                        if (focused || mapped) themeColor(Color(0xFF087F78), LocalTheme.current) else themeColor(accent, LocalTheme.current)
+                    ).padding(horizontal = 5.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        label,
+                        color = if (focused || mapped) Color.White else themeColor(RemoteText, LocalTheme.current),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -183,8 +199,8 @@ fun RemoteControlVisual(
                         button("GUIDE", KeyEvent.KEYCODE_GUIDE, Modifier.weight(1f))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        button("APP 1", KeyEvent.KEYCODE_F2, Modifier.weight(1f), RoundedCornerShape(7.dp), themeColor(Color(0xFF30343A), LocalTheme.current), 37.dp)
-                        button("APP 2", KeyEvent.KEYCODE_F3, Modifier.weight(1f), RoundedCornerShape(7.dp), themeColor(Color(0xFF30343A), LocalTheme.current), 37.dp)
+                        button("NETFLIX / LIVE", KeyEvent.KEYCODE_F2, Modifier.weight(1f), RoundedCornerShape(7.dp), themeColor(Color(0xFF30343A), LocalTheme.current), 37.dp)
+                        button("PRIME / YOUTUBE", KeyEvent.KEYCODE_F3, Modifier.weight(1f), RoundedCornerShape(7.dp), themeColor(Color(0xFF30343A), LocalTheme.current), 37.dp)
                     }
                     Text("Alexa Voice Remote tipi tuş dizilimi", color = themeColor(RemoteMuted, LocalTheme.current), fontSize = 8.sp)
                 }
