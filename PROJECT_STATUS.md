@@ -20,6 +20,14 @@ Kullanıcı "HayalOS Launcher projesine kaldığımız yerden devam et" dediğin
 5. Kullanıcıdan daha önce verdiği gereksinimleri yeniden isteme.
 6. Her oturum sonunda bu dosyayı güncelle; tamamlanan işi açık listeden kaldır ve yeni sohbet için net devam noktası bırak.
 
+## Güncel öncelik — HayBook ve HayCast (20.12.2026)
+
+- Doğrulanmış derleme: #6597, [Actions](https://github.com/yataypak/HayalOSLauncher/actions/runs/50657164344), bağımsız kitaplık/okuyucu, sesli sınav ve HayCast PWA v62 kodu. Gerçek cihaz testi bekliyor.
+- HayUniverse ekran yönlendirmesi, HayBook menü girişi, iki Kotlin modülü, ikon ve tespit edilen ülke verisi kaldırıldı. HayBook gamepad yönleri kendi işleyicisine taşındı. Depo ağacının tamamı taranamadığından başka kalıntılar için kontrol açık.
+- HayBook tür bazlı otomatik anlatım, çocuk/uyku masalı dahil 12 profil ve cümleye göre hız/ton eklendi. Commit: 70b099370fa900dff582d887e9ebdc77d8dfeb4b. Derleme #6605: [Actions](https://github.com/yataypak/HayalOSLauncher/actions/runs/50658542070).
+- [ ] Son APK derlemesini, imzalı yayını ve gerçek TV/telefon üzerinde kumanda, sesli sınav, çift sayfa takibi ve HTTPS PWA yüklemeyi doğrula.
+- [ ] Gerçek bağımsız Türkçe çocuk/masal ses modellerini lisans, cihaz ABI ve RAM kullanımına göre incele; Android TTS motoru veya uygulamaya gömülü güvenli çevrimdışı sentezle bütünleştir. Mevcut profiller hız/ton ayarlarıdır, yeni ses modelleri değildir. Sherpa/Piper bağlantıları dış kurulum içindir.
+
 ## Şu anki devam noktası
 
 **Öncelik 1 — Oyun Merkezi'nin gerçek oynanış ve kontrol uyumluluğu**
