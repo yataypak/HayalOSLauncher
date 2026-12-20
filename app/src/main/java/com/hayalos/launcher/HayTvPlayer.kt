@@ -151,8 +151,7 @@ private fun hayEpgChannelMatches(program: IptvProgram, entry: IptvEntry): Boolea
     return normalizedProgram.isNotBlank() && normalizedProgram == normalizedName
 }
 
-private fun hayIsRadioEntry(entry: IptvEntry): Boolean =
-    entry.kind.equals("radio", true) || entry.group.contains("radio", true) || entry.group.contains("radyo", true)
+private fun hayIsRadioEntry(entry: IptvEntry): Boolean = hayRadioKind(entry.kind,entry.group,entry.sourceId,url=entry.streamUrl)
 
 private fun hayIsImageStream(context: android.content.Context, raw: String): Boolean {
     if (raw.isBlank()) return false
@@ -997,6 +996,8 @@ internal fun HayTvPlayerPage(
             val radioSource = sources.firstOrNull { it.type == "radio-browser" } ?: HAYALOS_BUILTIN_IPTV_SOURCES.last()
             if (selectedRadioSource != null && selectedRadioSource != radioSource.id) return@LaunchedEffect
             if (channels.isNotEmpty() && selectedRadioSource == null) return@LaunchedEffect
+            if(!HayTvSourceConsent.builtInAllowed(context,radioSource)){sourceError="Radyo dizinini kullanmak için Hazır kaynaklar bölümünden onay ver.";sourceCenterVisible=true;return@LaunchedEffect}
+            val generation=manualSelectionGeneration
             loading = true
             try {
                 val directory = runCatching { RadioBrowserCatalog.load() }
@@ -1008,6 +1009,7 @@ internal fun HayTvPlayerPage(
                         it.sourceId == "radio-browser" || it.sourceId == radioSource.id
                     } + directory).distinctBy { it.sourceId + "|" + it.id }
                     allEntries = merged
+                    if(mediaMode!="radio"||manualSelectionGeneration!=generation)return@LaunchedEffect
                     activeSourceId = radioSource.id
                     sourceError = ""
                     channels = merged.filter { (selectedRadioSource == null || it.sourceId == radioSource.id) && hayIsRadioEntry(it) }
@@ -1033,6 +1035,7 @@ internal fun HayTvPlayerPage(
             }
             if (builtIn != null) {
                 sourceCenterVisible = false
+                HayTvSourceConsent.accept(context,builtIn.address,builtIn.type)
                 activeSourceId = builtIn.id
                 if (builtIn.type == "radio-browser") {
                     setMediaMode("radio", builtIn.id)
@@ -1054,7 +1057,7 @@ internal fun HayTvPlayerPage(
                 return@launch
             }
             val source = IptvSource(
-                id = "haytv-" + (address + username).hashCode(),
+                id = "haytv-" + (type+"|"+address+"|"+username).hashCode(),
                 name = name.trim().ifBlank { "HayTv Kaynağı" },
                 type = type,
                 address = address.trim(),
@@ -1069,19 +1072,19 @@ internal fun HayTvPlayerPage(
                     "Xtream kullanıcı adı ve şifresi gerekli."
                 }
                 val entries = loadHayTvEntries(context, source)
-                require(entries.any { it.kind in setOf("live", "movie", "series", "episode") }) {
+                require(entries.any { it.kind in setOf("live", "radio", "movie", "series", "episode") }) {
                     "Kaynakta içe aktarılabilir TV, film veya dizi içeriği bulunamadı."
                 }
                 val taggedEntries = entries.map { it.copy(sourceId = source.id) }
                 IptvHomeContentRepository.save(context, source, entries)
                 val saved = IptvVault.load(context).filterNot { it.id == source.id } + source
                 IptvVault.save(context, saved)
-                sources = HAYALOS_BUILTIN_IPTV_SOURCES + saved
+                sources = HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS + saved
                 activeSourceId = source.id
                 allEntries = allEntries.filterNot { it.sourceId == source.id } + taggedEntries
                 val initialMode = when {
                     taggedEntries.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
-                    taggedEntries.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
+                    taggedEntries.any { hayIsRadioEntry(it) } -> "radio"
                     taggedEntries.any { it.kind == "movie" } -> "movie"
                     else -> "series"
                 }
@@ -1359,8 +1362,8 @@ internal fun HayTvPlayerPage(
             return@LaunchedEffect
         }
         val savedSources = IptvVault.load(context)
-        val allSources = (HAYALOS_BUILTIN_IPTV_SOURCES + savedSources).distinctBy { it.id }
-        val loadableSources = allSources.filterNot { it.type == "radio-browser" }
+        val allSources = (HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS + savedSources).distinctBy { it.id }
+        val loadableSources = allSources.filter { it.type != "radio-browser" && (it.id !in HAYALOS_BUILTIN_IPTV_SOURCES.map{b->b.id} || HayTvSourceConsent.builtInAllowed(context,it)) }
         sources = allSources
         val requestedSourceId = pendingHomeOpen?.first
         val lastKey = prefs.getString("last_successful_entry", null) ?: recentEntryKeys.firstOrNull()
@@ -1376,9 +1379,9 @@ internal fun HayTvPlayerPage(
             val ordered = listOfNotNull(preferredSource) + loadableSources.filterNot { it.id == preferredSource?.id }
             val results = kotlinx.coroutines.channels.Channel<Pair<IptvSource, Result<List<IptvEntry>>>>(2)
             val failures = mutableListOf<String>()
-            val radioSourceId = allSources.firstOrNull { it.type == "radio-browser" }?.id
+            val radioSourceId = allSources.firstOrNull { it.type == "radio-browser" && HayTvSourceConsent.builtInAllowed(context,it) }?.id
             var initialOpened = false
-            if (pendingHomeOpen?.first == radioSourceId && radioSourceId != null) {
+            if (radioSourceId != null && (pendingHomeOpen?.first == radioSourceId || (pendingHomeOpen==null&&lastKey?.substringBefore("|")==radioSourceId))) {
                 setMediaMode("radio", radioSourceId)
                 category = "Favori Radyo"
                 initialOpened = true
@@ -2810,14 +2813,15 @@ internal fun HayTvPlayerPage(
                                     val entries = loadHayTvEntries(context, item)
                                     IptvHomeContentRepository.save(context, item, entries)
                                     val loaded = entries.map { it.copy(sourceId = item.id) }
-                                    require(loaded.any { it.kind in setOf("live", "movie", "series", "episode") }) {
+                                    require(loaded.any { it.kind in setOf("live", "radio", "movie", "series", "episode") }) {
                                         "Bu kaynakta TV, film veya dizi içeriği bulunamadı."
                                     }
                                     allEntries = allEntries.filterNot { it.sourceId == item.id } + loaded
                                     activeSourceId = item.id
                                     val initialMode = when {
-                                        loaded.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
+                                        loaded.all { hayIsRadioEntry(it) } -> "radio"
                                         loaded.any { it.kind == "live" && !hayIsRadioEntry(it) } -> "live"
+                                        loaded.any { hayIsRadioEntry(it) } -> "radio"
                                         loaded.any { it.kind == "movie" } -> "movie"
                                         else -> "series"
                                     }
@@ -2913,13 +2917,13 @@ internal fun HayTvPlayerPage(
                             val entries = loadHayTvEntries(context, item)
                             IptvHomeContentRepository.save(context, item, entries)
                             val loaded = entries.map { it.copy(sourceId = item.id) }
-                            require(loaded.any { it.kind in setOf("live", "movie", "series", "episode") }) {
+                            require(loaded.any { it.kind in setOf("live", "radio", "movie", "series", "episode") }) {
                                 "Bu kaynakta TV, film veya dizi içeriği bulunamadı."
                             }
                             allEntries = allEntries.filterNot { it.sourceId == item.id } + loaded
                             activeSourceId = item.id
                             val initialMode = when {
-                                loaded.any { it.kind == "live" && hayIsRadioEntry(it) } -> "radio"
+                                loaded.any { hayIsRadioEntry(it) } -> "radio"
                                 loaded.any { it.kind == "live" } -> "live"
                                 loaded.any { it.kind == "movie" } -> "movie"
                                 else -> "series"
@@ -3036,12 +3040,12 @@ internal fun HayTvPlayerPage(
                             runCatching {
                                 require(source.type != "xtream" || (source.username.isNotBlank() && source.password.isNotBlank())) { "Xtream kullanıcı adı ve şifresi gerekli." }
                                 val entries = loadHayTvEntries(context, source)
-                                require(entries.any { it.kind in setOf("live", "movie", "series", "episode") }) {
+                                require(entries.any { it.kind in setOf("live", "radio", "movie", "series", "episode") }) {
                                     "Kaynakta TV, film veya dizi içeriği bulunamadı."
                                 }
                                 IptvHomeContentRepository.save(context, source, entries)
                                 val saved = IptvVault.load(context).filterNot { it.id == source.id } + source
-                                IptvVault.save(context, saved); sources = HAYALOS_BUILTIN_IPTV_SOURCES + saved; activeSourceId = source.id
+                                IptvVault.save(context, saved); sources = HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS + saved; activeSourceId = source.id
                                 editingSourceId = ""
                                 allEntries = allEntries.filterNot { it.sourceId == source.id } +
                                     entries.map { it.copy(sourceId = source.id) }
