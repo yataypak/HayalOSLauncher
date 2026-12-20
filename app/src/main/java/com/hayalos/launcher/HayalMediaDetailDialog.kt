@@ -144,24 +144,33 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
             if(trailer!=null&&(trailerLanguage!="tr"||trailerId.isBlank())){trailerPlaying=false;trailerId=trailer.id;trailerLanguage=trailer.language}
         }finally{discoveryLoading=false}
     }
-    LaunchedEffect(media.id,metadata?.imdb){
+    var catalogScanning by remember(media.id){mutableStateOf(false)}
+    var catalogScanRevision by remember(media.id){mutableIntStateOf(0)}
+    LaunchedEffect(media.id,metadata?.imdb,metadata?.originalTitle,metadata?.turkishTitle,catalogScanRevision){
         val imdb=metadata?.imdb.orEmpty().ifBlank{HayalMediaDetailMetadata.imdbId(media.imdbId)}
-        val matches=withContext(Dispatchers.IO){
-            IptvHomeContentRepository.read(ctx).filter{item->
-                if(item.sourceId=="builtin-stremio-cinemeta"||item.kind!=media.kind)return@filter false
-                val other=HayalMediaDetailMetadata.imdbId(item.imdbId.ifBlank{item.id})
-                if(imdb.isNotBlank()&&other.isNotBlank())imdb==other
-                else HayalMediaDetailMetadata.sameTitle(media.title,item.title)&&HayalMediaDetailMetadata.compatibleYear(media.releaseYear,item.releaseYear)
-            }.map{item->
+        val titles=listOf(media.title,metadata?.originalTitle.orEmpty(),metadata?.turkishTitle.orEmpty()).filter{it.isNotBlank()}
+        val year=metadata?.year.orEmpty().ifBlank{media.releaseYear}
+        suspend fun scan()=withContext(Dispatchers.IO){
+            HayTvHomeIndex.get(ctx).matchDetails(media.kind,titles,year,imdb).map{item->
                 media.copy(id=item.id,title=item.title,sourceId=item.sourceId,sourceItemId=item.id,sourceName=item.sourceName,subtitle=item.group,artwork=item.logo,
                     description=item.description,genres=item.genre,rating=item.rating,releaseYear=item.releaseYear,imdbId=item.imdbId,cast=item.cast,
                     packageName="",intentUri="",streamUrl="")
             }
         }
-        val playable=matches.filter{it.sourceId.isNotBlank()&&it.sourceItemId.isNotBlank()}
-        val initial=if(media.sourceId.isNotBlank()&&media.sourceItemId.isNotBlank())listOf(media)else if(media.intentUri.isNotBlank()||media.packageName.isNotBlank())listOf(media)else emptyList()
-        sources=(initial+playable).distinctBy(::detailSourceKey).ifEmpty{listOf(media)}
-        if(sources.none{detailSourceKey(it)==detailSourceKey(chosen)})chosen=sources.first()
+        val initial=if(media.sourceId.isNotBlank()&&media.sourceId!="builtin-stremio-cinemeta"&&media.sourceItemId.isNotBlank())listOf(media)
+            else if(media.intentUri.isNotBlank()||media.packageName.isNotBlank())listOf(media.copy(sourceId="",sourceItemId="")) else emptyList()
+        fun show(matches:List<MosaicMediaEntry>){
+            sources=(initial+matches).distinctBy(::detailSourceKey).ifEmpty{listOf(media)}
+            if(sources.none{detailSourceKey(it)==detailSourceKey(chosen)})chosen=sources.first()
+        }
+        val local=scan();show(local)
+        if(!live&&(local.isEmpty()||catalogScanRevision>0)){
+            catalogScanning=true
+            try{
+                kotlinx.coroutines.withTimeoutOrNull(35000L){IptvHomeContentRepository.refreshCatalogsIfStale(ctx)}
+                show(scan())
+            }finally{catalogScanning=false}
+        }
     }
     LaunchedEffect(chosen.sourceId,chosen.sourceItemId,live){
         channel=null;guide=emptyList()
@@ -196,6 +205,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     fun openUrl(url:String){runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}.onFailure{android.widget.Toast.makeText(ctx,"Bağlantı açılamadı",android.widget.Toast.LENGTH_SHORT).show()}}
     @Composable fun sourceCards(){
         DetailSection("İzleme kaynakları ("+sources.size+")")
+        if(!live)DetailButton(if(catalogScanning)"Kaynaklar taranıyor…" else "Kaynakları yeniden tara",Icons.Rounded.Refresh,Modifier.width(190.dp)){if(!catalogScanning)catalogScanRevision++}
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             sources.forEach{item->
                 val active=detailSourceKey(item)==detailSourceKey(chosen)
