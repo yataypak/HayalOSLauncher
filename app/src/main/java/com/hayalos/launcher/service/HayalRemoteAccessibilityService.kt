@@ -79,8 +79,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                 if(event.repeatCount==0&&com.hayalos.launcher.MainActivity.routeMenuFromAccessibility(event)){routedMenuKeys.add(id);return true}
             }
         }
-        val isBack=event.keyCode==android.view.KeyEvent.KEYCODE_BACK||
-            (event.keyCode==android.view.KeyEvent.KEYCODE_UNKNOWN&&event.scanCode==158)
+        val isBack=com.hayalos.launcher.isHayalBackKey(event)
         if(isBack&&escapeEnabled()){
             when(event.action){
                 android.view.KeyEvent.ACTION_DOWN->if(event.repeatCount==0){
@@ -226,6 +225,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         connected = true
+        com.hayalos.launcher.HayalPhysicalKeys.load(this)
         activeService = this
         escapePrefs.registerOnSharedPreferenceChangeListener(escapeListener)
         refreshEscapeFilter()
