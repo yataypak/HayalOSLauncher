@@ -334,7 +334,7 @@ private object HayFeedReader {
         if(trimmed.startsWith("{") || trimmed.startsWith("<?xml",true) || trimmed.startsWith("<rss",true) || trimmed.startsWith("<feed",true) || trimmed.startsWith("<rdf:",true))return parse(source,base,body)
         val doc=org.jsoup.Jsoup.parse(body,base)
         if(u.host.lowercase() in setOf("youtube.com","www.youtube.com","m.youtube.com")){
-            val id=doc.selectFirst("meta[itemprop=channelId]")?.attr("content").orEmpty().ifBlank{doc.selectFirst("link[rel=canonical]")?.attr("href").orEmpty().substringAfter("/channel/","").substringBefore('/')}
+            val id=doc.selectFirst("meta[itemprop=channelId]")?.attr("content").orEmpty().ifBlank{doc.selectFirst("link[rel=canonical]")?.attr("href").orEmpty().substringAfter("/channel/","").substringBefore('/')}.ifBlank{Regex("""["]channelId["]\s*:\s*["](UC[A-Za-z0-9_-]{22})["]""").find(body)?.groupValues?.getOrNull(1).orEmpty()}
             if(id.matches(Regex("UC[A-Za-z0-9_-]{22}"))){val feed=download("https://www.youtube.com/feeds/videos.xml?channel_id="+id);return parse(source,feed.first,feed.second)}
         }
         if(u.host.equals("t.me",true) && u.path.startsWith("/s/")){
@@ -371,7 +371,9 @@ private object HayFeedReader {
         if(restrictedSocial) {
             val posts=doc.select("article,[role=article]").take(120).mapNotNull { row ->
                 val anchors=row.select("a[href]")
-                val target=anchors.map{hayFeedContentAddress(base,it.absUrl("href"),"")}.firstOrNull{HayFeedSocialAddress.isPostFor(normalized,it)} ?: return@mapNotNull null
+                val profilePath=Uri.parse(normalized).path.orEmpty().trimEnd('/')
+                val authorConfirmed=anchors.any{a->val target=Uri.parse(a.absUrl("href"));HayFeedSocialAddress.platform(target.toString())==HayFeedSocialAddress.platform(normalized) && target.path.orEmpty().trimEnd('/').equals(profilePath,true)}
+                val target=anchors.map{hayFeedContentAddress(base,it.absUrl("href"),"")}.firstOrNull{HayFeedSocialAddress.isPostFor(normalized,it,authorConfirmed)} ?: return@mapNotNull null
                 val message=row.selectFirst("[data-ad-preview=message],.userContent,[data-testid=tweetText],p")?.text().orEmpty().ifBlank{row.text()}.trim()
                 val image=row.selectFirst("img[data-src],img[src]")?.let{link(base,it.attr("data-src").ifBlank{it.attr("src")})}.orEmpty()
                 val media=link(base,row.selectFirst("video[src],video source[src]")?.attr("src").orEmpty())
@@ -380,6 +382,15 @@ private object HayFeedReader {
                 HayFeedEntry(source.id+"|"+target,source.id,message.take(160).ifBlank{source.name},target,message.take(12000),image,stamp,date(stamp),mediaUrl=media)
             }.distinctBy{it.id}
             if(posts.isNotEmpty())return posts
+            // A directly supplied public post may expose Open Graph metadata without a profile feed.
+            val directPost=HayFeedSocialAddress.isPostFor(normalized,normalized,true)
+            if(directPost) {
+                val title=doc.selectFirst("meta[property=og:title]")?.attr("content").orEmpty()
+                val description=doc.selectFirst("meta[property=og:description]")?.attr("content").orEmpty()
+                val image=link(base,doc.selectFirst("meta[property=og:image]")?.attr("content").orEmpty())
+                val video=link(base,doc.selectFirst("meta[property=og:video:secure_url],meta[property=og:video:url],meta[property=og:video]")?.attr("content").orEmpty()).takeIf{HayFeedSocialAddress.isDirectMedia(it)}.orEmpty()
+                if(description.isNotBlank() && !hayFeedAccountPath(Uri.parse(base)))return listOf(HayFeedEntry(source.id+"|"+normalized,source.id,title.ifBlank{source.name},normalized,description,image,"",0L,mediaUrl=video))
+            }
             if(empty)return emptyList()
             error(HayFeedSocialAddress.unavailable(u.host))
         }
@@ -441,7 +452,7 @@ private fun HayFeedMedia(address: String,modifier: Modifier=Modifier) {
 }
 
 @Composable
-private fun HayFeedYoutubePlayer(videoId:String,modifier:Modifier=Modifier,onFullscreen:(Boolean)->Unit={}) {
+private fun HayFeedYoutubePlayer(videoId:String,modifier:Modifier=Modifier,fullscreen:Boolean=false,onFullscreen:(Boolean)->Unit={}) {
     val ctx=LocalContext.current
     val fullCallback by rememberUpdatedState(onFullscreen)
     var web by remember(videoId){mutableStateOf<WebView?>(null)}
@@ -458,6 +469,7 @@ private fun HayFeedYoutubePlayer(videoId:String,modifier:Modifier=Modifier,onFul
         if(notify)fullCallback(false)
     }
     BackHandler(enabled=custom!=null){hideCustom()}
+    LaunchedEffect(fullscreen,custom){if(!fullscreen && custom!=null)hideCustom(false)}
     DisposableEffect(videoId){onDispose{hideCustom(false);web?.let{v->v.stopLoading();v.onPause();(v.parent as? android.view.ViewGroup)?.removeView(v);v.destroy()};web=null;frame=null}}
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(videoId,lifecycle) {
@@ -921,7 +933,9 @@ internal fun HayFeedPage(ui:UiCtx,onBack:()->Unit){
                 if(sources.any{it.id!=source.id && it.url==url}){error="Bu kaynak zaten ekli.";return@onSuccess}
                 if(source.url!=url || source.feedOverride!=overrideUrl){cache=cache-source.id;HayFeedStore.remove(ctx,source)}
                 val label=name.trim().ifBlank{Uri.parse(url).lastPathSegment?.takeIf{it.isNotBlank()}?.take(80) ?: URL(url).host}
-                update(sources.filterNot{it.id==source.id}+source.copy(name=label,url=url,kind=kind,enabled=true,feedOverride=overrideUrl))
+                val detected=HayFeedSocialAddress.platform(url)
+                val resolvedKind=if(kind=="Siteler" && detected!="Otomatik")if(detected=="YouTube")"Videolar" else "Sosyal" else kind
+                update(sources.filterNot{it.id==source.id}+source.copy(name=label,url=url,kind=resolvedKind,enabled=true,feedOverride=overrideUrl))
                 edit=null;navigate("Kaynaklarım")
             }.onFailure{error=it.message.orEmpty()}
         }){Text("Takip et")}},dismissButton={TextButton(onClick={edit=null}){Text("Vazgeç")}})
@@ -981,6 +995,7 @@ private fun HayFeedReadDetail(entry:HayFeedEntry,source:String,saved:Boolean,fol
     var tab by remember(entry.id){mutableStateOf(if(hasMedia)"Medya" else "İçerik")}
     var fullscreen by remember(entry.id){mutableStateOf(false)}
     var asset by remember(entry.id){mutableStateOf<HayFeedReaderMedia?>(null)}
+    val readerState=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     BackHandler {
         if(fullscreen) fullscreen=false
         else if(asset!=null) asset=null
@@ -1008,13 +1023,13 @@ private fun HayFeedReadDetail(entry:HayFeedEntry,source:String,saved:Boolean,fol
             if(selectedAsset!=null) {
                 when(selectedAsset.type){
                     "image"->AsyncImage(model=selectedAsset.url,contentDescription="İçerik görseli",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
-                    "youtube"->HayFeedYoutubePlayer(hayFeedYoutubeId(selectedAsset.url),Modifier.fillMaxSize(),onFullscreen={fullscreen=it})
+                    "youtube"->HayFeedYoutubePlayer(hayFeedYoutubeId(selectedAsset.url),Modifier.fillMaxSize(),fullscreen=fullscreen,onFullscreen={fullscreen=it})
                     else->HayFeedMedia(selectedAsset.url,Modifier.fillMaxSize())
                 }
             } else when(tab){
-                "Medya"->if(yt.isNotBlank())HayFeedYoutubePlayer(yt,Modifier.fillMaxSize(),onFullscreen={fullscreen=it})else HayFeedMedia(direct,Modifier.fillMaxSize())
+                "Medya"->if(yt.isNotBlank())HayFeedYoutubePlayer(yt,Modifier.fillMaxSize(),fullscreen=fullscreen,onFullscreen={fullscreen=it})else HayFeedMedia(direct,Modifier.fillMaxSize())
                 "Yorumlar"->HayFeedPublicReplies(entry,Modifier.fillMaxSize().padding(6.dp))
-                else->HayFeedNativeReader(entry,Modifier.fillMaxSize().padding(horizontal=7.dp),onAsset={asset=it;fullscreen=true})
+                else->readerState.SaveableStateProvider(entry.id){HayFeedNativeReader(entry,Modifier.fillMaxSize().padding(horizontal=7.dp),onAsset={asset=it;fullscreen=true})}
             }
             if(fullscreen) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).background(androidx.compose.ui.graphics.Color.Black.copy(.65f),RoundedCornerShape(7.dp))){
                 HayFeedSmallAction("Küçült",Icons.Rounded.FullscreenExit){fullscreen=false}
@@ -1040,8 +1055,8 @@ private fun HayFeedPublicReplies(entry:HayFeedEntry,modifier:Modifier){
 @Composable
 private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,onAsset:(HayFeedReaderMedia)->Unit){
     val theme=LocalTheme.current
-    var address by remember(entry.id){mutableStateOf(entry.link)}
-    var previous by remember(entry.id){mutableStateOf(emptyList<String>())}
+    var address by rememberSaveable(entry.id){mutableStateOf(entry.link)}
+    var previous by rememberSaveable(entry.id){mutableStateOf(arrayListOf<String>())}
     var reload by remember(entry.id){mutableIntStateOf(0)}
     var page by remember(entry.id){mutableStateOf<HayFeedReaderPage?>(null)}
     var busy by remember(entry.id){mutableStateOf(true)}
@@ -1054,8 +1069,8 @@ private fun HayFeedNativeReader(entry:HayFeedEntry,modifier:Modifier,onAsset:(Ha
     Column(modifier,verticalArrangement=Arrangement.spacedBy(6.dp)){
         LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){
             item{GlassButton("Yenile",Icons.Rounded.Refresh){reload++}}
-            if(previous.isNotEmpty())item{GlassButton("Önceki sayfa",Icons.Rounded.ArrowBack){address=previous.last();previous=previous.dropLast(1)}}
-            if(!page?.next.isNullOrBlank())item{GlassButton("Sonraki sayfa",Icons.Rounded.ArrowForward){val next=page?.next.orEmpty();if(next.isNotBlank() && next !in previous){previous=previous+address;address=next}}}
+            if(previous.isNotEmpty())item{GlassButton("Önceki sayfa",Icons.Rounded.ArrowBack){address=previous.last();previous=ArrayList(previous.dropLast(1))}}
+            if(!page?.next.isNullOrBlank())item{GlassButton("Sonraki sayfa",Icons.Rounded.ArrowForward){val next=page?.next.orEmpty();if(next.isNotBlank() && next !in previous){previous=ArrayList(previous+address);address=next}}}
         }
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(error.isNotBlank())Text(error+" • Akış özeti gösteriliyor.",color=homeMuted(theme),fontSize=12.sp)

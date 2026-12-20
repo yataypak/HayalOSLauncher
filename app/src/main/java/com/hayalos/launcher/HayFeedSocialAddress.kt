@@ -27,7 +27,10 @@ internal object HayFeedSocialAddress {
         val value=raw.trim()
         require(value.isNotBlank()){"Kaynak adresini gir."}
         if(value.matches(Regex("UC[A-Za-z0-9_-]{22}")))return value
-        if(value.contains("://") || value.substringBefore('/').contains('.') && !value.startsWith('@') && platform!="Bluesky")return value
+        if(value.contains("://"))return value
+        val looksLikeAddress=value.substringBefore('/').contains('.') && !value.startsWith('@')
+        if(looksLikeAddress && (platform=="Otomatik" || value.contains('/') || platform(value)!="Otomatik"))return value
+        if(platform=="Otomatik" && value.startsWith('@') && value.count{it=='@'}==2)return resolve(value,"Mastodon")
         if(platform=="Bluesky"){
             if(value.startsWith("bsky.app/"))return "https://"+value
             val actor=value.trimStart('@')
@@ -60,7 +63,7 @@ internal object HayFeedSocialAddress {
     fun isDirectMedia(url:String)=runCatching{
         val u=URI(url);u.scheme in setOf("https","http") && u.host!=null && u.userInfo==null && u.path.orEmpty().substringAfterLast('.').lowercase(Locale.ROOT) in setOf("mp4","webm","m3u8","mpd","mp3","m4a","ogg","wav","aac","flac")
     }.getOrDefault(false)
-    fun isPostFor(profile:String,post:String):Boolean=runCatching{
+    fun isPostFor(profile:String,post:String,authorConfirmed:Boolean=false):Boolean=runCatching{
         val a=URI(profile);val b=URI(post)
         if(b.scheme!="https" || b.userInfo!=null || platform(profile)!=platform(post))return@runCatching false
         val p=a.path.orEmpty().trim('/').split('/');val q=b.path.orEmpty().trim('/').split('/')
@@ -71,6 +74,8 @@ internal object HayFeedSocialAddress {
             "X"-> q.size>=3 && q[0].equals(name,true) && q[1]=="status"
             "TikTok"-> q.size>=3 && q[0].equals(name,true) && q[1]=="video"
             "Threads"-> q.size>=3 && q[0].equals(name,true) && q[1]=="post"
+            "Instagram"-> authorConfirmed && q.size>=2 && q[0] in setOf("p","reel","tv")
+            "LinkedIn"-> authorConfirmed && b.path.orEmpty().startsWith("/posts/")
             else->false // Unattributable global post links are not treated as a profile feed.
         }
     }.getOrDefault(false)
