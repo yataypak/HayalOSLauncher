@@ -364,6 +364,20 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             finally{busy=false;operationLabel="";operationProgress=-1f}
         }
     }
+    fun extractReadableBook(){
+        val original=book?:return
+        if(busy)return
+        stopSpeech();busy=true;dialog="";error="";operationLabel="Kitap metni çıkarılıyor…";operationProgress=0f
+        scope.launch{
+            try{
+                val extracted=HayBookTextExtraction.createReadableCopy(ctx,original){done,count->
+                    withContext(Dispatchers.Main){operationLabel="Sayfa metni çıkarılıyor: "+done+"/"+count;operationProgress=done.toFloat()/count.coerceAtLeast(1)}
+                }
+                books=HayBookLibrary.books(ctx);selectBook(extracted.id)
+            }catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Metin çıkarılamadı."}}
+            finally{busy=false;operationLabel="";operationProgress=-1f}
+        }
+    }
     fun translateBook(){
         val original=book?:return
         if(busy)return
@@ -661,6 +675,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                         BookKey(if(spread)"Çift" else "Tek",Icons.Rounded.MenuBook,Modifier.weight(1f)){doublePage=!doublePage}
                         BookKey("Ayar",Icons.Rounded.Settings,Modifier.weight(1f)){dialog="Ayarlar"}
                         if(!audio)BookKey("Türkçeye çevir",Icons.Rounded.Translate,Modifier.weight(1.4f)){dialog="Türkçeye çevir"}
+                        if(book?.format in setOf("pdf","cbz"))BookKey("Metni çıkar",Icons.Rounded.TextFields,Modifier.weight(1.3f)){dialog="Metni çıkar"}
                     }
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         BookKey("Yer İşaretleri ("+marks.size+")",Icons.Rounded.Bookmark,Modifier.weight(1.2f)){dialog="Yer İşaretleri"}
@@ -697,7 +712,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             when(dialog){
                 "Cihazlar arası aktarım"->{Text("Kitabı, okuma konumunu, yer işaretlerini ve notlarını tek .haybook dosyasına kaydet. USB, yerel paylaşım veya kendi bulut depolamana aktar; telefondaki HayBook uygulamasında içe aktar. Otomatik senkronizasyon değildir.",color=BookInk,fontSize=13.sp);BookKey("Aktarım dosyasını kaydet",Icons.Rounded.Save,Modifier.fillMaxWidth()){if(book!=null&&!busy){stopSpeech();savePosition();transferId=book.id;dialog="";transferExport.launch("kitap-"+book.id.take(12)+".haybook")}};BookKey("HayBook aktarımını aç",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){dialog="";transferImport.launch(arrayOf("*/*"))};Text("Yalnızca kişisel kullanım ve aktarma hakkın olan kitapları taşı. Dosya notlarını da içerir.",color=BookMuted,fontSize=11.sp)}
                 "Kitap ekle"->{Text("Birden fazla dosya seçebilir, doğrudan HTTPS kitap bağlantısı yapıştırabilir veya telefondan HayBook aktarımı açabilirsin.",color=BookInk,fontSize=12.sp);BookKey("Dosya / çoklu seçim",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){dialog="";importFile()};OutlinedTextField(importAddress,{importAddress=it.take(2048)},label={Text("Doğrudan kitap dosyası HTTPS adresi")},modifier=Modifier.fillMaxWidth());BookKey("Bağlantıdan indir",Icons.Rounded.Download,Modifier.fillMaxWidth()){importLink()};BookKey("HayBook aktarımı aç",Icons.Rounded.PhoneAndroid,Modifier.fillMaxWidth()){dialog="";transferImport.launch(arrayOf("*/*"))}}
-                "Türkçeye çevir"->{Text("Kitabın tüm çıkarılabilir metni Türkçeye çevrilir ve ayrı bir kitap olarak saklanır. İlk kullanımda dil modeli indirilir. Orijinal kitap korunur. Taranmış PDF/çizgi roman için OCR gerekir.",color=BookInk,fontSize=12.sp);Text("Kaynak dil: "+Locale.forLanguageTag(translationSource.ifBlank{language}).getDisplayLanguage(Locale("tr","TR")),color=BookGold);BookKey("Kitabın tamamını Türkçeye çevir",Icons.Rounded.Translate,Modifier.fillMaxWidth()){translateBook()};BookKey("Kaynak dili seç",Icons.Rounded.Language,Modifier.fillMaxWidth()){dialog="Çeviri dili"}}
+                "Metni çıkar"->{Text("PDF içindeki yazılar doğrudan çıkarılır; taranmış ve görsel sayfalarda Latin alfabesi OCR kullanılır. İşlem cihazda yapılır. Orijinal dosya korunur, okunamayan sayfalar işaretlenir. OCR her yazı dilini desteklemez ve hata yapabilir.",color=BookInk,fontSize=12.sp);BookKey("Okunabilir kitap oluştur",Icons.Rounded.TextFields,Modifier.fillMaxWidth()){extractReadableBook()}}
+                "Türkçeye çevir"->{Text("Kitabın tüm çıkarılabilir metni Türkçeye çevrilir ve ayrı bir kitap olarak saklanır. İlk kullanımda dil modeli indirilir. Orijinal kitap korunur. Taranmış PDF/çizgi romanlarda önce Metni çıkar seçeneğini kullan.",color=BookInk,fontSize=12.sp);Text("Kaynak dil: "+Locale.forLanguageTag(translationSource.ifBlank{language}).getDisplayLanguage(Locale("tr","TR")),color=BookGold);BookKey("Kitabın tamamını Türkçeye çevir",Icons.Rounded.Translate,Modifier.fillMaxWidth()){translateBook()};BookKey("Kaynak dili seç",Icons.Rounded.Language,Modifier.fillMaxWidth()){dialog="Çeviri dili"}}
                 "Çeviri dili"->{com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages().filter{it!="tr"}.sortedBy{Locale.forLanguageTag(it).getDisplayLanguage(Locale("tr","TR"))}.forEach{code->BookKey(Locale.forLanguageTag(code).getDisplayLanguage(Locale("tr","TR")),Icons.Rounded.Language,Modifier.fillMaxWidth(),translationSource==code){translationSource=code;dialog="Türkçeye çevir"}}}
                 "Kitap ara"->{OutlinedTextField(query,{query=it.take(100)},singleLine=true,label={Text("Kitap veya yazar")},modifier=Modifier.fillMaxWidth());BookKey("Ara",Icons.Rounded.Search,Modifier.fillMaxWidth()){dialog=""};BookKey("Aramayı temizle",Icons.Rounded.Close,Modifier.fillMaxWidth()){query="";dialog=""}}
                 "Kitap filtreleri"->{Text("Yaş grubu",color=BookGold);(listOf("Tümü")+hayBookAges).forEach{v->BookKey(v,Icons.Rounded.Person,Modifier.fillMaxWidth(),ageFilter==v){ageFilter=v}};Text("Dil",color=BookGold);(listOf("Tümü")+hayBookLanguages).forEach{v->BookKey(v,Icons.Rounded.Language,Modifier.fillMaxWidth(),languageFilter==v){languageFilter=v}};Text("Tür",color=BookGold);(listOf("Tümü")+hayBookGenres+catalog.map{it.category}+"Hikâye").distinct().forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.fillMaxWidth(),genreFilter==v){genreFilter=v}}}
