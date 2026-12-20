@@ -4608,7 +4608,7 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
         Row(Modifier.weight(1f).fillMaxHeight().clip(shape).background(hayalSurfaceBrush(theme)).border(.7.dp,hayalOutline(theme),shape).padding(2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             val items=listOf(Triple("home","ANA",Icons.Rounded.Home),Triple("tv","HAYPLAYER",Icons.Rounded.PlayArrow),Triple("hayfeed","HAYBOOK",Icons.Rounded.Favorite),Triple("haycast","HAYCAST",Icons.Rounded.Tv),Triple("apps","UYGULAMALAR",Icons.Rounded.Apps),Triple("recent","AÇIKLAR",Icons.Rounded.Apps),Triple("search","ARA",Icons.Rounded.Search))
             items.forEach { (key,label,icon) ->
-                if(key=="recent" || TopNavButtonPrefs.visible(context,key)) {
+                if(HayalSections.pageEnabled(context,key)&&(key=="recent" || TopNavButtonPrefs.visible(context,key))) {
                     val selected=active==key || (key=="tv" && active=="haytv")
                     val itemShape=RoundedCornerShape(7.dp)
                     FocusBox(Modifier.weight(if(key=="apps" && !tiny) 1.2f else 1f).fillMaxHeight(),itemShape,bareSurface=true,showFocusBorder=false,onLongClick={if(key=="home" && onHomeEdit!=null) onHomeEdit() else onEdit(when(key){"home"->"nav_ana";"tv"->"nav_hayplayer";"search"->"search";"apps"->"nav_ana";else->"nav_"+key})},onClick={if(key=="apps") ui.goApps("Tümü") else ui.go(if(key=="tv") "haytv" else key)}) { focused ->
@@ -4695,6 +4695,7 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
             verticalArrangement = Arrangement.spacedBy(if(gold) 2.dp else 4.dp), horizontalAlignment=Alignment.CenterHorizontally) {
             entries.forEach { entry ->
                 val pref = when(entry.route) { "haytv" -> "tv"; "hayfeed" -> "haylife"; "home","haylife","haycast","search" -> entry.route; else -> null }
+                if(!HayalSections.pageEnabled(context,entry.route)|| (entry.route in setOf("movies","series","channels")&&!HayalSections.enabled(context,"player")))return@forEach
                 if(pref != null && !TopNavButtonPrefs.visible(context,pref)) return@forEach
                 val selected = entry.route == active
                 FocusBox(Modifier.fillMaxWidth().height(if(gold) 31.dp else 29.dp), RoundedCornerShape(50), bareSurface=true, showFocusBorder=false, onLongClick=onMenuEdit,
