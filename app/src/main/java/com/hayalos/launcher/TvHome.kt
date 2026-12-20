@@ -4926,6 +4926,7 @@ private fun ReferenceArtHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, nar
                 }
             }
         } else Spacer(Modifier.weight(1f))
+        FocusBox(Modifier.width(if(tiny)32.dp else 65.dp).height(30.dp),RoundedCornerShape(7.dp),onClick={ui.go("recent")}) { focused -> Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){Icon(Icons.Rounded.Layers,"Açık uygulamalar",tint=homeInk(theme),modifier=Modifier.size(16.dp));if(!tiny)Text("Açıklar",color=homeInk(theme),fontSize=9.sp)} }
         if (TopNavButtonPrefs.visible(context,"search")) FocusBox(Modifier.width(if (gold && !tiny) 138.dp else 27.dp).height(27.dp), RoundedCornerShape(50),
             bareSurface=true, onClick={ui.go("search")},onLongClick=onEdit) { focused ->
             Row(Modifier.fillMaxSize().then(if(gold) Modifier.clip(RoundedCornerShape(50)).background(hayalSurfaceBrush(theme,focused)).border(1.dp,hayalOutline(theme,focused),RoundedCornerShape(50)) else Modifier).padding(horizontal=4.dp),
