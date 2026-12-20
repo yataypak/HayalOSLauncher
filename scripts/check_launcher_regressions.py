@@ -96,6 +96,22 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("import androidx.compose.material.icons.rounded.MenuBook", source("TvHome.kt"))
         self.assertIn("HayBookLibrary.isBookUri", source("PhoneEditCenter.kt"))
 
+    def test_haybook_tv_navigation_routing(self):
+        reader = source("HayBookPage.kt")
+        main = source("MainActivity.kt")
+        for marker in ("NativeKey.KEYCODE_DPAD_UP->moveReadingOffset(-1)",
+                       "NativeKey.KEYCODE_DPAD_DOWN->moveReadingOffset(1)",
+                       "NativeKey.KEYCODE_DPAD_LEFT->turn(-1)",
+                       "NativeKey.KEYCODE_DPAD_RIGHT->turn(1)",
+                       "page=spreadStart(speakPage)", "page=spreadStart(next)",
+                       "targetPage !in textPages.indices", "getLineStart(line)",
+                       "scroll.viewportSize", "if(wide&&controls&&showLibrary)",
+                       "if(openMenu){if(e.type==KeyEventType.KeyUp)controls=true}"):
+            self.assertIn(marker, reader)
+        local_keys = main.split('page in setOf("hayfeed","haylife","haybook") && native.keyCode', 1)[1].split("false //", 1)[0]
+        for key in ("KEYCODE_PAGE_UP", "KEYCODE_PAGE_DOWN", "KEYCODE_MEDIA_PLAY_PAUSE", "KEYCODE_BUTTON_L1", "KEYCODE_BUTTON_R1"):
+            self.assertIn(key, local_keys)
+
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")
         remote = source("HayTvPhoneRemote.kt")
