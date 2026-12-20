@@ -572,7 +572,7 @@ internal fun HayTvPlayerPage(
     var lastResumeSavedBucket by remember { mutableLongStateOf(-1L) }
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
     val detailRecordRequest=remember(context,pendingHomeOpen){
-        val request=context.getSharedPreferences("hayal_detail_record",Context.MODE_PRIVATE)
+        val request=context.getSharedPreferences("hayal_detail_record",android.content.Context.MODE_PRIVATE)
         val source=request.getString("source","").orEmpty();val item=request.getString("item","").orEmpty()
         val age=System.currentTimeMillis()-request.getLong("at",0)
         request.edit().clear().apply()
