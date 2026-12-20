@@ -220,8 +220,8 @@ fun FocusBox(
     bareSurface: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onDoubleClick: (() -> Unit)? = null,
-    scaleOnFocus: Boolean = true,
     onClick: () -> Unit,
+    scaleOnFocus: Boolean = true,
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
     var actualFocus by remember { mutableStateOf(false) }
