@@ -75,7 +75,7 @@ internal object HayBookLibrary{
         "pdf"->PdfRenderer(ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY)).use{HayBookContent(pdfCount=it.pageCount)}
         "epub"->HayBookContent(epub(f).third)
         "fb2"->HayBookContent(fb2(f).third)
-        "txt"->HayBookContent(paginate(String(read(f.inputStream()),Charsets.UTF_8).removePrefix("\uFEFF")))
+        "txt"->{val raw=String(read(f.inputStream()),Charsets.UTF_8).removePrefix("\uFEFF");HayBookContent(if(b.origin.startsWith("Tanzil Quran Text")||b.origin.startsWith("Elmalılı meal"))versePages(raw)else paginate(raw))}
         "cbz"->ZipFile(f).use{z->require(z.size()<=15000);HayBookContent(images=z.entries().asSequence().filter{!it.isDirectory&&it.name.substringAfterLast('.').lowercase() in setOf("jpg","jpeg","png","webp")}.map{it.name}.sortedBy{it.replace(Regex("\\d+")){m->m.value.padStart(12,'0')}}.toList())}
         else->HayBookContent()
     }}
@@ -106,6 +106,37 @@ internal object HayBookLibrary{
         tags(c,record.id,HayBookTags("Belirtilmemiş","Türkçe",genre.takeIf{it in hayBookGenres}?:"Diğer"))
         return record
     }
+    private fun versePages(raw:String):List<String>{
+        val rows=raw.lineSequence().filter{it.isNotBlank()}.toList()
+        val pages=mutableListOf<String>();val buffer=StringBuilder()
+        var chapter=""
+        for(row in rows){
+            val nextChapter=if(row.matches(Regex("[0-9]+\\|[0-9]+\\|.+")))row.substringBefore('|') else ""
+            if(buffer.isNotEmpty()&&(buffer.length+row.length>1050||chapter!=nextChapter)){pages.add(buffer.toString());buffer.clear()}
+            if(buffer.isNotEmpty())buffer.append("\n\n")
+            buffer.append(row);chapter=nextChapter
+        }
+        if(buffer.isNotEmpty())pages.add(buffer.toString())
+        return pages
+    }
+    fun downloadElmalili(c:Context):HayBookRecord{
+        val origin="Elmalılı meal • Tanzil / fawazahmed0"
+        books(c).firstOrNull{it.origin==origin}?.let{return it}
+        val url=URL("https://raw.githubusercontent.com/fawazahmed0/quran-api/93e6f64925ae76273520d636fcaaf061129f2316/editions/tur-elmalilihamdiya.json")
+        val conn=url.openConnection() as HttpURLConnection;conn.connectTimeout=10000;conn.readTimeout=25000;conn.instanceFollowRedirects=false
+        try{
+            require(conn.responseCode==200){"Meal kaynağı HTTP "+conn.responseCode}
+            val data=JSONObject(String(read(conn.inputStream,6_000_000),Charsets.UTF_8)).getJSONArray("quran")
+            require(data.length()==6236)
+            val seen=mutableSetOf<Pair<Int,Int>>()
+            val rows=(0 until data.length()).map{i->val row=data.getJSONObject(i);val chapter=row.getInt("chapter");val verse=row.getInt("verse");val text=row.getString("text");require(chapter in 1..114&&verse>0&&text.isNotBlank()&&seen.add(chapter to verse));Triple(chapter,verse,text)}
+            require(rows.first().first==1&&rows.first().second==1&&rows.last().first==114&&rows.last().second==6&&rows.map{it.first}.distinct().size==114)
+            require(rows.zipWithNext().all{(a,b)->(a.first==b.first&&b.second==a.second+1)||(b.first==a.first+1&&b.second==1)})
+            val body=rows.joinToString("\n"){(chapter,verse,text)->"$chapter|$verse|$text"}+"\n\nElmalılı Muhammed Hamdi Yazır (1878–1942) • Hak Dini Kur’an Dili meal metni. Dijital kaynak: Tanzil / fawazahmed0 quran-api tur-elmalilihamdiya (sadeleştirilmemiş olarak listelenen sürüm; matbu baskı karşılaştırması ayrıca gerekir). Türkiye'de özgün metin kamu malı; modern sadeleştirmeler dahil değildir.\nhttps://tanzil.net/trans/\nhttps://github.com/fawazahmed0/quran-api"
+            val record=ingest(c,"Kur’an-ı Kerim • Elmalılı Türkçe meal.txt","txt",origin,body.byteInputStream(),"Elmalılı Muhammed Hamdi Yazır")
+            tags(c,record.id,HayBookTags("Belirtilmemiş","Türkçe","Din"));return record
+        }finally{conn.disconnect()}
+    }
     fun downloadQuran(c:Context):HayBookRecord {
         val origin="Tanzil Quran Text (Uthmani 1.1) • https://tanzil.net/"
         books(c).firstOrNull{it.origin==origin}?.let{return it}
@@ -132,7 +163,7 @@ internal object HayBookLibrary{
     }
     fun exportTransfer(c:Context,b:HayBookRecord,u:Uri){
         val pos=position(c,b.id);val tag=tags(c,b.id)
-        val meta=JSONObject().put("version",1).put("title",b.title).put("author",b.author).put("format",b.format).put("page",pos.page).put("offset",pos.offset).put("audio",pos.audio).put("age",tag.age).put("language",tag.language).put("genre",tag.genre)
+        val meta=JSONObject().put("version",1).put("title",b.title).put("author",b.author).put("format",b.format).put("origin",b.origin).put("page",pos.page).put("offset",pos.offset).put("audio",pos.audio).put("age",tag.age).put("language",tag.language).put("genre",tag.genre)
         val marksArray=JSONArray();marks(c,b.id).take(2000).forEach{marksArray.put(JSONObject().put("p",it.page).put("o",it.offset).put("a",it.audio))}
         val notesArray=JSONArray();notes(c,b.id).take(1000).forEach{notesArray.put(JSONObject().put("p",it.page).put("o",it.offset).put("t",it.text.take(2000)))}
         meta.put("marks",marksArray).put("notes",notesArray).put("favorite",b.id in favorites(c))
@@ -153,7 +184,7 @@ internal object HayBookLibrary{
             require(z.nextEntry?.name=="book."+format){"Kitap dosyası eksik."}
             val title=meta.optString("title","Kitap").take(160);val author=meta.optString("author").take(100)
             val nonClosing=object:java.io.FilterInputStream(z){override fun close(){}}
-            val record=ingest(c,title+"."+format,format,"HayBook aktarımı",nonClosing,author)
+            val original=meta.optString("origin");val restoredOrigin=if(original.startsWith("Tanzil Quran Text")||original.startsWith("Elmalılı meal"))original.take(200)else "HayBook aktarımı";val record=ingest(c,title+"."+format,format,restoredOrigin,nonClosing,author)
             z.closeEntry()
             val total=if(isAudio(record))0 else load(record).count
             fun page(v:Int)=v.coerceIn(0,(total-1).coerceAtLeast(0))

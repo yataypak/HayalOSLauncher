@@ -77,6 +77,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("HayBookHeritage", reader)
         self.assertIn("HayBookWriter", reader)
         self.assertIn("downloadQuran", lib)
+        self.assertIn("downloadElmalili", lib)
+        self.assertIn("versePages", lib)
         self.assertIn("createAuthored", lib)
         self.assertIn("Kitap filtreleri", reader)
         self.assertIn("exportTransfer", lib)

@@ -25,7 +25,7 @@ internal data class HeritageEdition(val label:String,val url:String)
 internal data class HeritageWork(val title:String,val author:String,val language:String,val category:String,val editions:List<HeritageEdition>,val nativeId:Int=0,val nativeLang:String="en")
 private fun ed(label:String,url:String)=HeritageEdition(label,url)
 private val heritage=listOf(
-    HeritageWork("Kur’an-ı Kerim","Tanzil • Diyanet","Arapça","İslam",listOf(ed("Arapça asıl • Diyanet","https://kuran.diyanet.gov.tr/"),ed("Türkçe meal ve tefsir • Diyanet","https://kuran.diyanet.gov.tr/tefsir"),ed("Elmalılı ve diğer meal seçenekleri • Tanzil","https://tanzil.net/trans/"),ed("Kur’an okuma ve tilavet","https://tanzil.net/"))),
+    HeritageWork("Kur’an-ı Kerim","Tanzil • Diyanet","Arapça","İslam",listOf(ed("Arapça asıl • Diyanet","https://kuran.diyanet.gov.tr/"),ed("Türkçe meal ve tefsir • Diyanet","https://kuran.diyanet.gov.tr/tefsir"),ed("Elmalılı ve diğer meal seçenekleri • Tanzil","https://tanzil.net/trans/"),ed("Elmalılı özgün meal • Vikikaynak","https://tr.wikisource.org/wiki/Kur%27an"),ed("Kur’an okuma ve tilavet","https://tanzil.net/"))),
     HeritageWork("Hadis ve siyer","Diyanet Dijital","Arapça / Türkçe","İslam",listOf(ed("Hadis kitapları ve siyer • yayıncı arşivi","https://dijital.diyanet.gov.tr/"),ed("İlahi Hadisler • Hasan Hüsnü Erdem","https://dijital.diyanet.gov.tr/Kitaplik/hadis-ve-siyer/ilahi-hadisler?id=380"),ed("Hadislerle Adım Adım Hacca","https://dijital.diyanet.gov.tr/Kitaplik/ilmihal-fikih/hadislerle-adim-adim-hacca?id=6554"))),
     HeritageWork("Mesnevî-i Ma'nevî","Mevlânâ Celâleddîn-i Rûmî","Farsça","Tasavvuf",listOf(ed("Türkçe çeviri • Derya Örs, Hicabi Kırlangıç (YEK)","https://ekitap.yek.gov.tr/Uploads/ProductsFiles/_55.%20Mesnevi%20%C5%9Eerif.pdf"),ed("Farsça yazma nüsha ve çeviri • kütüphane kaydı","https://kutuphane.ttk.gov.tr/details?detailType=modal&id=585646&materialType=KT&query=Dil."))),
     HeritageWork("Tevrat / Tanah","İbrani kutsal metinleri","İbranice / Aramice","Yahudilik",listOf(ed("İbranice özgün metin • Sefaria","https://www.sefaria.org/Genesis"),ed("Türkçe Eski Ahit çevirileri • Kutsal Kitap","https://www.bible.com/tr/languages/tur"))),
@@ -46,7 +46,7 @@ private val heritage=listOf(
     HeritageWork("İlahi Komedya • Cehennem","Dante Alighieri","İtalyanca","Şiir ve destan",listOf(ed("İtalyanca özgün metin • Gutenberg","https://www.gutenberg.org/ebooks/997"),ed("İngilizce çeviri • Gutenberg","https://www.gutenberg.org/ebooks/1008")),997,"it")
 )
 private fun archiveOpen(ctx:Context,url:String,failed:()->Unit){runCatching{require(Uri.parse(url).scheme=="https");ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{failed()}}
-@Composable internal fun HayBookHeritage(poetry:Boolean,onDownload:(HayBookCatalog)->Unit,onQuran:()->Unit){
+@Composable internal fun HayBookHeritage(poetry:Boolean,onDownload:(HayBookCatalog)->Unit,onQuran:()->Unit,onMeal:()->Unit){
     val ctx=LocalContext.current
     var query by rememberSaveable{mutableStateOf("")}
     var category by rememberSaveable{mutableStateOf("Tümü")}
@@ -63,7 +63,7 @@ private fun archiveOpen(ctx:Context,url:String,failed:()->Unit){runCatching{requ
         BookPanel(Modifier.fillMaxWidth()){
             Text(work.title,color=archiveGold,fontSize=15.sp,fontWeight=FontWeight.Bold)
             Text(work.author+" • Özgün dil: "+work.language,color=archiveMuted,fontSize=11.sp)
-            if(work.title=="Kur’an-ı Kerim")BookKey("Arapça aslı indir ve oku • Tanzil",Icons.Rounded.Download,Modifier.fillMaxWidth(),action=onQuran)
+            if(work.title=="Kur’an-ı Kerim"){BookKey("Arapça aslı indir ve oku • Tanzil",Icons.Rounded.Download,Modifier.fillMaxWidth(),action=onQuran);BookKey("Elmalılı Türkçe meali indir ve oku",Icons.Rounded.Download,Modifier.fillMaxWidth(),action=onMeal)}
             if(work.nativeId>0)BookKey("HayBook'ta indir • "+if(work.nativeLang=="it")"İtalyanca asıl" else "İngilizce çeviri",Icons.Rounded.Download,Modifier.fillMaxWidth()){onDownload(HayBookCatalog(work.nativeId,work.title,work.author,work.category,work.nativeLang))}
             work.editions.forEach{edition->BookKey(edition.label,Icons.Rounded.OpenInNew,Modifier.fillMaxWidth()){archiveOpen(ctx,edition.url){message="Kaynak açılamadı."}}}
         }
