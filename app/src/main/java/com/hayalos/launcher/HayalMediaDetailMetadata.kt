@@ -17,7 +17,7 @@ internal data class DetailMetadata(
     val imdb:String="",val poster:String="",val backdrop:String="",val description:String="",
     val year:String="",val runtime:String="",val rating:String="",val genres:List<String> = emptyList(),
     val cast:List<DetailActor> = emptyList(),val trailer:String="",val episodes:List<DetailEpisode> = emptyList(),
-    val attribution:String=""
+    val attribution:String="",val trailerLanguage:String="",val synopsisLanguage:String="",val originalTitle:String="",val turkishTitle:String=""
 )
 internal object HayalMediaDetailMetadata {
     private val cache=ConcurrentHashMap<String,Pair<Long,DetailMetadata>>()
@@ -36,10 +36,11 @@ internal object HayalMediaDetailMetadata {
     }
     private fun json(address:String,token:String=""):JSONObject{
         val url=URL(address)
-        require(url.protocol=="https"&&url.host in setOf("v3-cinemeta.strem.io","api.themoviedb.org","api.tvmaze.com"))
+        require(url.protocol=="https"&&url.host in setOf("v3-cinemeta.strem.io","api.themoviedb.org","api.tvmaze.com","query.wikidata.org","tr.wikipedia.org","www.wikidata.org"))
         val connection=url.openConnection() as HttpURLConnection
         connection.connectTimeout=7000;connection.readTimeout=10000;connection.instanceFollowRedirects=false
         connection.setRequestProperty("Accept","application/json")
+        connection.setRequestProperty("User-Agent","HayalOSLauncher/1.0 (https://github.com/yataypak/HayalOSLauncher)")
         if(token.isNotBlank()&&url.host=="api.themoviedb.org")connection.setRequestProperty("Authorization","Bearer "+token)
         try{
             require(connection.responseCode==200){"Metadata HTTP "+connection.responseCode}
@@ -72,6 +73,30 @@ internal object HayalMediaDetailMetadata {
                 if(matches.size==1){id=matches.first();break}
             }
         }
+        if(id.isBlank()&&token.isNotBlank()){
+            val type=if(kind=="series")"tv" else "movie"
+            val matches=runCatching{json("https://api.themoviedb.org/3/search/"+type+"?language=tr-TR&query="+Uri.encode(title),token).optJSONArray("results").objects().filter{
+                (sameTitle(title,it.field("title").ifBlank{it.field("name")})||sameTitle(title,it.field("original_title").ifBlank{it.field("original_name")}))&&compatibleYear(year,it.field("release_date").ifBlank{it.field("first_air_date")})
+            }}.getOrDefault(emptyList())
+            if(matches.size==1){id=runCatching{imdbId(json("https://api.themoviedb.org/3/"+type+"/"+matches.first().optInt("id")+"/external_ids",token).field("imdb_id"))}.getOrDefault("")}
+        }
+        if(id.isBlank()){
+            // Turkish Wikipedia title lookup, accepted only when Wikidata confirms the title/year and IMDb identity.
+            id=runCatching{
+                val pages=json("https://tr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch="+Uri.encode(title)+"&gsrlimit=5&prop=pageprops&format=json&formatversion=2").optJSONObject("query")?.optJSONArray("pages").objects()
+                val ids=pages.mapNotNull{page->
+                    if(!sameTitle(title,page.field("title").substringBefore(" (")))return@mapNotNull null
+                    val q=page.optJSONObject("pageprops")?.field("wikibase_item").orEmpty()
+                    if(!q.matches(Regex("Q[0-9]+")))return@mapNotNull null
+                    val entity=json("https://www.wikidata.org/wiki/Special:EntityData/"+q+".json").optJSONObject("entities")?.optJSONObject(q)?:return@mapNotNull null
+                    val claims=entity.optJSONObject("claims")
+                    val date=claims?.optJSONArray("P577").objects().firstOrNull()?.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.optJSONObject("value")?.field("time").orEmpty()
+                    if(!compatibleYear(year,date))return@mapNotNull null
+                    claims?.optJSONArray("P345").objects().mapNotNull{it.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.field("value")?.let(::imdbId)?.takeIf{it.isNotBlank()}}.singleOrNull()
+                }.distinct()
+                ids.singleOrNull().orEmpty()
+            }.getOrDefault("")
+        }
         if(id.isBlank())return@withContext null
         val meta=runCatching{json("https://v3-cinemeta.strem.io/meta/"+kind+"/"+id+".json").getJSONObject("meta")}.getOrNull()
         val trailer=meta?.optJSONArray("trailers").objects().firstNotNullOfOrNull{it.field("source").takeIf{s->s.matches(Regex("[A-Za-z0-9_-]{11}"))}}.orEmpty()
@@ -79,21 +104,24 @@ internal object HayalMediaDetailMetadata {
             val season=v.optInt("season",-1);val number=v.optInt("episode",-1)
             if(season<0||number<1)null else DetailEpisode(season,number,v.field("title").ifBlank{v.field("name")},picture(v.field("thumbnail")),v.field("overview"))
         }.sortedWith(compareBy({it.season},{it.number})).distinctBy{it.season to it.number}
-        var result=DetailMetadata(id,picture(meta?.field("poster").orEmpty()),picture(meta?.field("background").orEmpty()),meta?.field("description").orEmpty(),meta?.field("releaseInfo").orEmpty(),meta?.field("runtime").orEmpty(),meta?.field("imdbRating").orEmpty(),meta?.optJSONArray("genres").strings(),meta?.optJSONArray("cast").strings().map{DetailActor(it)},trailer,episodes,if(meta!=null)"Cinemeta / IMDb" else "")
+        var result=DetailMetadata(id,picture(meta?.field("poster").orEmpty()),picture(meta?.field("background").orEmpty()),meta?.field("description").orEmpty(),meta?.field("releaseInfo").orEmpty(),meta?.field("runtime").orEmpty(),meta?.field("imdbRating").orEmpty(),meta?.optJSONArray("genres").strings(),meta?.optJSONArray("cast").strings().map{DetailActor(it)},trailer,episodes,if(meta!=null)"Cinemeta / IMDb" else "",originalTitle=meta?.field("name").orEmpty(),synopsisLanguage=if(meta?.field("description").orEmpty().isNotBlank())"en" else "")
         if(token.isNotBlank()){
             val enriched=runCatching{
                 val type=if(kind=="series")"tv" else "movie"
                 val found=json("https://api.themoviedb.org/3/find/"+id+"?external_source=imdb_id&language=tr-TR",token).optJSONArray(type+"_results").objects().singleOrNull()?:error("Eşleşme yok")
                 val tmdbId=found.optInt("id");require(tmdbId>0)
-                val detail=json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"?language=tr-TR&append_to_response=credits,videos",token)
+                val detail=json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"?language=tr-TR&append_to_response=credits,videos&include_video_language=tr,en,null",token)
                 val actors=detail.optJSONObject("credits")?.optJSONArray("cast").objects().map{DetailActor(it.field("name"),it.field("character"),tmdbPicture(it.field("profile_path"),"w185"))}.filter{it.name.isNotBlank()}.take(50)
-                val tmdbTrailer=detail.optJSONObject("videos")?.optJSONArray("results").objects().firstNotNullOfOrNull{v->v.field("key").takeIf{v.field("site")=="YouTube"&&v.field("type")=="Trailer"&&it.matches(Regex("[A-Za-z0-9_-]{11}"))}}.orEmpty()
+                val trailerRow=detail.optJSONObject("videos")?.optJSONArray("results").objects().filter{v->v.field("site")=="YouTube"&&v.field("type")=="Trailer"&&v.field("key").matches(Regex("[A-Za-z0-9_-]{11}"))}.sortedWith(compareByDescending<JSONObject>{it.field("iso_639_1")=="tr"}.thenByDescending{it.optBoolean("official")}).firstOrNull()
+                val tmdbTrailer=trailerRow?.field("key").orEmpty()
                 result.copy(
                     poster=tmdbPicture(detail.field("poster_path"),"w500").ifBlank{result.poster},
                     backdrop=tmdbPicture(detail.field("backdrop_path"),"w1280").ifBlank{result.backdrop},
                     description=detail.field("overview").ifBlank{result.description},
                     genres=detail.optJSONArray("genres").objects().map{it.field("name")}.filter{it.isNotBlank()}.ifEmpty{result.genres},
-                    cast=actors.ifEmpty{result.cast},trailer=tmdbTrailer.ifBlank{result.trailer},
+                    cast=actors.ifEmpty{result.cast},trailer=tmdbTrailer.ifBlank{result.trailer},trailerLanguage=trailerRow?.field("iso_639_1").orEmpty(),
+                    synopsisLanguage=if(detail.field("overview").isNotBlank())"tr" else result.synopsisLanguage,
+                    turkishTitle=detail.field("title").ifBlank{detail.field("name")},originalTitle=detail.field("original_title").ifBlank{detail.field("original_name")}.ifBlank{result.originalTitle},
                     attribution=if(meta!=null)"Cinemeta / IMDb • TMDB" else "TMDB"
                 )
             }.getOrNull()
@@ -115,6 +143,22 @@ internal object HayalMediaDetailMetadata {
                     cast=cast.ifEmpty{result.cast},attribution=listOf(result.attribution,"TVmaze").filter{it.isNotBlank()}.joinToString(" • "))
             }.getOrNull()
             if(enriched!=null)result=enriched
+        }
+        // IMDb-bound Wikidata entries provide open actor images and a Turkish article, without a TMDB key.
+        if(result.synopsisLanguage!="tr"||result.cast.none{it.image.isNotBlank()}){
+            val wikidata=runCatching{
+                val sparql="SELECT ?film ?article ?actorLabel ?image WHERE { ?film wdt:P345 \""+id+"\" . OPTIONAL { ?article schema:about ?film ; schema:isPartOf <https://tr.wikipedia.org/> . } OPTIONAL { ?film wdt:P161 ?actor . OPTIONAL { ?actor wdt:P18 ?image . } } SERVICE wikibase:label { bd:serviceParam wikibase:language \"tr,en\" . } } LIMIT 80"
+                json("https://query.wikidata.org/sparql?format=json&query="+Uri.encode(sparql)).optJSONObject("results")?.optJSONArray("bindings").objects()
+            }.getOrDefault(emptyList())
+            fun binding(row:JSONObject,key:String)=row.optJSONObject(key)?.field("value").orEmpty()
+            val images=wikidata.mapNotNull{row->val name=binding(row,"actorLabel");val image=binding(row,"image").replaceFirst("http://commons.wikimedia.org/","https://commons.wikimedia.org/");if(name.isBlank()||name.matches(Regex("Q[0-9]+"))||!image.startsWith("https://commons.wikimedia.org/"))null else DetailActor(name,image=image+"?width=185")}.distinctBy{normalized(it.name)}
+            val actors=if(result.cast.isEmpty())images else result.cast.map{actor->if(actor.image.isNotBlank())actor else images.firstOrNull{normalized(it.name)==normalized(actor.name)}?.let{actor.copy(image=it.image)}?:actor}
+            val article=wikidata.map{binding(it,"article")}.firstOrNull{it.startsWith("https://tr.wikipedia.org/wiki/")}.orEmpty()
+            val extract=if(article.isNotBlank()&&result.synopsisLanguage!="tr")runCatching{
+                val page=Uri.decode(article.substringAfter("/wiki/")).replace('_',' ')
+                json("https://tr.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&format=json&formatversion=2&titles="+Uri.encode(page)).optJSONObject("query")?.optJSONArray("pages").objects().firstOrNull()?.field("extract").orEmpty().take(1800)
+            }.getOrDefault("") else ""
+            if(images.isNotEmpty()||extract.isNotBlank())result=result.copy(cast=actors,description=extract.ifBlank{result.description},synopsisLanguage=if(extract.isNotBlank())"tr" else result.synopsisLanguage,attribution=listOf(result.attribution,if(images.isNotEmpty())"Wikidata / Wikimedia Commons" else "",if(extract.isNotBlank())"Türkçe Vikipedi (CC BY-SA)" else "").filter{it.isNotBlank()}.joinToString(" • "))
         }
         if(result.attribution.isBlank())return@withContext null
         if(cache.size>100)cache.clear()
