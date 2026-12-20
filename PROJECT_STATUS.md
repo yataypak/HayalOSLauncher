@@ -315,3 +315,8 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Alt çubuk tek yatay kaydırma alanı, odak konturları, kanal kartında tek odak dinleyicisi, diyaloglarda doğrudan HayPlayer pencere yönlendirmesi, gamepad A / OK davranışı ve odak geri dönüşü.
 - Bilgi paneli ölçeği gerçek üst panele uygulanır, favori aşağı taşıma kayıt ayırıcı hatası düzeltildi. Tuş atamasında yön/OK/Geri ve sistem tuşları korunur.
 - Android test kaynağı eklendi; gerçek TV/Box kumanda, ekran taşması, ayar kaydırıcıları ve yayın testleri açık; APK derlemesi ayrıca doğrulanmalıdır.
+
+## HayPlayer Akıllı 3D — onaylı HTML tasarımı (20.12.2026)
+- Sol üst yayın kartı, sağ üst Kaynak/EPG/tam ekran ve alt tek kontrol barı native Compose ile yeniden yapıldı; video yüzeyi ve oynatma motoru korundu.
+- İçerik türü, kategori ve yatay liste aynı açılır alanda dönüşümlü görünür; ses barı −/+ ile bağlıdır. Araçlar Görüntü, Yayın, Kütüphane ve Sistem sekmelerine ayrıldı.
+- Fiziksel Android TV/telefon görünüm karşılaştırması ve gerçek oynatma testi yapılmadan piksel eşitliği iddia edilmez.

@@ -65,13 +65,13 @@ class LauncherRegressionGuards(unittest.TestCase):
         modal = player.split("val playerModalOpen =", 1)[1].split("val playerPanelOpen =", 1)[0]
         for state in ("pinDialog", "pinSetupDialog", "infoDialog", "historyDialog", "backupDialog", "captionDialog", "trackDialogType", "remoteResetConfirm", "receivedDeleteCandidate", "sourceCenterVisible", "settingsDialog", "recordingsDialog"):
             self.assertIn(state, modal)
-        self.assertIn("val playerPanelOpen = toolsDrawer || libraryDialog || epgDialog || playerModalOpen", player)
+        self.assertIn("val playerPanelOpen = toolsDrawer || libraryDialog || epgDialog || playerModalOpen || adaptiveTray", player)
         self.assertIn("if (controlsVisible && !playerPanelOpen && controlsHideSeconds > 0)", player)
 
     def test_player_single_entry_and_focus_routing(self):
         player = source("HayTvPlayer.kt")
         helper = source("HayTvRemoteNavigation.kt")
-        self.assertEqual(player.count('PlayerTopAction(Icons.Rounded.CalendarMonth, "EPG"'), 1)
+        self.assertEqual(player.count('HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"'), 1)
         self.assertNotIn('PlayerBottomIcon(Icons.Rounded.EventNote, "EPG rehberi"', player)
         self.assertNotIn("quickMenuDialog", player)
         self.assertNotIn("TrackSelectionDialogBuilder", player)
@@ -126,7 +126,13 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertNotIn("channelRailVertical", player)
         self.assertIn("Single horizontal channel rail", player)
         self.assertIn("hayalSurfaceBrush(LocalTheme.current", player)
-        self.assertIn("PlayerBottomControls(", player)
+        self.assertIn("HayPlayerKey(", player)
+        self.assertIn('if (adaptiveTray == "none")', player)
+        self.assertIn('adaptiveTray = "channels"', player)
+        self.assertIn("adjustVolume(-.05f)", player)
+        self.assertIn("adjustVolume(.05f)", player)
+        self.assertIn('listOf("Görüntü", "Yayın", "Kütüphane", "Sistem")', player)
+        self.assertNotIn("PlayerBottomControls(", player)
         for name in ("TvHome.kt", "HayFeedPage.kt", "PhoneEditCenter.kt", "Pages.kt", "Ui.kt"):
             self.assertIn("hayalSurfaceBrush", source(name))
 
