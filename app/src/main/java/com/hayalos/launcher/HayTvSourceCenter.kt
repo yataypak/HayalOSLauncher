@@ -44,24 +44,25 @@ private data class HayTvReadySource(
 )
 
 private val hayTvReadySources = listOf(
-    HayTvReadySource("tr-official-free", "Türkiye • Ulusal TV + EPG", "Türkiye kanalları, yayın sağlığı, logolar ve eşleşen XMLTV rehberi", "Türkiye",
+    HayTvReadySource("blender-cc", "Blender • Açık lisanslı kısa filmler", "Big Buck Bunny ve Tears of Steel • CC BY 3.0", "Açık içerik", HAYALOS_OPEN_FILMS.address, "studio.blender.org/films/", "Blender Foundation yapımları; atıf, özgün jenerik ve lisans koşulları korunur. YouTube gömülü oynatıcı yayıncı izinlerine tabidir.", type="open-films", icon=Icons.Rounded.Movie),
+    HayTvReadySource("tr-official-free", "Türkiye • Ulusal TV + EPG", "Üçüncü taraf Türkiye TV dizini • lisans doğrulaması gerekli", "Türkiye",
         "https://dearbulut.github.io/iptv/api/v1/by-country/tr.json", "github.com/dearbulut/iptv",
-        "Kanal ve yayın adresleri M3U yerine JSON API üzerinden alınır. Rehber, kanal kimlikleriyle eşleşen XMLTV kaynağından yüklenir. Yalnızca açık ve erişilebilir akışlar gösterilir.", type = "nexus", icon = Icons.Rounded.Flag),
+        "Kanal ve yayın adresleri M3U yerine JSON API üzerinden alınır. Rehber, kanal kimlikleriyle eşleşen XMLTV kaynağından yüklenir. Erişilebilirlik kontrolü telif izni değildir.", type = "nexus", icon = Icons.Rounded.Flag),
     HayTvReadySource("tr-language", "Türkçe yayınlar", "Türkçe dilindeki ulusal ve uluslararası kanallar", "Türkiye",
         "https://dearbulut.github.io/iptv/api/v1/by-language/tur.json", "github.com/dearbulut/iptv",
         "Türkçe yayınlar JSON API üzerinden alınır; ülke filtresi yerine yayın dili kullanılır. Rehber eşleşmesi bulunan kanallarda XMLTV program bilgisi gösterilir.", type = "nexus", icon = Icons.Rounded.Language),
     HayTvReadySource("tr-radio", "Türkiye • Radyo dizini", "Radio Browser üzerinden Türkiye istasyonları ve akış bilgileri", "Türkiye",
         "https://de1.api.radio-browser.info/json/stations/search?countrycode=TR&limit=500&hidebroken=true&order=votes&reverse=true", "github.com/RadioBrowser",
         "İstasyonlar M3U yerine doğrudan JSON radyo dizininden keşfedilir. Radyo yayınlarında ortak bir XMLTV program rehberi bulunmadığından mevcutsa istasyon/akış metaverisi kullanılır.", type = "radio-browser", icon = Icons.Rounded.Radio),
-    HayTvReadySource("verified-world", "Nexus • Çalışan dünya kanalları", "Çalışma kontrolünden geçen küresel TV kanalları", "Uluslararası",
+    HayTvReadySource("verified-world", "Nexus • Çalışan dünya kanalları", "Üçüncü taraf küresel TV dizini • telif onayı gerekli", "Uluslararası",
         "https://dearbulut.github.io/iptv/api/v1/channels.online.json", "github.com/dearbulut/iptv",
         "Kanal, logo, yayın adresi ve sağlık bilgileri JSON API üzerinden alınır. EPG eşleşmesi bulunan kanalların program rehberi ayrıca yüklenir.", type = "nexus", icon = Icons.Rounded.Verified),
-    HayTvReadySource("open-movies", "Açık lisanslı filmler", "Kamu malı veya açık lisanslı ücretsiz video kataloğu", "Açık içerik",
+    HayTvReadySource("open-movies", "Harici film dizini", "Üçüncü taraf VOD dizini • içerik lisansları doğrulanmadı", "Açık içerik",
         "https://nexonic-technologies.github.io/nexonic-iptv/playlists/vod/movies.m3u", "github.com/nexonic-technologies/nexonic-iptv",
-        "Bu katalog açık lisans/kamu malı içerik olarak tanımlanır. Her içerikte belirtilen lisans ve kullanım koşulları geçerlidir.", icon = Icons.Rounded.Movie),
-    HayTvReadySource("open-series", "Açık lisanslı diziler", "Ücretsiz ve açık lisanslı seri içerikleri", "Açık içerik",
+        "Kataloğun açık lisans iddiası HayalOS tarafından tek tek doğrulanmış değildir. Her eserin lisansını ve bölgesel kullanım iznini kontrol et.", icon = Icons.Rounded.Movie),
+    HayTvReadySource("open-series", "Harici dizi dizini", "Üçüncü taraf dizi dizini • içerik lisansları doğrulanmadı", "Açık içerik",
         "https://nexonic-technologies.github.io/nexonic-iptv/playlists/vod/series.m3u", "github.com/nexonic-technologies/nexonic-iptv",
-        "Bu katalog açık lisans/kamu malı içerik olarak tanımlanır. Her içerikte belirtilen lisans ve kullanım koşulları geçerlidir.", icon = Icons.Rounded.Theaters),
+        "Kataloğun açık lisans iddiası HayalOS tarafından tek tek doğrulanmış değildir. Her eserin lisansını ve bölgesel kullanım iznini kontrol et.", icon = Icons.Rounded.Theaters),
     HayTvReadySource("iptv-org-country", "Nexus • Türkiye kanalları", "Türkiye ulusal ve yerel TV kataloğu", "Türkiye",
         "https://dearbulut.github.io/iptv/api/v1/by-country/tr.json", "github.com/dearbulut/iptv",
         "Türkiye kanalları M3U yerine JSON API üzerinden çekilir; kanal kimliği XMLTV rehberiyle eşleştirilir.", type = "nexus", icon = Icons.Rounded.Flag),
@@ -118,6 +119,7 @@ internal fun HayTvSourceCenter(
     var epg by remember { mutableStateOf("") }
     var portalProfile by remember { mutableStateOf(HayTvPortalProfile()) }
     var pending by remember { mutableStateOf<HayTvReadySource?>(null) }
+    var acceptedRights by remember(pending){mutableStateOf(false)}
     var customConsent by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val muted = Color(0xFFB8BDCE)
@@ -225,7 +227,10 @@ internal fun HayTvSourceCenter(
                                             Text(item.type.uppercase() + if (item.id == activeSourceId) " • ETKİN" else " • KAYITLI",
                                                 color = if (item.id == activeSourceId) Color(0xFF69D6B3) else muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                         }
-                                        HayTvTextButton(onClick = { onSelectSource(item) }, enabled = !loading,
+                                        HayTvTextButton(onClick = {
+                                            if(item.id in HAYALOS_BUILTIN_IPTV_SOURCES.map{it.id}&&!HayTvSourceConsent.builtInAllowed(context,item))pending=HayTvReadySource(item.id,item.name,"Hazır yayın dizini","Türkiye",item.address,"Yayın sağlayıcısı / katalog","Kullanım iznini kontrol et.",item.type)
+                                            else onSelectSource(item)
+                                        }, enabled = !loading,
                                             modifier = Modifier.onFocusChanged { rowFocused = it.isFocused }) {
                                             Text(if (item.id == activeSourceId) "Açık" else "Seç", color = accent, fontWeight = FontWeight.Bold)
                                         }
@@ -249,7 +254,7 @@ internal fun HayTvSourceCenter(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Hazır yayın katalogları", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                Text("Kaynağı seç, + düğmesine bas ve içe aktar.", color = muted, fontSize = 11.sp)
+                                Text("Lisanslı içerik ve onay gerektiren harici dizinler. + ile ekle.", color = muted, fontSize = 11.sp)
                             }
                             Icon(Icons.Rounded.Security, null, tint = Color(0xFF61D6B1), modifier = Modifier.size(22.dp))
                         }
@@ -282,7 +287,7 @@ internal fun HayTvSourceCenter(
                 Text(item.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(item.subtitle, color = muted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         Text(item.repository, color = Color(0xFF9D8BC8), fontSize = 9.sp, maxLines = 1, modifier = Modifier.clickable { runCatching { uriHandler.openUri("https://" + item.repository) } })
-                                        Text(item.group.uppercase(), color = Color(0xFF69D6B3), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                        Text(if(item.type=="open-films")"CC BY 3.0 • ATIF GEREKLİ" else "HARİCİ DİZİN • İZİN KONTROLÜ", color = if(item.type=="open-films")Color(0xFF69D6B3)else Color(0xFFFFC66D), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(Modifier.width(7.dp))
                                     FilledIconButton(onClick = { pending = item }, enabled = !loading, modifier = Modifier.onFocusChanged { addFocused = it.isFocused }, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF704CC5), contentColor = Color.White)) {
@@ -409,8 +414,10 @@ internal fun HayTvSourceCenter(
                 Text(item.note, color = Color(0xFFD5D0E3), fontSize = 12.sp)
                 Text("HayalOS yayınları barındırmaz veya yeniden yayımlamaz; bağlantıyı üçüncü taraf kaynaktan alır. Ücretsiz erişim, her kullanım veya yeniden dağıtım için otomatik telif izni anlamına gelmez. Yalnızca bulunduğun ülkede izleme ve kullanma hakkına sahip olduğun yayınları ekle. Yayın sahibi talebi, bölge kısıtı ve kullanım şartları geçerlidir.", color = Color(0xFFE8DDBF), fontSize = 11.sp)
                 Text("Kaynak: " + item.repository, color = Color(0xFFB9A7E8), fontSize = 10.sp)
+                Text("Kayıt, kopyalama ve paylaşım ayrı izin gerektirebilir. Hak sahibi bildirimi halinde bağlantılar kaldırılabilir. Bu onay HayalOS’un kanuni yükümlülüklerini ortadan kaldırmaz.",color=muted,fontSize=11.sp)
+                Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=acceptedRights,onCheckedChange={acceptedRights=it});Text("Kullanım hakkını kontrol ettim ve koşulları kabul ediyorum.",color=Color.White,fontSize=12.sp)}
             } },
-            confirmButton = { HayTvTextButton(onClick = { pending = null; onImport(item.title, item.url, item.type, "", "", "", HayTvPortalProfile()) }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
+            confirmButton = { HayTvTextButton(enabled=acceptedRights,onClick = { HayTvSourceConsent.accept(context,item.url,item.type); pending = null; onImport(item.title, item.url, item.type, "", "", "", HayTvPortalProfile()) }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
             dismissButton = { HayTvTextButton(onClick = { pending = null }) { Text("Vazgeç", color = Color.White) } })
     }
     if (customConsent) {
@@ -433,8 +440,8 @@ internal fun HayTvSourceCenter(
         HayTvAlertDialog(onDismissRequest = { customConsent = false }, containerColor = Color(0xFF171522),
             icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
             title = { Text("Kaynak eklemeden önce", color = Color.White) },
-            text = { Text("Bu kaynağın yayınlarını kullanma ve izleme hakkına sahip olduğunu onaylamalısın. Üçüncü taraf M3U/JSON dosyaları veya hesaplar telif ihlali içerebilir. HayalOS kaynak sağlayıcısı değildir; izinsiz yayınları doğrulayamaz. Yasal sorumluluk, kaynağı ekleyen ve kullanan kişiye aittir. Yalnızca yetkili olduğun kaynaklarla devam et.", color = Color(0xFFD5D0E3), fontSize = 12.sp) },
-            confirmButton = { HayTvTextButton(onClick = { customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, if (type in setOf("xtream", "stalker", "enigma2", "tvheadend")) username.trim() else "", if (type in setOf("xtream", "enigma2", "tvheadend")) password else "", epg.trim(), if (type == "stalker") portalProfile else HayTvPortalProfile()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
+            text = { Text("Bu kaynağın yayınlarını kullanma ve izleme hakkına sahip olduğunu onaylamalısın. Üçüncü taraf M3U/JSON dosyaları veya hesaplar telif ihlali içerebilir. HayalOS kaynak sağlayıcısı değildir; izinsiz yayınları doğrulayamaz. Kendi eklediğin kaynakları hukuka uygun kullanmakla sorumlusun; bu durum HayalOS’un kanuni yükümlülüklerini kaldırmaz. Yalnızca yetkili olduğun kaynaklarla devam et.", color = Color(0xFFD5D0E3), fontSize = 12.sp) },
+            confirmButton = { HayTvTextButton(onClick = { HayTvSourceConsent.accept(context,url,type); customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, if (type in setOf("xtream", "stalker", "enigma2", "tvheadend")) username.trim() else "", if (type in setOf("xtream", "enigma2", "tvheadend")) password else "", epg.trim(), if (type == "stalker") portalProfile else HayTvPortalProfile()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
             dismissButton = { HayTvTextButton(onClick = { customConsent = false }) { Text("Vazgeç", color = Color.White) } })
     }
 }
