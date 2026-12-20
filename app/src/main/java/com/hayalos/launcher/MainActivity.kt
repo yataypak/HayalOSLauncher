@@ -74,7 +74,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
-    "keytest", "guide", "about", "contact", "update", "wallpaper", "icons",
+    "keytest", "guide", "about", "contact", "update", "wallpaper", "icons","theme_settings",
     "advanced", "advanced_remote", "advanced_security", "setup",
     "modules", "phone_edit", "quran", "prayer_settings", "studio", "notif", "theme_install"
 )
@@ -1059,7 +1059,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     )
     val glass = floatArrayOf(0.6f, 1f, 1.35f)[cfg.glass.intValue.coerceIn(0, 2)]
     val grow = floatArrayOf(1.03f, 1.06f, 1.10f)[cfg.focusGrow.intValue.coerceIn(0, 2)]
-    val localNavigationPage = page in setOf("settings","modules","home", "apps", "recent", "haytv", "hayfeed", "haylife", "haybook", "keytest", "advanced", "advanced_remote", "advanced_security")
+    val localNavigationPage = page in setOf("settings","theme_settings","modules","home", "apps", "recent", "haytv", "hayfeed", "haylife", "haybook", "keytest", "advanced", "advanced_remote", "advanced_security")
     val remoteLongOnlyKeys = if (localNavigationPage) emptySet()
         else advanced.mappedRemoteKeyCodes().filter { code ->
             (isRemoteConfirmKey(code) && advanced.remoteAction(code, true) != "none") || (advanced.remoteAction(code, false) == "none" &&
@@ -1256,6 +1256,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "recent" -> RecentAppsPage(ui) { page = recentReturnPage }
                 "control" -> ControlCenterPage(ui) { page = "home" }
                 "settings" -> HayalCenterShell(ui, "settings") { SettingsPage(ui, apps) { page = "home" } }
+                "theme_settings" -> HayalCenterShell(ui,"settings"){SettingsPage(ui,apps,initialAppearance=true){page="apps"}}
                 "phone_edit", "haycast" -> HayalCenterShell(ui, "haycast") {
                     PhoneEditCenterPage(
                         onBack = { page = if (page == "phone_edit") settingsSubpageReturnPage else "home" },
