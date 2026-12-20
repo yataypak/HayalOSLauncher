@@ -47,6 +47,9 @@ class LauncherRegressionGuards(unittest.TestCase):
             self.assertIn(marker, universe)
         self.assertIn("HayUniverse", source("TvHome.kt"))
         self.assertIn("universeJoystickHandler", source("MainActivity.kt"))
+        self.assertIn("KEYCODE_1..NativeKey.KEYCODE_5", universe)
+        self.assertIn("KEYCODE_BUTTON_L2", universe)
+        self.assertIn("AXIS_RZ", universe)
 
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")

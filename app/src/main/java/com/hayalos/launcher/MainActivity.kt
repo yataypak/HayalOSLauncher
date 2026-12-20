@@ -702,7 +702,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 when (action) {
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "open_haytv", "color_red" -> { page = "haytv"; sheet = null; renaming = null; quick = false }
-                    "sources", "epg", "tools", "library" -> { enqueueHayCastPlayerAction(action); page = "haytv"; sheet = null; renaming = null; quick = false }
+                    "sources", "epg", "tools", "library" -> {
+                        if(page in setOf("hayfeed","haylife","hayuniverse") && action in setOf("tools","library")) dispatchPhoneRemoteKey(ctx,android.view.KeyEvent.KEYCODE_MENU)
+                        else { enqueueHayCastPlayerAction(action); page = "haytv"; sheet = null; renaming = null; quick = false }
+                    }
                     "exit" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "color_green" -> { appsTab = "Tümü"; page = "apps"; sheet = null; renaming = null; quick = false }
                     "color_yellow" -> { page = "search"; quick = false }
@@ -997,6 +1000,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     true
                 // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
                 // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
+                } else if (page in setOf("hayfeed","haylife","hayuniverse") && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_BACK,android.view.KeyEvent.KEYCODE_BUTTON_A,android.view.KeyEvent.KEYCODE_BUTTON_B,android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_X,android.view.KeyEvent.KEYCODE_BUTTON_Y)) {
+                    false // Keep essential in-section navigation local; global Home and app-switch still work.
                 } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security") &&
                     !(page == "haytv" && HayTvRemoteActionBus.capturingKey) &&
                     native.keyCode in advanced.mappedRemoteKeyCodes()) {

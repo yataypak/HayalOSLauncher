@@ -177,19 +177,19 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
         var last=0L;var lastDirection:Int?=null
         val handler:(MotionEvent)->Boolean={event->
             val x=event.getAxisValue(MotionEvent.AXIS_X);val y=event.getAxisValue(MotionEvent.AXIS_Y)
-            val code=HayUniverseMath.axisDirection(x,y)?:HayUniverseMath.axisDirection(event.getAxisValue(MotionEvent.AXIS_HAT_X),event.getAxisValue(MotionEvent.AXIS_HAT_Y))
+            val code=HayUniverseMath.axisDirection(x,y)?:HayUniverseMath.axisDirection(event.getAxisValue(MotionEvent.AXIS_HAT_X),event.getAxisValue(MotionEvent.AXIS_HAT_Y))?:HayUniverseMath.axisDirection(event.getAxisValue(MotionEvent.AXIS_Z),event.getAxisValue(MotionEvent.AXIS_RZ))
             val now=android.os.SystemClock.uptimeMillis()
             if(code==null)lastDirection=null
             else if(code!=lastDirection || now-last>=180){last=now;lastDirection=code;dispatchPhoneRemoteKey(ctx,code)}
             true
         }
         owner?.universeJoystickHandler=handler
-        onDispose{if(owner?.universeJoystickHandler===handler)owner.universeJoystickHandler=null}
+        onDispose{if(owner != null && owner.universeJoystickHandler===handler)owner.universeJoystickHandler=null}
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF263D55),Color(0xFF101D2E),Color(0xFF090F19))))
         .onPreviewKeyEvent{event->
             val key=event.nativeKeyEvent.keyCode
-            val supported=key in setOf(NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START,NativeKey.KEYCODE_BUTTON_A,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_X,NativeKey.KEYCODE_BUTTON_Y,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_STOP,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1)
+            val supported=key in setOf(NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START,NativeKey.KEYCODE_BUTTON_A,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_X,NativeKey.KEYCODE_BUTTON_Y,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_STOP,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_BUTTON_L2,NativeKey.KEYCODE_BUTTON_R2,NativeKey.KEYCODE_BUTTON_THUMBL,NativeKey.KEYCODE_BUTTON_THUMBR,NativeKey.KEYCODE_MEDIA_REWIND,NativeKey.KEYCODE_MEDIA_FAST_FORWARD) || key in NativeKey.KEYCODE_0..NativeKey.KEYCODE_5
             if(!supported)false else{
                 if(event.type==KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount==0)when(key){
                     NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START->help=!help
@@ -199,7 +199,14 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
                     NativeKey.KEYCODE_BUTTON_Y->if(module>=0)full=!full
                     NativeKey.KEYCODE_MEDIA_STOP->playing=false
                     NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_BUTTON_R1->step(1)
-                    NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_BUTTON_L1->step(-1)
+                    NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_MEDIA_REWIND->step(-1)
+                    NativeKey.KEYCODE_MEDIA_FAST_FORWARD->step(1)
+                    NativeKey.KEYCODE_BUTTON_L2->if(module==0)zoom=(zoom-.1f).coerceAtLeast(.7f)else step(-1)
+                    NativeKey.KEYCODE_BUTTON_R2->if(module==0)zoom=(zoom+.1f).coerceAtMost(1.35f)else step(1)
+                    NativeKey.KEYCODE_BUTTON_THUMBL->if(module==0)rotation=-universePlaces[place].lon.toFloat()else{playing=!playing}
+                    NativeKey.KEYCODE_BUTTON_THUMBR->if(module>=0)full=!full
+                    NativeKey.KEYCODE_0->{module=-1;full=false;help=false}
+                    in NativeKey.KEYCODE_1..NativeKey.KEYCODE_5->{module=key-NativeKey.KEYCODE_1;full=false;help=false;playing=true}
                 }
                 true
             }
@@ -216,7 +223,7 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
             if(help){
                 UniversePanel(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){
                     Text("Kumanda ve erişim",color=UniverseGold,fontSize=20.sp,fontWeight=FontWeight.Bold)
-                    Text("Yön tuşları: odak • OK / A: seç • Geri / B: önceki ekran\nMenü / Start: bu yardım • X / Oynat: animasyonu durdur veya başlat\nY / Tam ekran: sahneyi büyüt • L1/R1 veya Önceki/Sonraki: içeriği değiştir\nHayCast eşleşmiş telefon kumandası aynı Android tuşlarını kullanır. Dokunmatik ve fareyle kartlar seçilebilir.",color=UniverseInk,lineHeight=21.sp,fontSize=13.sp)
+                    Text("Yön tuşları: odak • OK / A: seç • Geri / B: önceki ekran\nMenü / Start: bu yardım • X / Oynat: animasyonu durdur veya başlat\nY / Tam ekran: sahneyi büyüt • L1/R1 veya Önceki/Sonraki: içeriği değiştir\n0: merkez • 1–5: modül kısayolları • L2/R2: küre yakınlaştırma veya içerik geçişi.\nHayCast eşleşmiş telefon kumandası aynı Android tuşlarını kullanır. Dokunmatik ve fareyle kartlar seçilebilir.",color=UniverseInk,lineHeight=21.sp,fontSize=13.sp)
                     UniverseButton(if(motion)"Animasyonlar açık" else "Animasyonlar kapalı",Icons.Rounded.AutoAwesome,Modifier.fillMaxWidth(),motion){motion=!motion;prefs.edit().putBoolean("motion",motion).apply()}
                     Text("Favoriler: "+bookmarks.size+" • Çevrimdışı içerikler için bağlantı gerekmez. Çevrimiçi görsel arşivler isteğe bağlıdır.",color=UniverseMuted,fontSize=12.sp)
                     UniverseButton("Kapat",Icons.Rounded.Close,Modifier.fillMaxWidth().focusRequester(first)){help=false}
@@ -263,7 +270,7 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
                         3->{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){UniverseButton("Yarışma",Icons.Rounded.Quiz,Modifier.weight(1f),family==0){family=0};UniverseButton("Çizim",Icons.Rounded.Edit,Modifier.weight(1f),family==1){family=1}}
                             if(family==0){val q=universeQuiz[quiz]
                                 Text(if(finished)"Sonuç: $score / "+universeQuiz.size else "Soru ${quiz+1} / ${universeQuiz.size}",color=UniverseGold,fontSize=16.sp)
-                                if(!finished){Text(q.q,color=UniverseInk,fontSize=19.sp,fontWeight=FontWeight.Bold);q.options.forEachIndexed{i,v->UniverseButton(v,Icons.Rounded.CheckCircle,Modifier.fillMaxWidth(),answer==i){if(answer<0){answer=i;if(i==q.answer)score++}}};if(answer>=0){Text((if(answer==q.answer)"Doğru! "else"Yanlış. ")+q.explain,color=UniverseGold,fontSize=13.sp);UniverseButton("Sonraki",Icons.Rounded.ArrowForward,Modifier.fillMaxWidth()){if(quiz==universeQuiz.lastIndex)finished=true else{quiz++;answer=-1}}}}
+                                if(!finished){Text(q.q,color=UniverseInk,fontSize=19.sp,fontWeight=FontWeight.Bold);q.options.forEachIndexed{i,v->UniverseButton(v,Icons.Rounded.CheckCircle,Modifier.fillMaxWidth(),answer==i){if(answer<0){answer=i;if(i==q.answer)score++}}};if(answer>=0){Text((if(answer==q.answer)"Doğru! " else "Yanlış. ")+q.explain,color=UniverseGold,fontSize=13.sp);UniverseButton("Sonraki",Icons.Rounded.ArrowForward,Modifier.fillMaxWidth()){if(quiz==universeQuiz.lastIndex)finished=true else{quiz++;answer=-1}}}}
                                 UniverseButton("Yeniden başla",Icons.Rounded.Refresh,Modifier.fillMaxWidth()){quiz=0;score=0;answer=-1;finished=false}
                             }else Text("Çizim alanında fare veya dokunmatik kullanabilir, kumanda yön düğmeleriyle imleci hareket ettirebilirsin.",color=UniverseInk,fontSize=13.sp)
                         }
@@ -373,7 +380,7 @@ private fun UniverseGravity(modifier:Modifier,height:androidx.compose.ui.unit.Dp
             drawCircle(UniverseGold,12f,Offset(size.width*.5f,top+(ground-top)*(HayUniverseMath.fallDistance(seconds,gravity,dropHeight)/dropHeight).toFloat()))
         }
         Text("20 m • ${"%.2f".format(seconds)} sn • g = $gravity m/s²",color=UniverseInk,fontSize=11.sp)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){UniverseButton(if(run)"Durdur"else"Bırak",Icons.Rounded.PlayArrow,Modifier.weight(1f)){if(run)run=false else{seconds=0.0;run=true}};UniverseButton("Sıfırla",Icons.Rounded.Refresh,Modifier.weight(1f)){run=false;seconds=0.0}}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){UniverseButton(if(run)"Durdur" else "Bırak",Icons.Rounded.PlayArrow,Modifier.weight(1f)){if(run)run=false else{seconds=0.0;run=true}};UniverseButton("Sıfırla",Icons.Rounded.Refresh,Modifier.weight(1f)){run=false;seconds=0.0}}
     }
 }
 @Composable
