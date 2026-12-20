@@ -405,3 +405,6 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - 1552131: kullanıcı seçili SAF klasörüne AES-GCM/PBKDF2 ile şifreli günlük/haftalık yedek, WorkManager, geçmiş ve parolalı geri yükleme, işlem öncesi yerel güvenlik yedeği; bulut eşitlemesi belge sağlayıcısına bağlıdır. TMDB yetkili metadata ile film serisi ve kayıtlı film sayısı. Yeni derleme/gerçek cihaz doğrulaması açık.
 - Radyo rafı boşken radyo moduna yönlendirme/onay, ilk dört rafın sıralaması ve düzenleyici uyumu eklendi. Kullanıcının özel raf görünüm ayarları korunur.
 - Açık: son APK derlemesi, gerçek TV/telefon odak, poster/fragman ve izin testi; bulut sağlayıcısında yazma ve geri yükleme testi; yerli yayıncıların üçüncü taraf oynatma izinleriyle katalog; kalıcı arka plan kayıt zamanlayıcısı (mevcut 2 GB sınırı), bölüm bazlı güncelleme, HayBook katalog/ses ve HayCast fiziksel cihaz doğrulaması. Başarılı kod derlemesi gerçek cihaz testi değildir.
+
+- Fragman paneli TV'de metnin yanında, oynatma ve tam ekran butonu altında; raf yazıları döndürülmüş gerçek ölçülerle ortalanıyor. 6779 cihaz doğrulaması açık.
+- Arka plan kayıt planı WorkManager ile kalıcı; kullanıcı kayıt hakkı onayı, şifresiz HLS, kaynak/ebeveyn kilidi denetimi, 2 GB ve 2 saat sınırı, kayıt geçmişinde durum/iptal. Android zamanlama kesinliği ve fiziksel cihaz doğrulaması açık.

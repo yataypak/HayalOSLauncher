@@ -359,6 +359,9 @@ internal fun HayTvPlayerPage(
     var recordExportIds by remember{mutableStateOf<Set<String>>(emptySet())}
     var recordExportStatus by remember{mutableStateOf("")}
     var recordPlanDialog by remember { mutableStateOf(false) }
+    var backgroundRecordPlan by remember { mutableStateOf(true) }
+    var scheduleRights by remember { mutableStateOf(false) }
+    var scheduleStatus by remember { mutableStateOf(HayTvScheduledRecording.status(context)) }
     var recordDuration by remember { mutableIntStateOf(30) }
     var recordDelay by remember { mutableIntStateOf(0) }
     var recordPlanMode by remember{mutableStateOf("Saat")}
@@ -3194,7 +3197,10 @@ internal fun HayTvPlayerPage(
                         listOf(listOf(5,10,15,30),listOf(45,60,90,120)).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{m->HayPlayerKey(null,"$m dk",32.dp,Modifier.weight(1f),selected=recordDuration==m){recordDuration=m}}}}
                     }
                 }
-                Text("Yalnız kayıt izni bulunan yayınları kaydet. HayTv açık ve aynı kanal seçili kalmalı. Saat/EPG planı belirtilen bitişte durur. Sınır: 2 saat / 2 GB.",fontSize=11.sp,color=HayTextMuted)
+                HayPlayerKey(null,if(backgroundRecordPlan)"Arka plan kaydı: Açık" else "Arka plan kaydı: Kapalı",36.dp,Modifier.fillMaxWidth(),selected=backgroundRecordPlan){backgroundRecordPlan=!backgroundRecordPlan}
+                HayPlayerKey(null,if(scheduleRights)"Kayıt hakkım var ✓" else "Kayıt hakkım olduğunu onaylıyorum",36.dp,Modifier.fillMaxWidth(),selected=scheduleRights){scheduleRights=!scheduleRights}
+                Text(if(backgroundRecordPlan)"Player kapansa da Android planı saklar. Uyku, ağ ve pil kısıtları başlangıcı geciktirebilir." else "Bu seçenek yalnız Player açık ve aynı kanal seçiliyken çalışır.",fontSize=11.sp,color=HayTextMuted)
+                Text("Yalnız kayıt izni bulunan şifresiz yayınlar. Sınır: 2 saat / 2 GB.",fontSize=11.sp,color=HayTextMuted)
                 if(recordPlanError.isNotBlank())Text(recordPlanError,color=Color(0xFFFFA099),fontSize=12.sp)
             }
         },confirmButton={HayTvTextButton(onClick={
@@ -3213,9 +3219,18 @@ internal fun HayTvPlayerPage(
             }
             val actualStart=start?.coerceAtLeast(now)
             if(actualStart==null||end==null||start==null||start<now-60000L||end-actualStart !in 60000L..7200000L){recordPlanError="Geçerli bir başlangıç ve bitiş seç. Kayıt süresi 1–120 dakika olmalı."}
-            else if(!canLocalTimeshift||recordingActive){recordPlanError="Bu yayın kayıt için uygun değil veya kayıt zaten devam ediyor."}
+            else if(!scheduleRights){recordPlanError="Kayıt hakkını onaylamalısın."}
+            else if(!canLocalTimeshift||recordingActive||entryPlaybackKey in lockedChannelKeys||!mayPlaySelectedEntry){recordPlanError="Bu yayın kayıt için uygun değil veya kayıt zaten devam ediyor."}
+            else if(backgroundRecordPlan){
+                val channel=currentChannel
+                if(channel==null||localTimeshiftSource?.type=="stalker"||channel.sourceId.isBlank()){recordPlanError="Bu kaynak arka plan kaydı için uygun değil."}
+                else if(HayTvScheduledRecording.schedule(context,channel.sourceId,channel.id,channel.name,actualStart,end)){
+                    scheduleStatus=HayTvScheduledRecording.status(context);recordPlanDialog=false;toolsDrawer=false;scheduleRights=false
+                    android.widget.Toast.makeText(context,"Arka plan kayıt planı kaydedildi.",android.widget.Toast.LENGTH_LONG).show()
+                }else recordPlanError="Başka bir kayıt planı var veya plan oluşturulamadı. Kayıtlarım bölümünü kontrol et."
+            }
             else{
-                recordPlanError="";recordPlanDialog=false;toolsDrawer=false;controlsVisible=true
+                recordPlanError="";recordPlanDialog=false;toolsDrawer=false;controlsVisible=true;scheduleRights=false
                 recordingLimit=((end-actualStart)/1000L).toInt()
                 recordWallEnd=if(recordPlanMode=="Hızlı")0L else end
                 if(actualStart<=now+1000L)beginRecording(recordingLimit)else{recordScheduledAt=android.os.SystemClock.elapsedRealtime()+(actualStart-now);scheduleRemaining=((actualStart-now+999L)/1000L).toInt()}
@@ -3224,7 +3239,14 @@ internal fun HayTvPlayerPage(
         }){Text("Kaydı planla")}},dismissButton={HayTvTextButton(onClick={recordPlanDialog=false;recordPlanError=""}){Text("Vazgeç")}})
         if (recordingsDialog) HayTvAlertDialog(onDismissRequest = { recordingsDialog = false }, title = { Text("Kayıtlarım") }, text = {
             LaunchedEffect(recordings.size,recordingDelete){if(recordings.isNotEmpty()&&recordingDelete==null){withFrameNanos{};runCatching{recordListFocus.requestFocus()}}}
+            LaunchedEffect(Unit){
+                while(true){val next=HayTvScheduledRecording.status(context);if(next!=scheduleStatus){scheduleStatus=next;recordingRevision++};delay(2000L)}
+            }
             LazyColumn(Modifier.heightIn(max = 360.dp).focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                item {
+                    Text(scheduleStatus,fontSize=12.sp,color=HayTextMuted)
+                    if(HayTvScheduledRecording.active(context))HayPlayerKey(Icons.Rounded.Close,"Arka plan kaydını iptal et",36.dp,Modifier.fillMaxWidth()){HayTvScheduledRecording.cancel(context);scheduleStatus=HayTvScheduledRecording.status(context)}
+                }
                 item { Text("USB / harici bellek veya yüklü bulut sağlayıcısı seçebilirsin.",fontSize=11.sp);if(recordExportStatus.isNotBlank())Text(recordExportStatus,fontSize=11.sp);HayPlayerKey(Icons.Rounded.Storage,"Tüm kayıtları yedekle",36.dp,Modifier.fillMaxWidth(),enabled=recordings.isNotEmpty()){recordExportIds=recordings.map{it.id}.toSet();recordExportFile.launch("HayalOS-kayitlar.zip")} }
                 if (recordings.isEmpty()) item { Text("Henüz tamamlanmış kayıt yok.") }
                 itemsIndexed(recordings, key = { _,record -> record.id }) { index,record ->
