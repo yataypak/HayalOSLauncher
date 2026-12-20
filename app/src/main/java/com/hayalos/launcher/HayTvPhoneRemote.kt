@@ -130,6 +130,7 @@ internal object HayTvPhoneRemote {
 
     @Synchronized
     fun start(context: Context? = null): Pair<String, String> {
+        require(context==null||HayalSections.enabled(context,"cast")){"HayCast Ayarlar bölümünden kapatılmış."}
         stop()
         context?.applicationContext?.let { app ->
             configureTransferStore(app.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: app.cacheDir)
