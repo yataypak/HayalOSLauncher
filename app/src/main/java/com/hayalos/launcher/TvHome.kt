@@ -3916,9 +3916,9 @@ private fun MosaicContentShelf(
                 val categoryAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, categoryElementId, defaultRadius = 0)
                 val categoryShape = RoundedCornerShape(listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp)[shelfAppearance.categoryRadius])
                 // Segmentlerin arka planı birbirine tam birleşir. Yalnız şeridin dış uçları yuvarlatılır.
-                val corner = (if(compact) 4.dp else 6.dp)
+                val corner = if(ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext,homeTheme.id,categoryElementId,"radius")) listOf(0.dp,6.dp,12.dp,20.dp,28.dp,50.dp)[categoryAppearance.radius.coerceIn(0,5)] else listOf(0.dp,4.dp,8.dp,12.dp,18.dp)[shelfAppearance.categoryRadius.coerceIn(0,4)]
                 val categoryElementShape = RoundedCornerShape(topStart=if(index==0)corner else 0.dp,bottomStart=if(index==0)corner else 0.dp,topEnd=if(index==categories.lastIndex)corner else 0.dp,bottomEnd=if(index==categories.lastIndex)corner else 0.dp)
-                val widthScale=(0.85f + categoryAppearance.width * 0.075f).coerceAtLeast(1f)
+                val widthScale=1f + categoryAppearance.width.coerceIn(0,4)*.075f
                 FocusBox(Modifier.height(shelfCategoryHeight)
                     .width(minimumWidth*widthScale),
                     categoryElementShape, bareSurface = true, showFocusBorder = false, scaleOnFocus = false,
