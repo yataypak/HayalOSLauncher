@@ -23,11 +23,11 @@ import kotlinx.coroutines.*
     val ctx=LocalContext.current;val gold=Color(0xFFE9C17B);val ink=Color(0xFFF5E6D0);val muted=Color(0xFFBDAA90)
     var local by remember{mutableStateOf<List<HayBookCatalog>>(emptyList())}
     var online by remember{mutableStateOf<List<HayBookCatalog>>(emptyList())}
-    var remote by rememberSaveable{mutableStateOf(false)}
+    var remote by rememberSaveable{mutableStateOf(true)}
     var query by rememberSaveable{mutableStateOf("")}
     var submitted by rememberSaveable{mutableStateOf("")}
     var category by rememberSaveable{mutableStateOf("Tümü")}
-    var lang by rememberSaveable{mutableStateOf("Tümü")}
+    var lang by rememberSaveable{mutableStateOf("Türkçe")}
     var page by rememberSaveable{mutableIntStateOf(1)}
     var count by remember{mutableIntStateOf(0)}
     var refresh by remember{mutableIntStateOf(0)}
@@ -37,7 +37,7 @@ import kotlinx.coroutines.*
     Text("Ücretsiz kitap keşfi • "+local.size+" yerel katalog kaydı",color=gold,fontSize=13.sp)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Hazır katalog",Icons.Rounded.LibraryBooks,Modifier.weight(1f),!remote){remote=false;page=1};BookKey("Çevrimiçi",Icons.Rounded.Public,Modifier.weight(1f),remote){remote=true;page=1}}
     OutlinedTextField(query,{query=it.take(120);if(!remote)page=1},singleLine=true,modifier=Modifier.fillMaxWidth(),label={Text("Kitap / yazar ara",fontSize=10.sp)},textStyle=TextStyle(color=ink,fontSize=12.sp))
-    if(remote){listOf("Tümü","Türkçe","İngilizce").forEach{v->BookKey(v,Icons.Rounded.Language,Modifier.fillMaxWidth(),v==lang){lang=v;page=1}};BookKey("Ara",Icons.Rounded.Search,Modifier.fillMaxWidth()){submitted=query.trim();page=1;refresh++};Text("Gutendex • sonuç: "+count,color=muted,fontSize=11.sp)}
+    if(remote){listOf("Türkçe","Tümü","İngilizce","Arapça","Almanca","Fransızca","İspanyolca").forEach{v->BookKey(v,Icons.Rounded.Language,Modifier.fillMaxWidth(),v==lang){lang=v;page=1}};BookKey("Ara",Icons.Rounded.Search,Modifier.fillMaxWidth()){submitted=query.trim();page=1;refresh++};Text("Gutendex • sonuç: "+count,color=muted,fontSize=11.sp)}
     else {val categories=listOf("Tümü")+local.map{it.category}.distinct().sorted();categories.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.weight(1f),category==v){category=v;page=1}}}}}
     val filtered=local.filter{(category=="Tümü"||it.category==category)&&(query.isBlank()||(it.title+" "+it.author).contains(query,true))}
     val pageSize=if(wide)12 else 16;val maxPages=if(remote)((count+31)/32).coerceAtLeast(1) else ((filtered.size+pageSize-1)/pageSize).coerceAtLeast(1)

@@ -14,7 +14,8 @@ internal object HayBookDiscovery {
     }
     fun online(query:String,language:String,page:Int):Pair<List<HayBookCatalog>,Int> {
         val q=URLEncoder.encode(query.take(120),"UTF-8")
-        val lang=if(language=="Tümü")"" else "&languages="+if(language=="Türkçe")"tr" else "en"
+        val code=mapOf("Türkçe" to "tr","İngilizce" to "en","Arapça" to "ar","Almanca" to "de","Fransızca" to "fr","İspanyolca" to "es")[language]
+        val lang=if(code==null)"" else "&languages="+code
         val address="https://gutendex.com/books/?copyright=false"+lang+"&page="+page.coerceIn(1,1000)+"&search="+q
         val c=URL(address).openConnection() as HttpURLConnection
         c.connectTimeout=10000;c.readTimeout=15000;c.instanceFollowRedirects=false;c.setRequestProperty("User-Agent","HayalOS HayBook/1.0")

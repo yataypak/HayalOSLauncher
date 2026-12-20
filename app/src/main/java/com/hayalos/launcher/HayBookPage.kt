@@ -60,8 +60,8 @@ private val BookGold=Color(0xFFE9C17B)
 private val BookInk=Color(0xFFF5E6D0)
 private val BookMuted=Color(0xFFBDAA90)
 private val BookShape=RoundedCornerShape(11.dp)
-private val bookTabs=listOf("Kütüphanem","Okumaya Devam Et","Sesli Kitaplar","Keşfet","Favoriler","İndirilenler","Sınav Merkezi")
-private val bookIcons=listOf(Icons.Rounded.MenuBook,Icons.Rounded.PlayCircle,Icons.Rounded.Headphones,Icons.Rounded.Explore,Icons.Rounded.FavoriteBorder,Icons.Rounded.Download,Icons.Rounded.Quiz)
+private val bookTabs=listOf("Kütüphanem","Okumaya Devam Et","Sesli Kitaplar","Keşfet","Favoriler","İndirilenler","Sınav Merkezi","Çocuk Kitaplığı","Kitap Mağazaları")
+private val bookIcons=listOf(Icons.Rounded.MenuBook,Icons.Rounded.PlayCircle,Icons.Rounded.Headphones,Icons.Rounded.Explore,Icons.Rounded.FavoriteBorder,Icons.Rounded.Download,Icons.Rounded.Quiz,Icons.Rounded.AutoStories,Icons.Rounded.Store)
 
 @Composable internal fun BookPanel(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
     Column(modifier.clip(BookShape).background(Brush.verticalGradient(listOf(Color(0xFF24201C),Color(0xFF131416)))).border(1.dp,Color(0xFF594B37),BookShape).padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)
@@ -142,6 +142,10 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     var tab by rememberSaveable{mutableIntStateOf(0)}
     var examOpen by rememberSaveable{mutableStateOf(false)}
     var query by rememberSaveable{mutableStateOf("")}
+    var ageFilter by rememberSaveable{mutableStateOf("Tümü")}
+    var languageFilter by rememberSaveable{mutableStateOf("Tümü")}
+    var genreFilter by rememberSaveable{mutableStateOf("Tümü")}
+    var tagRefresh by remember{mutableIntStateOf(0)}
     var favorites by remember{mutableStateOf(HayBookLibrary.favorites(ctx))}
     var page by rememberSaveable{mutableIntStateOf(0)}
     var offset by rememberSaveable{mutableIntStateOf(0)}
@@ -254,6 +258,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
                 Spacer(Modifier.height(4.dp))
                 book?.let{b->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){BookCover(b,Modifier.width(48.dp).height(68.dp));Column(Modifier.weight(1f)){Text("Kaldığın yerden devam et",color=BookGold,fontSize=11.sp);Text(b.title,color=BookInk,fontSize=11.sp,maxLines=2);Text(if(total>0)"%"+((page+1)*100/total)else "Sesli kitap",color=BookMuted,fontSize=10.sp)}}}
                 BookKey("Dosya ekle",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){importFile()}
+                BookKey("Kitap bilgileri / yaş / dil / tür",Icons.Rounded.Edit,Modifier.fillMaxWidth()){dialog="Kitap bilgileri"}
                 BookKey("HayUniverse",Icons.Rounded.Public,Modifier.fillMaxWidth()){stopSpeech();savePosition();onUniverse()}
                 BookKey("Ana ekran",Icons.Rounded.Home,Modifier.fillMaxWidth()){savePosition();stopSpeech();onBack()}
             }
@@ -262,8 +267,12 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
             BookPanel(Modifier.fillMaxWidth()){
                 Row(verticalAlignment=Alignment.CenterVertically){Text(bookTabs[tab],color=BookInk,fontFamily=FontFamily.Serif,fontSize=18.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text("("+books.size+" kitap)",color=BookMuted,fontSize=9.sp)}
                 if(tab==3){HayBookCatalogShelf(wide,books,onDownload={download(it)})}
+                else if(tab==7){HayBookChildren{story->if(!busy){busy=true;scope.launch{try{val b=withContext(Dispatchers.IO){HayBookLibrary.childBook(ctx,story)};books=HayBookLibrary.books(ctx);selectBook(b.id);tab=0}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}finally{busy=false}}}}}
+                else if(tab==8){HayBookStores{importFile()}}
                 else{
-                    val list=books.filter{b->(query.isBlank()||(b.title+" "+b.author).contains(query,true))&&when(tab){2->HayBookLibrary.isAudio(b);4->b.id in favorites;5->b.origin.startsWith("Gutenberg");else->true}}
+                    val tags=remember(books,tagRefresh){books.associate{it.id to HayBookLibrary.tags(ctx,it.id)}}
+                    BookKey("Yaş: "+ageFilter+" • Dil: "+languageFilter+" • Tür: "+genreFilter,Icons.Rounded.FilterList,Modifier.fillMaxWidth()){dialog="Kitap filtreleri"}
+                    val list=books.filter{b->val t=tags[b.id]?:HayBookTags();(ageFilter=="Tümü"||t.age==ageFilter)&&(languageFilter=="Tümü"||t.language==languageFilter)&&(genreFilter=="Tümü"||t.genre==genreFilter)&&(query.isBlank()||(b.title+" "+b.author).contains(query,true))&&when(tab){2->HayBookLibrary.isAudio(b);4->b.id in favorites;5->b.origin.startsWith("Gutenberg")||b.origin.startsWith("Ehliyet");else->true}}.sortedBy{if(tags[it.id]?.language=="Türkçe")0 else 1}
                     OutlinedTextField(query,{query=it.take(100)},singleLine=true,modifier=Modifier.fillMaxWidth().onFocusChanged{textFocus=it.hasFocus},label={Text("Kitap ara",fontSize=10.sp)},textStyle=TextStyle(color=BookInk,fontSize=12.sp))
                     if(list.isEmpty())Text("Kitap yok. Dosya ekleyebilir veya Keşfet'i açabilirsin.",color=BookMuted,fontSize=11.sp)
                     list.chunked(if(wide)3 else 4).forEach{row->
@@ -337,6 +346,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     if(dialog.isNotBlank())AlertDialog(onDismissRequest={if(previewing)stopSpeech();dialog="";textFocus=false},containerColor=Color(0xFF24201B),title={Text(dialog,color=BookGold,fontWeight=FontWeight.Bold)},text={
         Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
             when(dialog){
+                "Kitap filtreleri"->{Text("Yaş grubu",color=BookGold);(listOf("Tümü")+hayBookAges).forEach{v->BookKey(v,Icons.Rounded.Person,Modifier.fillMaxWidth(),ageFilter==v){ageFilter=v}};Text("Dil",color=BookGold);(listOf("Tümü")+hayBookLanguages).forEach{v->BookKey(v,Icons.Rounded.Language,Modifier.fillMaxWidth(),languageFilter==v){languageFilter=v}};Text("Tür",color=BookGold);(listOf("Tümü")+hayBookGenres).forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.fillMaxWidth(),genreFilter==v){genreFilter=v}}}
+                "Kitap bilgileri"->{if(book!=null){val t=remember(tagRefresh,book.id){HayBookLibrary.tags(ctx,book.id)};Text("Yaş grubu",color=BookGold);hayBookAges.forEach{v->BookKey(v,Icons.Rounded.Person,Modifier.fillMaxWidth(),t.age==v){HayBookLibrary.tags(ctx,book.id,t.copy(age=v));tagRefresh++}};Text("Dil",color=BookGold);hayBookLanguages.forEach{v->BookKey(v,Icons.Rounded.Language,Modifier.fillMaxWidth(),t.language==v){HayBookLibrary.tags(ctx,book.id,t.copy(language=v));tagRefresh++}};Text("Tür",color=BookGold);hayBookGenres.forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.fillMaxWidth(),t.genre==v){HayBookLibrary.tags(ctx,book.id,t.copy(genre=v));tagRefresh++}}}}
                 "Sayfaya Git"->{Text("1 – "+total+" arası sayfa numarası",color=BookMuted);OutlinedTextField(pageDraft,{pageDraft=it.filter(Char::isDigit).take(7)},singleLine=true,label={Text("Sayfa numarası")},modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number));BookKey("Sayfayı aç",Icons.Rounded.ArrowForward,Modifier.fillMaxWidth()){val n=pageDraft.toIntOrNull();if(n!=null&&n in 1..total){jump(n-1);dialog=""}}}
                 "Yer İşaretleri"->{if(marks.isEmpty())Text("Henüz işaret yok.",color=BookMuted);marks.forEach{m->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey(if(audio)(m.audio/1000).toString()+" sn" else "Sayfa "+(m.page+1)+" • "+m.offset,Icons.Rounded.Bookmark,Modifier.weight(1f)){if(audio)audioSeek=m.audio else jump(m.page,m.offset);dialog=""};BookKey("Sil",Icons.Rounded.Delete,Modifier.width(65.dp)){marks=marks-m;HayBookLibrary.marks(ctx,chosen,marks)}}};BookKey("Burayı işaretle",Icons.Rounded.BookmarkAdd,Modifier.fillMaxWidth()){mark()};Text("Okuma konumu • karakter "+offset,color=BookMuted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Önceki cümle",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){moveReadingOffset(-1)};BookKey("Sonraki cümle",Icons.Rounded.SkipNext,Modifier.weight(1f)){moveReadingOffset(1)}}}
                 "Notlar"->{OutlinedTextField(draft,{draft=it.take(2000)},modifier=Modifier.fillMaxWidth(),label={Text("Okuma notu")});BookKey("Notu kaydet",Icons.Rounded.Save,Modifier.fillMaxWidth()){if(draft.isNotBlank()&&book!=null){notes=notes+HayBookNote(speakPage,offset,draft.trim());HayBookLibrary.notes(ctx,chosen,notes);draft=""}};notes.forEach{n->Text("Sayfa "+(n.page+1)+" • "+n.text,color=BookInk,fontSize=12.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Sayfaya git",Icons.Rounded.ArrowForward,Modifier.weight(1f)){jump(n.page,n.offset);dialog=""};BookKey("Sil",Icons.Rounded.Delete,Modifier.weight(1f)){notes=notes-n;HayBookLibrary.notes(ctx,chosen,notes)}}}}

@@ -95,6 +95,17 @@ internal object HayBookLibrary{
             return b.copy(cover=cover.takeIf{it.isFile}?.absolutePath.orEmpty()).also{add(c,it)}
         }catch(e:Throwable){f.delete();cover.delete();throw e}
     }
+    fun tags(c:Context,id:String):HayBookTags {
+        val p=prefs(c);val b=books(c).firstOrNull{it.id==id};val inferred=if(b?.origin?.startsWith("Storybooks") == true || b?.origin?.startsWith("Ehliyet") == true || id=="haybook_sample")"Türkçe" else if(b?.origin?.startsWith("Gutenberg")==true){when(b.origin.substringAfter(" • ","en")){"tr"->"Türkçe";"en"->"İngilizce";"ar"->"Arapça";"de"->"Almanca";"fr"->"Fransızca";"es"->"İspanyolca";else->"Diğer"}}else "Belirtilmemiş"
+        return HayBookTags(p.getString("age_"+id,"Belirtilmemiş").orEmpty(),p.getString("language_"+id,inferred).orEmpty(),p.getString("genre_"+id,if(b!=null&&isAudio(b))"Sesli kitap" else if(b?.origin?.startsWith("Ehliyet")==true)"Ders ve sınav" else "Belirtilmemiş").orEmpty())
+    }
+    fun tags(c:Context,id:String,v:HayBookTags){prefs(c).edit().putString("age_"+id,v.age).putString("language_"+id,v.language).putString("genre_"+id,v.genre).apply()}
+    fun childBook(c:Context,s:ChildStory):HayBookRecord {
+        require(s.text.isNotBlank())
+        val origin="Storybooks #"+s.id
+        val book=books(c).firstOrNull{it.origin==origin}?:ingest(c,s.title+".txt","txt",origin,s.text.byteInputStream(),s.author)
+        tags(c,book.id,HayBookTags(s.age,"Türkçe",s.category));return book
+    }
     fun importBook(c:Context,u:Uri):HayBookRecord{val n=name(c,u);val ext=n.substringAfterLast('.',"").lowercase();val format=if(ext in bookTypes+audioTypes)ext else when(c.contentResolver.getType(u)){"application/pdf"->"pdf";"application/epub+zip"->"epub";"text/plain"->"txt";"application/x-fictionbook+xml"->"fb2";"application/vnd.comicbook+zip"->"cbz";"audio/mpeg"->"mp3";"audio/mp4"->"m4a";else->ext};return ingest(c,n,format,"Yerel dosya",c.contentResolver.openInputStream(u)?:error("Dosya açılamadı."))}
     fun downloadDrivingPdf(c:Context,source:DrivingSource):HayBookRecord{
         require(drivingOfficialUrl(source.url)&&URL(source.url).path.endsWith(".pdf",true)&&!URL(source.url).host.endsWith("kgm.gov.tr")){"Resmî PDF bağlantısı gerekli."}
