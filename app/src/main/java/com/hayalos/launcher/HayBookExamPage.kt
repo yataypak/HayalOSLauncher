@@ -200,7 +200,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
                         Text("Soru "+(index+1)+" / "+questions.size+" • "+q.section,color=gold,fontSize=13.sp,fontWeight=FontWeight.Bold)
                         LinearProgressIndicator(progress={(answerList.count{it>=0}.toFloat()/questions.size).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=gold)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("Soruyu ve şıkları oku",Icons.Rounded.VolumeUp,Modifier.weight(1f)){readQuestion()};BookKey("Otomatik oku",Icons.Rounded.Headphones,Modifier.weight(1f),autoSpeak){autoSpeak=!autoSpeak}}
-                        HayExamMedia(q,wide,onPlaying={mediaPlaying=it})
+                        key(q.id){HayExamMedia(q,wide,onPlaying={mediaPlaying=it})}
                         Text(q.stem,color=ink,fontSize=if(wide)21.sp else 18.sp,fontWeight=FontWeight.Medium)
                         val selected=answerList.getOrNull(index)?:-1
                         if(!result&&!practice)Text("Cevaplanan: "+answerList.count{it>=0}+" • Boş: "+answerList.count{it<0}+" • İşaretli: "+flags.size,color=muted,fontSize=12.sp)
