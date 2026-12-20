@@ -176,11 +176,13 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     @Composable fun actorCards(all:Boolean){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             actors.take(if(all)50 else 12).forEach{actor->
-                Row(Modifier.width(166.dp).height(66.dp).clip(RoundedCornerShape(9.dp)).background(accent.copy(alpha=.10f)).border(1.dp,accent.copy(alpha=.25f),RoundedCornerShape(9.dp)).padding(5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                FocusBox(Modifier.width(166.dp).height(66.dp),RoundedCornerShape(9.dp),bareSurface=true,scaleOnFocus=false,onClick={showCast=true}){focused->
+                Row(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(accent.copy(alpha=if(focused).25f else .10f)).border(if(focused)2.dp else 1.dp,accent.copy(alpha=if(focused)1f else .25f),RoundedCornerShape(9.dp)).padding(5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                     Box(Modifier.width(43.dp).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha=.35f)),contentAlignment=Alignment.Center){
                         if(actor.image.isNotBlank())AsyncImage(actor.image,actor.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit) else Icon(Icons.Rounded.Person,null,tint=homeMuted(theme))
                     }
                     Column(Modifier.weight(1f)){Text(actor.name,color=homeInk(theme),fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis);if(actor.role.isNotBlank())Text(actor.role,color=homeMuted(theme),fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)}
+                }
                 }
             }
         }
@@ -197,8 +199,8 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     Icon(Icons.Rounded.PlayArrow,null,tint=accent,modifier=Modifier.size(22.dp))
                     Text("HayalOS  /  "+if(live)"Kanal detayı" else if(isSeries)"Dizi detayı" else "Film detayı",color=homeInk(theme),fontSize=14.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f),maxLines=1)
-                    DetailButton(if(favorite)"Favoride" else "Favori",if(favorite)Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,Modifier.width(if(wide)96.dp else 38.dp),selected=favorite){toggleFavorite()}
-                    if(!live&&wide)DetailButton(if(watchlist)"Listede" else "İzleme listesi",Icons.Rounded.Bookmark,Modifier.width(112.dp),selected=watchlist){watchlist=!watchlist;prefs.edit().putBoolean("watch."+listKey,watchlist).apply()}
+                    DetailButton(if(!wide)"" else if(favorite)"Favoride" else "Favori",if(favorite)Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,Modifier.width(if(wide)96.dp else 38.dp),selected=favorite){toggleFavorite()}
+                    if(!live)DetailButton(if(!wide)"" else if(watchlist)"Listede" else "İzleme listesi",Icons.Rounded.Bookmark,Modifier.width(if(wide)112.dp else 38.dp),selected=watchlist){watchlist=!watchlist;prefs.edit().putBoolean("watch."+listKey,watchlist).apply()}
                     DetailButton("",Icons.Rounded.Info,Modifier.width(38.dp)){infoDialog=true}
                     DetailButton("",Icons.Rounded.Close,Modifier.width(38.dp)){onDismiss()}
                 }
@@ -224,6 +226,8 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                 val progress=((now-p.startMillis).toFloat()/(p.endMillis-p.startMillis).coerceAtLeast(1)).coerceIn(0f,1f)
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Text(timeFormat.format(Date(p.startMillis)),fontSize=11.sp,color=homeInk(theme));LinearProgressIndicator(progress={progress},modifier=Modifier.weight(1f),color=accent);Text(timeFormat.format(Date(p.endMillis)),fontSize=11.sp,color=homeInk(theme))}
                             }
+                            current?.category?.takeIf{it.isNotBlank()}?.let{DetailTag(it)}
+                            current?.description?.takeIf{it.isNotBlank()}?.let{Text(it,color=homeInk(theme),fontSize=13.sp,lineHeight=18.sp)}
                             Text("Sonraki: "+(next?.title?:"Bilinmiyor"),color=homeMuted(theme),fontSize=12.sp)
                             DetailTrackLine("Ses",tracks?.audio,tracks?.checked==true)
                             DetailTrackLine("Altyazı",tracks?.subtitles,tracks?.checked==true)
@@ -292,7 +296,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         }
     }
     if(sourceDialog)AlertDialog(onDismissRequest={sourceDialog=false},title={Text("Yayın kaynağı")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){sources.forEach{item->DetailButton(item.sourceName.ifBlank{item.subtitle.ifBlank{"Kaynak"}},Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),selected=detailSourceKey(item)==detailSourceKey(chosen)){chosen=item;sourceDialog=false}}}},confirmButton={TextButton(onClick={sourceDialog=false}){Text("Kapat")}})
-    program?.let{p->AlertDialog(onDismissRequest={program=null},title={Text(p.title)},text={Text(dateFormat.format(Date(p.startMillis))+" – "+dateFormat.format(Date(p.endMillis)))},confirmButton={TextButton(onClick={program=null}){Text("Kapat")}})}
+    program?.let{p->AlertDialog(onDismissRequest={program=null},title={Text(p.title)},text={Column(Modifier.heightIn(max=300.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){Text(dateFormat.format(Date(p.startMillis))+" – "+dateFormat.format(Date(p.endMillis)));if(p.category.isNotBlank())Text(p.category);Text(p.description.ifBlank{"Program açıklaması kaynakta bulunmuyor."})}},confirmButton={TextButton(onClick={program=null}){Text("Kapat")}})}
     if(synopsis)AlertDialog(onDismissRequest={synopsis=false},title={Text(title)},text={Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){Text(description)}},confirmButton={TextButton(onClick={synopsis=false}){Text("Kapat")}})
     if(showCast)AlertDialog(onDismissRequest={showCast=false},title={Text("Oyuncu kadrosu")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){actors.chunked(2).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){row.forEach{a->Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically){if(a.image.isNotBlank())AsyncImage(a.image,a.name,Modifier.size(48.dp),contentScale=ContentScale.Fit);Column{Text(a.name,fontWeight=FontWeight.Bold);Text(a.role,fontSize=11.sp)}}};if(row.size==1)Spacer(Modifier.weight(1f))}}}},confirmButton={TextButton(onClick={showCast=false}){Text("Kapat")}})
     if(showEpisodes)AlertDialog(onDismissRequest={showEpisodes=false},title={Text("Sezon ve bölümler")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
