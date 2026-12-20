@@ -97,7 +97,7 @@ internal data class ReferenceShelfBook(
             rotationZ=if(focused)0f else if(index%4==0)-2.5f else if(index%4==3)2f else 0f
             cameraDistance=22f*density
             scaleX=if(focused)1.035f else 1f;scaleY=if(focused)1.035f else 1f
-        }.shadow(if(focused)12.dp else 6.dp,RoundedCornerShape(3.dp))){
+        }.shadow(if(focused)12.dp else 6.dp,RoundedCornerShape(3.dp),ambientColor=if(focused)shelfGold else Color.Black,spotColor=if(focused)shelfGold else Color.Black)){
             Canvas(Modifier.fillMaxSize()){
                 val w=size.width;val h=size.height
                 val paper=Path().apply{moveTo(w*.84f,h*.015f);lineTo(w*.98f,h*.035f);lineTo(w*.98f,h*.965f);lineTo(w*.84f,h*.99f);close()}
