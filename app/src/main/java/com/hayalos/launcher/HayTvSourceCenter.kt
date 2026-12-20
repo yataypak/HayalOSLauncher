@@ -237,7 +237,7 @@ internal fun HayTvSourceCenter(
                                         if (item.type == "stalker") {
                                             HayTvTextButton(onClick = { onPortalTest(item) }, enabled = !loading) { Text("Test", color = accent) }
                                         }
-                                        if (!item.id.startsWith("hayalos-builtin-")) {
+                                        if (!item.id.startsWith("hayalos-builtin-")&&item.id!=HAYALOS_OPEN_FILMS.id) {
                                             HayTvIconButton(onClick = { onEditSource(item) }, enabled = !loading) {
                                                 Icon(Icons.Rounded.Edit, "Düzenle", tint = muted)
                                             }
@@ -271,6 +271,15 @@ internal fun HayTvSourceCenter(
                             colors = fieldColors)
                         TvTextEditActions(search, onValueChange = { search = it })
                         Spacer(Modifier.height(9.dp))
+                        if(category=="Tümü"||category=="Türkiye"||category=="Uluslararası"){
+                            Text("Resmî yayıncı bağlantıları • kendi sayfasında açılır",color=muted,fontSize=11.sp)
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                                listOf("TRT canlı yayın" to "https://www.trt.net.tr/","TRT Radyo" to "https://radyo.trt.net.tr/","NASA Live" to "https://www.nasa.gov/live/").forEach{(title,link)->
+                                    HayTvTextButton(onClick={runCatching{uriHandler.openUri(link)}}){Text(title,color=accent,fontSize=11.sp)}
+                                }
+                            }
+                            Text("Yayıncıların kendi siteleri; HayPlayer akışına izinsiz aktarılmaz.",color=muted,fontSize=10.sp)
+                        }
                         val visible = hayTvReadySources.filter { (category == "Tümü" || it.group == category) && (search.isBlank() || it.title.contains(search, true) || it.subtitle.contains(search, true) || it.repository.contains(search, true)) }
                         LazyColumn(Modifier.focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                             items(visible, key = { it.id }) { item ->
