@@ -11,7 +11,7 @@ def source(name):
 class LauncherRegressionGuards(unittest.TestCase):
     def test_three_centers_replace_store_and_games(self):
         main = source("MainActivity.kt")
-        self.assertIn("HayUniversePage(ui", main)
+        self.assertNotIn("HayUniversePage(ui", main)
         self.assertNotIn("HayFeedPage(ui", main)
         self.assertNotIn("HayLifePage(ui", main)
         feed = source("HayFeedPage.kt")
@@ -24,7 +24,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("HayFeedNativeReader(", feed)
         self.assertIn("HayFeedPublicReplies(", feed)
         self.assertIn('"hayfeed", "haylife", "haybook" -> HayBookPage(', main)
-        self.assertIn('"hayuniverse" -> HayUniversePage(ui', main)
+        self.assertNotIn('"hayuniverse" -> HayUniversePage(ui', main)
         self.assertIn("HayFeedReadPanel(", feed)
         self.assertIn("HayFeedReadDetail(", feed)
         self.assertIn("onShowCustomView", feed)
@@ -42,24 +42,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertFalse((ROOT / "Games.kt").exists())
         self.assertFalse((ROOT / "RetroLibraryActivity.kt").exists())
 
-    def test_universe_modules_and_inputs(self):
-        universe = source("HayUniversePage.kt")
-        for marker in ("HayWorld", "HayTime", "HayVision", "HayFamily", "HayLab", "UniverseGlobe", "UniverseTimeline", "UniverseAtmosphere", "UniverseDrawing", "UniverseGravity", "UniverseSolar", "universeImages", "LicenseShortName", "BackHandler", "KEYCODE_BUTTON_A", "KEYCODE_MENU", "universeJoystickHandler"):
-            self.assertIn(marker, universe)
+    def test_hayuniverse_removed(self):
+        self.assertFalse((ROOT / "HayUniversePage.kt").exists())
+        self.assertFalse((ROOT / "HayUniverseRealMedia.kt").exists())
+        self.assertNotIn("HayUniverseMath", source("HayBookPage.kt"))
+        self.assertNotIn("onUniverse", source("HayBookPage.kt"))
+        self.assertIn("bookJoystickHandler", source("MainActivity.kt"))
+        self.assertIn("bookAxisDirection", source("HayBookPage.kt"))
         self.assertIn("HayBook", source("TvHome.kt"))
-        self.assertIn("universeJoystickHandler", source("MainActivity.kt"))
-        self.assertIn("KEYCODE_1..NativeKey.KEYCODE_5", universe)
-        self.assertIn("KEYCODE_BUTTON_L2", universe)
-        self.assertIn("AXIS_RZ", universe)
-        for marker in ("UniversePendulum", "UniverseHeart", "twoPlayers", "favoriteView", "autoRotate"):
-            self.assertIn(marker, universe)
-        self.assertNotIn("UniverseSoundEffect(scene,", universe)
-        real = source("HayUniverseRealMedia.kt")
-        for marker in ("realCountries", "realCommons", "realEpic", "RealSnapshot", "RealProviderWeb", "RealVideo", "RealProjectedPhoto", "BLUE_MARBLE", "HayUniverseRealMediaPage"):
-            self.assertIn(marker, real)
-        self.assertIn("HayUniverseRealMediaPage(module", universe)
-        self.assertIn("WebSettings.MIXED_CONTENT_NEVER_ALLOW", real)
-        self.assertNotIn("WebSettings.MIXED_CONTENT_NEVER;", real)
 
     def test_haybook_reader(self):
         reader = source("HayBookPage.kt")
