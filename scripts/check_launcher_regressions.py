@@ -112,6 +112,20 @@ class LauncherRegressionGuards(unittest.TestCase):
         for key in ("KEYCODE_PAGE_UP", "KEYCODE_PAGE_DOWN", "KEYCODE_MEDIA_PLAY_PAUSE", "KEYCODE_BUTTON_L1", "KEYCODE_BUTTON_R1"):
             self.assertIn(key, local_keys)
 
+    def test_haybook_voice_and_separate_screens(self):
+        reader = source("HayBookPage.kt")
+        exam = source("HayBookExamPage.kt")
+        remote = source("HayTvPhoneRemote.kt")
+        self.assertNotIn("Column(Modifier.weight(2.95f)", reader)
+        self.assertIn("showLibrary=false;controls=false", reader)
+        self.assertIn("items.chunked(columns)", reader)
+        for text in (reader, exam):
+            self.assertIn("RecognizerIntent.ACTION_RECOGNIZE_SPEECH", text)
+            self.assertIn("KEYCODE_F10", text)
+        for action in ("book_a", "book_next", "book_read", "book_scroll_down"):
+            self.assertIn(action, remote)
+            self.assertIn(action, source("MainActivity.kt"))
+
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")
         remote = source("HayTvPhoneRemote.kt")
