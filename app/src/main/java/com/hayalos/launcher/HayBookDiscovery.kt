@@ -20,8 +20,27 @@ internal object HayBookDiscovery {
         val entries=(0 until a.length()).map{val j=a.getJSONObject(it);val id=j.getInt("id");HayBookCatalog(id,j.getString("title"),j.getString("author"),fixes[id]?:j.getString("category"),j.optString("language","en"),j.getInt("year"))}
         val byId=entries.associateBy{it.id}
         val prioritized=hayBookHeritageDownloads+preferred.values.flatten().mapNotNull{byId[it]}
-        return (prioritized+entries).distinctBy{it.id}
+        val plan=JSONArray(ctx.assets.open("haybook/starter_plan.json").bufferedReader().use{it.readText()})
+        val starters=(0 until plan.length()).map{val j=plan.getJSONObject(it);HayBookCatalog(j.getInt("id"),j.getString("title"),j.getString("author"),j.getString("category"),j.getString("language"),0,j.optString("wikiPage"))}
+        return (starters+prioritized+entries).distinctBy{it.id}.sortedBy{if(it.language=="tr")0 else 1}
     }
+    fun wikiSearch(query:String,page:Int):Pair<List<HayBookCatalog>,Int>{
+        val term=query.trim().ifBlank{"incategory:\"Türkçe kitaplar\""}
+        val q=URLEncoder.encode(term.take(140),"UTF-8")
+        val c=URL("https://tr.wikisource.org/w/api.php?action=query&list=search&srnamespace=0&srwhat=text&srlimit=24&sroffset="+((page.coerceIn(1,1000)-1)*24)+"&format=json&srsearch="+q).openConnection() as HttpURLConnection
+        c.connectTimeout=12000;c.readTimeout=20000;c.setRequestProperty("User-Agent","HayalOS HayBook/1.0 (https://github.com/yataypak/HayalOSLauncher)")
+        try{
+            require(c.responseCode==200){"Vikikaynak HTTP "+c.responseCode}
+            val result=JSONObject(c.inputStream.bufferedReader().use{it.readText()}).getJSONObject("query")
+            val a=result.getJSONArray("search")
+            val rows=(0 until a.length()).mapNotNull{i->
+                val j=a.getJSONObject(i);val title=j.getString("title")
+                if(title.contains('/')||title.contains(':'))null else HayBookCatalog(-j.getInt("pageid")-10000,title,"Vikikaynak","Türkçe kaynak metni","tr",0,title)
+            }
+            return rows to result.optJSONObject("searchinfo")?.optInt("totalhits").orZero()
+        }finally{c.disconnect()}
+    }
+    private fun Int?.orZero()=this?:0
     fun online(query:String,language:String,page:Int):Pair<List<HayBookCatalog>,Int> {
         val q=URLEncoder.encode(query.take(120),"UTF-8")
         val code=mapOf("Türkçe" to "tr","İngilizce" to "en","Arapça" to "ar","Almanca" to "de","Fransızca" to "fr","İspanyolca" to "es")[language]
