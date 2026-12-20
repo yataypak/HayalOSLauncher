@@ -191,7 +191,10 @@ internal object HayTvSourceConsent {
 internal val HAYALOS_OPEN_FILMS = IptvSource("hayalos-open-films","Blender • Açık lisanslı kısa filmler","open-films","https://studio.blender.org/films/")
 internal fun hayOpenFilms():List<IptvEntry> = listOf(
     IptvEntry("open-bbb","Big Buck Bunny","https://www.youtube.com/watch?v=YE7VzlLtp-4",group="Blender Foundation • CC BY 3.0",kind="movie",description="© 2008 Blender Foundation / www.bigbuckbunny.org • CC BY 3.0; özgün film ve jenerik.",releaseYear="2008",genre="Animasyon",sourceId=HAYALOS_OPEN_FILMS.id),
-    IptvEntry("open-tos","Tears of Steel","https://www.youtube.com/watch?v=R6MlUcmOul8",group="Blender Foundation • CC BY 3.0",kind="movie",description="© Blender Foundation • CC BY 3.0; özgün film ve jenerik.",releaseYear="2012",genre="Bilim kurgu",sourceId=HAYALOS_OPEN_FILMS.id)
+    IptvEntry("open-tos","Tears of Steel","https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov",group="Blender Foundation • CC BY 3.0",kind="movie",description="© Blender Foundation • CC BY 3.0; özgün film ve jenerik.",releaseYear="2012",genre="Bilim kurgu",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-sintel","Sintel","https://download.blender.org/demo/movies/Sintel.2010.1080p.mkv",group="Blender Foundation • CC BY 3.0",kind="movie",logo="https://i.ytimg.com/vi/eRsGyueVLvQ/hqdefault.jpg",description="© 2010 Blender Foundation • CC BY 3.0. Özgün jenerik ve lisans korunur.",releaseYear="2010",genre="Fantastik, Animasyon",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-spring","Spring","https://www.youtube.com/watch?v=WhWc3b3KhnY",group="Blender Studio • Açık film",kind="movie",logo="https://i.ytimg.com/vi/WhWc3b3KhnY/hqdefault.jpg",description="Blender Studio resmî yayınından; yapımın lisans ve atıf koşulları geçerlidir.",releaseYear="2019",genre="Animasyon",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-charge","Charge","https://www.youtube.com/watch?v=UXqq0ZvbOnk",group="Blender Studio • Açık film",kind="movie",logo="https://i.ytimg.com/vi/UXqq0ZvbOnk/hqdefault.jpg",description="Blender Studio resmî yayınından; yapımın lisans ve atıf koşulları geçerlidir.",releaseYear="2022",genre="Bilim kurgu",sourceId=HAYALOS_OPEN_FILMS.id)
 )
 
 internal val HAYALOS_BUILTIN_IPTV_SOURCES = listOf(
