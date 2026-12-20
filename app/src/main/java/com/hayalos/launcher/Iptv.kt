@@ -197,7 +197,9 @@ internal data class IptvProgram(
     val title: String,
     val startMillis: Long,
     val endMillis: Long,
-    val sourceId: String = ""
+    val sourceId: String = "",
+    val description: String = "",
+    val category: String = ""
 )
 
 internal data class IptvEntry(
@@ -440,6 +442,8 @@ internal object IptvNexusCatalog {
         var channel = ""
         var programmeChannel = ""
         var title = ""
+        var description = ""
+        var category = ""
         var start = ""
         var stop = ""
         var event = parser.eventType
@@ -455,9 +459,11 @@ internal object IptvNexusCatalog {
                         programmeChannel = parser.getAttributeValue(null, "channel").orEmpty()
                         start = parser.getAttributeValue(null, "start").orEmpty()
                         stop = parser.getAttributeValue(null, "stop").orEmpty()
-                        title = ""
+                        title = ""; description = ""; category = ""
                     }
                     "title" -> if (programmeChannel.isNotBlank()) title = parser.nextText().trim()
+                    "desc" -> if (programmeChannel.isNotBlank()) description = parser.nextText().trim().take(4000)
+                    "category" -> if (programmeChannel.isNotBlank()) category = parser.nextText().trim().take(200)
                 }
                 org.xmlpull.v1.XmlPullParser.END_TAG -> when (parser.name.lowercase(Locale.ROOT)) {
                     "channel" -> channel = ""
@@ -476,7 +482,7 @@ internal object IptvNexusCatalog {
                                 .firstNotNullOfOrNull { candidates -> candidates.firstOrNull { it in idMatches } }
                         }
                         if (matched != null && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
-                            result.add(IptvProgram(matched.epgId.ifBlank { matched.id }, title, startMs, endMs, sourceId))
+                            result.add(IptvProgram(matched.epgId.ifBlank { matched.id }, title, startMs, endMs, sourceId, description, category))
                         }
                         programmeChannel = ""
                     }
@@ -2000,7 +2006,7 @@ internal object IptvRepository {
                     }
                     val start = time("start_timestamp", "start_ts", "start") ?: continue
                     val end = time("stop_timestamp", "end_timestamp", "stop_ts", "end", "stop") ?: continue
-                    if (title.isNotBlank() && end > start) result.add(IptvProgram(channel, title, start, end, source.id))
+                    if (title.isNotBlank() && end > start) result.add(IptvProgram(channel, title, start, end, source.id,item.optString("description").ifBlank{item.optString("descr")}.take(4000),item.optString("category").take(200)))
                 }
             }
             return@withContext result
@@ -2028,6 +2034,8 @@ internal object IptvRepository {
         val result = ArrayList<IptvProgram>()
         var channel = ""
         var title = ""
+        var description = ""
+        var category = ""
         var start = ""
         var stop = ""
         var event = parser.eventType
@@ -2038,15 +2046,17 @@ internal object IptvRepository {
                         channel = parser.getAttributeValue(null, "channel").orEmpty()
                         start = parser.getAttributeValue(null, "start").orEmpty()
                         stop = parser.getAttributeValue(null, "stop").orEmpty()
-                        title = ""
+                        title = ""; description = ""; category = ""
                     }
                     "title" -> if (channel.isNotBlank()) title = parser.nextText().trim()
+                    "desc" -> if (channel.isNotBlank()) description = parser.nextText().trim().take(4000)
+                    "category" -> if (channel.isNotBlank()) category = parser.nextText().trim().take(200)
                 }
                 org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name.equals("programme", true)) {
                     val startMs = parseXmlTvDate(start)
                     val endMs = parseXmlTvDate(stop)
                     if (channel.isNotBlank() && title.isNotBlank() && startMs != null && endMs != null && endMs > startMs) {
-                        result.add(IptvProgram(channel, title, startMs, endMs, sourceId))
+                        result.add(IptvProgram(channel, title, startMs, endMs, sourceId, description, category))
                     }
                     channel = ""
                 }
