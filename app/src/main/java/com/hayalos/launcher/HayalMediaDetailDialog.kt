@@ -328,6 +328,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         BoxWithConstraints(Modifier.fillMaxSize(.97f).clip(RoundedCornerShape(18.dp)).background(homeBackgroundBrush(theme)).border(1.5.dp,accent.copy(alpha=.8f),RoundedCornerShape(18.dp)).padding(10.dp)){
             val wide=maxWidth>=610.dp
             val posterWidth=(maxWidth*.18f).coerceIn(100.dp,175.dp)
+            val trailerWidth=(maxWidth*.32f).coerceIn(200.dp,320.dp)
             if(!live&&metadata?.backdrop?.isNotBlank()==true){
                 AsyncImage(metadata?.backdrop,null,Modifier.fillMaxWidth().height(maxHeight*.46f),contentScale=ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xB30A1423),Color(0xEA071322),Color(0xFF091524)))))
@@ -430,7 +431,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                 else if(trackAttempted&&tracks==null)Text("Bu kaynakta dil izleri önceden okunamadı; oynatıcıda kontrol edilecek.",fontSize=10.sp,color=homeMuted(theme))
                                 sourceCards()
                             }
-                            if(wide)trailerPanel(Modifier.width((maxWidth*.32f).coerceIn(200.dp,320.dp)))
+                            if(wide)trailerPanel(Modifier.width(trailerWidth))
                         }
                         if(!isSeries&&metadata?.collectionFilms.orEmpty().isNotEmpty()){
                             DetailSection("Film serisi")
