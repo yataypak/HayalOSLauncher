@@ -471,31 +471,25 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
         speakEnd=readingOffsets(targetPage).firstOrNull{it>offset}?:text.length
         if(resume)startSpeech(targetPage,nextOffset)
     }
-    val voiceInput=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
-        val heard=result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-        if(result.resultCode==android.app.Activity.RESULT_OK){
-            when(heard.lowercase(Locale("tr","TR")).trim().trimEnd('.','!','?')){
-                "sonraki sayfa","ileri sayfa"->turn(1)
-                "önceki sayfa","geri sayfa"->turn(-1)
-                "aşağı kaydır","sonraki satır"->moveReadingOffset(1)
-                "yukarı kaydır","önceki satır"->moveReadingOffset(-1)
-                "okumaya başla","devam et","oku"->if(!speaking)toggleRead()
-                "duraklat","dur","okumayı durdur"->stopSpeech()
-                "kitaplığı aç","kütüphaneyi aç"->{savePosition();stopSpeech();showLibrary=true;controls=true}
-                "okuma menüsü","menüyü aç"->controls=true
-                "tam ekran"->{controls=false;showLibrary=false}
-                else->error="Komut tanınmadı: "+heard
+    val (bookVoice,toggleBookVoice)=rememberHayVoice(!examOpen&&dialog.isBlank(),speaking||previewing){alternatives->
+        var handled=false
+        for(heard in alternatives){
+            when(normalizeHayVoice(heard)){
+                "sonraki sayfa","ileri sayfa","sayfayi cevir","sonraki"->{turn(1);handled=true}
+                "onceki sayfa","geri sayfa","onceki"->{turn(-1);handled=true}
+                "asagi kaydir","sonraki satir"->{moveReadingOffset(1);handled=true}
+                "yukari kaydir","onceki satir"->{moveReadingOffset(-1);handled=true}
+                "okumaya basla","devam et","oku"->{if(!speaking)toggleRead();handled=true}
+                "duraklat","dur","okumayi durdur"->{stopSpeech();handled=true}
+                "kitapligi ac","kutuphaneyi ac"->{savePosition();stopSpeech();showLibrary=true;controls=true;handled=true}
+                "okuma menusu","menuyu ac"->{controls=true;handled=true}
+                "tam ekran"->{if(book!=null){controls=false;showLibrary=false};handled=true}
             }
+            if(handled)break
         }
+        handled
     }
-    fun listenBook(){
-        stopSpeech()
-        runCatching{voiceInput.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
-            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"tr-TR")
-            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"HayBook: sayfa, satır veya okuma komutu")
-        })}.onFailure{error="Bu cihazda konuşma tanıma bulunamadı. HayCast telefon kumandasını kullanabilirsin."}
-    }
+    fun listenBook(){if(!bookVoice.enabled)stopSpeech();toggleBookVoice()}
     fun mark(){if(book==null)return;val pos=HayBookPosition(speakPage,offset,audioMs);marks=if(pos in marks)marks-pos else marks+pos;HayBookLibrary.marks(ctx,chosen,marks)}
     fun toggleFavorite(){if(book==null)return;favorites=if(chosen in favorites)favorites-chosen else favorites+chosen;HayBookLibrary.favorites(ctx,favorites)}
     fun back(){when{dialog.isNotBlank()->{if(previewing)stopSpeech();dialog="";textFocus=false};!controls->{controls=true};!showLibrary->{savePosition();stopSpeech();showLibrary=true;controls=true};drawerOpen->{drawerOpen=false};else->{savePosition();stopSpeech();onBack()}}}
@@ -665,7 +659,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
                         BookKey(if(speaking)"Duraklat" else "Sesli Okuma",if(speaking)Icons.Rounded.Pause else Icons.Rounded.Headphones,Modifier.weight(1.5f).then(if(audio||book==null)Modifier.focusRequester(readerFocus)else Modifier),speaking){toggleRead()}
                         BookKey("Ses",Icons.Rounded.RecordVoiceOver,Modifier.weight(1f)){dialog="Ses"}
-                        BookKey("Sesli komut",Icons.Rounded.Mic,Modifier.weight(1f)){listenBook()}
+                        BookKey(if(bookVoice.enabled)"Mikrofonu kapat" else "Sesli komut",Icons.Rounded.Mic,Modifier.weight(1f)){listenBook()}
                         BookKey("%.1f".format(speed)+"×",Icons.Rounded.Speed,Modifier.weight(1f)){stopSpeech();speed=if(speed>=1.8f).6f else (speed+.2f).coerceAtMost(1.8f)}
                         BookKey("Satır takibi",Icons.Rounded.CenterFocusStrong,Modifier.weight(1.2f),tracking){tracking=!tracking}
                     }
@@ -785,6 +779,10 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             }else if(bitmap!=null)Image(bitmap!!.asImageBitmap(),"Kitap sayfası",Modifier.weight(1f).fillMaxWidth(),contentScale=ContentScale.Fit)
             else Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(if(imageError)"Sayfa açılamadı" else if(content!=null&&index>=content.count)"" else "Sayfa yükleniyor…",color=ink,fontSize=12.sp)}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(marked)"◆ İşaretli" else "",color=ink,fontSize=9.sp);Text(if(index<(content?.count?:0))(index+1).toString()else "",color=ink,fontSize=10.sp)}
+        }
+        if(bookVoice.enabled)Column(Modifier.align(Alignment.TopEnd).width(145.dp).padding(5.dp),horizontalAlignment=Alignment.End){
+            BookKey("Mikrofon açık",Icons.Rounded.Mic,Modifier.fillMaxWidth(),true){listenBook()}
+            Text(bookVoice.status,color=Color(0xFFBDEDD7),fontSize=10.sp,maxLines=2,modifier=Modifier.background(Color(0xDD15252B)).padding(3.dp))
         }
         if(brightness<1f)Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=(1f-brightness)*.55f)))
     }
