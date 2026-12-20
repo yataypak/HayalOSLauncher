@@ -167,6 +167,20 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("warning!=null&&positive!=null", service)
         self.assertIn("safeCloseTarget", service)
 
+    def test_recording_library_exports_and_poster_fallback(self):
+        recorder = source("HayTvLocalTimeshift.kt")
+        player = source("HayTvPlayer.kt")
+        home = source("TvHome.kt")
+        iptv = source("Iptv.kt")
+        for marker in ("HayRecordingMeta", "saveDirect", "directExtension", "ZipOutputStream", "Sezon ", "metadata.json"):
+            self.assertIn(marker, recorder)
+        self.assertIn('ActivityResultContracts.CreateDocument("application/zip")', player)
+        self.assertIn("canVodRecord", player)
+        self.assertIn("recordSeason", player)
+        self.assertIn("posterFailed", home)
+        self.assertIn('listOf("channels").filter', home)
+        self.assertIn("open-caminandes-3", iptv)
+
     def test_radio_catalog_separation_recording_and_optional_sections(self):
         iptv = source("Iptv.kt")
         index = source("HayTvHomeIndex.kt")
