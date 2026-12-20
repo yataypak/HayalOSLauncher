@@ -4542,7 +4542,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                         start = if (verticalDock) verticalDockSpace else 0.dp,
                         bottom = if (showDock && !verticalDock && !inlineArtDock) dockHeight + 6.dp else if (theme.isArtReferenceTheme()) 18.dp else 40.dp
                     ), artDock = if (inlineArtDock) {
-                        { ArtHomeDock(ui, theme, dockHeight, onEdit = { showDockContainerAppearance = true }) }
+                        { ArtHomeDock(ui, theme, dockHeight) }
                     } else null, artTarget = artTarget)
                 if (showDock && !verticalDock && !inlineArtDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
@@ -4550,10 +4550,10 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                         .clip(dockContainerShape)
                         .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
                         .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape)
-                        .pointerInput(theme.id) { detectTapGestures(onLongPress = { showDockContainerAppearance = true }) },
+                        ,
                         if(theme.isSignatureTheme()) 30.dp else 36.dp, angledTiles = !theme.isArtReferenceTheme() && !theme.isSignatureTheme())
                 }
-                    if(!theme.isSignatureTheme() || !showDock || verticalDock) FocusBox(Modifier.align(Alignment.BottomEnd).width(96.dp).height(38.dp), RoundedCornerShape(10.dp), onClick = { editHome = true }, onLongClick = { showDockContainerAppearance = true }) { focused ->
+                    if(!theme.isSignatureTheme() || !showDock || verticalDock) FocusBox(Modifier.align(Alignment.BottomEnd).width(96.dp).height(38.dp), RoundedCornerShape(10.dp), onClick = { editHome = true }) { focused ->
                         Row(Modifier.fillMaxSize().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             Icon(Icons.Rounded.Edit, null, tint = if (focused) homeFocus(theme) else homeInk(theme), modifier = Modifier.size(17.dp))
                             Text("Ana Ekranı\nDüzenle", color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -4748,10 +4748,10 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
 }
 
 @Composable
-private fun ArtHomeDock(ui: UiCtx, theme: AppTheme, dockHeight: androidx.compose.ui.unit.Dp, onEdit: () -> Unit) {
+private fun ArtHomeDock(ui: UiCtx, theme: AppTheme, dockHeight: androidx.compose.ui.unit.Dp) {
     val shape = RoundedCornerShape(if (theme.isParchmentTheme()) 9.dp else 12.dp)
     Column(Modifier.fillMaxWidth().clip(shape).then(if (theme.isParchmentTheme()) Modifier.background(hayalSurfaceBrush(theme)).artFrame(theme) else Modifier).padding(4.dp)) {
-        FocusBox(Modifier.fillMaxWidth().height(24.dp), RoundedCornerShape(5.dp), bareSurface = true, onClick = { ui.goApps("Tümü") }, onLongClick = onEdit) { focused ->
+        FocusBox(Modifier.fillMaxWidth().height(24.dp), RoundedCornerShape(5.dp), bareSurface = true, onClick = { ui.goApps("Tümü") }) { focused ->
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Uygulamalar", color = if (focused) homeFocus(theme) else homeInk(theme), fontFamily = artTitleFont(theme), fontSize = 15.sp)
                 Spacer(Modifier.weight(1f))
