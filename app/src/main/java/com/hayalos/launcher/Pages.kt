@@ -98,6 +98,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRestorer
@@ -249,7 +250,8 @@ fun SettingsList(
     rows: List<SRow>,
     modifier: Modifier = Modifier,
     compactCards: Boolean = false,
-    showDescriptions: Boolean = true
+    showDescriptions: Boolean = true,
+    firstFocus:FocusRequester?=null
 ) {
     val theme = LocalTheme.current
     val h = theme.hues
@@ -258,8 +260,9 @@ fun SettingsList(
         verticalArrangement = Arrangement.spacedBy(if (compactCards) 3.dp else 6.dp),
         contentPadding = PaddingValues(vertical = 4.dp)
     ) {
-        items(rows) { r ->
-            FocusBox(Modifier.fillMaxWidth(), RoundedCornerShape(if (compactCards) 13.dp else 16.dp), onClick = r.onClick) { f ->
+        items(rows.size,key={i->i.toString()+"|"+rows[i].title}) { i ->
+            val r=rows[i]
+            FocusBox(Modifier.fillMaxWidth().then(if(i==0&&firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier), RoundedCornerShape(if (compactCards) 13.dp else 16.dp), scaleOnFocus=false,onClick = r.onClick) { f ->
                 Row(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 7.dp else 10.dp)
@@ -1714,12 +1717,12 @@ private fun SettingsCategoryItem(
         "Oyunlar" -> Icons.Rounded.StarBorder
         else -> Icons.Rounded.Tune
     }
-    FocusBox(modifier, RoundedCornerShape(13.dp), selected = selected, onClick = onClick) { focused ->
+    FocusBox(modifier, RoundedCornerShape(13.dp), selected = false,scaleOnFocus=false,onClick = onClick) { focused ->
         val active = selected || focused
         Row(
             Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
                 .background(hayalSurfaceBrush(LocalTheme.current, active))
-                .border(1.dp, hayalOutline(LocalTheme.current, active), RoundedCornerShape(13.dp))
+                .border(if(focused)2.dp else 1.dp, hayalOutline(LocalTheme.current, focused), RoundedCornerShape(13.dp))
                 .artFrame(theme, active).padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1735,7 +1738,7 @@ private fun SettingsCategoryItem(
                 fontSize = 10.sp, fontFamily = artTitleFont(theme), fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
-            if (active) Box(Modifier.width(3.dp).height(19.dp).clip(CircleShape).background(hues.a))
+            if (selected) Box(Modifier.width(3.dp).height(19.dp).clip(CircleShape).background(hues.a.copy(alpha=if(focused)1f else .45f)))
         }
     }
 }
@@ -1769,6 +1772,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
     )
     // Her alt kategori yalnızca tek bir ana gruba bağlıdır; aynı ayar farklı menülerde tekrarlanmaz.
     val settingsGroups = HAYALOS_SETTINGS_GROUPS
+    val firstSettingsFocus=remember{FocusRequester()}
     var mainGroup by rememberSaveable { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(1) }
     var groupTabMemory by rememberSaveable { mutableStateOf(listOf(1, 4, 8, 7, 16, 12, 18)) }
@@ -2395,7 +2399,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                 items(activeSubcategories.size) { index ->
                     val (targetTab, title) = activeSubcategories[index]
                     SettingsCategoryItem(title, tab == targetTab,
-                        Modifier.width(if (compact) 142.dp else 174.dp)
+                        Modifier.focusProperties{down=firstSettingsFocus}.width(if (compact) 142.dp else 174.dp)
                             .height(if (shortLandscape) 27.dp else if (compact) 39.dp else 44.dp)) {
                         tab = targetTab
                     }
@@ -2430,9 +2434,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                             else "Aramanla eşleşen ayar bulunamadı.", color = homeMuted(activeTheme), fontSize = 11.sp)
                     }
                 } else {
-                    SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),
+                    key(tab){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),
                         compactCards = compactSettingCards || shortLandscape,
-                        showDescriptions = showSettingDescriptions && !shortLandscape)
+                        showDescriptions = showSettingDescriptions && !shortLandscape,firstFocus=firstSettingsFocus)}
                 }
             }
             }
