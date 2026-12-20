@@ -2967,7 +2967,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
     fun openHomeMediaEntry(item: MosaicMediaEntry?) {
         if (item == null) { ui.go("haytv"); return }
-        if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
+        if (item.sourceName=="YouTube"&&extractYouTubeVideoId(item.streamUrl)!=null) {
+            ui.go("haytv")
+        } else if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
             IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
             ui.go("haytv")
         } else {
