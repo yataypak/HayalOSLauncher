@@ -320,3 +320,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Sol üst yayın kartı, sağ üst Kaynak/EPG/tam ekran ve alt tek kontrol barı native Compose ile yeniden yapıldı; video yüzeyi ve oynatma motoru korundu.
 - İçerik türü, kategori ve yatay liste aynı açılır alanda dönüşümlü görünür; ses barı −/+ ile bağlıdır. Araçlar Görüntü, Yayın, Kütüphane ve Sistem sekmelerine ayrıldı.
 - Fiziksel Android TV/telefon görünüm karşılaştırması ve gerçek oynatma testi yapılmadan piksel eşitliği iddia edilmez.
+
+## HayFeed — 20.12.2026 arayüz ve açık kaynak düzeltmeleri
+- Tam ekran içerik okuyucu native sayfaya taşındı; medya büyütme, WebChromeClient video tam ekran görünümü, Media3 yaşam döngüsü ve hata/yeniden deneme yönetimi eklendi.
+- Üstte tek kompakt başlık ve yatay gezinme; eski çift başlık ve yan menü kaldırıldı. Kaynak, filtre, ayarlar ve salt okunur içerikler korunur.
+- Platform seçimiyle kullanıcı adı çözümleme, doğrudan video bağlantısı, Bluesky video ve Atom enclosure; kısıtlı sosyal profiller için açık HTML ve izinli alternatif RSS/Atom/JSON bağlantısı. Meta ve benzeri platformlarda profil akışı garantisi yoktur; özel oturum kullanılmaz.
+- Fiziksel TV/telefon ve gerçek sağlayıcı erişim testi ayrıca gereklidir.
