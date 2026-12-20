@@ -375,6 +375,7 @@ class AdvancedPrefs(context: Context) {
     }
 
     fun setRemoteAction(keyCode: Int, action: String, longPress: Boolean = false) {
+        if (isRemoteConfirmKey(keyCode) && !longPress && action != "none") return
         val key = "remote_${keyCode}_${if (longPress) "long" else "short"}"
         dataStoreValues = dataStoreValues + (key to action)
         saveValue(key, action)
@@ -386,6 +387,7 @@ class AdvancedPrefs(context: Context) {
     }
 
     fun setRemoteDoubleAction(keyCode: Int, action: String) {
+        if (isRemoteConfirmKey(keyCode) && action != "none") return
         val key = "remote_${keyCode}_double"
         dataStoreValues = dataStoreValues + (key to action)
         saveValue(key, action)
@@ -397,6 +399,7 @@ class AdvancedPrefs(context: Context) {
     }
 
     fun setRemoteTripleAction(keyCode: Int, action: String) {
+        if (isRemoteConfirmKey(keyCode) && action != "none") return
         val key = "remote_${keyCode}_triple"
         dataStoreValues = dataStoreValues + (key to action)
         saveValue(key, action)
@@ -414,7 +417,7 @@ class AdvancedPrefs(context: Context) {
     }
 
     fun setRemoteComboAction(first: Int, second: Int, action: String) {
-        if (first == second || first in reservedRemoteNavigationKeys || second in reservedRemoteNavigationKeys) return
+        if (first == second || first in reservedRemoteNavigationKeys || second in reservedRemoteNavigationKeys || isRemoteConfirmKey(first) || isRemoteConfirmKey(second)) return
         val key = remoteComboKey(first, second)
         dataStoreValues = dataStoreValues + (key to action)
         saveValue(key, action)
@@ -428,7 +431,7 @@ class AdvancedPrefs(context: Context) {
             if (first != null && second != null) Triple(first, second, value) else null
         }
     }.filter { it.third != "none" && it.first != it.second &&
-        it.first !in reservedRemoteNavigationKeys && it.second !in reservedRemoteNavigationKeys }
+        it.first !in reservedRemoteNavigationKeys && it.second !in reservedRemoteNavigationKeys && !isRemoteConfirmKey(it.first) && !isRemoteConfirmKey(it.second) }
 
     private var customRemoteKeyRevision by mutableStateOf(0)
 
@@ -586,6 +589,10 @@ private val remoteKeys: List<Pair<Int, String>> = listOf(
     KeyEvent.KEYCODE_TV_TERRESTRIAL_DIGITAL to "Dijital yayın"
 )
 val remoteKeyCodes: Set<Int> = remoteKeys.map { it.first }.toSet()
+/** OK her zaman odaklı öğeyi açar. Yalnız uzun basış ayrı bir kısayol olabilir. */
+internal fun isRemoteConfirmKey(code: Int): Boolean = code in setOf(
+    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A
+)
 private val reservedRemoteNavigationKeys = setOf(
     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
@@ -764,7 +771,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             previewPrefsRevision++
         })
         editableRemoteKeys.forEach { (key, label) ->
-            listOf("short", "long", "double", "triple").forEach { pressType ->
+            (if (isRemoteConfirmKey(key)) listOf("long") else listOf("short", "long", "double", "triple")).forEach { pressType ->
                 val action = when (pressType) {
                     "long" -> advanced.remoteAction(key, true)
                     "double" -> advanced.remoteDoubleAction(key)
@@ -812,7 +819,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var remoteSearchQuery by remember { mutableStateOf("") }
     val sectionNames = listOf("Profiller", "Kumanda", "Cihaz güvenliği")
     val profileNames = HayalProfile.values().map { it.title }.toSet()
-    val remoteNames = editableRemoteKeys.flatMap { (_, label) -> listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
+    val remoteNames = editableRemoteKeys.flatMap { (code, label) -> if(isRemoteConfirmKey(code)) listOf("$label • Uzun basma") else listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
         advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet() +
         setOf("Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür")
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
@@ -884,8 +891,9 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         )
     }
     if (remoteComboDialog) {
-        val comboPairs = editableRemoteKeys.flatMapIndexed { index, first ->
-            configuredRemoteKeys.drop(index + 1).map { second -> Triple(first.first, second.first, "${first.second} + ${second.second}") }
+        val comboKeys = editableRemoteKeys.filterNot { isRemoteConfirmKey(it.first) }
+        val comboPairs = comboKeys.flatMapIndexed { index, first ->
+            comboKeys.drop(index + 1).map { second -> Triple(first.first, second.first, "${first.second} + ${second.second}") }
         }
         AlertDialog(
             onDismissRequest = { remoteComboDialog = false },
