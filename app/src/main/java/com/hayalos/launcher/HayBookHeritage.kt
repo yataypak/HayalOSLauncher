@@ -45,6 +45,18 @@ private val heritage=listOf(
     HeritageWork("Safahat","Mehmed Âkif Ersoy","Türkçe","Şiir ve tasavvuf",listOf(ed("Tarihî baskı • TTK katalog kaydı","https://kutuphane.ttk.gov.tr/details?id=627738&materialType=KT&query=Ersoy%2C+Mehmet+Akif"),ed("Eser ve bibliyografya • TDV","https://islamansiklopedisi.org.tr/safahat"))),
     HeritageWork("İlahi Komedya • Cehennem","Dante Alighieri","İtalyanca","Şiir ve destan",listOf(ed("İtalyanca özgün metin • Gutenberg","https://www.gutenberg.org/ebooks/997"),ed("İngilizce çeviri • Gutenberg","https://www.gutenberg.org/ebooks/1008")),997,"it")
 )
+internal val hayBookHeritageDownloads=listOf(
+    HayBookCatalog(10,"Kutsal Kitap • King James (Eski ve Yeni Ahit)","King James çevirisi","Din ve düşünce","en",1611),
+    HayBookCatalog(2017,"Dhammapada","F. Max Müller çevirisi","Din ve düşünce","en",1881),
+    HayBookCatalog(2388,"Bhagavad Gita • The Song Celestial","Edwin Arnold çevirisi","Din ve düşünce","en",1885),
+    HayBookCatalog(216,"Dao De Jing","Laozi • James Legge çevirisi","Din ve düşünce","en",1891),
+    HayBookCatalog(12894,"Doğunun Kutsal Kitapları • Seçmeler","Epiphanius Wilson ve diğerleri","Din ve düşünce","en"),
+    HayBookCatalog(3330,"Konfüçyüs’ün Konuşmaları","Konfüçyüs • İngilizce çeviri","Felsefe","en"),
+    HayBookCatalog(2707,"Herodotos Tarihi • Cilt 1","Herodotos • İngilizce çeviri","Tarih ve biyografi","en"),
+    HayBookCatalog(2199,"İlyada","Homeros • İngilizce çeviri","Tarih ve biyografi","en"),
+    HayBookCatalog(150,"Devlet","Platon • İngilizce çeviri","Felsefe","en"),
+    HayBookCatalog(2680,"Kendime Düşünceler","Marcus Aurelius • İngilizce çeviri","Felsefe","en")
+)
 private fun archiveOpen(ctx:Context,url:String,failed:()->Unit){runCatching{require(Uri.parse(url).scheme=="https");ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{failed()}}
 @Composable internal fun HayBookHeritage(poetry:Boolean,onDownload:(HayBookCatalog)->Unit,onQuran:()->Unit,onMeal:()->Unit){
     val ctx=LocalContext.current
@@ -57,6 +69,14 @@ private fun archiveOpen(ctx:Context,url:String,failed:()->Unit){runCatching{requ
     Text(if(poetry)"Şiir ve Edebiyat Arşivi" else "Dinî ve Antik Eserler",color=archiveGold,fontSize=18.sp,fontWeight=FontWeight.Bold)
     Text("Özgün dil, çeviri/meal, çevirmen ve kaynak ayrı belirtilir. Ücretli baskılar yayıncıda açılır; her eser için ücretsiz Türkçe çeviri mevcut değildir.",color=archiveMuted,fontSize=11.sp)
     OutlinedTextField(query,{query=it.take(100);page=0},singleLine=true,modifier=Modifier.fillMaxWidth(),label={Text("Eser veya yazar ara")},textStyle=TextStyle(color=archiveInk,fontSize=12.sp))
+    if(!poetry){
+        Text("HayBook içinde indirilebilir tam eserler ve seçmeler",color=archiveGold,fontSize=16.sp,fontWeight=FontWeight.Bold)
+        BookKey("Kur’an-ı Kerim • Arapça asıl",Icons.Rounded.Download,Modifier.fillMaxWidth(),action=onQuran)
+        BookKey("Elmalılı • Türkçe meal",Icons.Rounded.Download,Modifier.fillMaxWidth(),action=onMeal)
+        hayBookHeritageDownloads.filter{query.isBlank()||(it.title+" "+it.author).contains(query,true)}.forEach{v->
+            BookKey(v.title+" • İngilizce • İndir / oku",Icons.Rounded.Download,Modifier.fillMaxWidth()){onDownload(v)}
+        }
+    }
     val list=heritage.filter{!poetry||it.category.startsWith("Şiir")||it.category=="Tasavvuf"}
     (listOf("Tümü")+list.map{it.category}.distinct()).chunked(2).forEach{r->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){r.forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.weight(1f),category==v){category=v;page=0}}}}
     list.filter{(category=="Tümü"||it.category==category)&&(query.isBlank()||(it.title+" "+it.author).contains(query,true))}.forEach{work->
@@ -65,7 +85,7 @@ private fun archiveOpen(ctx:Context,url:String,failed:()->Unit){runCatching{requ
             Text(work.author+" • Özgün dil: "+work.language,color=archiveMuted,fontSize=11.sp)
             if(work.title=="Kur’an-ı Kerim"){BookKey("Arapça aslı indir ve oku • Tanzil",Icons.Rounded.Download,Modifier.fillMaxWidth(),action=onQuran);BookKey("Elmalılı Türkçe meali indir ve oku",Icons.Rounded.Download,Modifier.fillMaxWidth(),action=onMeal)}
             if(work.nativeId>0)BookKey("HayBook'ta indir • "+if(work.nativeLang=="it")"İtalyanca asıl" else "İngilizce çeviri",Icons.Rounded.Download,Modifier.fillMaxWidth()){onDownload(HayBookCatalog(work.nativeId,work.title,work.author,work.category,work.nativeLang))}
-            work.editions.forEach{edition->BookKey(edition.label,Icons.Rounded.OpenInNew,Modifier.fillMaxWidth()){archiveOpen(ctx,edition.url){message="Kaynak açılamadı."}}}
+            if(work.nativeId==0&&work.title!="Kur’an-ı Kerim")Text("Bu kayıt için tüm baskıların indirilebilir lisanslı metni henüz doğrulanmadı.",color=archiveMuted,fontSize=11.sp)
         }
     }
     if(poetry){
