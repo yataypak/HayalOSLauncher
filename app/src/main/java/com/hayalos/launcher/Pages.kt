@@ -874,6 +874,8 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     var access by remember { mutableStateOf(false) }
     var closeTarget by remember { mutableStateOf<TvApp?>(null) }
     var grid by rememberSaveable { mutableStateOf(true) }
+    val escapePrefs=remember(ctx){ctx.getSharedPreferences("hayalos_remote_escape",Context.MODE_PRIVATE)}
+    var longBackHome by remember{mutableStateOf(escapePrefs.getBoolean("longBackHome",false))}
     androidx.compose.runtime.DisposableEffect(lifecycle){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME)revision++}
         lifecycle.lifecycle.addObserver(observer)
@@ -921,6 +923,11 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
         }
+        GlassButton(if(longBackHome)"Uzun geri ile ana ekran: Açık" else "Uzun geri ile ana ekran: Kapalı",Icons.Rounded.Home,Modifier.fillMaxWidth()){
+            longBackHome=!longBackHome;escapePrefs.edit().putBoolean("longBackHome",longBackHome).apply()
+            if(longBackHome&&!com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected)runCatching{ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}
+        }
+        Text("Geri tuşunu 1,2 saniye basılı tutarak takılan dış uygulamadan ana ekrana dön. HayalOS erişilebilirlik izni gerekir; kısa basış değiştirilmez.",color=homeMuted(theme),fontSize=10.sp)
         Text("Kartlar son kullanılan uygulamalardır; canlı pencere veya çalışan işlem listesi değildir. Gerçek sistem pencerelerini üstteki düğmeyle aç. Bir uygulamayı zorla durdurmak için karttaki Kapat düğmesi Android uygulama ayarını açar.",color=homeMuted(theme),fontSize=11.sp)
         if(recent.isEmpty()){
             Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
