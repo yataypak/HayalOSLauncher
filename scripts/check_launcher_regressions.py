@@ -132,6 +132,35 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("!isRemoteConfirmKey(it.first)", advanced)
         self.assertIn("horizontalScroll(rememberScrollState()).focusGroup()", book)
 
+    def test_joined_category_ribbons_and_actual_focus(self):
+        home = source("TvHome.kt")
+        ui = source("Ui.kt")
+        for marker in ("rememberTextMeasurer()", "measuredWidth", "scaleOnFocus = false", "Arrangement.spacedBy(0.dp)"):
+            self.assertIn(marker, home)
+        self.assertNotIn('HayalTopNavItem("ANA", Icons.Rounded.Home, selected = true', home)
+        self.assertIn("actualFocus &&", ui)
+        self.assertIn("LocalWindowInfo.current.isWindowFocused", ui)
+        self.assertIn("content(focused)", ui)
+
+    def test_recording_controls_and_delete_focus(self):
+        player = source("HayTvPlayer.kt")
+        dvr = source("HayTvLocalTimeshift.kt")
+        for marker in ("recordPlanDialog", "recordScheduledAt", "recordingPaused", "recordOverlayFocus", "recordDeleteFocus", "toggleRecordingPause()", "finishRecording()", 'HayPlayerKey(Icons.Rounded.Delete,"Sil"'):
+            self.assertIn(marker, player)
+        self.assertIn("if(removed)", player)
+        self.assertIn("recordingControl?.paused == true", dvr)
+        self.assertIn("recordingControl?.stopRequested", dvr)
+        self.assertIn("observedSequence", dvr)
+
+    def test_haybook_pdf_text_and_ocr(self):
+        extract = source("HayBookTextExtraction.kt")
+        reader = source("HayBookPage.kt")
+        for marker in ("PDFTextStripper", "TextRecognizerOptions.DEFAULT_OPTIONS", "bitmap.recycle()", "saveExtracted"):
+            self.assertIn(marker, extract)
+        self.assertIn("extractReadableBook()", reader)
+        self.assertIn("HayBookTextExtraction.createReadableCopy", reader)
+        self.assertIn("fun saveExtracted", source("HayBookLibrary.kt"))
+
     def test_haybook_full_downloads_and_translation(self):
         import collections
         import json
