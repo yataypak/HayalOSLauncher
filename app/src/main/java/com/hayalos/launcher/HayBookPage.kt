@@ -56,6 +56,13 @@ import kotlinx.coroutines.*
 import java.io.File
 import java.util.Locale
 
+private fun bookAxisDirection(x:Float,y:Float):Int? {
+    val ax=kotlin.math.abs(x);val ay=kotlin.math.abs(y)
+    if(maxOf(ax,ay)<.55f)return null
+    return if(ax>ay)if(x>0)NativeKey.KEYCODE_DPAD_RIGHT else NativeKey.KEYCODE_DPAD_LEFT
+    else if(y>0)NativeKey.KEYCODE_DPAD_DOWN else NativeKey.KEYCODE_DPAD_UP
+}
+
 private val BookGold=Color(0xFFE9C17B)
 private val BookInk=Color(0xFFF5E6D0)
 private val BookMuted=Color(0xFFBDAA90)
@@ -127,7 +134,7 @@ internal class BookSpeech(ctx:Context,enginePackage:String,private val event:(In
     fun close(){closed=true;stop();engine?.shutdown();engine=null}
 }
 @Composable
-internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Unit){
+internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     val ctx=LocalContext.current
     val cfg=androidx.compose.ui.platform.LocalConfiguration.current
     val landscape=cfg.screenWidthDp>=cfg.screenHeightDp
@@ -293,7 +300,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     fun toggleFavorite(){if(book==null)return;favorites=if(chosen in favorites)favorites-chosen else favorites+chosen;HayBookLibrary.favorites(ctx,favorites)}
     fun back(){when{dialog.isNotBlank()->{if(previewing)stopSpeech();dialog="";textFocus=false};!controls->{controls=true};!showLibrary->{savePosition();stopSpeech();showLibrary=true;controls=true};else->{savePosition();stopSpeech();onBack()}}}
     BackHandler{back()}
-    DisposableEffect(ctx){var current:Context?=ctx;while(current!=null&&current !is MainActivity)current=(current as? ContextWrapper)?.baseContext;val owner=current as? MainActivity;var last=0L;val h:(MotionEvent)->Boolean={e->val code=HayUniverseMath.axisDirection(e.getAxisValue(MotionEvent.AXIS_X),e.getAxisValue(MotionEvent.AXIS_Y))?:HayUniverseMath.axisDirection(e.getAxisValue(MotionEvent.AXIS_HAT_X),e.getAxisValue(MotionEvent.AXIS_HAT_Y));if(code!=null&&android.os.SystemClock.uptimeMillis()-last>170){last=android.os.SystemClock.uptimeMillis();dispatchPhoneRemoteKey(ctx,code)};true};owner?.universeJoystickHandler=h;onDispose{if(owner!=null&&owner.universeJoystickHandler===h)owner.universeJoystickHandler=null}}
+    DisposableEffect(ctx){var current:Context?=ctx;while(current!=null&&current !is MainActivity)current=(current as? ContextWrapper)?.baseContext;val owner=current as? MainActivity;var last=0L;val h:(MotionEvent)->Boolean={e->val code=bookAxisDirection(e.getAxisValue(MotionEvent.AXIS_X),e.getAxisValue(MotionEvent.AXIS_Y))?:bookAxisDirection(e.getAxisValue(MotionEvent.AXIS_HAT_X),e.getAxisValue(MotionEvent.AXIS_HAT_Y));if(code!=null&&android.os.SystemClock.uptimeMillis()-last>170){last=android.os.SystemClock.uptimeMillis();dispatchPhoneRemoteKey(ctx,code)};true};owner?.bookJoystickHandler=h;onDispose{if(owner!=null&&owner.bookJoystickHandler===h)owner.bookJoystickHandler=null}}
     if(examOpen){HayBookExamPage(onBack={examOpen=false},onPdf={source->if(!busy){busy=true;scope.launch{try{val record=withContext(Dispatchers.IO){HayBookLibrary.downloadDrivingPdf(ctx,source)};books=HayBookLibrary.books(ctx);examOpen=false;selectBook(record.id);tab=0}catch(c:CancellationException){throw c}catch(ex:Exception){error=ex.message.orEmpty().ifBlank{"Belge açılamadı."};examOpen=false}finally{busy=false}}}});return}
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF352416),Color(0xFF100D0C),Color(0xFF090B0D)))).onPreviewKeyEvent{e->
         val code=e.nativeKeyEvent.keyCode
@@ -344,7 +351,6 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
                 BookKey("Dosya ekle",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){importFile()}
                 BookKey("Kitap bilgileri / yaş / dil / tür",Icons.Rounded.Edit,Modifier.fillMaxWidth()){dialog="Kitap bilgileri"}
                 BookKey("Telefonda devam et",Icons.Rounded.PhoneAndroid,Modifier.fillMaxWidth()){dialog="Cihazlar arası aktarım"}
-                BookKey("HayUniverse",Icons.Rounded.Public,Modifier.fillMaxWidth()){stopSpeech();savePosition();onUniverse()}
                 BookKey("Ana ekran",Icons.Rounded.Home,Modifier.fillMaxWidth()){savePosition();stopSpeech();onBack()}
             }
         }
