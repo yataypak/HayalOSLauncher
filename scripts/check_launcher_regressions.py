@@ -11,7 +11,8 @@ def source(name):
 class LauncherRegressionGuards(unittest.TestCase):
     def test_three_centers_replace_store_and_games(self):
         main = source("MainActivity.kt")
-        self.assertIn("HayFeedPage(ui", main)
+        self.assertIn("HayUniversePage(ui", main)
+        self.assertNotIn("HayFeedPage(ui", main)
         self.assertNotIn("HayLifePage(ui", main)
         feed = source("HayFeedPage.kt")
         self.assertIn("fun HayFeedPage(", feed)
@@ -22,7 +23,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertNotIn("HayFeedMastodon", feed)
         self.assertIn("HayFeedNativeReader(", feed)
         self.assertIn("HayFeedPublicReplies(", feed)
-        self.assertIn('"hayfeed", "haylife" -> HayFeedPage(ui', main)
+        self.assertIn('"hayfeed", "haylife", "hayuniverse" -> HayUniversePage(ui', main)
         self.assertIn("HayFeedReadPanel(", feed)
         self.assertIn("HayFeedReadDetail(", feed)
         self.assertIn("onShowCustomView", feed)
@@ -39,6 +40,13 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertFalse((ROOT / "HayStore.kt").exists())
         self.assertFalse((ROOT / "Games.kt").exists())
         self.assertFalse((ROOT / "RetroLibraryActivity.kt").exists())
+
+    def test_universe_modules_and_inputs(self):
+        universe = source("HayUniversePage.kt")
+        for marker in ("HayWorld", "HayTime", "HayVision", "HayFamily", "HayLab", "UniverseGlobe", "UniverseTimeline", "UniverseAtmosphere", "UniverseDrawing", "UniverseGravity", "UniverseSolar", "universeImages", "LicenseShortName", "BackHandler", "KEYCODE_BUTTON_A", "KEYCODE_MENU", "universeJoystickHandler"):
+            self.assertIn(marker, universe)
+        self.assertIn("HayUniverse", source("TvHome.kt"))
+        self.assertIn("universeJoystickHandler", source("MainActivity.kt"))
 
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")

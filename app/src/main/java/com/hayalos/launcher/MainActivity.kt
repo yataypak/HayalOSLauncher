@@ -74,6 +74,7 @@ internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
 class MainActivity : ComponentActivity() {
     // Only the active HayTv page registers this listener. Other launcher pages retain Android input handling.
     internal var hayTvJoystickHandler: ((android.view.MotionEvent) -> Boolean)? = null
+    internal var universeJoystickHandler: ((android.view.MotionEvent) -> Boolean)? = null
 
     private val remotePadHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val remotePadAxes = FloatArray(4)
@@ -141,7 +142,7 @@ class MainActivity : ComponentActivity() {
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
         if (event.actionMasked == android.view.MotionEvent.ACTION_MOVE &&
             (event.source and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK &&
-            hayTvJoystickHandler?.invoke(event) == true) return true
+            (universeJoystickHandler?.invoke(event) == true || hayTvJoystickHandler?.invoke(event) == true)) return true
         return super.dispatchGenericMotionEvent(event)
     }
 
@@ -710,7 +711,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "settings" -> { page = "settings"; quick = false }
                     "search" -> { page = "search"; quick = false }
                     "back", "b" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_BACK)
-                    "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else quick = true
+                    "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else if (page in setOf("hayfeed","haylife","hayuniverse")) dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_MENU) else quick = true
                     "quick_settings" -> quick = true
                     "up" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_UP)
                     "down" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
@@ -729,6 +730,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                             "seek_forward" -> android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
                             "prev", "item_prev" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
                             else -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
+                        }
+                        if (page in setOf("hayfeed","haylife","hayuniverse")) {
+                            dispatchPhoneRemoteKey(ctx,code)
+                            return@collect
                         }
                         val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
                         audio?.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
@@ -1106,7 +1111,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         onOpenMedia = { uri -> pendingSharedMedia = uri; page = "haytv" }
                     )
                 }
-                "hayfeed", "haylife" -> HayFeedPage(ui, onBack = { page = "home" })
+                "hayfeed", "haylife", "hayuniverse" -> HayUniversePage(ui, onBack = { page = "home" })
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "modules" -> ModuleManagerPage(ui) { page = settingsSubpageReturnPage }

@@ -335,3 +335,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 ## HayFeed Akıllı Kaynak Merkezi
 - Onaylı lacivert/altın tasarımın native uyarlaması: platform kartları, türe göre adres çözümleme, gerçek içerik önizleme, kaynak ayarları, alternatif akış, kaynak başına yenileme/bildirim/filtre.
 - Yenileme HayFeed açıkken çalışır; bildirimler izin varsa gönderilir. Erişime kapalı platformlarda veri garantisi yoktur. Fiziksel cihaz ve canlı sağlayıcı testleri açık.
+
+## HayUniverse — HayFeed yerine yeni keşif merkezi
+- HayWorld: şematik döndürülebilir küre, dokuz gerçek konum, çevrimdışı bilgi ve isteğe bağlı Wikimedia görsel arşivi.
+- HayTime: tarih çizelgesi ve açıklamalar; HayVision: dört gerçek zamanlı çizilen atmosfer; HayFamily: yerel yarışma ve çizim; HayLab: Güneş sistemi ve 20 m serbest düşme simülasyonu.
+- D-pad, OK, Geri, Menü, gamepad ve HayCast eski protokol kısayolu yeni merkeze bağlandı; eski HayFeed verileri ve kodu silinmedi. V60 PWA etiketi.
+- Açık kalan: gerçek cihaz testi, daha ayrıntılı 3D coğrafya, canlı kameralar, 360° müzeler, sesli atmosfer, karaoke, çoklu cihaz yarışması, biyoloji ve mekanik modeller, Cloudflare canlı dağıtımı. İlk sürüm kaynak düzeyinde; bütün bu özellikler tamamlanmış değildir.
