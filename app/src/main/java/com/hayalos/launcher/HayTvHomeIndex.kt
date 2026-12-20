@@ -10,7 +10,7 @@ import android.database.sqlite.SQLiteOpenHelper
  * Launcher rails query bounded previews; catalog tools may query all rows in pages.
  */
 internal class HayTvHomeIndex private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "haytv_home_index.db", null, 2) {
+    SQLiteOpenHelper(context.applicationContext, "haytv_home_index.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE catalog (
@@ -30,6 +30,7 @@ internal class HayTvHomeIndex private constructor(context: Context) :
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL("ALTER TABLE catalog ADD COLUMN cast_names TEXT NOT NULL DEFAULT ''")
+        if (oldVersion < 3) db.execSQL("UPDATE catalog SET kind='radio' WHERE kind='live' AND (source_id IN ('radio-browser','hayalos-builtin-radio-tr') OR lower(group_name) LIKE '%radyo%' OR lower(group_name) LIKE '%radio%')")
     }
 
     private fun values(item: IptvHomeItem, updated: Long, position: Int): ContentValues =
@@ -37,7 +38,7 @@ internal class HayTvHomeIndex private constructor(context: Context) :
             put("source_id", item.sourceId); put("item_id", item.id)
             put("source_name", item.sourceName); put("title", item.title)
             put("group_name", item.group); put("logo", item.logo)
-            put("kind", item.kind); put("description", item.description)
+            put("kind", if(hayRadioKind(item.kind,item.group,item.sourceId))"radio" else item.kind); put("description", item.description)
             put("genre", item.genre); put("release_year", item.releaseYear)
             put("rating", item.rating); put("imdb_id", item.imdbId); put("cast_names", item.cast)
             put("updated", updated); put("position", position)
