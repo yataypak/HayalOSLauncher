@@ -162,6 +162,7 @@ fun TopIconAppearanceDialog(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val a = TopIconAppearancePrefs.get(context, iconKey)
+    var iconGroup by remember(iconKey){mutableStateOf(0)}
     val colors = listOf("Otomatik", "Altın", "Buz mavisi", "Mor", "Yeşil", "Mercan", "Beyaz", "Pembe", "Mavi", "Turkuaz", "Turuncu")
     val colorValues = listOf(Color(0xFF9EACC0)) + TopIconAppearancePrefs.palette
     val sizes = listOf("Minik", "Çok küçük", "Küçük", "Normal", "Büyük", "Çok büyük", "Dev")
@@ -188,7 +189,7 @@ fun TopIconAppearanceDialog(
                     FocusBox(Modifier.weight(1f).height(48.dp), RoundedCornerShape(8.dp), selected = selected == swatchIndex, onClick = { change(swatchIndex) }) {
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Box(Modifier.size(19.dp).clip(CircleShape).background(swatch).border(if (selected == swatchIndex) 2.dp else 1.dp, Color.White.copy(alpha = .85f), CircleShape))
-                            Text(if (swatchIndex == 0) "Otomatik" else colors[swatchIndex - 1], color = Color.White, fontSize = 8.sp, maxLines = 1)
+                            Text(if (swatchIndex == 0) "Otomatik" else colors.getOrElse(swatchIndex){"Renk "+swatchIndex}, color = Color.White, fontSize = 10.sp, maxLines = 2)
                         }
                     }
                 }
@@ -209,10 +210,12 @@ fun TopIconAppearanceDialog(
                 .background(if (a.iconBackground) iconPreviewColor.copy(alpha = listOf(.04f, .08f, .14f, .22f, .32f, .46f)[a.backgroundOpacity.coerceIn(0, 5)]) else Color.Transparent)
                 .border(if (a.outline) (a.outlineWidth + 1).dp else 0.dp, if (a.outline) TopIconAppearancePrefs.palette[(a.outlineColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)] else Color.Transparent, iconPreviewShape), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(a.customGlyph.ifBlank { "✦" }, color = TopIconAppearancePrefs.tint(context, iconKey, Color.White), fontSize = 18.sp)
+                    Text(a.customGlyph.ifBlank { "✦" }, color = TopIconAppearancePrefs.tint(context, iconKey, Color.White), fontSize = (12+a.size*3).sp)
                     if (!a.iconOnly && a.labelVisible) Text(a.customLabel.ifBlank { title }, color = Color.White, fontSize = 11.sp)
                 }
             }
+            listOf("Hazır tasarım","İkon ve boyut","Arka plan","Çerçeve","Başlık ve boşluk").withIndex().toList().chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{(i,name)->FocusBox(Modifier.weight(1f).height(34.dp),RoundedCornerShape(7.dp),selected=iconGroup==i,onClick={iconGroup=i}){Text(name,color=Color.White,fontSize=10.sp,maxLines=2)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}
+            if(iconGroup==0){
             Text("HAZIR İKON TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             listOf(
                 "Cam" to a.copy(shape = 1, ring = true, iconBackground = true, backgroundColor = 3, backgroundOpacity = 3, outline = true, outlineColor = 2, outlineWidth = 1, shadow = true),
@@ -232,6 +235,8 @@ fun TopIconAppearanceDialog(
                     }
                 }
             }
+            }
+            if(iconGroup==1){
             Text("İKON GÖRÜNÜMÜ", color = Color(0xFF75D8FF))
             stepper("İkon boyutu", a.size, sizes) { TopIconAppearancePrefs.set(context, iconKey, a.copy(size = it)) }
             stepper("İkon şekli", a.shape, shapes) { TopIconAppearancePrefs.set(context, iconKey, a.copy(shape = it)) }
@@ -241,16 +246,22 @@ fun TopIconAppearanceDialog(
             }
             stepper("İkon stili", a.iconStyle, listOf("Dolu", "İnce", "Kalın", "Yumuşak")) { TopIconAppearancePrefs.set(context, iconKey, a.copy(iconStyle = it)) }
             toggle("Yalnızca ikon göster", a.iconOnly) { TopIconAppearancePrefs.set(context, iconKey, a.copy(iconOnly = it)) }
+            }
+            if(iconGroup==2){
             Text("ARKA PLAN VE HALKA", color = Color(0xFF75D8FF))
             toggle("İkon arka planı", a.iconBackground) { TopIconAppearancePrefs.set(context, iconKey, a.copy(iconBackground = it)) }
             toggle("Halka / renk diski", a.ring) { TopIconAppearancePrefs.set(context, iconKey, a.copy(ring = it)) }
             colorPicker("Arka plan rengi", a.backgroundColor) { TopIconAppearancePrefs.set(context, iconKey, a.copy(backgroundColor = it)) }
             stepper("Arka plan opaklığı", a.backgroundOpacity, opacities.map { "%$it" }) { TopIconAppearancePrefs.set(context, iconKey, a.copy(backgroundOpacity = it)) }
+            }
+            if(iconGroup==3){
             Text("ÇERÇEVE VE DERİNLİK", color = Color(0xFF75D8FF))
             toggle("İkon kenarlığı", a.outline) { TopIconAppearancePrefs.set(context, iconKey, a.copy(outline = it)) }
             colorPicker("Kenarlık rengi", a.outlineColor) { TopIconAppearancePrefs.set(context, iconKey, a.copy(outlineColor = it)) }
             stepper("Kenarlık kalınlığı", a.outlineWidth, listOf("Kapalı", "İnce", "Normal", "Kalın", "Çok kalın")) { TopIconAppearancePrefs.set(context, iconKey, a.copy(outlineWidth = it)) }
             toggle("Gölge efekti", a.shadow) { TopIconAppearancePrefs.set(context, iconKey, a.copy(shadow = it)) }
+            }
+            if(iconGroup==4){
             Text("BOŞLUK VE YAZI", color = Color(0xFF75D8FF))
             stepper("Yatay iç boşluk", a.horizontalPadding, listOf("0 dp", "2 dp", "4 dp", "6 dp", "8 dp", "10 dp")) { TopIconAppearancePrefs.set(context, iconKey, a.copy(horizontalPadding = it)) }
             stepper("Dikey iç boşluk", a.verticalPadding, listOf("0 dp", "2 dp", "4 dp", "6 dp", "8 dp", "10 dp")) { TopIconAppearancePrefs.set(context, iconKey, a.copy(verticalPadding = it)) }
@@ -259,6 +270,7 @@ fun TopIconAppearanceDialog(
                 singleLine = true, label = { Text("Özel ikon adı / etiketi") })
             OutlinedTextField(value = a.customGlyph, onValueChange = { TopIconAppearancePrefs.set(context, iconKey, a.copy(customGlyph = it.take(4))) },
                 singleLine = true, label = { Text("Özel sembol (emoji veya karakter)") })
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 FocusBox(Modifier.weight(1f).size(36.dp), RoundedCornerShape(8.dp), onClick = { TopIconAppearancePrefs.reset(context, iconKey) }) { Text("Varsayılana dön", color = Color(0xFFB8C7D9)) }
                 if (onAdvanced != null) FocusBox(Modifier.weight(1f).size(36.dp), RoundedCornerShape(8.dp), onClick = onAdvanced) { Text("Ek ayarlar", color = Color(0xFF75D8FF)) }
@@ -562,6 +574,7 @@ fun ShelfTitleAppearanceDialog(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val a = ShelfTitleAppearancePrefs.get(context, shelfKey)
+    var shelfGroup by remember(shelfKey){mutableStateOf(0)}
     val radii = listOf(4, 8, 12, 18, 24)
     val opacities = listOf(8, 14, 20, 28, 38)
     val swatches = listOf(
@@ -569,8 +582,8 @@ fun ShelfTitleAppearanceDialog(
         Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4),
         Color(0xFFFFB86B), Color(0xFFE6EDF7)
     )
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth(.94f).widthIn(max = 430.dp)
+    Dialog(onDismissRequest = onDismiss, properties=DialogProperties(usePlatformDefaultWidth=false)) {
+        Column(Modifier.fillMaxWidth(.94f).widthIn(max = 760.dp).heightIn(max=820.dp)
             .verticalScroll(rememberScrollState())
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
             .border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp))
@@ -584,6 +597,8 @@ fun ShelfTitleAppearanceDialog(
                 Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(categoryPreviewRadius.dp)).background(swatches[(a.categoryColor.coerceAtLeast(0)).coerceIn(0, swatches.lastIndex)].copy(alpha = .8f)), contentAlignment = Alignment.Center) { Text("KATEGORİ", color = Color.White, fontSize = 9.sp) }
                 Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(shelfPreviewRadius.dp)).background(swatches[(a.cardColor.coerceAtLeast(0)).coerceIn(0, swatches.lastIndex)].copy(alpha = .65f)), contentAlignment = Alignment.Center) { Text("İÇERİK KARTI", color = Color.White, fontSize = 9.sp) }
             }
+            listOf("Hazır tasarım","Başlık ve zemin","Boyut ve yazı","Köşeler ve kartlar","Renkler ve ikon").withIndex().toList().chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{(i,name)->FocusBox(Modifier.weight(1f).height(34.dp),RoundedCornerShape(7.dp),selected=shelfGroup==i,onClick={shelfGroup=i}){Text(name,color=Color.White,fontSize=10.sp,maxLines=2)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}
+            if(shelfGroup==0){
             Text("HAZIR RAF TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             listOf(
                 "Cam / Aurora" to a.copy(background = true, outline = true, iconBackground = true, radius = 3, opacity = 3, accent = 2, categoryBackground = true, categoryOutline = true, cardOverlay = true, cardOutline = true, cardRadius = 3, categoryRadius = 3, cardColor = 2, categoryColor = 3, fontFamily = 0),
@@ -603,6 +618,8 @@ fun ShelfTitleAppearanceDialog(
                     }
                 }
             }
+            }
+            if(shelfGroup==1){
             OutlinedTextField(
                 value = a.titleOverride,
                 onValueChange = { ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(titleOverride = it.take(28))) },
@@ -639,6 +656,8 @@ fun ShelfTitleAppearanceDialog(
                     ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(opacity = (a.opacity + 1).coerceAtMost(4)))
                 }) { Text("+", color = Color.White) }
             }
+            }
+            if(shelfGroup==2){
             val dimensions = listOf(0.75f, 0.88f, 1f, 1.14f, 1.28f)
             @Composable fun adjustRow(label: String, value: Int, update: (Int) -> Unit) {
                 val labels = listOf("Çok küçük • %75", "Küçük • %88", "Normal • %100", "Büyük • %114", "Çok büyük • %128")
@@ -667,6 +686,8 @@ fun ShelfTitleAppearanceDialog(
                 }
             }
             
+            }
+            if(shelfGroup==3){
             @Composable fun radiusRow(label: String, value: Int, labels: List<String>, update: (Int) -> Unit) {
                 Text("$label: ${labels[value.coerceIn(0, labels.lastIndex)]}", color = Color(0xFFB8C7D9), fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -691,12 +712,14 @@ fun ShelfTitleAppearanceDialog(
             FocusBox(Modifier.fillMaxWidth().size(34.dp), RoundedCornerShape(8.dp), selected = a.showCategoryDots, onClick = {
                 ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(showCategoryDots = !a.showCategoryDots))
             }) { Text(if (a.showCategoryDots) "Kategori renk işaretleri: AÇIK" else "Kategori renk işaretleri: KAPALI", color = Color.White) }
+            }
+            if(shelfGroup==4){
             Text("Raf ikonu rengi", color = Color(0xFFB8C7D9))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 swatches.forEachIndexed { index, color ->
                     FocusBox(Modifier.weight(1f).size(24.dp), CircleShape, selected = a.iconColor == index, onClick = {
                         ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(iconColor = index))
-                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                    }) { Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(color).border(1.dp,Color.White.copy(alpha=.6f),CircleShape)) }
                 }
             }
                         Text("Raf başlık ikonu", color = Color(0xFFB8C7D9))
@@ -712,7 +735,7 @@ fun ShelfTitleAppearanceDialog(
                 swatches.forEachIndexed { index, color ->
                     FocusBox(Modifier.weight(1f).size(24.dp), CircleShape, selected = a.categoryTextColor == index, onClick = {
                         ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryTextColor = index))
-                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                    }) { Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(color).border(1.dp,Color.White.copy(alpha=.6f),CircleShape)) }
                 }
             }
             Text("Kart başlık yazı rengi", color = Color(0xFFB8C7D9))
@@ -720,7 +743,7 @@ fun ShelfTitleAppearanceDialog(
                 swatches.forEachIndexed { index, color ->
                     FocusBox(Modifier.weight(1f).size(24.dp), CircleShape, selected = a.cardTextColor == index, onClick = {
                         ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardTextColor = index))
-                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                    }) { Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(color).border(1.dp,Color.White.copy(alpha=.6f),CircleShape)) }
                 }
             }
             Text("Kart arka plan / vurgu rengi", color = Color(0xFFB8C7D9))
@@ -731,7 +754,7 @@ fun ShelfTitleAppearanceDialog(
                 swatches.forEachIndexed { index, color ->
                     FocusBox(Modifier.weight(1f).size(24.dp), CircleShape, selected = a.cardColor == index, onClick = {
                         ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(cardColor = index))
-                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                    }) { Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(color).border(1.dp,Color.White.copy(alpha=.6f),CircleShape)) }
                 }
             }
                         Text("Kategori şeridi rengi", color = Color(0xFFB8C7D9))
@@ -742,7 +765,7 @@ fun ShelfTitleAppearanceDialog(
                 swatches.forEachIndexed { index, color ->
                     FocusBox(Modifier.weight(1f).size(25.dp), CircleShape, selected = a.categoryColor == index, onClick = {
                         ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(categoryColor = index))
-                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                    }) { Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(color).border(1.dp,Color.White.copy(alpha=.6f),CircleShape)) }
                 }
             }
             Text("Başlık yazı rengi", color = Color(0xFFB8C7D9))
@@ -750,7 +773,7 @@ fun ShelfTitleAppearanceDialog(
                 swatches.forEachIndexed { index, color ->
                     FocusBox(Modifier.weight(1f).size(26.dp), CircleShape, selected = a.titleTextColor == index, onClick = {
                         ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(titleTextColor = index))
-                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                    }) { Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(color).border(1.dp,Color.White.copy(alpha=.6f),CircleShape)) }
                 }
             }
             Text("Raf vurgu rengi", color = Color(0xFFB8C7D9))
@@ -761,8 +784,9 @@ fun ShelfTitleAppearanceDialog(
                 swatches.forEachIndexed { index, color ->
                     FocusBox(Modifier.weight(1f).size(26.dp), CircleShape, selected = a.accent == index, onClick = {
                         ShelfTitleAppearancePrefs.set(context, shelfKey, a.copy(accent = index))
-                    }) { Box(Modifier.fillMaxWidth().padding(3.dp).clip(CircleShape).background(color)) }
+                    }) { Box(Modifier.fillMaxSize().padding(3.dp).clip(CircleShape).background(color).border(1.dp,Color.White.copy(alpha=.6f),CircleShape)) }
                 }
+            }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FocusBox(Modifier.weight(1f).size(34.dp), RoundedCornerShape(8.dp), onClick = {
