@@ -199,6 +199,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('db.page(kind = "radio", limit = 500)', iptv)
         self.assertNotIn('setOf("radio-browser","rtsp")', iptv)
         self.assertIn('key != "widgets"', source("TvThemeCatalog.kt"))
+        self.assertIn('__browse_radio__', home)
+        self.assertIn('category = "Tümü"', player)
         self.assertIn("oldVersion < 3", index)
         self.assertIn("manualSelectionGeneration!=generation", player)
         self.assertIn("recordWallEnd", player)

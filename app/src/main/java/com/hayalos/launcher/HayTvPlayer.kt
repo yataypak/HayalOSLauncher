@@ -1419,11 +1419,11 @@ internal fun HayTvPlayerPage(
             val ordered = listOfNotNull(preferredSource) + loadableSources.filterNot { it.id == preferredSource?.id }
             val results = kotlinx.coroutines.channels.Channel<Pair<IptvSource, Result<List<IptvEntry>>>>(2)
             val failures = mutableListOf<String>()
-            val radioSourceId = allSources.firstOrNull { it.type == "radio-browser" && HayTvSourceConsent.builtInAllowed(context,it) }?.id
+            val radioSourceId = allSources.firstOrNull { it.type == "radio-browser" && (it.id == requestedSourceId || HayTvSourceConsent.builtInAllowed(context,it)) }?.id
             var initialOpened = false
             if (radioSourceId != null && (pendingHomeOpen?.first == radioSourceId || (pendingHomeOpen==null&&lastKey?.substringBefore("|")==radioSourceId))) {
                 setMediaMode("radio", radioSourceId)
-                category = "Favori Radyo"
+                category = "Tümü"
                 initialOpened = true
                 loading = false
             }

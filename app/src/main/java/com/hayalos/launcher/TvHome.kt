@@ -3396,7 +3396,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 onEntryClick = { item ->
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
                     ui.go("haytv")
-                }) { radioItems.firstOrNull()?.let { IptvHomeContentRepository.requestOpen(context, it.sourceId, it.sourceItemId) }; ui.go("haytv") }
+                }) {
+                    val first = radioItems.firstOrNull()
+                    if(first != null) IptvHomeContentRepository.requestOpen(context,first.sourceId,first.sourceItemId)
+                    else IptvHomeContentRepository.requestOpen(context,"hayalos-builtin-radio-tr","__browse_radio__")
+                    ui.go("haytv")
+                }
         }
 
                     }
@@ -3982,11 +3987,8 @@ private fun MosaicContentShelf(
                 }
             }
         if (filteredEntries.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp)
-                .pointerInput(categoryType) { detectTapGestures(onLongPress = { showShelfAppearance = true }) }
-                .clip(RoundedCornerShape(9.dp))
-                .background((palette[2]).copy(alpha = .10f)), contentAlignment = Alignment.CenterStart) {
-                Text(if (entries.isEmpty() && categoryType == "live") "Canlı TV kaynaklarında henüz kanal bulunamadı. Kaynaklarını kontrol edip yeniden yükleyebilirsin." else if (entries.isEmpty() && categoryType in setOf("movie", "series")) "Film/dizi kataloğu yükleniyor veya bağlantı yok. Katalog otomatik yeniden denenecek." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
+            FocusBox(Modifier.fillMaxWidth().height(shelfCardHeight),RoundedCornerShape(9.dp),onClick=onAction,onLongClick={showShelfAppearance=true}) { _ ->
+                Text(if (entries.isEmpty() && radioShelf) "Radyo kaynağı henüz yüklenmedi. Radyo Dinle rafından kaynak seçebilir ve onay verebilirsin." else if (entries.isEmpty() && categoryType == "live") "Canlı TV kaynaklarında henüz kanal bulunamadı. Kaynaklarını kontrol edip yeniden yükleyebilirsin." else if (entries.isEmpty() && categoryType in setOf("movie", "series")) "Film/dizi kataloğu yükleniyor veya bağlantı yok. Katalog otomatik yeniden denenecek." else if (entries.isEmpty()) "Bu bölümde henüz içerik yok. Kaynaklarını yenilediğinde içerikler burada görünecek." else "Bu kategoride henüz içerik bulunamadı. Diğer kategorileri veya Tümü'nü deneyebilirsin.",
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {

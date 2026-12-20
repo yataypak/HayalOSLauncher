@@ -397,3 +397,11 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - HayBook edebiyat/dinî arşiv: 19 tematik eser/kaynak kartı, özgün dil ve Türkçe çeviri/meal kaynakları ayrı; Tanzil Uthmani 1.1 Arapça metni sabitlenmiş aynadan indirme, 6236 ayet kontrolü ve lisans; Diyanet meal/tefsir ve tilavet sağlayıcıda; şiir kataloğu, amatör yazar yerel taslak/kitap oluşturma/yeni sürüm, mevcut TTS ve aktarım; Antoloji ve Google yayıncı bağlantıları. Modern çeviriler ve resmî kaynaklar lisansına göre dış bağlantı; kamuya açık kullanıcı yayın sunucusu yok. APK ve cihaz testleri ayrıca.
 
 - Elmalılı Türkçe meal: fawazahmed0 quran-api sabitlenmiş tur-elmalilihamdiya dijital baskı; 6236 benzersiz ayet ve ardışık sure/ayet kontrolü, kaynak ve baskı uyarısı. Arapça asıl ve meal ayrı kitap, ayetleri bölmeyen sayfalama, Arapça yönü, aktarımda kaynak korunur. Diyanet ve diğer mealler kaynakta açılır; metinlerin matbu karşılaştırması ve gerçek cihaz testi yapılmadı.
+
+
+## 21.12.2026 — Kullanıcının gerçek TV fotoğrafları sonrası
+- #6775 (be4ebaf) debug ve imzalı release APK başarıyla yayımlandı; fotoğraflar radyo rafının görünmemesi, eksik görseller, İngilizce tür etiketleri, kesilen fragman paneli ve erişilemeyen Android izin ekranlarını gösterdi.
+- 858543c: radyo varsayılan görünürlüğü ve katalog yenileme, TV/radyo filtreleri, raf başlığı, kaydırma sınırı, poster kimliği/başlık eşleştirme, Türkçe detay, sezon/bölüm sayısı, fragman yerleşimi ve izin ekranı alternatifleri.
+- 1552131: kullanıcı seçili SAF klasörüne AES-GCM/PBKDF2 ile şifreli günlük/haftalık yedek, WorkManager, geçmiş ve parolalı geri yükleme, işlem öncesi yerel güvenlik yedeği; bulut eşitlemesi belge sağlayıcısına bağlıdır. TMDB yetkili metadata ile film serisi ve kayıtlı film sayısı. Yeni derleme/gerçek cihaz doğrulaması açık.
+- Radyo rafı boşken radyo moduna yönlendirme/onay, ilk dört rafın sıralaması ve düzenleyici uyumu eklendi. Kullanıcının özel raf görünüm ayarları korunur.
+- Açık: son APK derlemesi, gerçek TV/telefon odak, poster/fragman ve izin testi; bulut sağlayıcısında yazma ve geri yükleme testi; yerli yayıncıların üçüncü taraf oynatma izinleriyle katalog; kalıcı arka plan kayıt zamanlayıcısı (mevcut 2 GB sınırı), bölüm bazlı güncelleme, HayBook katalog/ses ve HayCast fiziksel cihaz doğrulaması. Başarılı kod derlemesi gerçek cihaz testi değildir.
