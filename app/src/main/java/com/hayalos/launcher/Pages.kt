@@ -551,51 +551,51 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     // Kategori seçildiğinde odağı zorla karta taşıma; kumandada yatay gezinme kesilmesin.
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     LaunchedEffect(tab, list.isNotEmpty()) { if (list.isNotEmpty()) gridState.scrollToItem(0) }
-    Column(Modifier.fillMaxSize().padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = if (compactLayout) 7.dp else 14.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = 4.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = if (compactLayout) 5.dp else 9.dp)
+            Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = 3.dp)
                 .clip(RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
                 .background(hayalSurfaceBrush(LocalTheme.current))
                 .border(.8.dp, hayalOutline(LocalTheme.current), RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
-                .padding(horizontal = if (compactLayout) 9.dp else 17.dp, vertical = if (compactLayout) 7.dp else 13.dp),
+                .padding(horizontal = if (compactLayout) 9.dp else 17.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(if (compactLayout) 34.dp else 48.dp).clip(RoundedCornerShape(14.dp))
+                Modifier.size(30.dp).clip(RoundedCornerShape(14.dp))
                     .background(Brush.linearGradient(listOf(h.a.copy(alpha = .42f), h.b.copy(alpha = .22f))))
                     .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 18.dp else 25.dp)) }
             Spacer(Modifier.width(if (compactLayout) 8.dp else 13.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Uygulamalar", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 20.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .7.sp else 1.7.sp, maxLines = 1)
+                Text("Uygulamalar", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 16.sp, fontWeight = FontWeight.Black, letterSpacing = if (compactLayout) .7.sp else 1.7.sp, maxLines = 1)
                 Text("${list.size} uygulama  ·  ${tab.substringAfter(":").uppercase(TrLocale)}", color = homeMuted(LocalTheme.current), fontSize = if (compactLayout) 7.sp else 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!compactLayout) {
                 val (editing, gate) = rememberTvKeyboardGate()
                 OutlinedTextField(appQuery, { appQuery = it }, readOnly = !editing, singleLine = true,
-                    modifier = Modifier.width(220.dp).then(gate), label = { Text("Uygulama ara") },
+                    modifier = Modifier.width(146.dp).height(40.dp).then(gate), placeholder = { Text("Uygulama ara",fontSize=11.sp) }, textStyle=androidx.compose.ui.text.TextStyle(fontSize=11.sp),
                     leadingIcon = { Icon(Icons.Rounded.Search, null) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { groupPicker = true }) { focused ->
+                FocusBox(Modifier.size(30.dp), RoundedCornerShape(12.dp), onClick = { groupPicker = true }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Dashboard, "Grupları yönet", tint = homeInk(LocalTheme.current), modifier = Modifier.size(if (compactLayout) 14.dp else 18.dp))
                     }
                 }
-                if (compactLayout) FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { showAppSearch = !showAppSearch; if (!showAppSearch) appQuery = "" }) { focused ->
+                if (compactLayout) FocusBox(Modifier.size(30.dp), RoundedCornerShape(12.dp), onClick = { showAppSearch = !showAppSearch; if (!showAppSearch) appQuery = "" }) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 15.dp else 19.dp))
                     }
                 }
-                FocusBox(Modifier.width(if (compactLayout) 74.dp else 112.dp).height(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = { cfg.cycle("sort", cfg.sort, 7) }) { focused ->
+                FocusBox(Modifier.width(if (compactLayout) 66.dp else 80.dp).height(30.dp), RoundedCornerShape(12.dp), onClick = { cfg.cycle("sort", cfg.sort, 7) }) { focused ->
                     Row(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .35f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Rounded.SwapVert, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 11.dp else 15.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(sortNames[cfg.sort.intValue.coerceIn(0, sortNames.lastIndex)], color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 8.sp else 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                FocusBox(Modifier.size(if (compactLayout) 30.dp else 40.dp), RoundedCornerShape(12.dp), onClick = onBack) { focused ->
+                FocusBox(Modifier.size(30.dp), RoundedCornerShape(12.dp), onClick = onBack) { focused ->
                     Box(Modifier.fillMaxSize().background(if (focused) h.a.copy(alpha = .42f) else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(if (compactLayout) 15.dp else 19.dp))
                     }
@@ -2320,7 +2320,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(if (shortLandscape) 4.dp else 9.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth().height(if (shortLandscape) 27.dp else 54.dp),
+                Modifier.fillMaxWidth().height(if(shortLandscape)42.dp else 46.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -2330,7 +2330,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     if (!shortLandscape) Text("Cihazını ve ana ekranını kolayca kişiselleştir",
                         color = homeMuted(activeTheme), fontSize = 10.sp, maxLines = 1)
                 }
-                GlassButton(if (shortLandscape) "Ana" else "Ana ekrana dön", Icons.Rounded.Home, onClick = onBack)
+                val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
+                OutlinedTextField(value=settingQuery,onValueChange={settingQuery=it},readOnly=!settingsSearchEditing,
+                    modifier=Modifier.width(if(compact)120.dp else 200.dp).height(40.dp).then(settingsKeyboardGate),
+                    singleLine=true,placeholder={Text("Ayar ara",color=homeMuted(activeTheme),fontSize=11.sp)},
+                    textStyle=androidx.compose.ui.text.TextStyle(fontSize=11.sp),
+                    colors=OutlinedTextFieldDefaults.colors(focusedTextColor=homeInk(activeTheme),unfocusedTextColor=homeInk(activeTheme),focusedBorderColor=LocalTheme.current.hues.a,unfocusedBorderColor=hayalOutline(activeTheme)))
+                if(settingQuery.isNotBlank())FocusBox(Modifier.size(30.dp),RoundedCornerShape(7.dp),onClick={settingQuery=""}){Icon(Icons.Rounded.Close,"Aramayı temizle",tint=homeInk(activeTheme),modifier=Modifier.size(16.dp))}
             }
 
             if (!artSettingsSidebar) LazyRow(
@@ -2401,21 +2407,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                     }
                 }
 
-                if (!shortLandscape) {
-                    val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
-                    OutlinedTextField(
-                        value = settingQuery, onValueChange = { settingQuery = it },
-                        readOnly = !settingsSearchEditing,
-                        modifier = Modifier.fillMaxWidth().then(settingsKeyboardGate),
-                        singleLine = true, placeholder = { Text("Bu kategoride ayar ara…", color = homeMuted(activeTheme)) },
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Ayar ara", tint = LocalTheme.current.hues.a) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = homeInk(activeTheme), unfocusedTextColor = homeInk(activeTheme),
-                            focusedBorderColor = LocalTheme.current.hues.a,
-                            unfocusedBorderColor = hayalOutline(activeTheme), cursorColor = LocalTheme.current.hues.a)
-                    )
-                    TvTextEditActions(settingQuery, onValueChange = { settingQuery = it })
-                }
 
                 if (filteredRows.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
