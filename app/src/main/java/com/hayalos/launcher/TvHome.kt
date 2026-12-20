@@ -3559,9 +3559,8 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
 
 @Composable
 private fun MosaicShelfDivider() {
-    if (LocalTheme.current.isSignatureTheme()) return
     Box(
-        Modifier.fillMaxWidth().padding(start = 31.dp, end = 2.dp).height(1.dp)
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 3.dp, bottom = 3.dp).height(1.dp)
             .background(if (LocalTheme.current.id == "midnight") Brush.horizontalGradient(listOf(Color.Transparent, HayalMainDockPalette[2].copy(alpha = .22f), HayalMainDockPalette[6], HayalMainDockPalette[4].copy(alpha = .35f), Color.Transparent)) else Brush.horizontalGradient(listOf(Color.Transparent, themeColor(Color(0x66B88618), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0x66B88618), LocalTheme.current), Color.Transparent)))
     )
 }
@@ -3714,11 +3713,11 @@ private fun MosaicContentShelf(
     val dimensionScale = listOf(.75f, .88f, 1f, 1.14f, 1.28f)
     val shelfRailWidth = if(homeTheme.isSignatureTheme()) (if(compact) 42.dp else 58.dp) * dimensionScale[shelfAppearance.railWidth] else if (homeTheme.isParchmentTheme() || (homeTheme.id == "watercolor" && categoryType == "live")) 0.dp else if (homeTheme.id == "watercolor") (if (compact) 92.dp else 120.dp) else (if (compact) 44.dp else 52.dp) * dimensionScale[shelfAppearance.railWidth]
     val innerWidth = (availableWidth - shelfRailWidth - 9.dp).coerceAtLeast(180.dp)
-    val visibleCards = if (categoryType == "live") { if (homeTheme.isArtReferenceTheme()) 6 else 7 } else 6
+    val visibleCards = 6
     val visibleCategories = 8
     val cardGap = listOf(2.dp, 5.dp, 9.dp, 13.dp, 18.dp)[shelfAppearance.cardGap]
     val referenceCardWidth = ((innerWidth - cardGap * (visibleCards - 1)) / visibleCards).coerceAtLeast(56.dp)
-    val shelfCardHeight = (if(homeTheme.isSignatureTheme()) { if(categoryType=="live") { if(compact) 44.dp else 69.dp } else if(categoryType=="series") { if(compact) 56.dp else 94.dp } else { if(compact) 63.dp else 105.dp } } else if (homeTheme.isArtReferenceTheme()) { if (categoryType == "live") { if (compact) 37.dp else 52.dp } else if (homeTheme.isParchmentTheme()) { if (compact) 58.dp else 82.dp } else { if (compact) 67.dp else 92.dp } } else if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight] * sectionSize
+    val shelfCardHeight = (if(homeTheme.isSignatureTheme()) { if(categoryType=="live") { if(compact) 52.dp else 76.dp } else if(categoryType=="series") { if(compact) 56.dp else 94.dp } else { if(compact) 63.dp else 105.dp } } else if (homeTheme.isArtReferenceTheme()) { if (categoryType == "live") { if (compact) 37.dp else 52.dp } else if (homeTheme.isParchmentTheme()) { if (compact) 58.dp else 82.dp } else { if (compact) 67.dp else 92.dp } } else if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight] * sectionSize
     val shelfCategoryHeight = (if(homeTheme.isSignatureTheme()) { if(compact) 19.dp else 28.dp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 16.dp else 22.dp } else if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight] * sectionSize
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
     val shelfIcon = when (shelfAppearance.titleIcon) {
@@ -4089,6 +4088,16 @@ private fun MosaicContentShelf(
                                 }, cardAccent),
                                 elementShape
                             )) {
+                            if(item.kind=="live"){
+                                Column(Modifier.fillMaxSize().padding(horizontal=5.dp,vertical=3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+                                    Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha=.07f)),contentAlignment=Alignment.Center){
+                                        if(item.artwork.isNotBlank())AsyncImage(model=item.artwork,contentDescription=item.title,modifier=Modifier.fillMaxSize().padding(3.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                                        else Icon(Icons.Rounded.LiveTv,null,tint=homeFocus(homeTheme),modifier=Modifier.size(20.dp))
+                                        if(previewFocused&&livePreviewUrl!=null)SilentLiveCardPreview(livePreviewUrl!!,Modifier.fillMaxSize())
+                                    }
+                                    Text(item.title,color=if(foregroundCustomized)Color(itemAppearance.foreground)else homeInk(homeTheme),fontSize=if(compact)9.sp else 12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.fillMaxWidth())
+                                }
+                            }else{
                             if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
                                 modifier = Modifier.fillMaxSize().graphicsLayer { val zoom = 0.8f + itemAppearance.artworkZoom.coerceIn(0, 4) * 0.1f; scaleX = zoom; scaleY = zoom }, alignment = androidx.compose.ui.BiasAlignment((itemAppearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (itemAppearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f), contentScale = when (itemAppearance.artworkFit) {
                                     1 -> androidx.compose.ui.layout.ContentScale.Crop
@@ -4171,6 +4180,7 @@ private fun MosaicContentShelf(
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -4765,6 +4775,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 if (TopNavButtonPrefs.visible(homeContext, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_hayplayer"; showTopMenuActions = true }) { ui.go("haytv") }
                 if (TopNavButtonPrefs.visible(homeContext, "haylife")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haylife"; showTopMenuActions = true }) { ui.go("hayfeed") }
                 if (TopNavButtonPrefs.visible(homeContext, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haycast"; showTopMenuActions = true }) { ui.go("haycast") }
+                HayalTopNavItem("AÇIKLAR", Icons.Rounded.Layers, compact=compact, ultraCompact=ultraTiny, shortLabels=narrow, modifier=Modifier.weight(.8f)) { ui.go("recent") }
                 if (TopNavButtonPrefs.visible(homeContext, "search")) FocusBox(Modifier.weight(1f).height(if (ultraTiny) 30.dp else 38.dp), TopIconAppearancePrefs.shape(homeContext, "search"), bareSurface = true, showFocusBorder = !glassTheme, onLongClick = { topNavSelectedIcon = "search"; showTopMenuActions = true }, onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize()
                         .clip(TopIconAppearancePrefs.shape(homeContext, "search"))
@@ -4790,7 +4801,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = sections.visible("dock") && c.wDock.value && !LocalHideDock.current
-                val dockHeight = ((if(theme.isSignatureTheme()) 54 else 48) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 6).dp * sections.sizeScale("dock")
+                val dockHeight = ((if(theme.isSignatureTheme()) 66 else 60) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 8).dp * sections.sizeScale("dock")
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
                 val inlineArtDock = theme.isArtReferenceTheme() && showDock && !verticalDock && !ultraTiny && canvasWidth >= 640.dp
                 val verticalDockWidth = 58.dp * sections.sizeScale("dock")
@@ -4871,9 +4882,9 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
     val shape=RoundedCornerShape(8.dp)
     Row(Modifier.fillMaxWidth().height(if(tiny) 38.dp else 48.dp).focusRestorer().focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.weight(1f).fillMaxHeight().clip(shape).background(hayalSurfaceBrush(theme)).border(.7.dp,hayalOutline(theme),shape).padding(2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-            val items=listOf(Triple("home","ANA",Icons.Rounded.Home),Triple("tv","HAYPLAYER",Icons.Rounded.PlayArrow),Triple("hayfeed","HAYBOOK",Icons.Rounded.Favorite),Triple("haycast","HAYCAST",Icons.Rounded.Tv),Triple("apps","UYGULAMALAR",Icons.Rounded.Apps),Triple("search","ARA",Icons.Rounded.Search))
+            val items=listOf(Triple("home","ANA",Icons.Rounded.Home),Triple("tv","HAYPLAYER",Icons.Rounded.PlayArrow),Triple("hayfeed","HAYBOOK",Icons.Rounded.Favorite),Triple("haycast","HAYCAST",Icons.Rounded.Tv),Triple("apps","UYGULAMALAR",Icons.Rounded.Apps),Triple("recent","AÇIKLAR",Icons.Rounded.Layers),Triple("search","ARA",Icons.Rounded.Search))
             items.forEach { (key,label,icon) ->
-                if(TopNavButtonPrefs.visible(context,key)) {
+                if(key=="recent" || TopNavButtonPrefs.visible(context,key)) {
                     val selected=active==key || (key=="tv" && active=="haytv")
                     val itemShape=RoundedCornerShape(7.dp)
                     FocusBox(Modifier.weight(if(key=="apps" && !tiny) 1.2f else 1f).fillMaxHeight(),itemShape,bareSurface=true,showFocusBorder=false,onLongClick={if(key=="home" && onHomeEdit!=null) onHomeEdit() else onEdit(when(key){"home"->"nav_ana";"tv"->"nav_hayplayer";"search"->"search";"apps"->"nav_ana";else->"nav_"+key})},onClick={if(key=="apps") ui.goApps("Tümü") else ui.go(if(key=="tv") "haytv" else key)}) { focused ->
@@ -5046,6 +5057,7 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
                 if (TopNavButtonPrefs.visible(context, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haytv") }
                 if (TopNavButtonPrefs.visible(context, "haylife")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, selected = active == "hayfeed", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("hayfeed") }
                 if (TopNavButtonPrefs.visible(context, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, selected = active == "haycast", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haycast") }
+                HayalTopNavItem("AÇIKLAR", Icons.Rounded.Layers, compact=compact, ultraCompact=tiny, modifier=Modifier.weight(.8f)) { ui.go("recent") }
                 if (TopNavButtonPrefs.visible(context, "search")) HayalTopNavItem("ARA", Icons.Rounded.Search, selected = active == "search", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(.7f)) { ui.go("search") }
                 if (!tiny) CompactStatusStrip(ui, compact = compact, narrow = compact, ultraCompact = false)
             }
