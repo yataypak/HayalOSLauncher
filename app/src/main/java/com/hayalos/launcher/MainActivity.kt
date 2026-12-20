@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -950,13 +957,14 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     )
     val glass = floatArrayOf(0.6f, 1f, 1.35f)[cfg.glass.intValue.coerceIn(0, 2)]
     val grow = floatArrayOf(1.03f, 1.06f, 1.10f)[cfg.focusGrow.intValue.coerceIn(0, 2)]
-    val remoteLongOnlyKeys = if (page in setOf("keytest", "advanced", "advanced_remote", "advanced_security")) emptySet()
+    val localNavigationPage = page in setOf("haytv", "hayfeed", "haylife", "haybook", "keytest", "advanced", "advanced_remote", "advanced_security")
+    val remoteLongOnlyKeys = if (localNavigationPage) emptySet()
         else advanced.mappedRemoteKeyCodes().filter { code ->
-            advanced.remoteAction(code, false) == "none" &&
+            (isRemoteConfirmKey(code) && advanced.remoteAction(code, true) != "none") || (advanced.remoteAction(code, false) == "none" &&
                 advanced.remoteAction(code, true) != "none" &&
                 advanced.remoteDoubleAction(code) == "none" &&
                 advanced.remoteTripleAction(code) == "none" &&
-                advanced.remoteCombos().none { it.first == code || it.second == code }
+                advanced.remoteCombos().none { it.first == code || it.second == code })
         }.toSet()
 
     CompositionLocalProvider(
@@ -967,6 +975,19 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         LocalBrandTagline provides cfg.brandTagline.value, LocalUiCtx provides ui
     ) {
         ArtMaterialScope(theme, video = page == "haytv") {
+        val focusManager = LocalFocusManager.current
+        val television = (LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+        val windowFocused = LocalWindowInfo.current.isWindowFocused
+        var pageHasFocus by remember(page) { mutableStateOf(false) }
+        val overlayOpen = sheet != null || appearanceTarget != null || renaming != null || quick || noteEdit || pendingCastConfirmation.isNotBlank() || showBootAnimation
+        LaunchedEffect(page, pageHasFocus, windowFocused, overlayOpen, television) {
+            if (television && windowFocused && !overlayOpen && !pageHasFocus) {
+                withFrameNanos {}
+                if (!pageHasFocus) runCatching { focusManager.moveFocus(FocusDirection.Next) }
+                delay(120L)
+                if (!pageHasFocus) runCatching { focusManager.moveFocus(FocusDirection.Next) }
+            }
+        }
         Box(
             Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                 val native = e.nativeKeyEvent
@@ -1014,6 +1035,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     false // HayBook owns reader and media keys; global mappings must not intercept them.
                 } else if (page in setOf("hayfeed","haylife","haybook") && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_BACK,android.view.KeyEvent.KEYCODE_BUTTON_A,android.view.KeyEvent.KEYCODE_BUTTON_B,android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_X,android.view.KeyEvent.KEYCODE_BUTTON_Y)) {
                     false // Keep essential in-section navigation local; global Home and app-switch still work.
+                } else if (isRemoteConfirmKey(native.keyCode)) {
+                    // OK/A/Enter must reach the focused item. Only a dedicated long shortcut is permitted.
+                    val longAction = advanced.remoteAction(native.keyCode, true)
+                    if (!localNavigationPage && longAction != "none" && e.type == KeyEventType.KeyUp && !native.isCanceled && native.eventTime - native.downTime >= 550L) {
+                        dispatchRemoteAction(longAction)
+                        true
+                    } else false
                 } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security") &&
                     !(page == "haytv" && HayTvRemoteActionBus.capturingKey) &&
                     native.keyCode in advanced.mappedRemoteKeyCodes()) {
@@ -1116,6 +1144,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         ) {
             ThemeBackground(theme, cfg.anim.value, cfg.motionSpeed.intValue)
             WallpaperLayer()
+            Box(Modifier.fillMaxSize().onFocusChanged { pageHasFocus = it.hasFocus }.focusGroup()) {
             pageStateHolder.SaveableStateProvider(page) {
                 when (page) {
                 "apps" -> HayalCenterShell(ui, "apps") { AppsPage(ui, apps.filter { advanced.canLaunch(it.pkg) }, appsTab) { page = "home" } }
@@ -1160,6 +1189,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "keytest" -> KeyTestPage { page = "settings" }
                     else -> HomeLayout(ui, theme)
                 }
+            }
             }
             sheet?.let { app ->
                 AppSheet(
