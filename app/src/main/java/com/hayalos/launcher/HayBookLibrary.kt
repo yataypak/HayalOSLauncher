@@ -1,0 +1,121 @@
+package com.hayalos.launcher
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import org.json.JSONArray
+import org.json.JSONObject
+import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
+import java.io.File
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+import java.util.zip.ZipFile
+
+internal data class HayBookRecord(val id:String,val title:String,val author:String,val format:String,val file:String,val cover:String="",val origin:String="")
+internal data class HayBookPosition(val page:Int=0,val offset:Int=0,val audio:Long=0)
+internal data class HayBookNote(val page:Int,val offset:Int,val text:String)
+internal data class HayBookContent(val pages:List<String> = emptyList(),val pdfCount:Int=0,val images:List<String> = emptyList()){
+    val count get()=if(pages.isNotEmpty())pages.size else if(pdfCount>0)pdfCount else images.size
+}
+internal data class HayBookCatalog(val id:Int,val title:String,val author:String)
+internal val hayBookCatalog=listOf(HayBookCatalog(1342,"Aşk ve Gurur","Jane Austen"),HayBookCatalog(2554,"Suç ve Ceza","Fyodor Dostoyevski"),HayBookCatalog(84,"Frankenstein","Mary Shelley"),HayBookCatalog(11,"Alice Harikalar Diyarında","Lewis Carroll"),HayBookCatalog(135,"Denizler Altında Yirmi Bin Fersah","Jules Verne"),HayBookCatalog(98,"İki Şehrin Hikâyesi","Charles Dickens"))
+internal object HayBookLibrary{
+    private val audioTypes=setOf("mp3","m4a","aac","ogg","opus","wav","flac")
+    private val bookTypes=setOf("pdf","epub","txt","fb2","cbz")
+    private const val LIMIT=150L*1024*1024
+    private const val TEXT_LIMIT=12*1024*1024
+    private fun root(c:Context)=File(c.filesDir,"haybook").apply{mkdirs()}
+    private fun prefs(c:Context)=c.getSharedPreferences("haybook_library_v1",Context.MODE_PRIVATE)
+    fun isAudio(b:HayBookRecord)=b.format in audioTypes
+    private fun name(c:Context,u:Uri)=runCatching{c.contentResolver.query(u,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0)else null}}.getOrNull()?:u.lastPathSegment.orEmpty()
+    fun isBookUri(c:Context,u:Uri):Boolean=name(c,u).substringAfterLast('.',"").lowercase() in bookTypes || runCatching{c.contentResolver.getType(u)}.getOrNull() in setOf("application/pdf","application/epub+zip","text/plain","application/x-fictionbook+xml","application/vnd.comicbook+zip")
+    fun books(c:Context):List<HayBookRecord> = runCatching{val a=JSONArray(prefs(c).getString("books","[]"));(0 until a.length()).map{val j=a.getJSONObject(it);HayBookRecord(j.getString("id"),j.getString("title"),j.optString("author"),j.getString("format"),j.getString("file"),j.optString("cover"),j.optString("origin"))}.filter{File(it.file).isFile}}.getOrDefault(emptyList())
+    @Synchronized private fun add(c:Context,b:HayBookRecord){val a=JSONArray();(books(c).filterNot{it.id==b.id}+b).forEach{a.put(JSONObject().put("id",it.id).put("title",it.title).put("author",it.author).put("format",it.format).put("file",it.file).put("cover",it.cover).put("origin",it.origin))};prefs(c).edit().putString("books",a.toString()).apply()}
+    fun position(c:Context,id:String)=HayBookPosition(prefs(c).getInt("page_"+id,0),prefs(c).getInt("offset_"+id,0),prefs(c).getLong("audio_"+id,0))
+    fun savePosition(c:Context,id:String,p:HayBookPosition){prefs(c).edit().putInt("page_"+id,p.page).putInt("offset_"+id,p.offset).putLong("audio_"+id,p.audio).putString("last",id).apply()}
+    fun last(c:Context)=prefs(c).getString("last","").orEmpty()
+    fun favorites(c:Context)=prefs(c).getStringSet("favorites",emptySet()).orEmpty().toSet()
+    fun favorites(c:Context,ids:Set<String>){prefs(c).edit().putStringSet("favorites",ids.toSet()).apply()}
+    fun marks(c:Context,id:String):List<HayBookPosition> = runCatching{val a=JSONArray(prefs(c).getString("marks_"+id,"[]"));(0 until a.length()).map{val j=a.getJSONObject(it);HayBookPosition(j.optInt("p"),j.optInt("o"),j.optLong("a"))}}.getOrDefault(emptyList())
+    fun marks(c:Context,id:String,values:List<HayBookPosition>){val a=JSONArray();values.forEach{a.put(JSONObject().put("p",it.page).put("o",it.offset).put("a",it.audio))};prefs(c).edit().putString("marks_"+id,a.toString()).apply()}
+    fun notes(c:Context,id:String):List<HayBookNote> = runCatching{val a=JSONArray(prefs(c).getString("notes_"+id,"[]"));(0 until a.length()).map{val j=a.getJSONObject(it);HayBookNote(j.optInt("p"),j.optInt("o"),j.getString("t"))}}.getOrDefault(emptyList())
+    fun notes(c:Context,id:String,values:List<HayBookNote>){val a=JSONArray();values.forEach{a.put(JSONObject().put("p",it.page).put("o",it.offset).put("t",it.text))};prefs(c).edit().putString("notes_"+id,a.toString()).apply()}
+    private fun copy(input:InputStream,max:Long,out:java.io.OutputStream){val buf=ByteArray(16384);var count=0L;while(true){val n=input.read(buf);if(n<0)break;count+=n;require(count<=max){"Dosya boyutu sınırı aşıldı."};out.write(buf,0,n)}}
+    private fun read(input:InputStream,max:Int=TEXT_LIMIT):ByteArray=input.use{val out=java.io.ByteArrayOutputStream();copy(it,max.toLong(),out);out.toByteArray()}
+    private fun xml(bytes:ByteArray)=Jsoup.parse(bytes.inputStream(),null,"",Parser.xmlParser())
+    private fun safeZipPath(base:String,href:String):String{
+        val uri=java.net.URI(href.substringBefore('#').substringBefore('?'));val decoded=uri.path.orEmpty()
+        require(!uri.isAbsolute&&decoded.isNotBlank()&&!decoded.startsWith("/")&&!decoded.contains('\\'))
+        val parts=ArrayDeque<String>();(base.substringBeforeLast('/',"").split('/')+decoded.split('/')).forEach{when(it){"","."->Unit;".."->{require(parts.isNotEmpty());parts.removeLast()};else->parts.addLast(it)}}
+        return parts.joinToString("/")
+    }
+    private fun zipRead(z:ZipFile,path:String,max:Int=TEXT_LIMIT):ByteArray{val e=z.getEntry(path)?:error("Kitap bölümü bulunamadı.");require(!e.isDirectory&&e.size<=max);return read(z.getInputStream(e),max)}
+    internal fun paginate(raw:String,limit:Int=1050):List<String>{
+        require(limit>=10);val text=raw.replace("\r\n","\n").replace('\r','\n').trim();val result=mutableListOf<String>();var start=0
+        while(start<text.length){var end=(start+limit).coerceAtMost(text.length);if(end<text.length){val split=text.lastIndexOfAny(charArrayOf(' ','\n','\t'),end);if(split>start+limit/2)end=split;if(end>start&&Character.isHighSurrogate(text[end-1]))end--};if(end<=start)end=start+1;val chunk=text.substring(start,end).trim();if(chunk.isNotEmpty())result.add(chunk);start=end;while(start<text.length&&text[start].isWhitespace())start++}
+        return result
+    }
+    private fun epub(file:File,cover:File?=null):Triple<String,String,List<String>> = ZipFile(file).use{z->
+        require(z.size()<=15000);val opf=xml(zipRead(z,"META-INF/container.xml",256000)).getElementsByTag("rootfile").firstOrNull()?.attr("full-path").orEmpty();require(opf.isNotBlank())
+        val doc=xml(zipRead(z,opf,2_000_000));val title=doc.getElementsByTag("dc:title").firstOrNull()?.text().orEmpty();val author=doc.getElementsByTag("dc:creator").firstOrNull()?.text().orEmpty()
+        val manifest=doc.getElementsByTag("item").associateBy{it.attr("id")};val pages=mutableListOf<String>();var count=0
+        doc.getElementsByTag("itemref").take(1500).forEach{ref->val item=manifest[ref.attr("idref")]?:return@forEach;val html=Jsoup.parse(String(zipRead(z,safeZipPath(opf,item.attr("href")),2_000_000),Charsets.UTF_8));html.select("script,style,nav,iframe").remove();val paragraphs=html.select("h1,h2,h3,h4,p,li,blockquote").map{it.text()}.filter{it.isNotBlank()};val text=if(paragraphs.isEmpty())html.body().text()else paragraphs.joinToString("\n\n");count+=text.length;require(count<=TEXT_LIMIT);pages+=paginate(text)}
+        if(cover!=null)runCatching{val id=doc.getElementsByTag("meta").firstOrNull{it.attr("name")=="cover"}?.attr("content");val item=manifest.values.firstOrNull{it.attr("properties").split(' ').contains("cover-image")}?:id?.let{manifest[it]};if(item!=null)decode(zipRead(z,safeZipPath(opf,item.attr("href")),5_000_000),800)?.let{bmp->cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,82,it)};bmp.recycle()}}
+        Triple(title,author,pages)
+    }
+    private fun fb2(file:File):Triple<String,String,List<String>>{val doc=xml(read(file.inputStream()));return Triple(doc.getElementsByTag("book-title").firstOrNull()?.text().orEmpty(),doc.getElementsByTag("author").firstOrNull()?.text().orEmpty(),paginate(doc.getElementsByTag("body").flatMap{it.getElementsByTag("p")}.joinToString("\n\n"){it.text()}))}
+    fun load(b:HayBookRecord):HayBookContent{val f=File(b.file);return when(b.format){
+        "pdf"->PdfRenderer(ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY)).use{HayBookContent(pdfCount=it.pageCount)}
+        "epub"->HayBookContent(epub(f).third)
+        "fb2"->HayBookContent(fb2(f).third)
+        "txt"->HayBookContent(paginate(String(read(f.inputStream()),Charsets.UTF_8).removePrefix("\uFEFF")))
+        "cbz"->ZipFile(f).use{z->require(z.size()<=15000);HayBookContent(images=z.entries().asSequence().filter{!it.isDirectory&&it.name.substringAfterLast('.').lowercase() in setOf("jpg","jpeg","png","webp")}.map{it.name}.sortedBy{it.replace(Regex("\\d+")){m->m.value.padStart(12,'0')}}.toList())}
+        else->HayBookContent()
+    }}
+    private fun decode(bytes:ByteArray,max:Int):Bitmap?{val o=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeByteArray(bytes,0,bytes.size,o);if(o.outWidth<=0||o.outHeight<=0)return null;var s=1;while(o.outWidth/s>max||o.outHeight/s>max)s*=2;return BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=s;inPreferredConfig=Bitmap.Config.ARGB_8888})}
+    fun image(b:HayBookRecord,content:HayBookContent,index:Int):Bitmap?{if(index !in 0 until content.count)return null;return when(b.format){
+        "pdf"->PdfRenderer(ParcelFileDescriptor.open(File(b.file),ParcelFileDescriptor.MODE_READ_ONLY)).use{r->r.openPage(index).use{p->val s=1600f/maxOf(p.width,p.height);Bitmap.createBitmap((p.width*s).toInt().coerceAtLeast(1),(p.height*s).toInt().coerceAtLeast(1),Bitmap.Config.ARGB_8888).apply{eraseColor(android.graphics.Color.WHITE);p.render(this,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)}}}
+        "cbz"->ZipFile(File(b.file)).use{decode(zipRead(it,content.images[index],20_000_000),1600)}
+        else->null
+    }}
+    private fun ingest(c:Context,name:String,format:String,origin:String,input:InputStream,authorHint:String=""):HayBookRecord{
+        require(format in bookTypes+audioTypes){"Desteklenmeyen biçim. PDF, EPUB, TXT, FB2, CBZ veya ses dosyası seç."}
+        val id=UUID.randomUUID().toString();val f=File(root(c),id+"."+format);val cover=File(root(c),id+".jpg")
+        try{input.use{f.outputStream().use{out->copy(it,LIMIT,out)}};var title=name.substringBeforeLast('.',name);var author=authorHint
+            val meta=when(format){"epub"->epub(f,cover);"fb2"->fb2(f);else->null};if(meta!=null){title=meta.first.ifBlank{title};author=meta.second.ifBlank{author}}
+            val b=HayBookRecord(id,title.take(160),author.take(100),format,f.absolutePath,cover.takeIf{it.isFile}?.absolutePath.orEmpty(),origin)
+            if(!isAudio(b)){val content=load(b);require(content.count>0){"Okunabilir sayfa bulunamadı."};if(!cover.exists()&&format in setOf("pdf","cbz"))runCatching{image(b,content,0)?.let{bmp->cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,78,it)};bmp.recycle()}}}
+            return b.copy(cover=cover.takeIf{it.isFile}?.absolutePath.orEmpty()).also{add(c,it)}
+        }catch(e:Throwable){f.delete();cover.delete();throw e}
+    }
+    fun import(c:Context,u:Uri):HayBookRecord{val n=name(c,u);val ext=n.substringAfterLast('.',"").lowercase();val format=if(ext in bookTypes+audioTypes)ext else when(c.contentResolver.getType(u)){"application/pdf"->"pdf";"application/epub+zip"->"epub";"text/plain"->"txt";"application/x-fictionbook+xml"->"fb2";"application/vnd.comicbook+zip"->"cbz";"audio/mpeg"->"mp3";"audio/mp4"->"m4a";else->ext};return ingest(c,n,format,"Yerel dosya",c.contentResolver.openInputStream(u)?:error("Dosya açılamadı."))}
+    fun download(c:Context,b:HayBookCatalog):HayBookRecord{val origin="Gutenberg #"+b.id;books(c).firstOrNull{it.origin==origin}?.let{return it};val url=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".txt");val conn=url.openConnection() as HttpURLConnection;conn.connectTimeout=10000;conn.readTimeout=20000;conn.instanceFollowRedirects=false;conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0");try{require(conn.responseCode==200){"Kitap kaynağı HTTP "+conn.responseCode};return ingest(c,b.title+" (İngilizce).txt","txt",origin,conn.inputStream,b.author)}finally{conn.disconnect()}}
+    @Synchronized fun ensureSample(c:Context):HayBookRecord{books(c).firstOrNull{it.id=="haybook_sample"}?.let{return it};val f=File(root(c),"sample.txt");f.writeText("""İstanbul'da Bir Sabah
+
+Bölüm 1 • Şehrin Uyanışı
+
+İstanbul, her sabah olduğu gibi o gün de usulca uyanıyordu. Boğaz'ın üzerinden yükselen ince sis, şehrin siluetini yumuşak bir örtü gibi sararken martıların sesleri sokaklara yeniden hayat veriyordu.
+
+Ali, pencerenin önünde bir süre sessizce durdu. Karşı kıyıdan yükselen güneş, suların üzerinde altın bir yol açıyordu. Sokağa çıktığında taş kaldırımların ıslak parıltısı dikkatini çekti. Fırından yayılan taze ekmek kokusuna çayın sıcak buharı karışıyordu.
+
+Bölüm 2 • Vapur Yolculuğu
+
+İskeleye yürürken cebindeki küçük defteri çıkardı. Dünkü notunun yanına bugünün tarihini ekledi. Vapurun güvertesinde rüzgâr sayfaların kenarını hafifçe kaldırdı. Deniz ile gökyüzü arasında uzanan bu kısa yolculuk onun için şehrin en güzel armağanlarından biriydi.
+
+Karşı kıyıya yaklaştıkça eski binalar, kubbeler ve dar sokaklar daha belirgin hâle geldi. Ali her birinin içinde anlatılmayı bekleyen bir hikâye olduğunu düşündü.
+
+Bölüm 3 • Yeni Bir Sayfa
+
+Kütüphanenin kapısını açtığında ahşap rafların tanıdık kokusu onu karşıladı. Pencereden gelen ışık kitapların sırtlarına vuruyordu. Sessizce bir kitap seçip okuma köşesine geçti.
+
+Bazen bir yolculuk için uzaklara gitmek gerekmiyordu. Bir kitabın yaprağını çevirmek, yeni bir dünyanın kapısını açmak için yeterliydi.
+
+HayBook için oluşturulmuş özgün örnek öykü.""");return HayBookRecord("haybook_sample","İstanbul'da Bir Sabah","HayBook • Özgün örnek","txt",f.absolutePath,origin="HayBook örnek metni").also{add(c,it)}}
+}
