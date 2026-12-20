@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
@@ -550,6 +551,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     }
     val query = appQuery.trim()
     val list = categoryApps.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true) }
+    val shortcuts=listOf("Sistem ayarları" to Icons.Rounded.Settings,"Tema ayarları" to Icons.Rounded.Palette).filter{(label,_)->tab in setOf("Tümü","Sistem")&&(query.isBlank()||label.contains(query,true))}
     val h = LocalTheme.current.hues
     // Kategori seçildiğinde odağı zorla karta taşıma; kumandada yatay gezinme kesilmesin.
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -738,6 +740,16 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             columns = if (listMode) GridCells.Fixed(1) else GridCells.Adaptive(appGridDp + if (compactLayout) 12.dp else 38.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
             contentPadding = PaddingValues(if (compactLayout) 2.dp else 5.dp)
         ) {
+            shortcuts.forEachIndexed{i,(label,icon)->
+                item(key="hayal_settings_shortcut_"+i){
+                    FocusBox(Modifier.fillMaxWidth().height(maxOf(if(compactLayout)50.dp else 58.dp,appIconDp+12.dp)),RoundedCornerShape(10.dp),scaleOnFocus=false,onClick={if(label=="Sistem ayarları")ui.system(Settings.ACTION_SETTINGS) else ui.go("theme_settings")}){focused->
+                        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(LocalTheme.current,focused)).border(if(focused)2.dp else 1.dp,hayalOutline(LocalTheme.current,focused),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            Box(Modifier.size(appIconDp).clip(RoundedCornerShape(8.dp)).background(h.a.copy(alpha=.19f)),contentAlignment=Alignment.Center){Icon(icon,label,tint=homeInk(LocalTheme.current),modifier=Modifier.size(24.dp))}
+                            Text(label,color=homeInk(LocalTheme.current),fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=2)
+                        }
+                    }
+                }
+            }
             items(list, key = { it.pkg }) { app ->
                 val appearanceContext = LocalContext.current
                 val appearanceTheme = LocalTheme.current
@@ -1770,7 +1782,7 @@ internal val HAYALOS_SETTINGS_GROUPS = listOf(
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
+fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val c = ui.cfg
     val store = ui.store
@@ -1797,7 +1809,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
         val remembered = groupTabMemory.getOrNull(index)
         tab = remembered?.takeIf { it in ids } ?: ids.firstOrNull() ?: 1
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(initialAppearance) {
+        if(initialAppearance){mainGroup=0;tab=1;return@LaunchedEffect}
         // Eski sürümden geri yüklenen rememberSaveable sekme kimliği artık görünür değilse
         // boş "Ayarlar" sayfasında kalma; ilk geçerli kategoriye güvenli şekilde dön.
         tab = when {
