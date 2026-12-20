@@ -50,9 +50,9 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("KEYCODE_1..NativeKey.KEYCODE_5", universe)
         self.assertIn("KEYCODE_BUTTON_L2", universe)
         self.assertIn("AXIS_RZ", universe)
-        for marker in ("UniverseSoundEffect", "UniversePendulum", "UniverseHeart", "twoPlayers", "favoriteView", "autoRotate"):
+        for marker in ("UniversePendulum", "UniverseHeart", "twoPlayers", "favoriteView", "autoRotate"):
             self.assertIn(marker, universe)
-        self.assertIn("AudioTrack.MODE_STATIC", source("HayUniverseSound.kt"))
+        self.assertNotIn("UniverseSoundEffect(scene,", universe)
         real = source("HayUniverseRealMedia.kt")
         for marker in ("realCountries", "realCommons", "realEpic", "RealSnapshot", "RealProviderWeb", "RealVideo", "RealProjectedPhoto", "BLUE_MARBLE", "HayUniverseRealMediaPage"):
             self.assertIn(marker, real)

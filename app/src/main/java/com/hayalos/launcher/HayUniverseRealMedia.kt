@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -88,14 +89,26 @@ private fun wikiImage(s:String)=https(s)&&Uri.parse(s).host in listOf("upload.wi
 private fun plain(s:String)=org.jsoup.Jsoup.parse(s).text().take(300)
 private fun readReal(address:String,max:Int=4_000_000):Pair<ByteArray,Long>{
     require(https(address))
-    val c=URL(address).openConnection() as HttpURLConnection
-    c.connectTimeout=10000;c.readTimeout=15000;c.instanceFollowRedirects=false;c.useCaches=false
-    c.setRequestProperty("User-Agent","HayalOS-HayUniverse/2.0 (https://github.com/yataypak/HayalOSLauncher)")
-    c.setRequestProperty("Cache-Control","no-cache")
-    try{require(c.responseCode==200){"Sunucu HTTP ${c.responseCode} döndürdü."}
-        val bytes=c.inputStream.use{input->val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;require(output.size()+n<=max){"İçerik sınırı aşıldı."};output.write(buffer,0,n)};output.toByteArray()}
-        return bytes to c.lastModified
-    }finally{c.disconnect()}
+    var target=URL(address)
+    repeat(5){
+        val c=target.openConnection() as HttpURLConnection
+        c.connectTimeout=10000;c.readTimeout=15000;c.instanceFollowRedirects=false;c.useCaches=false
+        c.setRequestProperty("User-Agent","HayalOS-HayUniverse/2.0 (https://github.com/yataypak/HayalOSLauncher)")
+        c.setRequestProperty("Cache-Control","no-cache")
+        try{
+            val code=c.responseCode
+            if(code in 300..399){
+                val next=URL(target,c.getHeaderField("Location")?:error("Yönlendirme adresi yok."))
+                require(https(next.toString())&&(next.host==target.host || (wikiImage(target.toString())&&wikiImage(next.toString())))){"Güvensiz yönlendirme."}
+                target=next
+            }else{
+                require(code==200){"Sunucu HTTP $code döndürdü."}
+                val bytes=c.inputStream.use{input->val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;require(output.size()+n<=max){"İçerik sınırı aşıldı."};output.write(buffer,0,n)};output.toByteArray()}
+                return bytes to c.lastModified
+            }
+        }finally{c.disconnect()}
+    }
+    error("Çok fazla yönlendirme.")
 }
 private fun bitmapReal(url:String):Bitmap {
     val bytes=readReal(url,12_000_000).first
@@ -113,7 +126,7 @@ private fun realCountries(ctx:Context):List<Country>{
         val item=a.getJSONObject(i);val iso=item.optString("c");val english=item.optString("n");val r=item.getJSONArray("p")
         val rings=(0 until r.length()).map{j->val points=r.getJSONArray(j);(0 until points.length()).map{k->val point=points.getJSONArray(k);point.getDouble(0).toFloat() to point.getDouble(1).toFloat()}}
         val localized=if(iso.length==2 && iso!="-1")Locale("",iso).getDisplayCountry(tr) else english
-        Country(localized,english,if(iso=="-1"||iso.isBlank())english else iso,rings)
+        Country(localized,english,if(iso.length!=2 || iso=="-1")english else iso,rings)
     }
     val extra=Locale.getISOCountries().filter{code->geometry.none{it.iso==code}}.map{code->Country(Locale("",code).getDisplayCountry(tr),Locale("",code).getDisplayCountry(Locale.ENGLISH),code,emptyList())}
     return (geometry+extra).sortedBy{it.name.lowercase(tr)}
@@ -178,6 +191,7 @@ internal fun HayUniverseRealMediaPage(module:Int,onBack:()->Unit,onModule:(Int)-
     var customStream by rememberSaveable{mutableStateOf("")}
     var openedStream by rememberSaveable{mutableStateOf("")}
     var customError by remember{mutableStateOf("")}
+    var textFocused by remember{mutableStateOf(false)}
     var rows by remember{mutableStateOf<List<Asset>>(emptyList())}
     var status by remember{mutableStateOf("")}
     var countries by remember{mutableStateOf<List<Country>>(emptyList())}
@@ -198,7 +212,7 @@ internal fun HayUniverseRealMediaPage(module:Int,onBack:()->Unit,onModule:(Int)-
     LaunchedEffect(tab,full,help){withFrameNanos{};runCatching{first.requestFocus()}}
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF233B53),Color(0xFF0C1623),Color(0xFF070E18)))).onPreviewKeyEvent{e->
         val code=e.nativeKeyEvent.keyCode
-        if(code !in setOf(NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START,NativeKey.KEYCODE_BUTTON_A,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_X,NativeKey.KEYCODE_BUTTON_Y,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_STOP,NativeKey.KEYCODE_MEDIA_REWIND,NativeKey.KEYCODE_MEDIA_FAST_FORWARD))false
+        if(code !in setOf(NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START,NativeKey.KEYCODE_BUTTON_A,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_X,NativeKey.KEYCODE_BUTTON_Y,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_STOP,NativeKey.KEYCODE_MEDIA_REWIND,NativeKey.KEYCODE_MEDIA_FAST_FORWARD,NativeKey.KEYCODE_BUTTON_L2,NativeKey.KEYCODE_BUTTON_R2) && (textFocused || code !in NativeKey.KEYCODE_0..NativeKey.KEYCODE_5))false
         else{if(e.type==KeyEventType.KeyDown&&e.nativeKeyEvent.repeatCount==0)when(code){
             NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START->help=!help
             NativeKey.KEYCODE_BUTTON_A->dispatchPhoneRemoteKey(ctx,NativeKey.KEYCODE_DPAD_CENTER)
@@ -207,7 +221,10 @@ internal fun HayUniverseRealMediaPage(module:Int,onBack:()->Unit,onModule:(Int)-
             NativeKey.KEYCODE_MEDIA_STOP->play=false
             NativeKey.KEYCODE_BUTTON_Y->full=!full
             NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MEDIA_FAST_FORWARD->step(1)
-            NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_REWIND->step(-1)
+            NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_REWIND,NativeKey.KEYCODE_BUTTON_L2->step(-1)
+            NativeKey.KEYCODE_BUTTON_R2->step(1)
+            NativeKey.KEYCODE_0->onBack()
+            in NativeKey.KEYCODE_1..NativeKey.KEYCODE_5->onModule(code-NativeKey.KEYCODE_1)
         };true}
     }){
         val wide=maxWidth>=700.dp
@@ -225,7 +242,7 @@ internal fun HayUniverseRealMediaPage(module:Int,onBack:()->Unit,onModule:(Int)-
             }
             if(help){RPanel(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){
                 Text("Kumanda ve yayın türleri",color=RG,fontSize=19.sp,fontWeight=FontWeight.Bold)
-                Text("Yön / OK: gezin ve seç • Geri: çık • Menü / Start: yardım • X / Oynat: video veya slayt • Y: tam ekran • L1 / R1: önceki / sonraki. Kamera sayfaları kendi oynatıcılarını kullanır.",color=RI,fontSize=13.sp)
+                Text("Yön / OK: gezin ve seç • Geri: çık • Menü / Start: yardım • X / Oynat: video veya slayt • Y: tam ekran • L1 / R1: önceki / sonraki • 0: merkez • 1–5: modül kısayolları. Kamera sayfaları kendi oynatıcılarını kullanır.",color=RI,fontSize=13.sp)
                 Text("Canlı kamera: sağlayıcının yayın sayfası; yenilenen görüntü: son alınan kare; uydu: çekim zamanı bulunan arşiv fotoğrafı; video: kaydedilmiş gerçek içerik.",color=RM,fontSize=12.sp)
                 listOf("HayWorld","HayTime","HayVision","HayFamily","HayLab").forEachIndexed{i,n->RButton(n,Icons.Rounded.Public,Modifier.fillMaxWidth()){onModule(i)}}
                 RButton("Kapat",Icons.Rounded.Close,Modifier.fillMaxWidth().focusRequester(first)){help=false}
@@ -270,14 +287,14 @@ internal fun HayUniverseRealMediaPage(module:Int,onBack:()->Unit,onModule:(Int)-
                                 Text(countryItem?.name.orEmpty(),color=RI,fontSize=20.sp,fontWeight=FontWeight.Bold)
                                 RButton("Ülkenin fotoğrafları",Icons.Rounded.Image,Modifier.fillMaxWidth()){topic=(countryItem?.english?:"Turkey")+" landscape";changeTab(2)}
                                 RButton("Ülkenin videoları",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){topic=(countryItem?.english?:"Turkey")+" landscape";changeTab(3)}
-                                OutlinedTextField(countrySearch,{countrySearch=it.take(80)},singleLine=true,modifier=Modifier.fillMaxWidth(),label={Text("Ülke ara")})
+                                OutlinedTextField(countrySearch,{countrySearch=it.take(80)},singleLine=true,modifier=Modifier.fillMaxWidth().onFocusChanged{textFocused=it.hasFocus},label={Text("Ülke ara")})
                                 val filtered=countries.filter{it.name.contains(countrySearch,true)||it.english.contains(countrySearch,true)}
                                 androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(300.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){items(filtered){c->RButton(c.name,Icons.Rounded.Place,Modifier.fillMaxWidth(),c.iso==country){country=c.iso}}}
                             }
                             4->{Text("KAMERA REHBERİ",color=RG,fontWeight=FontWeight.Bold)
                                 cameras.forEachIndexed{i,c->RButton(c.region+" • "+c.title,Icons.Rounded.Videocam,Modifier.fillMaxWidth(),camera==i){camera=i;webOpen=false;openedStream=""}}
                                 Text("Kendi izinli HTTPS yayınını ekle (HLS / MP4 / DASH)",color=RM,fontSize=12.sp)
-                                OutlinedTextField(customStream,{customStream=it.take(2048);customError=""},singleLine=true,modifier=Modifier.fillMaxWidth(),label={Text("Yayın adresi")})
+                                OutlinedTextField(customStream,{customStream=it.take(2048);customError=""},singleLine=true,modifier=Modifier.fillMaxWidth().onFocusChanged{textFocused=it.hasFocus},label={Text("Yayın adresi")})
                                 RButton("Bağlantıyı oynat",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){if(https(customStream.trim())){openedStream=customStream.trim();webOpen=false;play=true}else customError="Geçerli HTTPS bağlantısı gerekli."}
                                 if(customError.isNotBlank())Text(customError,color=RM)
                                 if(openedStream.isNotBlank())RButton("Kamera rehberine dön",Icons.Rounded.Close,Modifier.fillMaxWidth()){openedStream=""}
@@ -290,7 +307,7 @@ internal fun HayUniverseRealMediaPage(module:Int,onBack:()->Unit,onModule:(Int)-
                             else->{Text(if(module==1)"TARİH ARŞİVİ" else "GERÇEK MANZARALAR",color=RG,fontWeight=FontWeight.Bold)
                                 val topics=if(module==1)historyTopics else natureTopics
                                 topics.forEach{(label,value)->RButton(label,Icons.Rounded.Image,Modifier.fillMaxWidth(),topic==value){topic=value}}
-                                OutlinedTextField(search,{search=it.take(100)},singleLine=true,modifier=Modifier.fillMaxWidth(),label={Text("Konu / şehir / manzara ara")})
+                                OutlinedTextField(search,{search=it.take(100)},singleLine=true,modifier=Modifier.fillMaxWidth().onFocusChanged{textFocused=it.hasFocus},label={Text("Konu / şehir / manzara ara")})
                                 RButton("Arşivde ara",Icons.Rounded.Search,Modifier.fillMaxWidth()){if(search.isNotBlank())topic=search.trim()}
                                 Text(status,color=RM,fontSize=11.sp)
                                 rows.forEachIndexed{i,a->RButton(a.title,if(a.video)Icons.Rounded.PlayArrow else Icons.Rounded.Image,Modifier.fillMaxWidth(),i==selected){selected=i;play=true}}
