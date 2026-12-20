@@ -87,7 +87,7 @@ internal object HayFeedSocialAddress {
         val name=p.firstOrNull().orEmpty()
         if(name.isBlank())return@runCatching false
         when(platform(profile)){
-            "Facebook"-> q.size>=3 && q[0].equals(name,true) && q[1] in setOf("posts","videos","reel") || (name=="profile.php" && b.path=="/story.php" && a.query.orEmpty().substringAfter("id=").substringBefore('&').takeIf{it.isNotBlank()}?.let{b.query.orEmpty().split('&').contains("id="+it)}==true)
+            "Facebook"-> (name=="groups" && p.size>=2 && q.size>=4 && q[0]=="groups" && q[1].equals(p[1],true) && q[2] in setOf("posts","permalink")) || q.size>=3 && q[0].equals(name,true) && q[1] in setOf("posts","videos","reel") || (name=="profile.php" && b.path=="/story.php" && a.query.orEmpty().substringAfter("id=").substringBefore('&').takeIf{it.isNotBlank()}?.let{b.query.orEmpty().split('&').contains("id="+it)}==true)
             "X"-> q.size>=3 && q[0].equals(name,true) && q[1]=="status"
             "TikTok"-> q.size>=3 && q[0].equals(name,true) && q[1]=="video"
             "Threads"-> q.size>=3 && q[0].equals(name,true) && q[1]=="post"

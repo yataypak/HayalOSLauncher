@@ -51,7 +51,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-private data class HayFeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "", val provider: String = "", val feedOverride: String = "")
+private data class HayFeedSource(val id: String, val name: String, val url: String, val kind: String, val enabled: Boolean = true, val appPackage: String = "", val provider: String = "", val feedOverride: String = "", val platform: String = "", val sourceType: String = "", val refreshMinutes: Int = -1, val notifyNew: Boolean = false, val mediaFilter: String = "Tümü")
 private data class HayFeedEntry(val id: String, val source: String, val title: String, val link: String, val description: String, val image: String, val date: String, val time: Long, val notificationKey: String = "", val appPackage: String = "", val mediaUrl: String = "", val remoteId: String = "", val likes:Long = -1, val replies:Long = -1, val shares:Long = -1, val localArt:android.graphics.Bitmap? = null, val tvPublished:Boolean=false, val mediaSession:Boolean=false)
 private data class HayFeedReply(val id:String,val author:String,val text:String,val date:String,val depth:Int=0,val likes:Long=-1)
 private val feedKinds = listOf("Haberler", "Forumlar", "Videolar", "Sosyal", "Siteler")
@@ -78,12 +78,12 @@ private object HayFeedStore {
     fun sources(ctx: Context): List<HayFeedSource> = runCatching {
         val a = JSONArray(prefs(ctx).getString("sources", "[]"))
         (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { j ->
-            HayFeedSource(j.getString("id"), j.getString("name"), j.getString("url"), j.optString("kind", "Siteler"), j.optBoolean("enabled", true), j.optString("appPackage"), j.optString("provider"), j.optString("feedOverride"))
+            HayFeedSource(j.getString("id"), j.getString("name"), j.getString("url"), j.optString("kind", "Siteler"), j.optBoolean("enabled", true), j.optString("appPackage"), j.optString("provider"), j.optString("feedOverride"), j.optString("platform"), j.optString("sourceType"), j.optInt("refreshMinutes",-1), j.optBoolean("notifyNew",false), j.optString("mediaFilter","Tümü"))
         } }
     }.getOrDefault(emptyList())
     fun saveSources(ctx: Context, sources: List<HayFeedSource>) {
         val a = JSONArray()
-        sources.forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("url",it.url).put("kind",it.kind).put("enabled",it.enabled).put("appPackage",it.appPackage).put("provider",it.provider).put("feedOverride",it.feedOverride)) }
+        sources.forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("url",it.url).put("kind",it.kind).put("enabled",it.enabled).put("appPackage",it.appPackage).put("provider",it.provider).put("feedOverride",it.feedOverride).put("platform",it.platform).put("sourceType",it.sourceType).put("refreshMinutes",it.refreshMinutes).put("notifyNew",it.notifyNew).put("mediaFilter",it.mediaFilter)) }
         prefs(ctx).edit().putString("sources",a.toString()).apply()
     }
     fun set(ctx: Context,key: String) = prefs(ctx).getStringSet(key,emptySet()).orEmpty().toSet()
@@ -118,6 +118,8 @@ private object HayFeedReader {
         if(v.matches(Regex("UC[A-Za-z0-9_-]{22}"))) return "https://www.youtube.com/feeds/videos.xml?channel_id="+v
         val u=https(if(v.contains("://")) v else "https://"+v)
         if(u.host.lowercase() in setOf("youtube.com","www.youtube.com","m.youtube.com")) {
+            val playlist=Uri.parse(u.toString()).getQueryParameter("list").orEmpty()
+            if(u.path=="/playlist" && playlist.matches(Regex("[A-Za-z0-9_-]{10,150}")))return "https://www.youtube.com/feeds/videos.xml?playlist_id="+playlist
             val id=u.path.substringAfter("/channel/","").substringBefore('/')
             if(id.matches(Regex("UC[A-Za-z0-9_-]{22}"))) return "https://www.youtube.com/feeds/videos.xml?channel_id="+id
         }
@@ -316,7 +318,7 @@ private object HayFeedReader {
             val response=download(normalize(source.feedOverride))
             return parse(source,response.first,response.second)
         }
-        if(u.host.equals("bsky.app",true) && u.path.startsWith("/profile/")) return bluesky(source,u.path.removePrefix("/profile/").trimEnd('/'))
+        if(u.host.equals("bsky.app",true) && u.path.matches(Regex("/profile/[^/]+/?"))) return bluesky(source,u.path.removePrefix("/profile/").trimEnd('/'))
         if(hayFeedYoutubeId(normalized).isNotBlank() || HayFeedSocialAddress.isDirectMedia(normalized)) {
             val yt=hayFeedYoutubeId(normalized)
             return listOf(HayFeedEntry(source.id+"|"+normalized,source.id,source.name,normalized,"",if(yt.isNotBlank()) "https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg" else "","",0L,mediaUrl=if(yt.isBlank())normalized else ""))
@@ -788,17 +790,23 @@ internal fun HayFeedPage(ui:UiCtx,onBack:()->Unit){
     fun open(entry:HayFeedEntry){read=read+entry.id;HayFeedStore.saveSet(ctx,"read",read);detail=entry}
     fun navigate(label:String){mode=label;category="Tümü";sourceFilter="";query=""}
     LaunchedEffect(sources,interval,refresh){
+        val attempted=mutableMapOf<String,Long>()
         if(sources.none{it.enabled}){loading=false;return@LaunchedEffect}
         do{
             loading=true
             try{
                 coroutineScope{
                     val gate=kotlinx.coroutines.sync.Semaphore(3)
-                    sources.filter{it.enabled}.forEach{source->launch{
+                    val now=System.currentTimeMillis()
+                    sources.filter{source->val minutes=if(source.refreshMinutes<0)interval else source.refreshMinutes;source.enabled && (source.id !in attempted || (minutes>0 && now-(attempted[source.id]?:0L)>=minutes.coerceIn(5,120)*60000L))}.forEach{source->launch{
                         gate.acquire()
                         try{
+                            attempted[source.id]=System.currentTimeMillis()
                             states=states+(source.id to "Yenileniyor…")
                             val items=withContext(Dispatchers.IO){HayFeedReader.load(source,ctx)}
+                            val previous=cache[source.id].orEmpty()
+                            val newItems=items.filter{item->previous.none{it.id==item.id}}.filter{hayFeedMediaMatches(source,it)}
+                            if(source.notifyNew && previous.isNotEmpty() && newItems.isNotEmpty())hayFeedNotify(ctx,source,newItems.size)
                             val merged=(items+cache[source.id].orEmpty().filter{it.id in saved || it.id in followed}).distinctBy{it.id}.take(200)
                             cache=cache+(source.id to merged)
                             withContext(Dispatchers.IO){HayFeedStore.cache(ctx,source,merged)}
@@ -808,18 +816,27 @@ internal fun HayFeedPage(ui:UiCtx,onBack:()->Unit){
                     }}
                 }
             }finally{loading=false}
-            if(interval==0)break
-            delay(interval.coerceIn(5,120)*60000L)
+            if(sources.none{it.enabled && (if(it.refreshMinutes<0)interval else it.refreshMinutes)>0})break
+            delay(30000L)
         }while(true)
     }
     val sourceMap=sources.associateBy{it.id}
     val all=sources.flatMap{source->cache[source.id].orEmpty().filter{source.enabled || (mode=="Kaydedilen" && it.id in saved)}}.distinctBy{it.id}.sortedByDescending{it.time}
     val visible=all.filter{entry->
+        (sourceMap[entry.source]?.let{hayFeedMediaMatches(it,entry)}!=false || (mode=="Kaydedilen" && entry.id in saved)) &&
         (category=="Tümü" || sourceMap[entry.source]?.kind==category) &&
         (sourceFilter.isBlank() || sourceFilter==entry.source) &&
         (mode!="Kaydedilen" || entry.id in saved) && (mode!="Okunmamış" || entry.id !in read) &&
         (mode!="Takip Ettiklerim" || entry.id in followed) &&
         (query.isBlank() || (entry.title+" "+entry.description+" "+sourceMap[entry.source]?.name.orEmpty()).contains(query,true))
+    }
+    edit?.let { source ->
+        HayFeedSmartSourceEditor(source,sources,interval,onClose={edit=null},onBridge={edit=null;bridge=true},onSave={next,preview->
+            if(source.url!=next.url || source.feedOverride!=next.feedOverride){cache=cache-source.id;HayFeedStore.remove(ctx,source)}
+            if(preview!=null){val merged=(preview+cache[source.id].orEmpty().filter{it.id in saved || it.id in followed}).distinctBy{it.id}.take(200);cache=cache+(source.id to merged);HayFeedStore.cache(ctx,next,merged)}
+            update(sources.filterNot{it.id==source.id}+next);edit=null;navigate("Kaynaklarım")
+        })
+        return
     }
     detail?.let { entry ->
         HayFeedReadDetail(entry,sourceMap[entry.source]?.name.orEmpty(),entry.id in saved,entry.id in followed,{save(entry)},{follow(entry)},{detail=null})
@@ -857,21 +874,23 @@ internal fun HayFeedPage(ui:UiCtx,onBack:()->Unit){
                 when(mode){
                     "Kaynaklarım"->{
                         LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                            item{GlassButton("URL / RSS / Atom / JSON",Icons.Rounded.Add){add()}}
+                            item{GlassButton("Akıllı kaynak ekle",Icons.Rounded.Add){add()}}
                             item{GlassButton("Hazır akış sistemleri",Icons.Rounded.RssFeed){bridge=true}}
                         }
                         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
                             if(sources.isEmpty())item{Text("Takip etmek istediğin haber, forum, video kanalı veya sosyal profil adresini ekle.",color=homeMuted(theme))}
                             items(sources,key={it.id}){source->
                                 HayFeedPanel(Modifier.fillMaxWidth()){
-                                    Text(source.name,color=homeInk(theme),fontWeight=FontWeight.Bold)
+                                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){HayFeedPlatformBadge(source.platform.ifBlank{HayFeedSocialAddress.platform(source.url)});Column(Modifier.weight(1f)){Text(source.name,color=homeInk(theme),fontWeight=FontWeight.Bold);Text(source.platform.ifBlank{source.kind}+" · "+source.sourceType.ifBlank{"Bağlantı"},color=homeMuted(theme),fontSize=11.sp)}}
                                     Text(source.kind+" • "+if(!source.enabled)"Duraklatıldı" else states[source.id].orEmpty().ifBlank{"Bekliyor"},color=homeMuted(theme),fontSize=11.sp)
                                     Text(source.url,color=homeMuted(theme),fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                                     if(source.feedOverride.isNotBlank())Text("Alternatif akış bağlı",color=homeFocus(theme),fontSize=10.sp)
+                                    Text((if(source.refreshMinutes<0)"Genel yenileme" else if(source.refreshMinutes==0)"Elle yenile" else "${source.refreshMinutes} dk")+" • "+source.mediaFilter+(if(source.notifyNew)" • Bildirim açık" else ""),color=homeMuted(theme),fontSize=10.sp)
                                     LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                         item{GlassButton("İçerikleri",Icons.Rounded.Article){navigate("Yeni");sourceFilter=source.id}}
                                         item{GlassButton(if(source.enabled)"Durdur" else "Etkinleştir",Icons.Rounded.PlayArrow){update(sources.map{if(it.id==source.id)it.copy(enabled=!it.enabled)else it})}}
                                         item{GlassButton("Düzenle / akış bağla",Icons.Rounded.Edit){edit=source}}
+                                        item{GlassButton("Yenile",Icons.Rounded.Refresh){refresh++}}
                                         item{GlassButton("Sil",Icons.Rounded.Delete){removing=source}}
                                     }
                                 }
@@ -923,49 +942,162 @@ internal fun HayFeedPage(ui:UiCtx,onBack:()->Unit){
                 }
         }
     }
-    edit?.let{source->
-        var address by remember(source.id){mutableStateOf(source.url)}
-        var name by remember(source.id){mutableStateOf(source.name)}
-        var kind by remember(source.id){mutableStateOf(source.kind)}
-        var platform by remember(source.id){mutableStateOf(HayFeedSocialAddress.platform(source.url))}
-        var feedOverride by remember(source.id){mutableStateOf(source.feedOverride)}
-        var error by remember(source.id){mutableStateOf("")}
-        AlertDialog(onDismissRequest={edit=null},title={Text("Kaynak ekle / düzenle")},text={
-            Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                val (ae,ag)=rememberHayFeedKeyboardGate()
-                OutlinedTextField(address,{address=it.take(2048)},readOnly=!ae,modifier=Modifier.fillMaxWidth().then(ag),singleLine=true,label={Text("Adres, @kullanıcıadı veya kanal")})
-                HayFeedTvTextActions(address,onValueChange={address=it.take(2048)})
-                val (ne,ng)=rememberHayFeedKeyboardGate()
-                OutlinedTextField(name,{name=it.take(80)},readOnly=!ne,modifier=Modifier.fillMaxWidth().then(ng),singleLine=true,label={Text("Kaynak adı (isteğe bağlı)")})
-                HayFeedTvTextActions(name,onValueChange={name=it.take(80)})
-                LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){items(feedKinds){k->GlassButton(k,feedIcon(k),selected=kind==k){kind=k}}}
-                Text("Platform (kullanıcı adı giriyorsan seç)",fontSize=11.sp)
-                LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){items(HayFeedSocialAddress.platforms){v->GlassButton(v,Icons.Rounded.Public,selected=platform==v){platform=v;if(v!="Otomatik")kind=if(v=="YouTube")"Videolar" else "Sosyal"}}}
-                val (fe,fg)=rememberHayFeedKeyboardGate()
-                OutlinedTextField(feedOverride,{feedOverride=it.take(2048)},readOnly=!fe,modifier=Modifier.fillMaxWidth().then(fg),singleLine=true,label={Text("Alternatif RSS / Atom / JSON Feed (isteğe bağlı)")})
-                HayFeedTvTextActions(feedOverride,onValueChange={feedOverride=it.take(2048)})
-                Text("Facebook, Instagram, X ve bazı diğer profiller doğrudan akış vermeyebilir. Güvendiğin, izinli RSSHub/RSS-Bridge çıktısını bu kaynağa bağlayabilirsin. Özel içerikler ve giriş gerektiren paylaşımlar alınmaz.",fontSize=11.sp)
-                GlassButton("Hazır akış sistemleri",Icons.Rounded.RssFeed){edit=null;bridge=true}
-                if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
-            }
-        },confirmButton={TextButton(onClick={
-            runCatching{HayFeedReader.normalize(address,platform) to feedOverride.trim().takeIf{it.isNotBlank()}?.let{HayFeedReader.normalize(it)}.orEmpty()}.onSuccess{(url,overrideUrl)->
-                if(sources.any{it.id!=source.id && it.url==url}){error="Bu kaynak zaten ekli.";return@onSuccess}
-                if(source.url!=url || source.feedOverride!=overrideUrl){cache=cache-source.id;HayFeedStore.remove(ctx,source)}
-                val label=name.trim().ifBlank{Uri.parse(url).lastPathSegment?.takeIf{it.isNotBlank()}?.take(80) ?: URL(url).host}
-                val detected=HayFeedSocialAddress.platform(url)
-                val resolvedKind=if(kind=="Siteler" && detected!="Otomatik")if(detected=="YouTube")"Videolar" else "Sosyal" else kind
-                update(sources.filterNot{it.id==source.id}+source.copy(name=label,url=url,kind=resolvedKind,enabled=true,feedOverride=overrideUrl))
-                edit=null;navigate("Kaynaklarım")
-            }.onFailure{error=it.message.orEmpty()}
-        }){Text("Takip et")}},dismissButton={TextButton(onClick={edit=null}){Text("Vazgeç")}})
-    }
     if(bridge)HayFeedBridgeDialog(onClose={bridge=false},onAdd={name,url,kind->
         if(sources.none{it.url==url})update(sources+HayFeedSource(UUID.randomUUID().toString(),name,url,kind))
         bridge=false;navigate("Kaynaklarım")
     })
     removing?.let{source->AlertDialog(onDismissRequest={removing=null},title={Text("Kaynağı kaldır?")},text={Text(source.name)},confirmButton={TextButton(onClick={update(sources.filterNot{it.id==source.id});cache=cache-source.id;HayFeedStore.remove(ctx,source);removing=null}){Text("Kaldır")}},dismissButton={TextButton(onClick={removing=null}){Text("Vazgeç")}})}
 }
+private fun hayFeedMediaMatches(source:HayFeedSource,entry:HayFeedEntry):Boolean {
+    val media=entry.mediaUrl.isNotBlank() || hayFeedYoutubeId(entry.link).isNotBlank() || HayFeedSocialAddress.isDirectMedia(entry.link)
+    return when(source.mediaFilter) { "Medya" -> media; "Görseller" -> entry.image.isNotBlank(); "Metin" -> !media; else -> true }
+}
+private fun hayFeedNotify(ctx:Context,source:HayFeedSource,count:Int) {
+    runCatching {
+        val manager=ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        if(!manager.areNotificationsEnabled())return
+        if(android.os.Build.VERSION.SDK_INT>=33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return
+        val channel="hayfeed_sources"
+        manager.createNotificationChannel(android.app.NotificationChannel(channel,"HayFeed yeni içerikler",android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        manager.notify(source.id.hashCode(),android.app.Notification.Builder(ctx,channel).setSmallIcon(android.R.drawable.stat_notify_more)
+            .setContentTitle(source.name).setContentText("$count yeni HayFeed içeriği").setAutoCancel(true).build())
+    }
+}
+private val FeedGold=androidx.compose.ui.graphics.Color(0xFFE7C58E)
+@Composable
+private fun HayFeedPlatformBadge(platform:String) {
+    Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(androidx.compose.ui.graphics.Color(HayFeedSourceCatalog.tone(platform)))
+        .border(1.dp,androidx.compose.ui.graphics.Color.White.copy(.25f),RoundedCornerShape(9.dp)),contentAlignment=Alignment.Center){
+        Text(HayFeedSourceCatalog.glyph(platform),color=androidx.compose.ui.graphics.Color.White,fontSize=19.sp,fontWeight=FontWeight.Black)
+    }
+}
+@Composable
+private fun HayFeedSourceGlass(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xED25374B),androidx.compose.ui.graphics.Color(0xF5101C2B))))
+        .border(1.dp,androidx.compose.ui.graphics.Color(0x8863788C),RoundedCornerShape(16.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+}
+@Composable
+private fun HayFeedSmartSourceEditor(source:HayFeedSource,existing:List<HayFeedSource>,globalInterval:Int,onClose:()->Unit,onBridge:()->Unit,onSave:(HayFeedSource,List<HayFeedEntry>?)->Unit) {
+    val ctx=LocalContext.current
+    val theme=LocalTheme.current
+    var group by rememberSaveable(source.id){mutableStateOf(HayFeedSourceCatalog.groupFor(source.kind))}
+    var platform by rememberSaveable(source.id){mutableStateOf(source.platform.ifBlank{HayFeedSocialAddress.platform(source.url).takeIf{it!="Otomatik"}?:HayFeedSourceCatalog.defaultPlatform(source.kind)})}
+    var type by rememberSaveable(source.id){mutableStateOf(source.sourceType.ifBlank{if(source.url.isBlank())HayFeedSourceCatalog.types(platform).first() else "Bağlantı"})}
+    var address by rememberSaveable(source.id){mutableStateOf(source.url)}
+    var name by rememberSaveable(source.id){mutableStateOf(source.name)}
+    var override by rememberSaveable(source.id){mutableStateOf(source.feedOverride)}
+    var minutes by rememberSaveable(source.id){mutableIntStateOf(source.refreshMinutes)}
+    var notify by rememberSaveable(source.id){mutableStateOf(source.notifyNew)}
+    var enabled by rememberSaveable(source.id){mutableStateOf(source.enabled)}
+    var filter by rememberSaveable(source.id){mutableStateOf(source.mediaFilter)}
+    var advanced by rememberSaveable(source.id){mutableStateOf(source.feedOverride.isNotBlank())}
+    var error by remember{mutableStateOf("")}
+    var resolved by remember{mutableStateOf<HayFeedSource?>(null)}
+    var preview by remember{mutableStateOf<List<HayFeedEntry>?>(null)}
+    var busy by remember{mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    var probeJob by remember{mutableStateOf<Job?>(null)}
+    fun invalidate(){probeJob?.cancel();busy=false;resolved=null;preview=null;error=""}
+    fun candidate():HayFeedSource {
+        val url=HayFeedReader.normalize(HayFeedSourceCatalog.resolve(address,platform,type))
+        val alternative=override.trim().takeIf{it.isNotBlank()}?.let{HayFeedReader.normalize(it)}.orEmpty()
+        require(existing.none{it.id!=source.id && it.url==url && it.feedOverride==alternative}){"Bu kaynak zaten ekli."}
+        val label=name.trim().ifBlank{Uri.parse(url).lastPathSegment?.take(80)?.takeIf{it.isNotBlank()} ?: URL(url).host}
+        return source.copy(name=label,url=url,kind=HayFeedSourceCatalog.kind(if(group=="Tümü")HayFeedSourceCatalog.groups.entries.firstOrNull{platform in it.value}?.key.orEmpty() else group,platform),enabled=enabled,feedOverride=alternative,platform=platform,sourceType=type,refreshMinutes=minutes,notifyNew=notify,mediaFilter=filter)
+    }
+    fun test(){
+        invalidate()
+        val next=runCatching{candidate()}.getOrElse{error=it.message.orEmpty();return}
+        resolved=next;busy=true
+        probeJob=scope.launch {
+            try { preview=withContext(Dispatchers.IO){HayFeedReader.load(next,ctx)} }
+            catch(c:CancellationException){throw c}
+            catch(e:Exception){error=e.message.orEmpty().ifBlank{"Kaynak okunamadı."}}
+            finally{busy=false}
+        }
+    }
+    BackHandler{onClose()}
+    BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))){
+        val wide=maxWidth>=760.dp
+        val groups=HayFeedSourceCatalog.groups.keys.toList()+"Tümü"
+        val choices=if(group=="Tümü")HayFeedSourceCatalog.platforms else HayFeedSourceCatalog.groups[group].orEmpty().let{if(platform in it)it else (listOf(platform)+it).distinct()}
+        val form:@Composable ()->Unit={
+            HayFeedSourceGlass(Modifier.fillMaxWidth()){
+                Text("01  •  PLATFORM SEÇ",color=FeedGold,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){items(groups){v->GlassButton(v,Icons.Rounded.Public,selected=group==v){group=v;invalidate();if(v!="Tümü" && platform !in HayFeedSourceCatalog.groups[v].orEmpty()){platform=HayFeedSourceCatalog.groups.getValue(v).first();type=HayFeedSourceCatalog.types(platform).first()}}}}
+                choices.chunked(if(wide)4 else 3).forEach{row->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        row.forEach{v->
+                            val shape=RoundedCornerShape(10.dp)
+                            FocusBox(Modifier.weight(1f).height(72.dp),shape,onClick={platform=v;type=HayFeedSourceCatalog.types(v).first();invalidate()}){focused->
+                                Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(if(platform==v)0xFF57462F else 0xFF3B4D61),androidx.compose.ui.graphics.Color(0xFF101B29)))).border(if(focused)2.dp else 1.dp,if(focused)androidx.compose.ui.graphics.Color.White else if(platform==v)FeedGold else androidx.compose.ui.graphics.Color(0xFF53667C),shape).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                                    HayFeedPlatformBadge(v);Text(v,color=if(platform==v)FeedGold else androidx.compose.ui.graphics.Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        repeat((if(wide)4 else 3)-row.size){Spacer(Modifier.weight(1f))}
+                    }
+                }
+                Text("02  •  "+platform+" kaynağı",color=FeedGold,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){items(HayFeedSourceCatalog.types(platform)){v->GlassButton(v,Icons.Rounded.Link,selected=type==v){type=v;invalidate()}}}
+                val (ae,ag)=rememberHayFeedKeyboardGate()
+                OutlinedTextField(address,{address=it.take(2048);invalidate()},readOnly=!ae,modifier=Modifier.fillMaxWidth().then(ag),singleLine=true,label={Text(type+" / adres")})
+                HayFeedTvTextActions(address,onValueChange={address=it.take(2048);invalidate()})
+                val (ne,ng)=rememberHayFeedKeyboardGate()
+                OutlinedTextField(name,{name=it.take(80);invalidate()},readOnly=!ne,modifier=Modifier.fillMaxWidth().then(ng),singleLine=true,label={Text("Kaynak adı (isteğe bağlı)")})
+                HayFeedTvTextActions(name,onValueChange={name=it.take(80);invalidate()})
+                GlassButton(if(advanced)"Alternatif akışı gizle" else "Alternatif RSS / Atom / JSON akışı",Icons.Rounded.RssFeed){advanced=!advanced}
+                if(advanced){
+                    val (fe,fg)=rememberHayFeedKeyboardGate()
+                    OutlinedTextField(override,{override=it.take(2048);invalidate()},readOnly=!fe,modifier=Modifier.fillMaxWidth().then(fg),singleLine=true,label={Text("İzinli alternatif akış adresi")})
+                    HayFeedTvTextActions(override,onValueChange={override=it.take(2048);invalidate()})
+                    GlassButton("Hazır akış sistemleri",Icons.Rounded.RssFeed,onClick=onBridge)
+                }
+                Text("Açık içerikler okunur. Giriş, özel hesap, beğenme ve yorum gönderme desteklenmez.",color=androidx.compose.ui.graphics.Color(0xFFA3B4C6),fontSize=11.sp)
+                GlassButton(if(busy)"Çözümleme sürüyor…" else "Adresi çözümle ve içerik çek",Icons.Rounded.Search){if(!busy)test()}
+            }
+        }
+        val result:@Composable ()->Unit={
+            HayFeedSourceGlass(Modifier.fillMaxWidth()){
+                Text("03  •  KAYNAK ÖNİZLEMESİ",color=FeedGold,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){HayFeedPlatformBadge(platform);Column(Modifier.weight(1f)){Text(name.ifBlank{platform},color=androidx.compose.ui.graphics.Color.White,fontWeight=FontWeight.Bold);Text(type,color=FeedGold,fontSize=11.sp)}}
+                Text(resolved?.url?:"Henüz adres çözülmedi.",color=androidx.compose.ui.graphics.Color(0xFFC3D1DF),fontSize=11.sp)
+                if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(error.isNotBlank())Text(error,color=androidx.compose.ui.graphics.Color(0xFFFFB7A8),fontSize=12.sp)
+                preview?.let{rows->
+                    Text("${rows.size} gerçek içerik • ${rows.count{resolved?.let{s->hayFeedMediaMatches(s,it)}==true}} filtreye uygun",color=FeedGold,fontSize=12.sp)
+                    rows.take(5).forEach{entry->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){HayFeedCover(entry,Modifier.size(54.dp,42.dp));Text(entry.title,color=androidx.compose.ui.graphics.Color.White,fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))}}
+                    if(rows.isEmpty())Text("Akış okundu ancak yeni içerik bulunamadı.",color=androidx.compose.ui.graphics.Color.White,fontSize=11.sp)
+                }
+                Text("04  •  KAYNAK AYARLARI",color=FeedGold,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                Text("Yenileme (HayFeed açıkken)",color=androidx.compose.ui.graphics.Color.White,fontSize=12.sp)
+                LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){items(listOf(-1,0,5,15,30,60,120)){v->GlassButton(if(v==-1)"Genel ($globalInterval dk)" else if(v==0)"Elle" else "$v dk",Icons.Rounded.Timer,selected=minutes==v){minutes=v}}}
+                Text("İçerik filtresi",color=androidx.compose.ui.graphics.Color.White,fontSize=12.sp)
+                LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){items(listOf("Tümü","Medya","Görseller","Metin")){v->GlassButton(v,Icons.Rounded.FilterList,selected=filter==v){filter=v;resolved=resolved?.copy(mediaFilter=v)}}}
+                GlassButton(if(notify)"Bildirimler açık" else "Bildirimler kapalı",Icons.Rounded.Notifications,selected=notify){notify=!notify}
+                if(notify)Text("Yeni içerik bildirimleri için Android bildirim izni gerekir.",color=FeedGold,fontSize=11.sp)
+                GlassButton(if(enabled)"Kaynak etkin" else "Kaynak duraklatıldı",Icons.Rounded.PlayArrow,selected=enabled){enabled=!enabled}
+                GlassButton(if(source.url.isBlank())"Kaynağı takip et" else "Değişiklikleri kaydet",Icons.Rounded.Check,selected=true){
+                    if(!busy)runCatching{candidate()}.onSuccess{next->onSave(next,preview?.takeIf{resolved?.url==next.url && resolved?.feedOverride==next.feedOverride})}.onFailure{error=it.message.orEmpty()}
+                }
+                Text("Bağlantının hazırlanması içerik erişimi garantisi değildir. Kaydedilen kaynaklar daha sonra yenilenebilir.",color=androidx.compose.ui.graphics.Color(0xFFA3B4C6),fontSize=11.sp)
+            }
+        }
+        Column(Modifier.fillMaxSize().padding(if(wide)14.dp else 8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                HayFeedSmallAction("",Icons.Rounded.ArrowBack,onClose)
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_haylife),null,Modifier.size(38.dp))
+                Column(Modifier.weight(1f)){Text("HAYFEED  /  KAYNAK MERKEZİ",color=FeedGold,fontSize=11.sp,fontWeight=FontWeight.Bold);Text(if(source.url.isBlank())"Akıllı kaynak ekle" else "Kaynağı düzenle",color=homeInk(theme),fontSize=if(wide)23.sp else 18.sp,fontWeight=FontWeight.Black)}
+                HayFeedSmallAction("Kapat",Icons.Rounded.Close,onClose)
+            }
+            if(wide)Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Column(Modifier.weight(1.5f).fillMaxHeight().verticalScroll(rememberScrollState())){form()}
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())){result()}
+            }else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){form();result()}
+        }
+    }
+}
+
 @Composable
 private fun HayFeedReadCard(entry:HayFeedEntry,source:String,saved:Boolean,onOpen:()->Unit,onSave:()->Unit){
     val theme=LocalTheme.current

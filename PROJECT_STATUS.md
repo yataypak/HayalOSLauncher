@@ -331,3 +331,7 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Beş aşamalı native animasyonlu kurulum, cihaz sınıfına göre uyarlanan ekranlar, gerçek izin durumu, bildirim ve launcher yönlendirmeleri; eski tamamlanmış kurulumlar tekrar zorlanmaz.
 - Altın H/O ortak vektör kimliği, Android uygulama ikonu, TV banner, bölüm işaretleri ve HayCast PWA ikonu. Üçüncü taraf markalar değiştirilmez.
 - Fire OS launcher kısıtları ve fiziksel cihaz testleri ayrı doğrulama gerektirir. PWA canlı röle dağıtımı ayrı işlemdir.
+
+## HayFeed Akıllı Kaynak Merkezi
+- Onaylı lacivert/altın tasarımın native uyarlaması: platform kartları, türe göre adres çözümleme, gerçek içerik önizleme, kaynak ayarları, alternatif akış, kaynak başına yenileme/bildirim/filtre.
+- Yenileme HayFeed açıkken çalışır; bildirimler izin varsa gönderilir. Erişime kapalı platformlarda veri garantisi yoktur. Fiziksel cihaz ve canlı sağlayıcı testleri açık.
