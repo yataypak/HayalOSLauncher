@@ -220,10 +220,12 @@ fun FocusBox(
     bareSurface: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onDoubleClick: (() -> Unit)? = null,
+    scaleOnFocus: Boolean = true,
     onClick: () -> Unit,
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
-    var focused by remember { mutableStateOf(false) }
+    var actualFocus by remember { mutableStateOf(false) }
+    val focused = actualFocus && androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     val focusVisibilityRequester = remember { BringIntoViewRequester() }
     val television = LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
     LaunchedEffect(focused, television) {
@@ -250,7 +252,7 @@ fun FocusBox(
     val grow = listOf(1.00f, 1.015f, 1.03f)[FocusAppearanceState.scale]
     val focusMotionDuration = if (isTvOs) listOf(110, 160, 220)[FocusAppearanceState.speed]
         else listOf(75, 115, 175)[FocusAppearanceState.speed]
-    val scale by animateFloatAsState(if (focused) grow else 1f, tween(focusMotionDuration), label = "focusScale")
+    val scale by animateFloatAsState(if (focused && scaleOnFocus) grow else 1f, tween(focusMotionDuration), label = "focusScale")
     val focusAlpha = listOf(0.08f, 0.15f, 0.22f)[focusIntensity]
     val focusTint = FocusAppearanceState.tint(h.a, LocalTheme.current.isBaseVisualTheme())
     val focusBorderWidth = if (television) listOf(1.5f, 2f, 3f)[FocusAppearanceState.borderThickness] else listOf(0.8f, 0.95f, 1.5f)[FocusAppearanceState.borderThickness]
@@ -366,7 +368,7 @@ fun FocusBox(
                 } else false
             }
             .onFocusChanged {
-                focused = it.isFocused
+                actualFocus = it.isFocused
                 // Odak, tuş bırakılmadan başka öğeye geçerse eski basış durumu
                 // taşınmasın; yeniden odaklanınca sahte OK/uzun basma oluşmasın.
                 if (!it.isFocused) {
@@ -377,7 +379,7 @@ fun FocusBox(
             }
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick, onDoubleClick = onDoubleClick)
-    ) { content(focused || (!television && (hovered || pressedByPointer))) }
+    ) { content(focused) }
 }
 
 @Composable
