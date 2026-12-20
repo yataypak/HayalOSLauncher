@@ -379,7 +379,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     }
                                 }
                                 SetupAction("İzinleri gözden geçir",Icons.Rounded.Security,Modifier.fillMaxWidth()){step=1}
-                                Text("HayPlayer, HayUniverse, HayCast, uygulamalar ve oyunlar ana ekrandan açılır. Mevcut verileriniz korunur.",color=Color(0xFFD2DEEA),fontSize=12.sp)
+                                Text("HayPlayer, HayBook, HayCast, uygulamalar ve oyunlar ana ekrandan açılır. Mevcut verileriniz korunur.",color=Color(0xFFD2DEEA),fontSize=12.sp)
                             }
                         }
                     }

@@ -354,3 +354,7 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Canlı sağlayıcı yanıtı, fiziksel TV ve APK derlemesi ayrıca doğrulanmalı. Kamera sayfalarının gömülü oynatımı sağlayıcı kısıtlarına bağlıdır. HayLab eğitim simülasyonu olarak kalır.
 
 - Derleme düzeltmesi: HayUniverse kamera WebView ayarında geçersiz MIXED_CONTENT_NEVER sabiti Android SDK'nın MIXED_CONTENT_NEVER_ALLOW sabitiyle değiştirildi; HTTPS güvenliği korunuyor. Önceki hata #50620665017.
+
+## HayBook — onaylı gerçek kitaplık arayüzü
+- HayFeed eski rota/menü yerinde HayBook; HayUniverse korunur ve HayBook menüsünden açılır. TV'de sol menü, ahşap raflar, çift yaprak ve alt kontrol paneli; mobilde ayrı kitaplık/okuma görünümü. PDF/CBZ görsel sayfa, EPUB/FB2/TXT metin, yerel sesli kitap, kamu malı Gutenberg İngilizce katalog. Özgün örnek Türkçe kitap; uydurma ticari kapak/içerik yok.
+- Android TTS kelime aralığı takibi (motor destekliyorsa), otomatik devam, kayıtlı konum, işaret/not, yazı/tema/doku/ışık, yaprak geçişi. PDF/CBZ OCR ve CBR yok; gerçek cihaz ve görsel piksel eşitliği doğrulaması açık. HayCast PWA v61, canlı röle dağıtımı ayrı.

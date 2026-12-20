@@ -494,6 +494,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     // İlk kurulum ve normal izin merkezi ayrı sayfalardır.
     var page by remember { mutableStateOf(if (needsInitialSetup) "setup" else "home") }
     var pendingSharedMedia by remember { mutableStateOf("") }
+    var pendingBookUri by remember { mutableStateOf("") }
     var pendingCastConfirmation by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
     var perfReturnPage by remember { mutableStateOf("settings") }
@@ -703,7 +704,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "open_haytv", "color_red" -> { page = "haytv"; sheet = null; renaming = null; quick = false }
                     "sources", "epg", "tools", "library" -> {
-                        if(page in setOf("hayfeed","haylife","hayuniverse") && action in setOf("tools","library")) dispatchPhoneRemoteKey(ctx,android.view.KeyEvent.KEYCODE_MENU)
+                        if(page in setOf("hayfeed","haylife","hayuniverse","haybook") && action in setOf("tools","library")) dispatchPhoneRemoteKey(ctx,android.view.KeyEvent.KEYCODE_MENU)
                         else { enqueueHayCastPlayerAction(action); page = "haytv"; sheet = null; renaming = null; quick = false }
                     }
                     "exit" -> { page = "home"; sheet = null; renaming = null; quick = false }
@@ -714,7 +715,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "settings" -> { page = "settings"; quick = false }
                     "search" -> { page = "search"; quick = false }
                     "back", "b" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_BACK)
-                    "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else if (page in setOf("hayfeed","haylife","hayuniverse")) dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_MENU) else quick = true
+                    "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else if (page in setOf("hayfeed","haylife","hayuniverse","haybook")) dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_MENU) else quick = true
                     "quick_settings" -> quick = true
                     "up" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_UP)
                     "down" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
@@ -734,7 +735,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                             "prev", "item_prev" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
                             else -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
                         }
-                        if (page in setOf("hayfeed","haylife","hayuniverse")) {
+                        if (page in setOf("hayfeed","haylife","hayuniverse","haybook")) {
                             dispatchPhoneRemoteKey(ctx,code)
                             return@collect
                         }
@@ -817,8 +818,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(incomingMediaSignal) {
         if (incomingMediaSignal > 0 && (incomingMediaUrl.startsWith("http://", ignoreCase = true) || incomingMediaUrl.startsWith("https://", ignoreCase = true) || incomingMediaUrl.startsWith("content://", ignoreCase = true))) {
-            pendingSharedMedia = incomingMediaUrl
-            page = "haytv"
+            if (incomingMediaUrl.startsWith("content://") && HayBookLibrary.isBookUri(ctx,android.net.Uri.parse(incomingMediaUrl))) { pendingBookUri=incomingMediaUrl;page="haybook" } else { pendingSharedMedia = incomingMediaUrl;page="haytv" }
         }
     }
     LaunchedEffect(updateSignal) { if (updateSignal > 0) { settingsSubpageReturnPage = page; page = "update"; sheet = null; renaming = null } }
@@ -1000,7 +1000,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     true
                 // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
                 // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
-                } else if (page in setOf("hayfeed","haylife","hayuniverse") && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_BACK,android.view.KeyEvent.KEYCODE_BUTTON_A,android.view.KeyEvent.KEYCODE_BUTTON_B,android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_X,android.view.KeyEvent.KEYCODE_BUTTON_Y)) {
+                } else if (page in setOf("hayfeed","haylife","hayuniverse","haybook") && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_BACK,android.view.KeyEvent.KEYCODE_BUTTON_A,android.view.KeyEvent.KEYCODE_BUTTON_B,android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_X,android.view.KeyEvent.KEYCODE_BUTTON_Y)) {
                     false // Keep essential in-section navigation local; global Home and app-switch still work.
                 } else if (page !in setOf("keytest", "advanced", "advanced_remote", "advanced_security") &&
                     !(page == "haytv" && HayTvRemoteActionBus.capturingKey) &&
@@ -1113,10 +1113,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "phone_edit", "haycast" -> HayalCenterShell(ui, "haycast") {
                     PhoneEditCenterPage(
                         onBack = { page = if (page == "phone_edit") settingsSubpageReturnPage else "home" },
-                        onOpenMedia = { uri -> pendingSharedMedia = uri; page = "haytv" }
+                        onOpenMedia = { uri -> if(uri.startsWith("content://") && HayBookLibrary.isBookUri(ctx,android.net.Uri.parse(uri))) { pendingBookUri=uri;page="haybook" } else { pendingSharedMedia=uri;page="haytv" } }
                     )
                 }
-                "hayfeed", "haylife", "hayuniverse" -> HayUniversePage(ui, onBack = { page = "home" })
+                "hayfeed", "haylife", "haybook" -> HayBookPage(initialUri = pendingBookUri, onBack = { pendingBookUri = ""; page = "home" }, onUniverse = { pendingBookUri = ""; page = "hayuniverse" })
+                "hayuniverse" -> HayUniversePage(ui, onBack = { page = "hayfeed" })
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "modules" -> ModuleManagerPage(ui) { page = settingsSubpageReturnPage }

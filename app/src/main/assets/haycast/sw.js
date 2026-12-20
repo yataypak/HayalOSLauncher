@@ -1,5 +1,5 @@
 const PREFIX = "haycast-shell:" + self.registration.scope + ":";
-const CACHE = PREFIX + "v60";
+const CACHE = PREFIX + "v61";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(new URL(path,self.registration.scope),{cache:"reload"})))));

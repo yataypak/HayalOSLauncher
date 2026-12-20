@@ -23,7 +23,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertNotIn("HayFeedMastodon", feed)
         self.assertIn("HayFeedNativeReader(", feed)
         self.assertIn("HayFeedPublicReplies(", feed)
-        self.assertIn('"hayfeed", "haylife", "hayuniverse" -> HayUniversePage(ui', main)
+        self.assertIn('"hayfeed", "haylife", "haybook" -> HayBookPage(', main)
+        self.assertIn('"hayuniverse" -> HayUniversePage(ui', main)
         self.assertIn("HayFeedReadPanel(", feed)
         self.assertIn("HayFeedReadDetail(", feed)
         self.assertIn("onShowCustomView", feed)
@@ -45,7 +46,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         universe = source("HayUniversePage.kt")
         for marker in ("HayWorld", "HayTime", "HayVision", "HayFamily", "HayLab", "UniverseGlobe", "UniverseTimeline", "UniverseAtmosphere", "UniverseDrawing", "UniverseGravity", "UniverseSolar", "universeImages", "LicenseShortName", "BackHandler", "KEYCODE_BUTTON_A", "KEYCODE_MENU", "universeJoystickHandler"):
             self.assertIn(marker, universe)
-        self.assertIn("HayUniverse", source("TvHome.kt"))
+        self.assertIn("HayBook", source("TvHome.kt"))
         self.assertIn("universeJoystickHandler", source("MainActivity.kt"))
         self.assertIn("KEYCODE_1..NativeKey.KEYCODE_5", universe)
         self.assertIn("KEYCODE_BUTTON_L2", universe)
@@ -59,6 +60,15 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("HayUniverseRealMediaPage(module", universe)
         self.assertIn("WebSettings.MIXED_CONTENT_NEVER_ALLOW", real)
         self.assertNotIn("WebSettings.MIXED_CONTENT_NEVER;", real)
+
+    def test_haybook_reader(self):
+        reader = source("HayBookPage.kt")
+        lib = source("HayBookLibrary.kt")
+        for marker in ("PaperLeaf", "BookSpeech", "onRangeStart", "HayBookAudio", "HayBookLibrary.savePosition", "BookCover", "OpenDocument", "flip.animateTo"):
+            self.assertIn(marker, reader)
+        for marker in ("PdfRenderer", "ZipFile", "safeZipPath", "paginate", "gutenberg.org", "savePosition"):
+            self.assertIn(marker, lib)
+        self.assertIn("HayBookPage(", source("MainActivity.kt"))
 
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")
