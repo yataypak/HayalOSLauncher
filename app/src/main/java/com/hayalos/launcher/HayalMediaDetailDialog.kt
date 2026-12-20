@@ -83,6 +83,9 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     var tokenInput by remember{mutableStateOf("")}
     var metadata by remember(media.id){mutableStateOf<DetailMetadata?>(null)}
     var lookupDone by remember(media.id){mutableStateOf(false)}
+    var extraActors by remember(media.id){mutableStateOf<List<DetailActor>>(emptyList())}
+    var extraProviders by remember(media.id){mutableStateOf<List<DetailProvider>>(emptyList())}
+    var actorImagesLoading by remember(media.id){mutableStateOf(false)}
     var trailerId by remember(media.id){mutableStateOf("")}
     var trailerLanguage by remember(media.id){mutableStateOf("")}
     var trailerPlaying by remember(media.id){mutableStateOf(false)}
@@ -134,6 +137,15 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                 if(trailerId.isBlank())trailerId=fallback
             }
         }
+    }
+    LaunchedEffect(media.id,metadata?.imdb,metadata?.cast){
+        val details=metadata?:return@LaunchedEffect
+        actorImagesLoading=true
+        try{extraActors=HayalMediaDetailMetadata.fillActorImages(details.imdb,details.cast)}finally{actorImagesLoading=false}
+    }
+    LaunchedEffect(media.id,metadata?.imdb){
+        val imdb=metadata?.imdb.orEmpty().ifBlank{HayalMediaDetailMetadata.imdbId(media.imdbId)}
+        extraProviders=HayalMediaDetailMetadata.watchHub(media.kind,imdb)
     }
     LaunchedEffect(media.id,metadata?.description,metadata?.synopsisLanguage){
         translatedSynopsis=""
@@ -217,7 +229,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     }
     val title=media.title
     val poster=metadata?.poster.orEmpty().ifBlank{media.artwork.ifBlank{chosen.artwork}}
-    val actors=metadata?.cast.orEmpty().ifEmpty{media.cast.split(',').map{it.trim()}.filter{it.isNotBlank()}.map{DetailActor(it)}}
+    val actors=extraActors.ifEmpty{metadata?.cast.orEmpty()}.ifEmpty{media.cast.split(',').map{it.trim()}.filter{it.isNotBlank()}.map{DetailActor(it)}}
     val description=translatedSynopsis.ifBlank{metadata?.description.orEmpty().ifBlank{media.description.ifBlank{chosen.description}}}
     fun play(){onDismiss();onPlay(chosen)}
     fun playYouTube(v:DetailYouTube){HayalDetailDiscovery.requestPlayback(v.id,v.title);onDismiss();onPlay(media.copy(sourceId="",sourceItemId="",streamUrl="https://www.youtube.com/watch?v="+v.id,packageName="",intentUri="",sourceName="YouTube"))}
@@ -378,20 +390,27 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                 }
                             }
                         }
-                        val providers=metadata?.providers.orEmpty()
+                        val providers=(metadata?.providers.orEmpty()+extraProviders).groupBy{HayalMediaDetailMetadata.normalized(it.name)+"|"+it.access}.values.map{group->
+                            val local=group.firstOrNull{it.regionVerified}?:group.first()
+                            local.copy(url=local.url.ifBlank{group.firstOrNull{it.url.isNotBlank()}?.url.orEmpty()})
+                        }
+                        DetailSection("Nerede izlenir?")
                         if(providers.isNotEmpty()){
-                            DetailSection("Türkiye'de yayınlayan platformlar")
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                                 providers.forEach{provider->
-                                    Column(Modifier.width(120.dp).clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha=.12f)).padding(7.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                                        if(provider.logo.isNotBlank())AsyncImage(provider.logo,provider.name,Modifier.size(38.dp),contentScale=ContentScale.Fit)
-                                        Text(provider.name,color=homeInk(theme),fontSize=11.sp,maxLines=2)
-                                        Text(provider.access,color=homeMuted(theme),fontSize=10.sp)
-                                    }
+                                    val uri=provider.url.ifBlank{metadata?.providerLink.orEmpty()}
+                                    DetailButton(provider.name+" • "+provider.access+if(provider.regionVerified)" • TR" else "",Icons.Rounded.PlayArrow,Modifier.width(180.dp)){if(uri.isNotBlank())openUrl(uri)}
                                 }
                             }
-                            Text("Yayın bilgisi: TMDB / JustWatch. Bu liste abonelik veya doğrudan oynatma garantisi değildir.",fontSize=10.sp,color=homeMuted(theme))
-                            metadata?.providerLink?.takeIf{it.isNotBlank()}?.let{link->DetailButton("Platformların izleme sayfası",Icons.Rounded.Info,Modifier.fillMaxWidth()){openUrl(link)}}
+                            Text("TMDB / JustWatch: TR işaretli sonuçlar Türkiye kataloğuna aittir. WatchHub bağlantılarında ülke ve bölüm erişimi ayrıca kontrol edilir.",fontSize=10.sp,color=homeMuted(theme))
+                        }else Text("Platform bilgisi henüz doğrulanamadı.",color=homeMuted(theme),fontSize=11.sp)
+                        val searchTitle=metadata?.turkishTitle.orEmpty().ifBlank{title}
+                        DetailButton("Türkiye platformlarında ara",Icons.Rounded.Search,Modifier.fillMaxWidth()){openUrl("https://www.justwatch.com/tr/arama?q="+Uri.encode(searchTitle))}
+                        if(!isSeries){
+                            DetailSection("Sinema ve seanslar")
+                            DetailButton("Güncel vizyon / şehir seç",Icons.Rounded.Movie,Modifier.fillMaxWidth()){openUrl("https://biletinial.com/tr-tr/sinema/")}
+                            DetailButton("Film ve sinema seansları",Icons.Rounded.DateRange,Modifier.fillMaxWidth()){openUrl("https://www.beyazperde.com/sinemalar/")}
+                            Text("Salon ve seans bilgisi canlı bilet sağlayıcısından kontrol edilir; film vizyonda varsayılmaz.",color=homeMuted(theme),fontSize=10.sp)
                         }
                         val fullMovies=discoveredVideos.filter{it.fullMovie}
                         if(fullMovies.isNotEmpty()){
@@ -401,7 +420,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                         if(translatedSynopsis.isNotBlank())Text("Konu: otomatik Türkçe çeviri",fontSize=10.sp,color=homeMuted(theme))
                         Row(verticalAlignment=Alignment.CenterVertically){Text("Oyuncular",color=homeInk(theme),fontSize=15.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));if(actors.isNotEmpty())DetailButton("Tüm kadro",Icons.Rounded.People,Modifier.width(112.dp)){showCast=true}}
                         if(actors.isEmpty())Text("Oyuncu bilgisi bulunamadı.",fontSize=12.sp,color=homeMuted(theme))else actorCards(false)
-                        if(actors.isNotEmpty()&&actors.none{it.image.isNotBlank()})Text("Bu kaynakta oyuncu fotoğrafları bulunamadı. Bilgi bölümünden TMDB erişimini tanımlayabilirsin.",fontSize=10.sp,color=homeMuted(theme))
+                        if(actorImagesLoading)Text("Eksik oyuncu görselleri Wikimedia üzerinden aranıyor…",fontSize=10.sp,color=homeMuted(theme)) else if(actors.any{it.image.isBlank()})Text("Bazı oyuncuların doğrulanmış fotoğrafı bulunamadı.",fontSize=10.sp,color=homeMuted(theme))
                         if(metadata?.attribution?.isNotBlank()==true)Text("Bilgi: "+metadata?.attribution,fontSize=10.sp,color=homeMuted(theme))
                     }
                 }
