@@ -25,7 +25,7 @@ internal data class HayBookContent(val pages:List<String> = emptyList(),val pdfC
     val count get()=if(pages.isNotEmpty())pages.size else if(pdfCount>0)pdfCount else images.size
 }
 internal data class HayBookCatalog(val id:Int,val title:String,val author:String)
-internal val hayBookCatalog=listOf(HayBookCatalog(1342,"Aşk ve Gurur","Jane Austen"),HayBookCatalog(2554,"Suç ve Ceza","Fyodor Dostoyevski"),HayBookCatalog(84,"Frankenstein","Mary Shelley"),HayBookCatalog(11,"Alice Harikalar Diyarında","Lewis Carroll"),HayBookCatalog(135,"Denizler Altında Yirmi Bin Fersah","Jules Verne"),HayBookCatalog(98,"İki Şehrin Hikâyesi","Charles Dickens"))
+internal val hayBookCatalog=listOf(HayBookCatalog(1342,"Aşk ve Gurur","Jane Austen"),HayBookCatalog(2554,"Suç ve Ceza","Fyodor Dostoyevski"),HayBookCatalog(84,"Frankenstein","Mary Shelley"),HayBookCatalog(11,"Alice Harikalar Diyarında","Lewis Carroll"),HayBookCatalog(164,"Denizler Altında Yirmi Bin Fersah","Jules Verne"),HayBookCatalog(135,"Sefiller","Victor Hugo"),HayBookCatalog(910,"Beyaz Diş","Jack London"),HayBookCatalog(98,"İki Şehrin Hikâyesi","Charles Dickens"))
 internal object HayBookLibrary{
     private val audioTypes=setOf("mp3","m4a","aac","ogg","opus","wav","flac")
     private val bookTypes=setOf("pdf","epub","txt","fb2","cbz")

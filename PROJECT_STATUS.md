@@ -358,3 +358,5 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 ## HayBook — onaylı gerçek kitaplık arayüzü
 - HayFeed eski rota/menü yerinde HayBook; HayUniverse korunur ve HayBook menüsünden açılır. TV'de sol menü, ahşap raflar, çift yaprak ve alt kontrol paneli; mobilde ayrı kitaplık/okuma görünümü. PDF/CBZ görsel sayfa, EPUB/FB2/TXT metin, yerel sesli kitap, kamu malı Gutenberg İngilizce katalog. Özgün örnek Türkçe kitap; uydurma ticari kapak/içerik yok.
 - Android TTS kelime aralığı takibi (motor destekliyorsa), otomatik devam, kayıtlı konum, işaret/not, yazı/tema/doku/ışık, yaprak geçişi. PDF/CBZ OCR ve CBR yok; gerçek cihaz ve görsel piksel eşitliği doğrulaması açık. HayCast PWA v61, canlı röle dağıtımı ayrı.
+
+- HayBook iyileştirmesi: gerçek Gutenberg kapaklı keşfet rafı, doğrulanmış kitap kimlikleri, metne dokunarak konum seçimi ve kumanda ile cümle geçişi, TTS servis görünürlüğü, Android/HayCast belge seçicisinden kitap içe aktarma ve okuma konumu koruması.

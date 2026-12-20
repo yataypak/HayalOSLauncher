@@ -69,6 +69,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         for marker in ("PdfRenderer", "ZipFile", "safeZipPath", "paginate", "gutenberg.org", "savePosition"):
             self.assertIn(marker, lib)
         self.assertIn("HayBookPage(", source("MainActivity.kt"))
+        self.assertIn("moveReadingOffset", reader)
+        self.assertIn("HayBookLibrary.isBookUri", source("PhoneEditCenter.kt"))
 
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")

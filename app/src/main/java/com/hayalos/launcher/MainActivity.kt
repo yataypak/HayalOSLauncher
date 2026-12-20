@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
                     "application/x-mpegurl",
                     "application/dash+xml"
                 )
-            uri.scheme == "content" && hasReadGrant && isPlayableMime
+            uri.scheme == "content" && hasReadGrant && (isPlayableMime || HayBookLibrary.isBookUri(this,uri))
         }
         if (acceptedContentUri != null &&
             source.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0
@@ -726,6 +726,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "vol_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
                     "mute" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, 0)
                     "x", "y" -> dispatchPhoneRemoteKey(ctx, if (action == "x") android.view.KeyEvent.KEYCODE_BUTTON_X else android.view.KeyEvent.KEYCODE_BUTTON_Y)
+                    "page_next", "page_prev" -> if(page in setOf("haybook","hayfeed","haylife")) dispatchPhoneRemoteKey(ctx,if(action=="page_next")android.view.KeyEvent.KEYCODE_PAGE_DOWN else android.view.KeyEvent.KEYCODE_PAGE_UP) else if(page=="haytv")enqueueHayCastPlayerAction(action)
                     "play_pause", "stop", "seek_back", "seek_forward", "prev", "next", "item_prev", "item_next" -> {
                         val code = when (action) {
                             "play_pause" -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
