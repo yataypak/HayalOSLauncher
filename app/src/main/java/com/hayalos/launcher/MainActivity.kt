@@ -1024,15 +1024,14 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     ) {
         ArtMaterialScope(theme, video = page == "haytv") {
         val focusManager = LocalFocusManager.current
-        val television = (LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+        val television = (LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION || ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
         val windowFocused = LocalWindowInfo.current.isWindowFocused
         var pageHasFocus by remember(page) { mutableStateOf(false) }
         val overlayOpen = sheet != null || appearanceTarget != null || renaming != null || quick || noteEdit || pendingCastConfirmation.isNotBlank() || showBootAnimation
-        LaunchedEffect(page, pageHasFocus, windowFocused, overlayOpen, television) {
-            if (television && windowFocused && !overlayOpen && !pageHasFocus) {
+        // Recover once on screen/window entry, never steal focus during a directional transition.
+        LaunchedEffect(page, windowFocused, overlayOpen, television) {
+            if (television && windowFocused && !overlayOpen) {
                 withFrameNanos {}
-                if (!pageHasFocus) runCatching { focusManager.moveFocus(FocusDirection.Next) }
-                delay(120L)
                 if (!pageHasFocus) runCatching { focusManager.moveFocus(FocusDirection.Next) }
             }
         }
@@ -1083,6 +1082,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     false // HayBook owns reader and media keys; global mappings must not intercept them.
                 } else if (page in setOf("hayfeed","haylife","haybook") && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_BACK,android.view.KeyEvent.KEYCODE_BUTTON_A,android.view.KeyEvent.KEYCODE_BUTTON_B,android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_X,android.view.KeyEvent.KEYCODE_BUTTON_Y)) {
                     false // Keep essential in-section navigation local; global Home and app-switch still work.
+                } else if (native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                    false // Directions always reach Compose or the local player immediately; never wait for custom tap mappings.
                 } else if (isRemoteConfirmKey(native.keyCode)) {
                     // OK/A/Enter must reach the focused item. Only a dedicated long shortcut is permitted.
                     val longAction = advanced.remoteAction(native.keyCode, true)
