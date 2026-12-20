@@ -24,7 +24,7 @@ internal fun normalizeHayVoice(text:String):String =
 
 internal fun hayExamChoice(raw:String,options:List<String>):Int?{
     val text=normalizeHayVoice(raw)
-    val aliases=listOf(setOf("a","bir","1"),setOf("b","be","iki","2"),setOf("c","ce","uc","3"),setOf("d","de","dort","4"),setOf("e","bes","5"),setOf("f","fe","alti","6"))
+    val aliases=listOf(setOf("a","bir","birinci","1"),setOf("b","be","iki","ikinci","2"),setOf("c","ce","uc","ucuncu","3"),setOf("d","de","dort","dorduncu","4"),setOf("e","bes","besinci","5"),setOf("f","fe","alti","altinci","6"))
     for(i in options.indices){
         if(i>=aliases.size)break
         if(text in aliases[i])return i
