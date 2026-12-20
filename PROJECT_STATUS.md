@@ -1,5 +1,15 @@
 # HayalOS Launcher — Açık İşler ve Sohbet Devam Kaydı
 
+## HayBook güncel devam noktası — 20.12.2026
+- Tam ekran kitaplık, kapanır yan menü, üst arama ve filtre, okuma geçmişi, yatay kategori rafları ve kitap kapakları kodlandı. Beş özgün Türkçe kısa masal ilk açılışta çevrimdışı eklenir. Katalog rafları ilk beş farklı başlığı gösterir; katalog kayıtları indirme gerektirir.
+- HayUniverse ekranları ve kalıntı birim testi kaldırıldı; önceki #6605 derlemesi eski HayUniverseMathTest.kt nedeniyle başarısızdı. Yeni derleme sonucu henüz doğrulanmadı.
+- Dinî ve tarihî kitaplarda doğrulanmış Gutenberg kayıtları ve beş Türkçe klasik hikâye için uygulama içi indirme altyapısı eklendi. Tüm eserlerin telifsiz tam Türkçe baskısı henüz mevcut değil.
+- Sayfa geçiş animasyonu ve kapatılabilir sentezlenmiş kâğıt sesi eklendi. Gerçek cihazda odak, kaydırma, indirme, animasyon ve ses testi bekliyor.
+- [ ] Son kaynak commit c564d4c2d5fc758c30a67c52e0c6389a08bf0f23 için CI ve APK yayını doğrula; yeni derleme hatası varsa düzelt.
+- [ ] Daha çok doğrulanmış Türkçe dinî, tarihî ve eğitim kitabı ile gerçek bağımsız çevrimdışı anlatıcı modellerini ekle. Favori ve okuma geçmişi rafları gerçek kullanım verisiyle dolmalı; sahte veri ekleme.
+
+
+
 > **Yalnızca açık/eksik/iyileştirme bekleyen işler tutulur.** Tamamlanan işler bu dosyanın görev listesinden çıkarılır; yalnızca gerektiğinde kısa doğrulama geçmişinde tutulur.
 > Ana açık işler listesi: [docs/ROADMAP_MASTER.md](docs/ROADMAP_MASTER.md)
 > Repo: `yataypak/HayalOSLauncher` · Çalışma dalı: `main`
