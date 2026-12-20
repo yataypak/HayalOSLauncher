@@ -1633,7 +1633,7 @@ fun KeyTestPage(onBack: () -> Unit) {
     val fr=remember{FocusRequester()}
     var target by remember{mutableStateOf("")}
     var message by remember{mutableStateOf("")}
-    LaunchedEffect(Unit){withFrameNanos{};runCatching{fr.requestFocus()}}
+    LaunchedEffect(Unit){androidx.compose.runtime.withFrameNanos{};runCatching{fr.requestFocus()}}
     Column(Modifier.fillMaxSize().padding(horizontal=24.dp,vertical=14.dp).onPreviewKeyEvent{e->
         val n=e.nativeKeyEvent
         if(target.isNotBlank()){
@@ -2449,7 +2449,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit) {
                             else "Aramanla eşleşen ayar bulunamadı.", color = homeMuted(activeTheme), fontSize = 11.sp)
                     }
                 } else {
-                    key(tab){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),
+                    androidx.compose.runtime.key(tab){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),
                         compactCards = compactSettingCards || shortLandscape,
                         showDescriptions = showSettingDescriptions && !shortLandscape,firstFocus=firstSettingsFocus)}
                 }
