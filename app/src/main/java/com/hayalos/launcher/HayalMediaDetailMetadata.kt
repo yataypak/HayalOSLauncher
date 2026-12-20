@@ -13,11 +13,12 @@ import java.util.concurrent.ConcurrentHashMap
 
 internal data class DetailActor(val name:String,val role:String="",val image:String="")
 internal data class DetailEpisode(val season:Int,val number:Int,val title:String,val image:String="",val description:String="")
+internal data class DetailProvider(val name:String,val access:String,val logo:String="")
 internal data class DetailMetadata(
     val imdb:String="",val poster:String="",val backdrop:String="",val description:String="",
     val year:String="",val runtime:String="",val rating:String="",val genres:List<String> = emptyList(),
     val cast:List<DetailActor> = emptyList(),val trailer:String="",val episodes:List<DetailEpisode> = emptyList(),
-    val attribution:String="",val trailerLanguage:String="",val synopsisLanguage:String="",val originalTitle:String="",val turkishTitle:String=""
+    val attribution:String="",val trailerLanguage:String="",val synopsisLanguage:String="",val originalTitle:String="",val turkishTitle:String="",val providers:List<DetailProvider> = emptyList(),val providerLink:String=""
 )
 internal object HayalMediaDetailMetadata {
     private val cache=ConcurrentHashMap<String,Pair<Long,DetailMetadata>>()
@@ -114,7 +115,12 @@ internal object HayalMediaDetailMetadata {
                 val actors=detail.optJSONObject("credits")?.optJSONArray("cast").objects().map{DetailActor(it.field("name"),it.field("character"),tmdbPicture(it.field("profile_path"),"w185"))}.filter{it.name.isNotBlank()}.take(50)
                 val trailerRow=detail.optJSONObject("videos")?.optJSONArray("results").objects().filter{v->v.field("site")=="YouTube"&&v.field("type")=="Trailer"&&v.field("key").matches(Regex("[A-Za-z0-9_-]{11}"))}.sortedWith(compareByDescending<JSONObject>{it.field("iso_639_1")=="tr"}.thenByDescending{it.optBoolean("official")}).firstOrNull()
                 val tmdbTrailer=trailerRow?.field("key").orEmpty()
+                val availability=runCatching{json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"/watch/providers",token).optJSONObject("results")?.optJSONObject("TR")}.getOrNull()
+                val providers=listOf("flatrate" to "Abonelik","free" to "Ücretsiz","ads" to "Reklamlı","rent" to "Kiralama","buy" to "Satın alma").flatMap{(key,label)->
+                    availability?.optJSONArray(key).objects().map{DetailProvider(it.field("provider_name"),label,tmdbPicture(it.field("logo_path"),"w92"))}.filter{it.name.isNotBlank()}
+                }.distinctBy{it.name+"|"+it.access}
                 result.copy(
+                    providers=providers,providerLink=availability?.field("link").orEmpty().takeIf{it.startsWith("https://www.themoviedb.org/")}.orEmpty(),
                     poster=tmdbPicture(detail.field("poster_path"),"w500").ifBlank{result.poster},
                     backdrop=tmdbPicture(detail.field("backdrop_path"),"w1280").ifBlank{result.backdrop},
                     description=detail.field("overview").ifBlank{result.description},
