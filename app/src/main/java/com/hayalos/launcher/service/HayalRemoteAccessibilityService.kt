@@ -32,6 +32,38 @@ import kotlinx.coroutines.flow.collect
  */
 class HayalRemoteAccessibilityService : AccessibilityService() {
 
+    private val escapePrefs by lazy { getSharedPreferences("hayalos_remote_escape",Context.MODE_PRIVATE) }
+    private var escapeFired=false
+    private var escapeDownAt=0L
+    private val escapeHandler=android.os.Handler(android.os.Looper.getMainLooper())
+    private val escapeHome=Runnable {
+        if(escapeDownAt>0L&&!escapeFired&&escapePrefs.getBoolean("longBackHome",false)&&foregroundPackageName.isNotBlank()&&foregroundPackageName!=packageName){
+            escapeFired=true
+            runCatching{performGlobalAction(GLOBAL_ACTION_HOME)}
+        }
+    }
+    private fun refreshEscapeFilter(){
+        val info=serviceInfo?:return
+        val flag=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        val desired=if(escapePrefs.getBoolean("longBackHome",false))info.flags or flag else info.flags and flag.inv()
+        if(info.flags!=desired){info.flags=desired;serviceInfo=info}
+        if(!escapePrefs.getBoolean("longBackHome",false)){escapeHandler.removeCallbacks(escapeHome);escapeDownAt=0L}
+    }
+    private val escapeListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->if(key=="longBackHome")refreshEscapeFilter()}
+    override fun onKeyEvent(event:android.view.KeyEvent):Boolean{
+        if(event.keyCode==android.view.KeyEvent.KEYCODE_BACK&&escapePrefs.getBoolean("longBackHome",false)){
+            when(event.action){
+                android.view.KeyEvent.ACTION_DOWN->if(event.repeatCount==0){
+                    escapeFired=false;escapeDownAt=event.downTime
+                    escapeHandler.removeCallbacks(escapeHome)
+                    if(foregroundPackageName.isNotBlank()&&foregroundPackageName!=packageName)escapeHandler.postDelayed(escapeHome,1200)
+                }
+                android.view.KeyEvent.ACTION_UP->{escapeHandler.removeCallbacks(escapeHome);escapeDownAt=0L;escapeFired=false}
+            }
+        }
+        // Normal BACK, including its matching down/up events, remains owned by the active app.
+        return super.onKeyEvent(event)
+    }
     private var receiverRegistered = false
     private var serviceScope: CoroutineScope? = null
     @Volatile private var captureInProgress = false
@@ -72,6 +104,8 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         connected = true
+        escapePrefs.registerOnSharedPreferenceChangeListener(escapeListener)
+        refreshEscapeFilter()
         serviceScope?.cancel()
         serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope ->
             scope.launch { HayTvPhoneRemote.screenCaptureRequests.collect { captureTvScreen() } }
@@ -329,6 +363,8 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         connected = false
+        escapeHandler.removeCallbacks(escapeHome)
+        escapePrefs.unregisterOnSharedPreferenceChangeListener(escapeListener)
         serviceScope?.cancel()
         serviceScope = null
         if (receiverRegistered) {
