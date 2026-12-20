@@ -870,6 +870,8 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current
     var revision by remember { mutableIntStateOf(0) }
     var hidden by remember { mutableStateOf(setOf<String>()) }
+    var stoppedPackages by remember { mutableStateOf<Set<String>?>(null) }
+    val packageKeys=ui.apps.map{it.pkg}.distinct().sorted()
     var usage by remember { mutableStateOf<Map<String,Long>>(emptyMap()) }
     var access by remember { mutableStateOf(false) }
     var closeTarget by remember { mutableStateOf<TvApp?>(null) }
@@ -896,7 +898,19 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             access=result.first;usage=result.second
         }
     }
-    val recent=if(store.guestMode)emptyList()else ui.apps.distinctBy{it.pkg}.filter{it.pkg!=ctx.packageName&&it.pkg !in hidden&&maxOf(store.last[it.pkg]?:0L,usage[it.pkg]?:0L)>0L}.sortedByDescending{maxOf(store.last[it.pkg]?:0L,usage[it.pkg]?:0L)}
+    // Usage history survives force-stop. Refresh the real package stopped flag on resume and while visible.
+    LaunchedEffect(revision,store.guestMode,packageKeys){
+        if(store.guestMode){stoppedPackages=emptySet();return@LaunchedEffect}
+        while(true){
+            stoppedPackages=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+                packageKeys.filterTo(mutableSetOf()){pkg->
+                    runCatching{ctx.packageManager.getApplicationInfo(pkg,0).flags and android.content.pm.ApplicationInfo.FLAG_STOPPED != 0}.getOrDefault(true)
+                }
+            }
+            kotlinx.coroutines.delay(1800)
+        }
+    }
+    val recent=if(store.guestMode||stoppedPackages==null)emptyList()else ui.apps.distinctBy{it.pkg}.filter{it.pkg!=ctx.packageName&&it.pkg !in hidden&&it.pkg !in stoppedPackages.orEmpty()&&maxOf(store.last[it.pkg]?:0L,usage[it.pkg]?:0L)>0L}.sortedByDescending{maxOf(store.last[it.pkg]?:0L,usage[it.pkg]?:0L)}
     val date=remember{SimpleDateFormat("dd MMM • HH:mm",TrLocale)}
     fun systemRecents(){
         if(com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected){
@@ -907,6 +921,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     fun appDetails(app:TvApp){
+        if(com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(app.pkg))return
         runCatching{ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+app.pkg)))}
             .onFailure{Toast.makeText(ctx,"Uygulama ayarları açılamadı.",Toast.LENGTH_SHORT).show()}
     }
@@ -928,10 +943,10 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             if(longBackHome&&!com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected)runCatching{ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}
         }
         Text("Geri tuşunu 1,2 saniye basılı tutarak takılan dış uygulamadan ana ekrana dön. HayalOS erişilebilirlik izni gerekir; kısa basış değiştirilmez.",color=homeMuted(theme),fontSize=10.sp)
-        Text("Kartlar son kullanılan uygulamalardır; canlı pencere veya çalışan işlem listesi değildir. Gerçek sistem pencerelerini üstteki düğmeyle aç. Bir uygulamayı zorla durdurmak için karttaki Kapat düğmesi Android uygulama ayarını açar.",color=homeMuted(theme),fontSize=11.sp)
+        Text("Kartlar durdurulmamış son kullanılan uygulamalardır; kesin çalışan işlem listesi değildir. Gerçek sistem pencerelerini üstte aç. Kapat, erişilebilirlik izni varsa Android üzerinden zorla durdurur; aksi halde uygulama ayarını açar.",color=homeMuted(theme),fontSize=11.sp)
         if(recent.isEmpty()){
             Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
-                Text(if(store.guestMode)"Misafir oturumunda kişisel geçmiş gizlidir." else "Henüz gösterilecek uygulama yok.",color=homeMuted(theme))
+                Text(if(store.guestMode)"Misafir oturumunda kişisel geçmiş gizlidir." else if(stoppedPackages==null)"Uygulama durumları kontrol ediliyor…" else "Gösterilecek uygulama yok.",color=homeMuted(theme))
             }
         }else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
             val columns=if(!grid)1 else if(maxWidth>=850.dp)4 else if(maxWidth>=540.dp)3 else 2
@@ -959,8 +974,8 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     closeTarget?.let{app->
-        AlertDialog(onDismissRequest={closeTarget=null},title={Text(app.label)},text={Text("Android uygulama bilgileri ekranında Zorla durdur seçeneğini kullan. Bu işlem kayıtlı kullanım geçmişini silmez. İstersen yalnızca kartı bu listeden gizleyebilirsin.")},
-            confirmButton={TextButton(onClick={closeTarget=null;appDetails(app)}){Text("Uygulama ayarını aç")}},
+        AlertDialog(onDismissRequest={closeTarget=null},title={Text(app.label)},text={Text("Bu uygulama zorla durdurulsun mu? Kaydedilmemiş işler kapanabilir. Erişilebilirlik açıksa sistemin Zorla durdur düğmesi otomatik çalıştırılır. Durdurulduğu doğrulanınca kart kaldırılır; kullanım geçmişi korunur.")},
+            confirmButton={TextButton(onClick={closeTarget=null;appDetails(app)}){Text("Zorla durdur")}},
             dismissButton={Row{TextButton(onClick={hidden=hidden+app.pkg;closeTarget=null}){Text("Kartı gizle")};TextButton(onClick={closeTarget=null}){Text("Vazgeç")}}})
     }
 }
