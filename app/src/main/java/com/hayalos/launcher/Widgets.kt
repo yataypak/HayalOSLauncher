@@ -175,21 +175,49 @@ fun rememberTvKeyboardGate(): Pair<Boolean, Modifier> {
     var editing by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(editing) {
-        if (editing) { delay(100L); keyboard?.show() } else keyboard?.hide()
+        if (editing) { delay(100L); keyboard?.show() }
     }
     val gate = Modifier
         .onPreviewKeyEvent { event ->
-            if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyUp &&
-                (event.key == androidx.compose.ui.input.key.Key.DirectionCenter ||
-                 event.key == androidx.compose.ui.input.key.Key.Enter ||
-                 event.key == androidx.compose.ui.input.key.Key.NumPadEnter)) {
-                editing = true
+            val confirm = event.key == androidx.compose.ui.input.key.Key.DirectionCenter ||
+                event.key == androidx.compose.ui.input.key.Key.Enter ||
+                event.key == androidx.compose.ui.input.key.Key.NumPadEnter
+            if (!editing && confirm) {
+                if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) editing = true
                 true
             } else false
         }
-        .onFocusChanged { if (!it.isFocused) editing = false }
-        .clickable { editing = true }
+        .onFocusChanged { if (!it.hasFocus && editing) { editing = false; keyboard?.hide() } }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    if (event.changes.any { it.pressed && !it.previousPressed }) editing = true
+                }
+            }
+        }
     return editing to gate
+}
+
+/** A single focus target; entering a field by D-pad never activates the IME. */
+@Composable
+internal fun HayalGatedTextField(
+    value:String,onValueChange:(String)->Unit,modifier:Modifier=Modifier,
+    enabled:Boolean=true,readOnly:Boolean=false,
+    textStyle:androidx.compose.ui.text.TextStyle=androidx.compose.material3.LocalTextStyle.current,
+    label:(@Composable ()->Unit)?=null,placeholder:(@Composable ()->Unit)?=null,
+    leadingIcon:(@Composable ()->Unit)?=null,trailingIcon:(@Composable ()->Unit)?=null,
+    singleLine:Boolean=false,minLines:Int=1,maxLines:Int=if(singleLine)1 else Int.MAX_VALUE,
+    visualTransformation:androidx.compose.ui.text.input.VisualTransformation=androidx.compose.ui.text.input.VisualTransformation.None,
+    keyboardOptions:androidx.compose.foundation.text.KeyboardOptions=androidx.compose.foundation.text.KeyboardOptions.Default,
+    keyboardActions:androidx.compose.foundation.text.KeyboardActions=androidx.compose.foundation.text.KeyboardActions.Default,
+    colors:androidx.compose.material3.TextFieldColors=androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
+    isError:Boolean=false
+){
+    val (editing,gate)=rememberTvKeyboardGate()
+    androidx.compose.material3.OutlinedTextField(value,onValueChange,modifier.then(gate),enabled=enabled,readOnly=readOnly||!editing,
+        textStyle=textStyle,label=label,placeholder=placeholder,leadingIcon=leadingIcon,trailingIcon=trailingIcon,
+        singleLine=singleLine,minLines=minLines,maxLines=maxLines,visualTransformation=visualTransformation,keyboardOptions=keyboardOptions,keyboardActions=keyboardActions,colors=colors,isError=isError)
 }
 
 /** Kumandayla erişilebilir temel metin panosu işlemleri. */
