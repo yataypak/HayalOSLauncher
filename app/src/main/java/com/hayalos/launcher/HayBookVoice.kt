@@ -24,15 +24,13 @@ internal fun normalizeHayVoice(text:String):String =
 
 internal fun hayExamChoice(raw:String,options:List<String>):Int?{
     val text=normalizeHayVoice(raw)
-    val aliases=listOf(setOf("a","bir","birinci","1"),setOf("b","be","iki","ikinci","2"),setOf("c","ce","uc","ucuncu","3"),setOf("d","de","dort","dorduncu","4"),setOf("e","bes","besinci","5"),setOf("f","fe","alti","altinci","6"))
-    for(i in options.indices){
-        if(i>=aliases.size)break
-        if(text in aliases[i])return i
-        if(aliases[i].any{a->text.matches(Regex("(?:(?:cevap|dogru cevap|secenek|sik) )?"+a+"(?: (?:sik|sikki|sikkini|secenek|secenegi|secenegini|sec|isaretle|cevap|olsun|dogru))*"))})return i
+    val aliases=listOf(setOf("a"),setOf("b","be"),setOf("c","ce"),setOf("d","de"),setOf("e"))
+    for(i in 0 until minOf(options.size,aliases.size)){
+        if(aliases[i].any{letter->text=="sik "+letter||text=="sikki "+letter||text==letter+" sikki"||text=="cevap "+letter+" sikki"||text=="sik "+letter+" cevabi"})return i
     }
-    val exact=options.indexOfFirst{normalizeHayVoice(it)==text}
-    return exact.takeIf{it>=0}
+    return null
 }
+internal fun hayExamNext(raw:String)=normalizeHayVoice(raw)=="sonraki soru"
 
 internal class HayVoiceState {
     var enabled by mutableStateOf(false)
@@ -47,7 +45,7 @@ internal class HayVoiceState {
 
 /** Only listens in the foreground after explicit user opt-in. Each utterance is a separate session. */
 @Composable internal fun rememberHayVoice(
-    allowed:Boolean,paused:Boolean,onCommand:(List<String>)->Boolean
+    allowed:Boolean,paused:Boolean,strictExam:Boolean=false,onCommand:(List<String>)->Boolean
 ):Pair<HayVoiceState,()->Unit>{
     val ctx=LocalContext.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -91,10 +89,10 @@ internal class HayVoiceState {
         }
         engine.setRecognitionListener(object:RecognitionListener{
             override fun onReadyForSpeech(params:Bundle?){if(!finished){state.listening=true;state.status="Dinliyorum"}}
-            override fun onBeginningOfSpeech(){if(!finished)state.status="Komut alınıyor"}
+            override fun onBeginningOfSpeech(){if(!finished&&!strictExam)state.status="Komut alınıyor"}
             override fun onRmsChanged(rmsdB:Float){}
             override fun onBufferReceived(buffer:ByteArray?){}
-            override fun onEndOfSpeech(){if(!finished){state.listening=false;state.status="Komut işleniyor"}}
+            override fun onEndOfSpeech(){if(!finished){state.listening=false;if(!strictExam)state.status="Komut işleniyor"}}
             override fun onError(error:Int){
                 if(finished)return
                 state.listening=false
@@ -115,9 +113,10 @@ internal class HayVoiceState {
             override fun onResults(results:Bundle?){
                 if(finished)return
                 val choices=results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                state.heard=choices.firstOrNull().orEmpty()
+                val accepted=callback(if(strictExam)choices.take(1) else choices)
+                state.heard=if(accepted)choices.firstOrNull().orEmpty() else ""
                 state.failures=0
-                state.status=if(callback(choices))"Komut alındı" else "Komut anlaşılmadı"
+                state.status=if(accepted)"Komut alındı" else if(strictExam)"Dinliyorum • Şık A–E / Sonraki soru" else "Komut anlaşılmadı"
                 complete(450)
             }
             override fun onPartialResults(partialResults:Bundle?){}
@@ -127,7 +126,7 @@ internal class HayVoiceState {
             engine.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE,"tr-TR")
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,if(strictExam)1 else 5)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false)
             })
             state.status="Mikrofon hazırlanıyor"
