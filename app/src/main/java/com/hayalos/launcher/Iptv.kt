@@ -3888,54 +3888,72 @@ internal fun YouTubeStreamSurface(
     onPlayerError: (String) -> Unit,
     onTap: () -> Unit,
     onPlayingChanged: (Boolean) -> Unit = {},
-    onCurrentSecond: (Float) -> Unit = {}
+    onCurrentSecond: (Float) -> Unit = {},
+    surfaceModifier: Modifier = Modifier.fillMaxSize(),
+    embeddedTrailer: Boolean = false,
+    startSecond: Float = 0f,
+    onFullscreenRequest: (() -> Unit)? = null
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    val readyCallback by rememberUpdatedState(onPlayerReady)
+    val errorCallback by rememberUpdatedState(onPlayerError)
+    val stateCallback by rememberUpdatedState(onPlayingChanged)
+    val secondCallback by rememberUpdatedState(onCurrentSecond)
+    val fullscreenCallback by rememberUpdatedState(onFullscreenRequest)
     var playerView by remember { mutableStateOf<YouTubePlayerView?>(null) }
     var player by remember { mutableStateOf<YouTubePlayer?>(null) }
 
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = surfaceModifier,
         factory = { viewContext ->
             YouTubePlayerView(viewContext).apply {
                 enableAutomaticInitialization = false
-                isFocusable = true
-                isFocusableInTouchMode = true
+                isFocusable = !embeddedTrailer
+                isFocusableInTouchMode = !embeddedTrailer
+                if(embeddedTrailer)descendantFocusability=android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 keepScreenOn = true
                 lifecycleOwner.lifecycle.addObserver(this)
                 val options = IFramePlayerOptions.Builder(viewContext)
                     .controls(1)
-                    .fullscreen(0)
+                    .fullscreen(if(embeddedTrailer)1 else 0)
+                    .origin("https://"+viewContext.packageName)
                     .autoplay(0)
                     .build()
+                if(embeddedTrailer)addFullscreenListener(object:com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.FullscreenListener{
+                    override fun onEnterFullscreen(fullscreenView:android.view.View,exitFullscreen:()->Unit){
+                        exitFullscreen()
+                        fullscreenCallback?.invoke()
+                    }
+                    override fun onExitFullscreen(){}
+                })
                 initialize(object : AbstractYouTubePlayerListener() {
                     override fun onReady(youTubePlayer: YouTubePlayer) {
                         player = youTubePlayer
-                        onPlayerReady(youTubePlayer)
+                        readyCallback(youTubePlayer)
                     }
 
                     override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
-                        onPlayerError(error.name)
+                        errorCallback(error.name)
                     }
 
                     override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
-                        onCurrentSecond(second)
+                        secondCallback(second)
                     }
 
                     override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
-                        onPlayingChanged(state == PlayerConstants.PlayerState.PLAYING)
+                        stateCallback(state == PlayerConstants.PlayerState.PLAYING)
                     }
                 }, options)
-                setOnClickListener { onTap() }
+                if(!embeddedTrailer)setOnClickListener { onTap() }
                 playerView = this
             }
         },
-        update = { view -> view.setOnClickListener { onTap() } }
+        update = { view -> if(!embeddedTrailer)view.setOnClickListener { onTap() } }
     )
 
     LaunchedEffect(player, videoId, autoPlay) {
         player?.let {
-            if (autoPlay) it.loadVideo(videoId, 0f) else it.cueVideo(videoId, 0f)
+            if (autoPlay) it.loadVideo(videoId, startSecond) else it.cueVideo(videoId, startSecond)
         }
     }
 
