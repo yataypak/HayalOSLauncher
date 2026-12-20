@@ -36,7 +36,7 @@ internal object HayalMediaDetailMetadata {
     }
     private fun json(address:String,token:String=""):JSONObject{
         val url=URL(address)
-        require(url.protocol=="https"&&url.host in setOf("v3-cinemeta.strem.io","api.themoviedb.org"))
+        require(url.protocol=="https"&&url.host in setOf("v3-cinemeta.strem.io","api.themoviedb.org","api.tvmaze.com"))
         val connection=url.openConnection() as HttpURLConnection
         connection.connectTimeout=7000;connection.readTimeout=10000;connection.instanceFollowRedirects=false
         connection.setRequestProperty("Accept","application/json")
@@ -96,6 +96,23 @@ internal object HayalMediaDetailMetadata {
                     cast=actors.ifEmpty{result.cast},trailer=tmdbTrailer.ifBlank{result.trailer},
                     attribution=if(meta!=null)"Cinemeta / IMDb • TMDB" else "TMDB"
                 )
+            }.getOrNull()
+            if(enriched!=null)result=enriched
+        }
+        if(kind=="series"&&result.cast.none{it.image.isNotBlank()}){
+            val enriched=runCatching{
+                val show=json("https://api.tvmaze.com/lookup/shows?imdb="+id)
+                require(show.optJSONObject("externals")?.field("imdb")==id)
+                val showId=show.optInt("id");require(showId>0)
+                val detail=json("https://api.tvmaze.com/shows/"+showId+"?embed=cast")
+                val cast=detail.optJSONObject("_embedded")?.optJSONArray("cast").objects().mapNotNull{credit->
+                    val person=credit.optJSONObject("person")?:return@mapNotNull null
+                    val name=person.field("name");if(name.isBlank())return@mapNotNull null
+                    DetailActor(name,credit.optJSONObject("character")?.field("name").orEmpty(),picture(person.optJSONObject("image")?.field("medium").orEmpty()))
+                }
+                result.copy(poster=result.poster.ifBlank{picture(show.optJSONObject("image")?.field("original").orEmpty())},
+                    description=result.description.ifBlank{org.jsoup.Jsoup.parse(show.field("summary")).text()},
+                    cast=cast.ifEmpty{result.cast},attribution=listOf(result.attribution,"TVmaze").filter{it.isNotBlank()}.joinToString(" • "))
             }.getOrNull()
             if(enriched!=null)result=enriched
         }
