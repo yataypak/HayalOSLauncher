@@ -118,24 +118,14 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
         if(!readingQuestion)error=speech.status
     }
     var mediaPlaying by remember(q?.id){mutableStateOf(false)}
-    val (voice,toggleVoice)=rememberHayVoice(active&&!result&&!confirm,readingQuestion||mediaPlaying){ alternatives ->
-        var handled=false
-        for(heard in alternatives){
-            val normalized=normalizeHayVoice(heard)
-            val choice=hayExamChoice(heard,q?.options.orEmpty())
-            if(choice!=null&&!result&&!confirm){choose(choice);handled=true}
-            else when(normalized){
-                "sonraki soru","sonraki","devam et","ileri","ileri git"->{step(1);handled=true}
-                "onceki soru","onceki","geri","geri git"->{step(-1);handled=true}
-                "soruyu oku","soruyu tekrar oku","tekrar oku","oku"->{readQuestion();handled=true}
-                "dur","duraklat","okumayi durdur"->{speech.stop();readingQuestion=false;handled=true}
-                "sinavi bitir","sinavi sonlandir"->{confirm=true;handled=true}
-                "cevabi temizle","cevabi sil"->{if(!practice&&!result&&index in answerList.indices)answerList=ArrayList(answerList).also{it[index]=-1};handled=true}
-                "isaretle","soruyu isaretle"->{flags=ArrayList(if(index in flags)flags-index else flags+index);handled=true}
-            }
-            if(handled)break
+    val (voice,toggleVoice)=rememberHayVoice(active&&!result&&!confirm,readingQuestion||mediaPlaying,strictExam=true){ alternatives ->
+        val heard=alternatives.firstOrNull().orEmpty()
+        val choice=hayExamChoice(heard,q?.options.orEmpty())
+        when{
+            choice!=null&&!result&&!confirm->{choose(choice);true}
+            hayExamNext(heard)&&!result&&!confirm->{step(1);true}
+            else->false
         }
-        handled
     }
     fun listenExam(){if(!voice.enabled){speech.stop();readingQuestion=false};toggleVoice()}
     LaunchedEffect(active,index,result,confirm,autoSpeak,speech.ready){
