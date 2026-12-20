@@ -19,8 +19,8 @@ data class RemoteContentResult(
 
 /** Downloads verified non-code content. APK releases remain the only way to change executable code. */
 object RemoteContentUpdates {
-    private const val MANIFEST_URL = "https://raw.githubusercontent.com/yataypak/HayalOSLauncher/4.2.0/content/manifest.json"
-    private const val FILE_BASE_URL = "https://raw.githubusercontent.com/yataypak/HayalOSLauncher/4.2.0/content/"
+    private const val MANIFEST_URL = "https://raw.githubusercontent.com/yataypak/HayalOSLauncher/main/content/manifest.json"
+    private const val FILE_BASE_URL = "https://raw.githubusercontent.com/yataypak/HayalOSLauncher/main/content/"
     private const val MAX_MANIFEST_BYTES = 256 * 1024
     private const val MAX_CONTENT_BYTES = 2 * 1024 * 1024
     private const val MAX_FILES = 12
