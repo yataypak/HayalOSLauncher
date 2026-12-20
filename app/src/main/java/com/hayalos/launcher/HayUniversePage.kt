@@ -52,6 +52,7 @@ private val UniverseInk=Color(0xFFE7EEF7)
 private val UniverseMuted=Color(0xFFB4C4D6)
 private val universeShape=RoundedCornerShape(15.dp)
 private data class UniverseModule(val name:String,val subtitle:String,val icon:ImageVector,val tint:Color)
+private val universeScenes=listOf("Şömine","Akvaryum","Yağmur","Uzay","Kar","Gün batımı","Kuzey ışıkları","Okyanus")
 private val universeModules=listOf(
     UniverseModule("HayWorld","Dünya • kültür • doğa",Icons.Rounded.Public,Color(0xFF2C8B9D)),
     UniverseModule("HayTime","Tarih • uygarlık • keşifler",Icons.Rounded.History,Color(0xFF9D724A)),
@@ -143,6 +144,12 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
     var help by rememberSaveable{mutableStateOf(false)}
     var motion by rememberSaveable{mutableStateOf(prefs.getBoolean("motion",true))}
     var playing by rememberSaveable{mutableStateOf(true)}
+    var sound by rememberSaveable{mutableStateOf(prefs.getBoolean("sound",false))}
+    var volume by rememberSaveable{mutableFloatStateOf(prefs.getFloat("volume",.35f).coerceIn(0f,1f))}
+    var autoRotate by rememberSaveable{mutableStateOf(false)}
+    var twoPlayers by rememberSaveable{mutableStateOf(false)}
+    var scoreTwo by rememberSaveable{mutableIntStateOf(0)}
+    var favoriteView by rememberSaveable{mutableStateOf(false)}
     var place by rememberSaveable{mutableIntStateOf(0)}
     var era by rememberSaveable{mutableIntStateOf(0)}
     var planet by rememberSaveable{mutableIntStateOf(2)}
@@ -153,24 +160,30 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
     var score by rememberSaveable{mutableIntStateOf(0)}
     var answer by rememberSaveable{mutableIntStateOf(-1)}
     var finished by rememberSaveable{mutableStateOf(false)}
-    var rotation by rememberSaveable{mutableFloatStateOf(0f)}
+    var rotation by rememberSaveable{mutableFloatStateOf(-universePlaces[0].lon.toFloat())}
+    var latitude by rememberSaveable{mutableFloatStateOf(universePlaces[0].lat.toFloat())}
     var zoom by rememberSaveable{mutableFloatStateOf(1f)}
     var full by rememberSaveable{mutableStateOf(false)}
     var bookmarks by remember{mutableStateOf(prefs.getStringSet("bookmarks",emptySet()).orEmpty().toSet())}
     val first=remember{FocusRequester()}
-    fun back(){when{help->help=false;full->full=false;module>=0->module=-1;else->onBack()}}
-    fun step(delta:Int){when(module){0->{place=HayUniverseMath.next(place,universePlaces.size,delta);rotation=-universePlaces[place].lon.toFloat()};1->era=HayUniverseMath.next(era,universeEras.size,delta);2->scene=HayUniverseMath.next(scene,4,delta);3->family=HayUniverseMath.next(family,2,delta);4->planet=HayUniverseMath.next(planet,universePlanets.size,delta);else->module=if(delta>0)0 else 4}}
+    fun back(){when{help->help=false;full->full=false;favoriteView->favoriteView=false;module>=0->module=-1;else->onBack()}}
+    fun step(delta:Int){when(module){0->{place=HayUniverseMath.next(place,universePlaces.size,delta);rotation=-universePlaces[place].lon.toFloat();latitude=universePlaces[place].lat.toFloat()};1->era=HayUniverseMath.next(era,universeEras.size,delta);2->scene=HayUniverseMath.next(scene,universeScenes.size,delta);3->family=HayUniverseMath.next(family,2,delta);4->planet=HayUniverseMath.next(planet,universePlanets.size,delta);else->module=if(delta>0)0 else 4}}
     fun mark(id:String){bookmarks=if(id in bookmarks)bookmarks-id else bookmarks+id;prefs.edit().putStringSet("bookmarks",bookmarks).apply()}
     BackHandler{back()}
-    LaunchedEffect(module,help,full){withFrameNanos{};runCatching{first.requestFocus()}}
-    val running=motion&&playing&&!help
+    LaunchedEffect(module,help,full,favoriteView){withFrameNanos{};runCatching{first.requestFocus()}}
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var foreground by remember{mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))}
+    DisposableEffect(lifecycle){val observer=androidx.lifecycle.LifecycleEventObserver{_,_->foreground=lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
+    val running=motion&&playing&&!help&&foreground
+    UniverseSoundEffect(scene, module==2 && sound && playing && !help && foreground,volume)
     var time by remember{mutableFloatStateOf(0f)}
     LaunchedEffect(running,module){
-        if(running && module in listOf(0,2,4)) {
+        if(running && (module in listOf(2,4) || module==0&&autoRotate)) {
             var previous=0L
             while(true){withFrameNanos{now->if(previous!=0L)time=(time+((now-previous)/1e9).toFloat().coerceAtMost(.1f))%100000f;previous=now};delay(24)}
         }
     }
+    LaunchedEffect(running,autoRotate,module){if(running&&autoRotate&&module==0){while(true){delay(50);rotation=(rotation+.45f)%360f}}}
     // Physical and HayCast analog controllers use the same focus-navigation path.
     DisposableEffect(ctx){
         val owner=universeActivity(ctx)
@@ -203,10 +216,10 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
                     NativeKey.KEYCODE_MEDIA_FAST_FORWARD->step(1)
                     NativeKey.KEYCODE_BUTTON_L2->if(module==0)zoom=(zoom-.1f).coerceAtLeast(.7f)else step(-1)
                     NativeKey.KEYCODE_BUTTON_R2->if(module==0)zoom=(zoom+.1f).coerceAtMost(1.35f)else step(1)
-                    NativeKey.KEYCODE_BUTTON_THUMBL->if(module==0)rotation=-universePlaces[place].lon.toFloat()else{playing=!playing}
+                    NativeKey.KEYCODE_BUTTON_THUMBL->if(module==0){rotation=-universePlaces[place].lon.toFloat();latitude=universePlaces[place].lat.toFloat()}else{playing=!playing}
                     NativeKey.KEYCODE_BUTTON_THUMBR->if(module>=0)full=!full
-                    NativeKey.KEYCODE_0->{module=-1;full=false;help=false}
-                    in NativeKey.KEYCODE_1..NativeKey.KEYCODE_5->{module=key-NativeKey.KEYCODE_1;full=false;help=false;playing=true}
+                    NativeKey.KEYCODE_0->{module=-1;full=false;help=false;favoriteView=false}
+                    in NativeKey.KEYCODE_1..NativeKey.KEYCODE_5->{module=key-NativeKey.KEYCODE_1;full=false;help=false;favoriteView=false;playing=true}
                 }
                 true
             }
@@ -250,6 +263,12 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
                             repeat((if(wide)3 else 2)-row.size){Spacer(Modifier.weight(1f))}
                         }
                     }
+                    UniverseButton("Favorilerim • "+bookmarks.size,Icons.Rounded.Star,Modifier.fillMaxWidth(),favoriteView){favoriteView=!favoriteView}
+                    if(favoriteView){UniversePanel(Modifier.fillMaxWidth()){
+                        if(bookmarks.isEmpty())Text("Henüz favori yok.",color=UniverseMuted)
+                        universePlaces.forEachIndexed{i,v->if(v.name in bookmarks)UniverseButton(v.name+" • Dünya",Icons.Rounded.Place,Modifier.fillMaxWidth()){place=i;rotation=-v.lon.toFloat();latitude=v.lat.toFloat();favoriteView=false;module=0}}
+                        universeEras.forEachIndexed{i,v->if(v.name in bookmarks)UniverseButton(v.name+" • Tarih",Icons.Rounded.History,Modifier.fillMaxWidth()){era=i;favoriteView=false;module=1}}
+                    }}
                     Text("Çevrimdışı temel içerikler  •  Açık arşivler  •  TV / telefon / tablet",color=UniverseMuted,fontSize=11.sp)
                 }
             }else{
@@ -258,23 +277,30 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
                         0->{val p=universePlaces[place]
                             Text(p.name,color=UniverseGold,fontSize=22.sp,fontWeight=FontWeight.Bold);Text(p.region+" • "+p.lat+"°, "+p.lon+"°",color=UniverseMuted,fontSize=12.sp);Text(p.text,color=UniverseInk,fontSize=14.sp)
                             UniverseButton(if(p.name in bookmarks)"Favoriden çıkar" else "Favoriye ekle",Icons.Rounded.Star,Modifier.fillMaxWidth(),p.name in bookmarks){mark(p.name)}
-                            universePlaces.forEachIndexed{i,v->UniverseButton(v.name+" • "+v.region,Icons.Rounded.Place,Modifier.fillMaxWidth(),place==i){place=i;rotation=-v.lon.toFloat()}}
+                            universePlaces.forEachIndexed{i,v->UniverseButton(v.name+" • "+v.region,Icons.Rounded.Place,Modifier.fillMaxWidth(),place==i){place=i;rotation=-v.lon.toFloat();latitude=v.lat.toFloat()}}
                             UniverseGallery(p.query)
                         }
                         1->{val e=universeEras[era];Text(e.date,color=UniverseGold,fontSize=16.sp);Text(e.name,color=UniverseInk,fontSize=23.sp,fontWeight=FontWeight.Bold);Text(e.text,color=UniverseInk,fontSize=14.sp);UniverseButton(if(e.name in bookmarks)"Favoriden çıkar" else "Favoriye ekle",Icons.Rounded.Star,Modifier.fillMaxWidth(),e.name in bookmarks){mark(e.name)}
                             universeEras.forEachIndexed{i,v->UniverseButton(v.date+" • "+v.name,Icons.Rounded.History,Modifier.fillMaxWidth(),era==i){era=i}};UniverseGallery(e.query)}
-                        2->{Text(listOf("Şömine","Akvaryum","Yağmur","Uzay")[scene],color=UniverseGold,fontSize=23.sp,fontWeight=FontWeight.Bold);Text("Canlı çizilen atmosfer • video akışına ihtiyaç duymaz.",color=UniverseMuted,fontSize=12.sp)
-                            listOf("Şömine","Akvaryum","Yağmur","Uzay").forEachIndexed{i,v->UniverseButton(v,Icons.Rounded.AutoAwesome,Modifier.fillMaxWidth(),scene==i){scene=i}}
+                        2->{Text(universeScenes[scene],color=UniverseGold,fontSize=23.sp,fontWeight=FontWeight.Bold);Text("Canlı çizilen atmosfer • video akışına ihtiyaç duymaz.",color=UniverseMuted,fontSize=12.sp)
+                            universeScenes.forEachIndexed{i,v->UniverseButton(v,Icons.Rounded.AutoAwesome,Modifier.fillMaxWidth(),scene==i){scene=i}}
                             UniverseButton(if(playing)"Duraklat" else "Başlat",if(playing)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){playing=!playing}
+                            UniverseButton(if(sound)"Ortam sesi açık" else "Ortam sesi kapalı",Icons.Rounded.VolumeUp,Modifier.fillMaxWidth(),sound){sound=!sound;prefs.edit().putBoolean("sound",sound).apply()}
+                            Text("Ses seviyesi: "+(volume*100).toInt()+"%",color=UniverseMuted,fontSize=12.sp)
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){UniverseButton("−",Icons.Rounded.Remove,Modifier.weight(1f)){volume=(volume-.1f).coerceAtLeast(0f);prefs.edit().putFloat("volume",volume).apply()};UniverseButton("+",Icons.Rounded.Add,Modifier.weight(1f)){volume=(volume+.1f).coerceAtMost(1f);prefs.edit().putFloat("volume",volume).apply()}}
+                            Text("Sesler cihazda üretilen ortam sesleridir; internet gerekmez.",color=UniverseMuted,fontSize=11.sp)
                         }
                         3->{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){UniverseButton("Yarışma",Icons.Rounded.Quiz,Modifier.weight(1f),family==0){family=0};UniverseButton("Çizim",Icons.Rounded.Edit,Modifier.weight(1f),family==1){family=1}}
                             if(family==0){val q=universeQuiz[quiz]
-                                Text(if(finished)"Sonuç: $score / "+universeQuiz.size else "Soru ${quiz+1} / ${universeQuiz.size}",color=UniverseGold,fontSize=16.sp)
-                                if(!finished){Text(q.q,color=UniverseInk,fontSize=19.sp,fontWeight=FontWeight.Bold);q.options.forEachIndexed{i,v->UniverseButton(v,Icons.Rounded.CheckCircle,Modifier.fillMaxWidth(),answer==i){if(answer<0){answer=i;if(i==q.answer)score++}}};if(answer>=0){Text((if(answer==q.answer)"Doğru! " else "Yanlış. ")+q.explain,color=UniverseGold,fontSize=13.sp);UniverseButton("Sonraki",Icons.Rounded.ArrowForward,Modifier.fillMaxWidth()){if(quiz==universeQuiz.lastIndex)finished=true else{quiz++;answer=-1}}}}
-                                UniverseButton("Yeniden başla",Icons.Rounded.Refresh,Modifier.fillMaxWidth()){quiz=0;score=0;answer=-1;finished=false}
+                                UniverseButton(if(twoPlayers)"İki oyuncu" else "Tek oyuncu",Icons.Rounded.People,Modifier.fillMaxWidth(),twoPlayers){twoPlayers=!twoPlayers;quiz=0;score=0;scoreTwo=0;answer=-1;finished=false}
+                                Text(if(finished)if(twoPlayers)"Sonuç: Oyuncu 1: $score • Oyuncu 2: $scoreTwo" else "Sonuç: $score / "+universeQuiz.size else "Soru ${quiz+1} / ${universeQuiz.size}"+if(twoPlayers)" • Oyuncu ${quiz%2+1}" else "",color=UniverseGold,fontSize=16.sp)
+                                if(!finished){Text(q.q,color=UniverseInk,fontSize=19.sp,fontWeight=FontWeight.Bold);q.options.forEachIndexed{i,v->UniverseButton(v,Icons.Rounded.CheckCircle,Modifier.fillMaxWidth(),answer==i){if(answer<0){answer=i;if(i==q.answer){if(twoPlayers&&quiz%2==1)scoreTwo++ else score++}}}};if(answer>=0){Text((if(answer==q.answer)"Doğru! " else "Yanlış. ")+q.explain,color=UniverseGold,fontSize=13.sp);UniverseButton("Sonraki",Icons.Rounded.ArrowForward,Modifier.fillMaxWidth()){if(quiz==universeQuiz.lastIndex)finished=true else{quiz++;answer=-1}}}}
+                                UniverseButton("Yeniden başla",Icons.Rounded.Refresh,Modifier.fillMaxWidth()){quiz=0;score=0;scoreTwo=0;answer=-1;finished=false}
                             }else Text("Çizim alanında fare veya dokunmatik kullanabilir, kumanda yön düğmeleriyle imleci hareket ettirebilirsin.",color=UniverseInk,fontSize=13.sp)
                         }
-                        else->{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){UniverseButton("Güneş sistemi",Icons.Rounded.Public,Modifier.weight(1f),lab==0){lab=0};UniverseButton("Yerçekimi",Icons.Rounded.Science,Modifier.weight(1f),lab==1){lab=1}}
+                        else->{listOf("Güneş sistemi","Yerçekimi","Sarkaç","Kalp modeli").forEachIndexed{i,v->UniverseButton(v,Icons.Rounded.Science,Modifier.fillMaxWidth(),lab==i){lab=i}}
+                            if(lab==2)Text("Sarkaç: uzunluk ve yerçekimi periyodu değiştirir. Küçük açı yaklaşımı kullanılır.",color=UniverseInk,fontSize=13.sp)
+                            if(lab==3)Text("Kalp modeli: dört odacık ve kan dolaşımı. Şematik eğitim animasyonu; tıbbi ölçüm değildir.",color=UniverseInk,fontSize=13.sp)
                             val p=universePlanets[planet];Text(p.name,color=UniverseGold,fontSize=22.sp,fontWeight=FontWeight.Bold);Text(p.info,color=UniverseInk,fontSize=13.sp);Text("Yörünge süresi: ${p.period} Dünya günü • Yerçekimi: ${p.gravity} m/s²",color=UniverseMuted,fontSize=12.sp)
                             universePlanets.forEachIndexed{i,v->UniverseButton(v.name,Icons.Rounded.Public,Modifier.fillMaxWidth(),planet==i){planet=i}}
                             if(lab==0)UniverseGallery(p.name.let{listOf("Mercury planet","Venus planet","Earth planet","Mars planet","Jupiter planet","Saturn planet","Uranus planet","Neptune planet")[planet]})
@@ -285,15 +311,15 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
                     UniversePanel(Modifier.fillMaxWidth()){
                         val h=sceneHeight
                         when(module){
-                            0->UniverseGlobe(Modifier.fillMaxWidth().height(h),rotation,zoom,place){rotation=(rotation+it)%360f}
+                            0->UniverseGlobe(Modifier.fillMaxWidth().height(h),rotation,latitude,zoom,place){x,y->autoRotate=false;rotation=(rotation+x)%360f;latitude=(latitude+y).coerceIn(-80f,80f)}
                             1->UniverseTimeline(Modifier.fillMaxWidth().height(h),era)
                             2->UniverseAtmosphere(Modifier.fillMaxWidth().height(h),scene,time)
-                            3->if(family==1)UniverseDrawing(Modifier.fillMaxWidth().height(h))else UniverseQuizVisual(Modifier.fillMaxWidth().height(h),score,quiz,finished)
-                            4->if(lab==0)UniverseSolar(Modifier.fillMaxWidth().height(h),time,planet)else UniverseGravity(Modifier.fillMaxWidth(),h,universePlanets[planet].gravity)
+                            3->if(family==1)UniverseDrawing(Modifier.fillMaxWidth().height(h))else UniverseQuizVisual(Modifier.fillMaxWidth().height(h),score+scoreTwo,quiz,finished)
+                            4->when(lab){0->UniverseSolar(Modifier.fillMaxWidth().height(h),time,planet);1->UniverseGravity(Modifier.fillMaxWidth(),h,universePlanets[planet].gravity);2->UniversePendulum(h,time,universePlanets[planet].gravity);else->UniverseHeart(h,time)}
                         }
                         if(module==0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                             UniverseButton("↶",Icons.Rounded.ArrowBack,Modifier.weight(1f)){rotation-=15f};UniverseButton("↷",Icons.Rounded.ArrowForward,Modifier.weight(1f)){rotation+=15f};UniverseButton("−",Icons.Rounded.Remove,Modifier.weight(1f)){zoom=(zoom-.1f).coerceAtLeast(.7f)};UniverseButton("+",Icons.Rounded.Add,Modifier.weight(1f)){zoom=(zoom+.1f).coerceAtMost(1.35f)}
-                        };Text("Şematik küre • yer işaretleri gerçek koordinatlardadır.",color=UniverseMuted,fontSize=10.sp)}
+                        };Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){UniverseButton("↑",Icons.Rounded.KeyboardArrowUp,Modifier.weight(1f)){latitude=(latitude+15f).coerceAtMost(80f)};UniverseButton("↓",Icons.Rounded.KeyboardArrowDown,Modifier.weight(1f)){latitude=(latitude-15f).coerceAtLeast(-80f)};UniverseButton("Otomatik",Icons.Rounded.Refresh,Modifier.weight(2f),autoRotate){autoRotate=!autoRotate}};Text("Şematik küre • yer işaretleri gerçek koordinatlardadır.",color=UniverseMuted,fontSize=10.sp)}
                         if(module==4&&lab==0)Text("Öğretici model: gezegen boyutları, mesafeler ve zaman ölçeği görsel olarak sıkıştırılmıştır.",color=UniverseMuted,fontSize=10.sp)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                             UniverseButton("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f).focusRequester(first)){step(-1)}
@@ -302,7 +328,7 @@ internal fun HayUniversePage(ui:UiCtx,onBack:()->Unit) {
                         }
                     }
                 }
-                if(full){Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){visual()}}
+                if(full){Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){visual();if(module==3&&family==0)UniversePanel(Modifier.fillMaxWidth()){panel()}}}
                 else if(wide)Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
                     Column(Modifier.weight(1.7f).fillMaxHeight().verticalScroll(rememberScrollState())){visual()}
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())){UniversePanel(Modifier.fillMaxWidth()){panel()}}
@@ -319,11 +345,11 @@ private val worldShapes=listOf(
     listOf(-12.0 to 114.0,-12.0 to 143.0,-29.0 to 153.0,-39.0 to 145.0,-33.0 to 116.0)
 )
 @Composable
-private fun UniverseGlobe(modifier:Modifier,rotation:Float,zoom:Float,selected:Int,onDrag:(Float)->Unit){
+private fun UniverseGlobe(modifier:Modifier,rotation:Float,latitude:Float,zoom:Float,selected:Int,onDrag:(Float,Float)->Unit){
     val latest by rememberUpdatedState(onDrag)
-    Canvas(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF081525)).pointerInput(Unit){detectDragGestures{change,drag->change.consume();latest(drag.x*.45f)}}){
+    Canvas(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF081525)).pointerInput(Unit){detectDragGestures{change,drag->change.consume();latest(drag.x*.45f,drag.y*.35f)}}){
         val r=size.minDimension*.40f*zoom;val c=center
-        fun project(lat:Double,lon:Double):Pair<Offset,Boolean>{val a=lat*PI/180;val b=(lon+rotation)*PI/180;return Offset(c.x+(r*cos(a)*sin(b)).toFloat(),c.y-(r*sin(a)).toFloat()) to (cos(a)*cos(b)>=0)}
+        fun project(lat:Double,lon:Double):Pair<Offset,Boolean>{val a=lat*PI/180;val b=(lon+rotation)*PI/180;val tilt=latitude*PI/180;val x=cos(a)*sin(b);val y=cos(tilt)*sin(a)-sin(tilt)*cos(a)*cos(b);val z=sin(tilt)*sin(a)+cos(tilt)*cos(a)*cos(b);return Offset(c.x+(r*x).toFloat(),c.y-(r*y).toFloat()) to (z>=0)}
         drawCircle(Brush.radialGradient(listOf(Color(0xFF4FA9D3),Color(0xFF174C81),Color(0xFF092640)),c,r),r,c)
         val clip=Path().apply{addOval(androidx.compose.ui.geometry.Rect(c.x-r,c.y-r,c.x+r,c.y+r))}
         clipPath(clip){
@@ -356,7 +382,12 @@ private fun UniverseAtmosphere(modifier:Modifier,scene:Int,time:Float){
                 repeat(12){i->val x=w*((time*(.018f+(i%3)*.004f)+i*.143f)%1f);val y=h*(.15f+(i%5)*.15f)+sin(time+i)*8;val color=listOf(Color(0xFFE7A54F),Color(0xFF73C6C4),Color(0xFFB785B6))[i%3];drawOval(color,Offset(x,y),Size(w*.065f,h*.045f));val tail=Path().apply{moveTo(x,y+h*.022f);lineTo(x-w*.028f,y-h*.005f);lineTo(x-w*.028f,y+h*.05f);close()};drawPath(tail,color);drawCircle(Color(0xFF142539),2.5f,Offset(x+w*.054f,y+h*.018f))}
                 repeat(28){i->val y=h*(1f-((time*.09f+i*.16f)%1f));drawCircle(Color(0xFFA6E8EE).copy(.28f),3f+(i%4),Offset(w*((i*.618f)%1f),y),style=Stroke(1f))}}
             2->{drawRect(Brush.verticalGradient(listOf(Color(0xFF30485B),Color(0xFF0D1725))));repeat(100){i->val x=w*((i*.618f+time*.025f)%1f);val y=h*((i*.347f+time*.55f)%1f);drawLine(Color(0xFFBBD6EC).copy(.25f+(i%3)*.12f),Offset(x,y),Offset(x-9,y+24),1.3f)};drawRect(Color(0xFF101F2E),Offset(0f,h*.88f),Size(w,h*.12f))}
-            else->{drawRect(Brush.radialGradient(listOf(Color(0xFF342B58),Color(0xFF0A1326),Color(0xFF050914))));repeat(125){i->val x=w*((i*.618034f)%1f);val y=h*((i*.414214f)%1f);drawCircle(Color.White.copy(.3f+.55f*(.5f+.5f*sin(time+i))),1f+(i%3)*.55f,Offset(x,y))};val c=Offset(w*.68f,h*.48f);drawCircle(Brush.radialGradient(listOf(Color(0xFFB1D7F5),Color(0xFF42659A),Color(0xFF192C50)),c,h*.18f),h*.18f,c)}
+            3->{drawRect(Brush.radialGradient(listOf(Color(0xFF342B58),Color(0xFF0A1326),Color(0xFF050914))));repeat(125){i->val x=w*((i*.618034f)%1f);val y=h*((i*.414214f)%1f);drawCircle(Color.White.copy(.3f+.55f*(.5f+.5f*sin(time+i))),1f+(i%3)*.55f,Offset(x,y))};val c=Offset(w*.68f,h*.48f);drawCircle(Brush.radialGradient(listOf(Color(0xFFB1D7F5),Color(0xFF42659A),Color(0xFF192C50)),c,h*.18f),h*.18f,c)}
+            4->{drawRect(Brush.verticalGradient(listOf(Color(0xFF233F5B),Color(0xFF708C9D))));drawRect(Color(0xFFDBE6EB),Offset(0f,h*.86f),Size(w,h*.14f));repeat(120){i->val x=w*((i*.618f+sin(time*.3f+i)*.02f+1f)%1f);val y=h*((i*.371f+time*(.04f+(i%4)*.013f))%1f);drawCircle(Color.White.copy(.45f+(i%3)*.2f),1.5f+(i%4),Offset(x,y))}}
+            5->{drawRect(Brush.verticalGradient(listOf(Color(0xFF24385C),Color(0xFFB66C68),Color(0xFFFFC484),Color(0xFF183A4D))));drawCircle(Color(0xFFFFD28A),h*.12f,Offset(w*.52f,h*.55f+sin(time*.03f)*h*.04f));repeat(20){i->val y=h*(.70f+i*.015f);drawLine(Color(0xFFF3C391).copy(.25f),Offset(w*.26f+sin(time+i)*18f,y),Offset(w*.76f+cos(time+i)*18f,y),2f)}}
+            6->{drawRect(Color(0xFF080F24));repeat(90){i->drawCircle(Color.White.copy(.4f),1f,Offset(w*((i*.618f)%1f),h*((i*.414f)%1f)))};repeat(7){i->val path=Path();for(j in 0..60){val x=w*j/60;val y=h*(.22f+i*.038f)+sin(j*.18f+time*.4f+i*.25f)*h*.10f;if(j==0)path.moveTo(x,y)else path.lineTo(x,y)};drawPath(path,Color(0xFF65EBC1).copy(.12f+i*.04f),style=Stroke(8f+i*2f))}}
+            else->{drawRect(Brush.verticalGradient(listOf(Color(0xFF627D9A),Color(0xFFB1CFD5),Color(0xFF16627C),Color(0xFF0A344D))));repeat(13){i->val path=Path();for(j in 0..80){val x=w*j/80;val y=h*(.48f+i*.04f)+sin(j*.19f+time*.8f+i*.4f)*h*.012f;if(j==0)path.moveTo(x,y)else path.lineTo(x,y)};drawPath(path,Color(0xFFC5F0EF).copy(.18f),style=Stroke(2f))}}
+
         }
     }
 }
@@ -383,6 +414,38 @@ private fun UniverseGravity(modifier:Modifier,height:androidx.compose.ui.unit.Dp
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){UniverseButton(if(run)"Durdur" else "Bırak",Icons.Rounded.PlayArrow,Modifier.weight(1f)){if(run)run=false else{seconds=0.0;run=true}};UniverseButton("Sıfırla",Icons.Rounded.Refresh,Modifier.weight(1f)){run=false;seconds=0.0}}
     }
 }
+
+@Composable
+private fun UniversePendulum(height:androidx.compose.ui.unit.Dp,time:Float,gravity:Double){
+    var length by rememberSaveable{mutableFloatStateOf(1f)}
+    val period=2*PI*sqrt(length.toDouble()/gravity)
+    Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Canvas(Modifier.fillMaxWidth().height((height-76.dp).coerceAtLeast(90.dp)).clip(RoundedCornerShape(12.dp)).background(Color(0xFF101F30))){
+            val pivot=Offset(size.width*.5f,size.height*.15f);val arm=size.height*.60f*(.55f+.15f*length);val angle=(.32*sin(time*2*PI/period)).toFloat()
+            val bob=pivot+Offset(sin(angle)*arm,cos(angle)*arm);drawLine(UniverseMuted,pivot,Offset(pivot.x,pivot.y+arm),1f);drawLine(UniverseGold,pivot,bob,3f);drawCircle(UniverseGold,5f,pivot);drawCircle(Brush.radialGradient(listOf(Color.White,UniverseGold,Color(0xFF80552F)),bob,16f),16f,bob)
+        }
+        Text("Uzunluk: ${"%.1f".format(length)} m • Periyot: ${"%.2f".format(period)} sn",color=UniverseInk,fontSize=12.sp)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){UniverseButton("Kısalt",Icons.Rounded.Remove,Modifier.weight(1f)){length=(length-.25f).coerceAtLeast(.5f)};UniverseButton("Uzat",Icons.Rounded.Add,Modifier.weight(1f)){length=(length+.25f).coerceAtMost(2f)}}
+    }
+}
+@Composable
+private fun UniverseHeart(height:androidx.compose.ui.unit.Dp,time:Float){
+    var bpm by rememberSaveable{mutableIntStateOf(72)}
+    val phase=(time*bpm/60f)%1f
+    Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Canvas(Modifier.fillMaxWidth().height((height-76.dp).coerceAtLeast(90.dp)).clip(RoundedCornerShape(12.dp)).background(Color(0xFF131C2A))){
+            val c=center;val r=size.minDimension*.21f*(1f+.075f*sin(phase*2f*PI.toFloat()));val blue=Color(0xFF539DDE);val red=Color(0xFFDA6573)
+            val rightTop=c+Offset(-r*.65f,-r*.55f);val leftTop=c+Offset(r*.65f,-r*.55f);val rightBottom=c+Offset(-r*.55f,r*.55f);val leftBottom=c+Offset(r*.55f,r*.55f)
+            listOf(rightTop to blue,rightBottom to blue,leftTop to red,leftBottom to red).forEach{(point,color)->drawCircle(Brush.radialGradient(listOf(color,Color(0xFF253248)),point,r*.62f),r*.62f,point);drawCircle(color,r*.62f,point,style=Stroke(2f))}
+            drawLine(blue,rightTop,rightBottom,4f);drawLine(red,leftTop,leftBottom,4f);val x=size.width*.12f;val y=size.height*.15f;val xx=size.width*.88f
+            drawLine(blue,rightBottom,Offset(x,y),4f);drawLine(red,Offset(xx,y),leftTop,4f);drawLine(red,leftBottom,Offset(xx,size.height*.88f),4f);drawLine(blue,Offset(x,size.height*.88f),rightTop,4f)
+            drawCircle(Color.White,5f,rightTop+(rightBottom-rightTop)*phase);drawCircle(Color.White,5f,leftTop+(leftBottom-leftTop)*phase)
+        }
+        Text("Mavi: oksijeni az kan • Kırmızı: oksijence zengin kan • $bpm atım/dk (model)",color=UniverseInk,fontSize=11.sp)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){UniverseButton("Yavaşlat",Icons.Rounded.Remove,Modifier.weight(1f)){bpm=(bpm-6).coerceAtLeast(42)};UniverseButton("Hızlandır",Icons.Rounded.Add,Modifier.weight(1f)){bpm=(bpm+6).coerceAtMost(150)}}
+    }
+}
+
 @Composable
 private fun UniverseQuizVisual(modifier:Modifier,score:Int,quiz:Int,finished:Boolean){
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(Brush.radialGradient(listOf(Color(0xFF66513D),Color(0xFF192B40),Color(0xFF0C1726)))),contentAlignment=Alignment.Center){

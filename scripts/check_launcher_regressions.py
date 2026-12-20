@@ -50,6 +50,9 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("KEYCODE_1..NativeKey.KEYCODE_5", universe)
         self.assertIn("KEYCODE_BUTTON_L2", universe)
         self.assertIn("AXIS_RZ", universe)
+        for marker in ("UniverseSoundEffect", "UniversePendulum", "UniverseHeart", "twoPlayers", "favoriteView", "autoRotate"):
+            self.assertIn(marker, universe)
+        self.assertIn("AudioTrack.MODE_STATIC", source("HayUniverseSound.kt"))
 
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")

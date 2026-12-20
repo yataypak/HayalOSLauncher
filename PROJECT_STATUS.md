@@ -341,3 +341,8 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - HayTime: tarih çizelgesi ve açıklamalar; HayVision: dört gerçek zamanlı çizilen atmosfer; HayFamily: yerel yarışma ve çizim; HayLab: Güneş sistemi ve 20 m serbest düşme simülasyonu.
 - D-pad, OK, Geri, Menü, gamepad ve HayCast eski protokol kısayolu yeni merkeze bağlandı; eski HayFeed verileri ve kodu silinmedi. V60 PWA etiketi.
 - Açık kalan: gerçek cihaz testi, daha ayrıntılı 3D coğrafya, canlı kameralar, 360° müzeler, sesli atmosfer, karaoke, çoklu cihaz yarışması, biyoloji ve mekanik modeller, Cloudflare canlı dağıtımı. İlk sürüm kaynak düzeyinde; bütün bu özellikler tamamlanmış değildir.
+
+## HayUniverse — çevrimdışı etkileşim genişletmesi
+- Sekiz atmosfer, cihazda üretilen isteğe bağlı PCM sesleri ve ses seviyesi; uygulama durduğunda ses/animasyon durur.
+- Kürede enlem eğimi, çift eksenli sürükleme ve otomatik dönüş; favorilere doğrudan erişim. İki kişilik sıralı yerel yarışma. Sarkaç ve dört odacıklı öğretici kalp modeli.
+- Fiziksel cihaz, ses çıkışı ve son APK doğrulaması açık. Canlı kamera, 360 müze, karaoke ve ayrı telefonlu yarışma henüz tamamlanmadı.
