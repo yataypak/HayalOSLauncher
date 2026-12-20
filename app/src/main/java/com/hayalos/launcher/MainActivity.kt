@@ -79,19 +79,37 @@ internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
     "modules", "phone_edit", "quran", "prayer_settings", "studio", "notif", "theme_install"
 )
 
+internal fun isHayalMenuKey(event: android.view.KeyEvent): Boolean {
+    val key=event.keyCode
+    return key==android.view.KeyEvent.KEYCODE_MENU || key==android.view.KeyEvent.KEYCODE_MEDIA_TOP_MENU ||
+        (key==android.view.KeyEvent.KEYCODE_UNKNOWN && event.scanCode in setOf(127,139))
+}
+
 class MainActivity : ComponentActivity() {
     internal var launcherMenuHandler: ((android.view.KeyEvent) -> Boolean)? = null
+    private val handledMenuKeys=mutableSetOf<Pair<Int,Int>>()
+    companion object {
+        private var focusedActivity:java.lang.ref.WeakReference<MainActivity>?=null
+        internal fun routeMenuFromAccessibility(event:android.view.KeyEvent):Boolean =
+            focusedActivity?.get()?.takeIf{it.hasWindowFocus()}?.routeLauncherMenu(event)==true
+    }
+    private fun routeLauncherMenu(event:android.view.KeyEvent):Boolean{
+        if(!isHayalMenuKey(event)&&event.keyCode!=android.view.KeyEvent.KEYCODE_APP_SWITCH)return false
+        val id=event.deviceId to event.keyCode
+        if(event.action==android.view.KeyEvent.ACTION_UP)return handledMenuKeys.remove(id)
+        if(event.action!=android.view.KeyEvent.ACTION_DOWN)return false
+        if(event.repeatCount>0)return id in handledMenuKeys
+        if(launcherMenuHandler?.invoke(event)!=true)return false
+        handledMenuKeys.add(id)
+        return true
+    }
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        val key=event.keyCode
-        val menu=key==android.view.KeyEvent.KEYCODE_MENU ||
-            key==android.view.KeyEvent.KEYCODE_MEDIA_TOP_MENU ||
-            (key==android.view.KeyEvent.KEYCODE_UNKNOWN && event.scanCode==139)
-        if(menu || key==android.view.KeyEvent.KEYCODE_APP_SWITCH){
-            if(launcherMenuHandler?.invoke(event)==true)return true
-            if(menu && key!=android.view.KeyEvent.KEYCODE_MENU){
-                val normalized=android.view.KeyEvent(event.downTime,event.eventTime,event.action,android.view.KeyEvent.KEYCODE_MENU,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source)
-                return super.dispatchKeyEvent(normalized)
-            }
+        if(routeLauncherMenu(event))return true
+        val menu=isHayalMenuKey(event)
+        val backFallback=event.keyCode==android.view.KeyEvent.KEYCODE_UNKNOWN && event.scanCode==158
+        if((menu&&event.keyCode!=android.view.KeyEvent.KEYCODE_MENU)||backFallback){
+            val normalized=android.view.KeyEvent(event.downTime,event.eventTime,event.action,if(backFallback)android.view.KeyEvent.KEYCODE_BACK else android.view.KeyEvent.KEYCODE_MENU,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source)
+            return super.dispatchKeyEvent(normalized)
         }
         return super.dispatchKeyEvent(event)
     }
@@ -221,7 +239,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) applyLauncherFullscreen()
+        if (hasFocus) { focusedActivity=java.lang.ref.WeakReference(this); applyLauncherFullscreen() }
+        else { if(focusedActivity?.get()===this)focusedActivity=null;handledMenuKeys.clear() }
     }
 
     override fun onResume() {
@@ -974,9 +993,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     val menuHandler = rememberUpdatedState<(android.view.KeyEvent)->Boolean>({ event ->
         val appSwitch=event.keyCode==android.view.KeyEvent.KEYCODE_APP_SWITCH
-        if(page=="keytest" || (!appSwitch && page !in setOf("home","apps","recent"))) false
+        if(page=="keytest" || (!appSwitch && page in setOf("haytv","haybook","hayfeed","haylife"))) false
         else {
-            if(event.action==android.view.KeyEvent.ACTION_UP && !event.isCanceled){
+            if(event.action==android.view.KeyEvent.ACTION_DOWN && event.repeatCount==0 && !event.isCanceled){
                 val now=SystemClock.elapsedRealtime()
                 when{
                     renaming!=null -> renaming=null
@@ -988,6 +1007,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     page=="apps" && lastMenuTapAt>0L && now-lastMenuTapAt<=700L -> {recentReturnPage="home";page="recent";lastMenuTapAt=0L}
                     page=="apps" -> {page="home";lastMenuTapAt=0L}
                     page=="recent" -> {page=recentReturnPage;lastMenuTapAt=0L}
+                    else -> {appsTab="Tümü";page="apps";lastMenuTapAt=now}
                 }
             }
             true
@@ -1084,6 +1104,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     false // Keep essential in-section navigation local; global Home and app-switch still work.
                 } else if (native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
                     false // Directions always reach Compose or the local player immediately; never wait for custom tap mappings.
+                } else if (native.keyCode==android.view.KeyEvent.KEYCODE_BACK || native.keyCode==android.view.KeyEvent.KEYCODE_ESCAPE) {
+                    false // Back is owned by Android and the active screen, never by delayed shortcut mappings.
                 } else if (isRemoteConfirmKey(native.keyCode)) {
                     // OK/A/Enter must reach the focused item. Only a dedicated long shortcut is permitted.
                     val longAction = advanced.remoteAction(native.keyCode, true)
