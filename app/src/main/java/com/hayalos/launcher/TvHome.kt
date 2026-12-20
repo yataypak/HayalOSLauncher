@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Edit
