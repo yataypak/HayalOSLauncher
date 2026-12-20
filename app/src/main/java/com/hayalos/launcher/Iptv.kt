@@ -176,6 +176,23 @@ internal data class IptvSource(
 )
 
 /** HayalOS'un M3U kullanmayan yerleşik Türkiye TV ve radyo katalogları. */
+internal fun hayRadioKind(kind:String,group:String,sourceId:String="",sourceType:String="",url:String=""):Boolean =
+    kind.equals("radio",true)||sourceType=="radio-browser"||sourceId=="radio-browser"||sourceId=="hayalos-builtin-radio-tr"||
+        (kind=="live"&&(group.contains("radyo",true)||group.contains("radio",true)||url.substringBefore('?').substringAfterLast('.').lowercase(Locale.ROOT) in setOf("mp3","aac","ogg","opus","m4a")))
+
+internal object HayTvSourceConsent {
+    private fun prefs(ctx:Context)=ctx.getSharedPreferences("haytv_source_consent_v2",Context.MODE_PRIVATE)
+    fun accepted(ctx:Context,address:String,type:String)=prefs(ctx).getBoolean(type+"|"+address.trim(),false)
+    fun accept(ctx:Context,address:String,type:String){prefs(ctx).edit().putBoolean(type+"|"+address.trim(),true).apply()}
+    fun builtInAllowed(ctx:Context,source:IptvSource)=source.type=="open-films"||accepted(ctx,source.address,source.type)
+}
+
+internal val HAYALOS_OPEN_FILMS = IptvSource("hayalos-open-films","Blender • Açık lisanslı kısa filmler","open-films","https://studio.blender.org/films/")
+internal fun hayOpenFilms():List<IptvEntry> = listOf(
+    IptvEntry("open-bbb","Big Buck Bunny","https://www.youtube.com/watch?v=YE7VzlLtp-4",group="Blender Foundation • CC BY 3.0",kind="movie",description="© 2008 Blender Foundation / www.bigbuckbunny.org • CC BY 3.0; özgün film ve jenerik.",releaseYear="2008",genre="Animasyon",sourceId=HAYALOS_OPEN_FILMS.id),
+    IptvEntry("open-tos","Tears of Steel","https://www.youtube.com/watch?v=R6MlUcmOul8",group="Blender Foundation • CC BY 3.0",kind="movie",description="© Blender Foundation • CC BY 3.0; özgün film ve jenerik.",releaseYear="2012",genre="Bilim kurgu",sourceId=HAYALOS_OPEN_FILMS.id)
+)
+
 internal val HAYALOS_BUILTIN_IPTV_SOURCES = listOf(
     IptvSource(
         id = "hayalos-builtin-nexus-tr",
@@ -285,7 +302,7 @@ internal object RadioBrowserCatalog {
                     group = if (country.equals("Turkey", true) || country.equals("Türkiye", true) || country == "TR")
                         "Türkiye • ${city.ifBlank { "Ulusal" }}" else "Radyo • $country",
                     logo = stationLogo,
-                    kind = "live", description = item.optString("language"),
+                    kind = "radio", description = item.optString("language"),
                     genre = item.optString("tags"), epgId = item.optString("countrycode"),
                     sourceId = "radio-browser"
                 ))
@@ -651,7 +668,7 @@ object IptvHomeContentRepository {
             address = BUILTIN_CINEMETA_MANIFEST
         )
         // Read every user-configured source, not just Stremio. Home preview does not exhaustively import every catalog.
-        val sources = (listOf(builtin) + IptvVault.load(appContext)).distinctBy { it.id }
+        val sources = (listOf(builtin,HAYALOS_OPEN_FILMS) + HAYALOS_BUILTIN_IPTV_SOURCES.filter{HayTvSourceConsent.builtInAllowed(appContext,it)} + IptvVault.load(appContext)).distinctBy { it.id }
             .filterNot { it.type in setOf("radio-browser","rtsp") }
         val gate = Semaphore(3)
         coroutineScope {
@@ -798,7 +815,7 @@ object IptvHomeContentRepository {
     /** Existing launcher readers receive balanced previews, not the full database. */
     fun read(context: Context): List<IptvHomeItem> = runCatching {
         val db = index(context)
-        (db.selected(selectedHomeLiveChannels(context).orEmpty()) + db.page(kind = "live", limit = 500) + db.page(kind = "radio", limit = 100) +
+        (db.selected(selectedHomeLiveChannels(context).orEmpty()) + db.page(kind = "live", limit = 500) + db.page(kind = "radio", limit = 500) +
             db.page(kind = "movie", limit = 500) + db.page(kind = "series", limit = 500) +
             db.page(sourceId = BUILTIN_CINEMETA_ID, kind = "movie", limit = 120) + db.page(sourceId = BUILTIN_CINEMETA_ID, kind = "series", limit = 120)).distinctBy { it.sourceId + "|" + it.id }
     }.getOrElse { readLegacy(context) }
@@ -1345,6 +1362,7 @@ internal object IptvRepository {
                 }
                 "nexus" -> IptvNexusCatalog.load(source)
                 "radio-browser" -> RadioBrowserCatalog.load()
+                "open-films" -> hayOpenFilms()
                 "xtream" -> loadXtream(source)
                 "stremio" -> loadStremio(source)
                 "stalker" -> loadStalkerCatalog(source)
@@ -3936,11 +3954,12 @@ internal fun YouTubeStreamSurface(
 
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
 internal suspend fun loadHayTvEntries(context: Context, source: IptvSource, preferCache: Boolean = false): List<IptvEntry> {
+    if(source.id in HAYALOS_BUILTIN_IPTV_SOURCES.map{it.id}&&!HayTvSourceConsent.builtInAllowed(context,source))error("Bu hazır kaynak için önce yayın ve telif onayı gerekli.")
     if (preferCache && !source.address.startsWith("content://")) {
         val cached = withContext(Dispatchers.IO) { IptvVault.readCatalog(context, source, 15 * 60_000L) }
         if (cached.isNotEmpty()) return cached
     }
-    val entries = IptvRepository.load(context, source)
+    val entries = IptvRepository.load(context, source).map{e->if(hayRadioKind(e.kind,e.group,source.id,source.type,e.streamUrl))e.copy(kind="radio")else e}
     val enriched = HayTvLogoCatalog.enrich(context, entries)
     if (!source.address.startsWith("content://") && source.type != "stalker") {
         withContext(Dispatchers.IO) { IptvVault.saveCatalog(context, source, enriched) }
