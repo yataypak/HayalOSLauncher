@@ -256,6 +256,8 @@ internal fun HayTvPlayerPage(
     initialPrograms: List<IptvProgram>? = null
 ) {
     val context = LocalContext.current
+    val detailPlayback=remember{HayalDetailDiscovery.consumePlayback()}
+    val effectiveStreamUrl=detailPlayback?.first?:initialStreamUrl
     DisposableEffect(Unit) {
         onDispose { HayTvRemoteActionBus.capturingKey = false }
     }
@@ -1344,7 +1346,7 @@ internal fun HayTvPlayerPage(
             delay(500L)
         }
     }
-    LaunchedEffect(initialStreamUrl, initialEntry?.id, initialEntry?.sourceId, initialEntry?.streamUrl) {
+    LaunchedEffect(effectiveStreamUrl, initialEntry?.id, initialEntry?.sourceId, initialEntry?.streamUrl) {
         if (initialEntry != null && initialCatalog != null && initialSources != null) {
             sources = initialSources
             allEntries = (initialCatalog + initialEntry).distinctBy { it.sourceId + "|" + it.id }
@@ -1368,7 +1370,7 @@ internal fun HayTvPlayerPage(
             ?: loadableSources.firstOrNull()
         // Harici uygulamadan paylaşılan video varsa IPTV kataloglarını bekletme;
         // doğrudan paylaşılan bağlantıyı aç ve kullanıcı isterse kaynaklara sonra döner.
-        if (initialStreamUrl.isBlank() && loadableSources.isNotEmpty()) {
+        if (effectiveStreamUrl.isBlank() && loadableSources.isNotEmpty()) {
             loading = true
             val initialGeneration = manualSelectionGeneration
             val ordered = listOfNotNull(preferredSource) + loadableSources.filterNot { it.id == preferredSource?.id }
@@ -1448,17 +1450,17 @@ internal fun HayTvPlayerPage(
             if (pendingHomeOpen != null) {
                 sourceError = "İstenen içerik için kayıtlı kaynak bulunamadı. Önce kaynağı ekleyin."
             }
-            if (initialStreamUrl.isBlank() && allEntries.isEmpty() && !prefs.getBoolean("source_center_welcome_shown", false)) {
+            if (effectiveStreamUrl.isBlank() && allEntries.isEmpty() && !prefs.getBoolean("source_center_welcome_shown", false)) {
                 sourceCenterVisible = true
                 prefs.edit().putBoolean("source_center_welcome_shown", true).apply()
             }
         }
-        if (initialStreamUrl.startsWith("https://", true) || initialStreamUrl.startsWith("http://", true) || initialStreamUrl.startsWith("content://", true)) {
-            val directSharedUrl = if (
-                initialStreamUrl.startsWith("http://", true) || initialStreamUrl.startsWith("https://", true)
+        if (effectiveStreamUrl.startsWith("https://", true) || effectiveStreamUrl.startsWith("http://", true) || effectiveStreamUrl.startsWith("content://", true)) {
+            val directSharedUrl = if(extractYouTubeVideoId(effectiveStreamUrl)!=null) effectiveStreamUrl else if (
+                effectiveStreamUrl.startsWith("http://", true) || effectiveStreamUrl.startsWith("https://", true)
             ) {
-                withContext(Dispatchers.IO) { HayCastMediaResolver.resolve(initialStreamUrl) }
-            } else initialStreamUrl
+                withContext(Dispatchers.IO) { HayCastMediaResolver.resolve(effectiveStreamUrl) }
+            } else effectiveStreamUrl
             if (directSharedUrl.isNullOrBlank()) {
                 val message = "Bu sayfada açık bir video veya ses akışı bulunamadı. DRM korumalı, oturum gerektiren ya da yalnızca uygulama içinde çalışan içerikler desteklenmez."
                 sourceError = message
@@ -1473,7 +1475,7 @@ internal fun HayTvPlayerPage(
             }
             val externalEntry = IptvEntry(
                 id = "shared-" + directSharedUrl.hashCode().toUInt().toString(16),
-                name = android.net.Uri.parse(directSharedUrl).lastPathSegment
+                name = detailPlayback?.second ?: android.net.Uri.parse(directSharedUrl).lastPathSegment
                     ?.substringBefore('?')?.take(72)?.ifBlank { "Paylaşılan video" } ?: "Paylaşılan video",
                 streamUrl = directSharedUrl,
                 group = "Paylaşılan bağlantılar",
