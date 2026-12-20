@@ -2462,7 +2462,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                             else "Aramanla eşleşen ayar bulunamadı.", color = homeMuted(activeTheme), fontSize = 11.sp)
                     }
                 } else {
-                    androidx.compose.runtime.androidx.compose.runtime.key(tab){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),
+                    androidx.compose.runtime.key(tab){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),
                         compactCards = compactSettingCards || shortLandscape,
                         showDescriptions = showSettingDescriptions && !shortLandscape,firstFocus=firstSettingsFocus)}
                 }

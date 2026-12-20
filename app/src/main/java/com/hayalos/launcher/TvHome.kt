@@ -1969,17 +1969,7 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             }
                         ) { focused ->
                             val previewFocused = focused || (mobile && !item.playing && touchPreviewItemId == item.id)
-                            var posterModel by remember(item.id,item.artwork){mutableStateOf(item.artwork)}
-                        var posterFailed by remember(item.id,item.artwork){mutableStateOf(item.artwork.isBlank())}
-                        var posterAttempted by remember(item.id,item.artwork){mutableStateOf(false)}
-                        LaunchedEffect(item.id,posterFailed){
-                            if(posterFailed&&!posterAttempted&&item.kind in setOf("movie","series")){
-                                posterAttempted=true
-                                val replacement=runCatching{HayalMediaDetailMetadata.load(item.kind,item.title,item.releaseYear,item.imdbId,HayalMediaDetailMetadata.token(shelfContext))?.poster.orEmpty()}.getOrDefault("")
-                                if(replacement.isNotBlank()&&replacement!=posterModel){posterModel=replacement;posterFailed=false}
-                            }
-                        }
-                        var trailerVideoId by remember(item.id) { mutableStateOf<String?>(null) }
+                            var trailerVideoId by remember(item.id) { mutableStateOf<String?>(null) }
                             LaunchedEffect(previewFocused, item.id, item.title, app?.kind, previewsEnabled, previewDelay) {
                                 trailerVideoId = null
                                 if (previewFocused && previewsEnabled && app?.kind == Kind.VIDEO) {
@@ -4033,6 +4023,23 @@ private fun MosaicContentShelf(
                         }) { focused ->
                         val previewFocused = focused || (mobilePreviewInput && touchPreviewItemId == item.id)
                         if (focused) focusedPosterIndex = index else if (focusedPosterIndex == index) focusedPosterIndex = -1
+                        var posterModel by remember(item.id, item.artwork) { mutableStateOf(item.artwork) }
+                        var posterFailed by remember(item.id, item.artwork) { mutableStateOf(item.artwork.isBlank()) }
+                        LaunchedEffect(item.id, item.artwork, item.kind, item.title, item.releaseYear, item.imdbId, posterFailed) {
+                            if (posterFailed && item.kind in setOf("movie", "series") && posterModel == item.artwork) {
+                                val replacement = try {
+                                    HayalMediaDetailMetadata.load(item.kind, item.title, item.releaseYear, item.imdbId, HayalMediaDetailMetadata.token(shelfContext))?.poster.orEmpty()
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    ""
+                                }
+                                if (replacement.isNotBlank() && replacement != posterModel) {
+                                    posterModel = replacement
+                                    posterFailed = false
+                                }
+                            }
+                        }
                         var trailerVideoId by remember(item.id) { mutableStateOf<String?>(null) }
                         var livePreviewUrl by remember(item.id) { mutableStateOf<String?>(null) }
                         LaunchedEffect(previewFocused, item.id, item.kind, previewsEnabled, livePreviewsEnabled, previewDelay) {

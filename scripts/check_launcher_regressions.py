@@ -178,7 +178,11 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("canVodRecord", player)
         self.assertIn("recordSeason", player)
         self.assertIn("posterFailed", home)
-        self.assertIn('listOf("channels").filter', home)
+        self.assertIn('val primary = listOf("movies", "series", "channels", "radio")', home)
+        self.assertIn('primary.filter { it in order } + order.filterNot { it in primary }', home)
+        for label in ("Film İzle", "Dizi İzle", "TV İzle", "Radyo Dinle"):
+            self.assertIn('MosaicContentShelf("' + label + '"', home)
+        self.assertNotIn("androidx.compose.runtime.androidx.compose.runtime.key", source("Pages.kt"))
         self.assertIn("open-caminandes-3", iptv)
 
     def test_radio_catalog_separation_recording_and_optional_sections(self):
