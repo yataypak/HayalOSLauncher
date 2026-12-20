@@ -322,12 +322,19 @@ private object HayFeedReader {
             return listOf(HayFeedEntry(source.id+"|"+normalized,source.id,source.name,normalized,"",if(yt.isNotBlank()) "https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg" else "","",0L,mediaUrl=if(yt.isBlank())normalized else ""))
         }
         val restrictedSocial=HayFeedSocialAddress.restrictedHost(u.host)
+        fun socialFallback():List<HayFeedEntry> {
+            val server=context?.let{HayFeedStore.string(it,"facebook_bridge")}.orEmpty()
+            val bridge=HayFeedSocialAddress.facebookBridgeUrl(normalized,server)
+            if(bridge.isBlank())error(HayFeedSocialAddress.unavailable(u.host))
+            return try { val response=download(bridge);parse(source,response.first,response.second) }
+            catch(e:Exception){error("Facebook RSS-Bridge akışı alınamadı. Sunucuyu ve kaynak erişimini kontrol et.")}
+        }
         if(source.kind=="Sosyal" && u.path.matches(Regex("/@[^/]+/?"))) {
             val rss=runCatching { download(normalized.trimEnd('/')+".rss") }.getOrNull()
             if(rss!=null) runCatching { parse(source,rss.first,rss.second) }.getOrNull()?.let { return it }
         }
         val (base,body)=try { download(normalized) } catch(e:Exception) {
-            if(restrictedSocial) error(HayFeedSocialAddress.unavailable(u.host))
+            if(restrictedSocial) return socialFallback()
             throw e
         }
         val trimmed=body.trimStart().removePrefix("\uFEFF").trimStart()
@@ -352,7 +359,7 @@ private object HayFeedReader {
             }.distinctBy{it.id}.sortedByDescending{it.time}
             if(posts.isNotEmpty())return posts
         }
-        if(restrictedSocial && hayFeedAccountPath(Uri.parse(base))) error(HayFeedSocialAddress.unavailable(u.host))
+        if(restrictedSocial && hayFeedAccountPath(Uri.parse(base))) return socialFallback()
         val discovered=doc.select("link[rel=alternate][href]").filter{e->e.attr("type").lowercase().let{it.contains("rss")||it.contains("atom")||it.contains("feed+json")}}.map{it.absUrl("href")}
         val root=URL(base)
         val candidates=discovered+when {
@@ -391,8 +398,8 @@ private object HayFeedReader {
                 val video=link(base,doc.selectFirst("meta[property=og:video:secure_url],meta[property=og:video:url],meta[property=og:video]")?.attr("content").orEmpty()).takeIf{HayFeedSocialAddress.isDirectMedia(it)}.orEmpty()
                 if(description.isNotBlank() && !hayFeedAccountPath(Uri.parse(base)))return listOf(HayFeedEntry(source.id+"|"+normalized,source.id,title.ifBlank{source.name},normalized,description,image,"",0L,mediaUrl=video))
             }
-            if(empty)return emptyList()
-            error(HayFeedSocialAddress.unavailable(u.host))
+            if(empty && context?.let{HayFeedStore.string(it,"facebook_bridge")}.isNullOrBlank())return emptyList()
+            return socialFallback()
         }
         val items=doc.select("article,.structItem--thread,.topic-list-item,.topicrow,.post-card,.entry-card,.news-card,.status").take(160).mapNotNull{row->
             val anchor=row.selectFirst(".structItem-title a[href],.topic-title a[href],a.title[href],h1 a[href],h2 a[href],h3 a[href],h4 a[href],a[rel=bookmark][href]") ?:return@mapNotNull null
@@ -443,7 +450,7 @@ private fun HayFeedMedia(address: String,modifier: Modifier=Modifier) {
             this.player=player;useController=true;controllerAutoShow=true;controllerShowTimeoutMs=3500
             resizeMode=androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
             isFocusable=true;isFocusableInTouchMode=true
-        }},update={if(it.player!==player)it.player=player},onRelease={it.player=null})
+        }},onReset=null,onRelease={it.player=null},update={if(it.player!==player)it.player=player})
         if(error.isNotBlank()) Column(Modifier.align(Alignment.Center).background(androidx.compose.ui.graphics.Color.Black.copy(.85f)).padding(12.dp)) {
             Text(error,color=androidx.compose.ui.graphics.Color.White)
             GlassButton("Tekrar dene",Icons.Rounded.Refresh){error="";player.prepare();player.play()}
@@ -495,7 +502,7 @@ private fun HayFeedYoutubePlayer(videoId:String,modifier:Modifier=Modifier,fulls
                     android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this,false)
                     webChromeClient=object:WebChromeClient(){
                         override fun onPermissionRequest(request:android.webkit.PermissionRequest){request.deny()}
-                        override fun onShowCustomView(view:android.view.View,callback:CustomViewCallback){
+                        override fun onShowCustomView(view:android.view.View,callback:WebChromeClient.CustomViewCallback){
                             if(custom!=null){callback.onCustomViewHidden();return}
                             custom=view;customCallback=callback
                             web?.visibility=android.view.View.GONE
@@ -877,6 +884,19 @@ internal fun HayFeedPage(ui:UiCtx,onBack:()->Unit){
                         item{Text("Panelde gösterilen içerik sayısı",color=homeInk(theme))}
                         item{LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){items(listOf(2,3,4,6)){v->GlassButton("$v",Icons.Rounded.Apps,selected=density==v){density=v;HayFeedStore.saveNumber(ctx,"density",v)}}}}
                         item{GlassButton("Tümünü okundu işaretle",Icons.Rounded.DoneAll){read=read+all.map{it.id};HayFeedStore.saveSet(ctx,"read",read)}}
+                        item{
+                            var server by remember{mutableStateOf(HayFeedStore.string(ctx,"facebook_bridge"))}
+                            var serverError by remember{mutableStateOf("")}
+                            HayFeedPanel(Modifier.fillMaxWidth()){
+                                Text("Facebook • isteğe bağlı RSS-Bridge",color=homeInk(theme),fontWeight=FontWeight.Bold)
+                                Text("Yalnızca güvendiğin, Facebook Bridge etkin HTTPS sunucusunu gir. Doğrudan açık profil okunamazsa profil adresi bu sunucuya gönderilir. Hesap veya çerez girilmez.",color=homeMuted(theme),fontSize=11.sp)
+                                val (se,sg)=rememberHayFeedKeyboardGate()
+                                OutlinedTextField(server,{server=it.take(2048)},readOnly=!se,modifier=Modifier.fillMaxWidth().then(sg),singleLine=true,label={Text("RSS-Bridge sunucusu (boş = kapalı)")})
+                                HayFeedTvTextActions(server,onValueChange={server=it.take(2048)})
+                                GlassButton("Kaydet ve yenile",Icons.Rounded.Refresh){runCatching{HayFeedSocialAddress.bridgeEndpoint(server)}.onSuccess{HayFeedStore.saveString(ctx,"facebook_bridge",it);server=it;serverError="Kaydedildi";refresh++}.onFailure{serverError=it.message.orEmpty()}}
+                                if(serverError.isNotBlank())Text(serverError,color=homeMuted(theme),fontSize=11.sp)
+                            }
+                        }
                         item{Text("Yalnızca herkese açık içerikler okunur. Hesap, yorum gönderme, beğenme ve uygulama erişimi bu sürümde yoktur.",color=homeMuted(theme),fontSize=12.sp)}
                         if(legacy.isNotEmpty())item{Text("${legacy.size} eski hesap/uygulama kaynağı devre dışı; eski kayıtları korunuyor.",color=homeMuted(theme),fontSize=12.sp)}
                     }

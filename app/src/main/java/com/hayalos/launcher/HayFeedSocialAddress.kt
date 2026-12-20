@@ -29,7 +29,7 @@ internal object HayFeedSocialAddress {
         if(value.matches(Regex("UC[A-Za-z0-9_-]{22}")))return value
         if(value.contains("://"))return value
         val looksLikeAddress=value.substringBefore('/').contains('.') && !value.startsWith('@')
-        if(looksLikeAddress && (platform=="Otomatik" || value.contains('/') || platform(value)!="Otomatik"))return value
+        if(looksLikeAddress && (platform=="Otomatik" || value.contains('/') || this.platform(value)!="Otomatik"))return value
         if(platform=="Otomatik" && value.startsWith('@') && value.count{it=='@'}==2)return resolve(value,"Mastodon")
         if(platform=="Bluesky"){
             if(value.startsWith("bsky.app/"))return "https://"+value
@@ -57,6 +57,23 @@ internal object HayFeedSocialAddress {
             "LinkedIn"->"https://www.linkedin.com/in/"+id
             else->error("Yalnız kullanıcı adı girildi. Önce platform seç veya tam adres gir.")
         }
+    }
+    fun bridgeEndpoint(raw:String):String {
+        val value=raw.trim()
+        if(value.isBlank())return ""
+        val u=URI(value)
+        require(u.scheme=="https" && !u.host.isNullOrBlank() && u.userInfo==null && u.query==null && u.fragment==null){"RSS-Bridge için sorgu veya parola içermeyen HTTPS sunucu adresi gir."}
+        return value
+    }
+    fun facebookBridgeUrl(profile:String,server:String):String {
+        if(server.isBlank() || platform(profile)!="Facebook")return ""
+        val u=URI(profile)
+        val parts=u.path.orEmpty().trim('/').split('/')
+        val name=parts.firstOrNull().orEmpty()
+        val id=if(name=="profile.php")u.query.orEmpty().split('&').firstOrNull{it.startsWith("id=")}?.substringAfter('=') .orEmpty() else name
+        if(!id.matches(Regex("[A-Za-z0-9._-]{1,100}")) || name in setOf("groups","login","watch","share","reel","story.php","posts"))return ""
+        val root=bridgeEndpoint(server)
+        return root+"?action=display&bridge=FacebookBridge&context=User&u="+java.net.URLEncoder.encode(id,"UTF-8")+"&media_type=all&format=Atom"
     }
     fun restrictedHost(h:String)=platform("https://"+h) in setOf("Facebook","Instagram","X","TikTok","Threads","LinkedIn")
     fun unavailable(h:String)=platform("https://"+h)+" açık profil akışı vermedi. Kaynağı düzenleyip izinli alternatif RSS/Atom/JSON akışı bağla."
