@@ -90,6 +90,53 @@ internal object HayalDetailDiscovery {
             translated[text]=value;value
         }catch(e:Exception){""}finally{translator.close()}
     }
+    /** Read actual track metadata from the selected, authorized source without starting playback. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    suspend fun probeTracks(ctx:Context,sourceId:String,itemId:String):HayTvTrackLanguages?{
+        val pair=kotlinx.coroutines.withTimeoutOrNull(15000L){withContext(Dispatchers.IO){
+            val source=(HAYALOS_BUILTIN_IPTV_SOURCES+IptvVault.load(ctx)).firstOrNull{it.id==sourceId}?:return@withContext null
+            val entry=loadHayTvEntries(ctx,source,preferCache=true).firstOrNull{it.id==itemId}?:return@withContext null
+            if(entry.kind=="series")return@withContext null
+            val resolved=resolveHayTvStream(source,entry)
+            val url=resolved.streamUrl
+            if(!url.startsWith("https://",true)&&!url.startsWith("http://",true))return@withContext null
+            if(extractYouTubeVideoId(url)!=null)return@withContext null
+            source to resolved
+        }}?:return null
+        val (source,entry)=pair
+        return withContext(Dispatchers.Main){
+            val http=androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                .setUserAgent(source.userAgent.ifBlank{"HayalOS/4.4.0 (Android TV)"})
+                .setConnectTimeoutMs(7000).setReadTimeoutMs(7000)
+                .setDefaultRequestProperties(IptvRepository.requestHeaders(source))
+            val player=androidx.media3.exoplayer.ExoPlayer.Builder(ctx.applicationContext)
+                .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(ctx,http))).build()
+            val answer=kotlinx.coroutines.CompletableDeferred<HayTvTrackLanguages?>()
+            try{
+                player.playWhenReady=false
+                player.volume=0f
+                player.addListener(object:androidx.media3.common.Player.Listener{
+                    override fun onTracksChanged(tracks:androidx.media3.common.Tracks){
+                        if(tracks.groups.isEmpty())return
+                        fun names(type:Int)=tracks.groups.filter{it.type==type}.flatMap{group->
+                            (0 until group.length).filter{group.isTrackSupported(it)}.mapNotNull{i->
+                                val f=group.getTrackFormat(i)
+                                val raw=f.language?.takeIf{it.isNotBlank()&&!it.equals("und",true)}
+                                raw?.let{java.util.Locale.forLanguageTag(it).getDisplayName(java.util.Locale("tr","TR"))}?:f.label?.takeIf{it.isNotBlank()}
+                            }
+                        }.distinct()
+                        answer.complete(HayTvTrackLanguages(names(androidx.media3.common.C.TRACK_TYPE_AUDIO),names(androidx.media3.common.C.TRACK_TYPE_TEXT),true))
+                    }
+                    override fun onPlayerError(error:androidx.media3.common.PlaybackException){answer.complete(null)}
+                })
+                player.setMediaItem(androidx.media3.common.MediaItem.fromUri(entry.streamUrl))
+                player.prepare()
+                val tracks=kotlinx.coroutines.withTimeoutOrNull(12000L){answer.await()}
+                if(tracks!=null)HayTvStreamLanguageCache.save(ctx,sourceId,itemId,tracks.audio,tracks.subtitles)
+                tracks
+            }finally{player.release()}
+        }
+    }
     // One-shot verified public YouTube link. No direct video extraction or DRM bypass.
     @Volatile private var pending:Pair<String,String>?=null
     fun requestPlayback(id:String,title:String){require(id.matches(Regex("[A-Za-z0-9_-]{11}")));pending=("https://www.youtube.com/watch?v="+id) to title}
