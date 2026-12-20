@@ -57,6 +57,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         for marker in ("realCountries", "realCommons", "realEpic", "RealSnapshot", "RealProviderWeb", "RealVideo", "RealProjectedPhoto", "BLUE_MARBLE", "HayUniverseRealMediaPage"):
             self.assertIn(marker, real)
         self.assertIn("HayUniverseRealMediaPage(module", universe)
+        self.assertIn("WebSettings.MIXED_CONTENT_NEVER_ALLOW", real)
+        self.assertNotIn("WebSettings.MIXED_CONTENT_NEVER;", real)
 
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")

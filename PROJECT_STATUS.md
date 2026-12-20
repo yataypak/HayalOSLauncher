@@ -352,3 +352,5 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - İBB, USGS, NPS, Jungfrau, Sunderland, Torbay, NASA resmî kamera rehberi; USGS iki doğrudan yenilenen kare; izinli HTTPS yayınları Media3 ile oynatılır. Sağlayıcı sayfası canlılık garantisi değildir; çekim/yayın türleri açıkça belirtilir.
 - Kaynaklar: https://github.com/datasets/geo-countries (Natural Earth kamu malı); https://commons.wikimedia.org/wiki/File:Blue_Marble_2002.jpg (NASA); https://epic.gsfc.nasa.gov/about/api ; Commons imageinfo API. Görsel başına lisans ve üretici bilgisi.
 - Canlı sağlayıcı yanıtı, fiziksel TV ve APK derlemesi ayrıca doğrulanmalı. Kamera sayfalarının gömülü oynatımı sağlayıcı kısıtlarına bağlıdır. HayLab eğitim simülasyonu olarak kalır.
+
+- Derleme düzeltmesi: HayUniverse kamera WebView ayarında geçersiz MIXED_CONTENT_NEVER sabiti Android SDK'nın MIXED_CONTENT_NEVER_ALLOW sabitiyle değiştirildi; HTTPS güvenliği korunuyor. Önceki hata #50620665017.

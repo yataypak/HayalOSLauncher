@@ -353,7 +353,7 @@ private fun RealProviderWeb(url:String,height:androidx.compose.ui.unit.Dp,foregr
     var web by remember(url){mutableStateOf<WebView?>(null)}
     var error by remember(url){mutableStateOf("")}
     key(url){AndroidView(factory={ctx->WebView(ctx).apply{
-        web=this;settings.javaScriptEnabled=true;settings.domStorageEnabled=true;settings.allowFileAccess=false;settings.allowContentAccess=false;settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_NEVER;settings.mediaPlaybackRequiresUserGesture=true
+        web=this;settings.javaScriptEnabled=true;settings.domStorageEnabled=true;settings.allowFileAccess=false;settings.allowContentAccess=false;settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW;settings.mediaPlaybackRequiresUserGesture=true
         webViewClient=object:WebViewClient(){
             override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest):Boolean{val u=request.url;return u.scheme!="https" || (request.isForMainFrame&&u.host!=Uri.parse(url).host)}
             override fun onReceivedError(view:WebView,request:WebResourceRequest,errorValue:WebResourceError){if(request.isForMainFrame)error="Sağlayıcı sayfası açılamadı; kaynak bağlantısını deneyin."}
