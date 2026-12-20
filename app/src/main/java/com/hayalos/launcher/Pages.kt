@@ -927,12 +927,19 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     }
     val recent=if(store.guestMode||stoppedPackages==null)emptyList()else ui.apps.distinctBy{it.pkg}.filter{it.pkg!=ctx.packageName&&it.pkg !in hidden&&it.pkg !in stoppedPackages.orEmpty()&&maxOf(store.last[it.pkg]?:0L,usage[it.pkg]?:0L)>0L}.sortedByDescending{maxOf(store.last[it.pkg]?:0L,usage[it.pkg]?:0L)}
     val date=remember{SimpleDateFormat("dd MMM • HH:mm",TrLocale)}
+    fun openPermissionSettings(accessibility:Boolean){
+        val action=if(accessibility) Settings.ACTION_ACCESSIBILITY_SETTINGS else Settings.ACTION_USAGE_ACCESS_SETTINGS
+        val alternatives=listOf(Intent(action),Intent("android.settings.SETTINGS"),Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+ctx.packageName)))
+        val opened=alternatives.any{intent->runCatching{ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));true}.getOrDefault(false)}
+        val help=if(accessibility)"Android Ayarları > Erişilebilirlik > HayalOS hizmetini etkinleştir." else "Android Ayarları > Uygulamalar > Özel uygulama erişimi > Kullanım erişimi > HayalOS."
+        Toast.makeText(ctx,if(opened)help else "Bu cihaz izin ekranını sunmuyor. "+help,Toast.LENGTH_LONG).show()
+    }
     fun systemRecents(){
         if(com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected){
             ctx.sendBroadcast(Intent(com.hayalos.launcher.service.HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName))
         }else{
             Toast.makeText(ctx,"Gerçek pencere listesi için HayalOS erişilebilirlik hizmetini etkinleştir.",Toast.LENGTH_LONG).show()
-            runCatching{ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}
+            openPermissionSettings(true)
         }
     }
     fun appDetails(app:TvApp){
@@ -948,16 +955,15 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 GlassButton(if(grid)"Liste" else "Izgara",Icons.Rounded.Apps,Modifier.weight(.8f)){grid=!grid}
                 GlassButton("Yenile",Icons.Rounded.Refresh,Modifier.weight(.8f)){hidden=emptySet();revision++}
                 if(!access)GlassButton("Kullanım izni",Icons.Rounded.Settings,Modifier.weight(1f)){
-                    runCatching{ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}
-                        .onFailure{Toast.makeText(ctx,"Bu cihazda kullanım erişimi ayarı bulunamadı.",Toast.LENGTH_LONG).show()}
+                    openPermissionSettings(false)
                 }
             }
         }
         GlassButton(if(longBackHome)"Geri kurtarma: Açık" else "Geri kurtarma: Kapalı",Icons.Rounded.Home,Modifier.fillMaxWidth()){
             longBackHome=!longBackHome;escapePrefs.edit().putBoolean("longBackHome",longBackHome).apply()
-            if(longBackHome&&!com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected)runCatching{ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}
+            if(longBackHome&&!com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected)openPermissionSettings(true)
         }
-        if(longBackHome&&!com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected)GlassButton("Kumanda erişilebilirlik iznini aç",Icons.Rounded.Settings,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}}
+        if(longBackHome&&!com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected)GlassButton("Kumanda erişilebilirlik iznini aç",Icons.Rounded.Settings,Modifier.fillMaxWidth()){openPermissionSettings(true)}
         Text("Takılan dış uygulamada geri tuşuna üç kez art arda bas veya 1,2 saniye basılı tut. HayalOS erişilebilirlik izni gerekir; normal geri basışı korunur.",color=homeMuted(theme),fontSize=10.sp)
         Text("Kartlar durdurulmamış son kullanılan uygulamalardır; kesin çalışan işlem listesi değildir. Gerçek sistem pencerelerini üstte aç. Kapat, erişilebilirlik izni varsa Android üzerinden zorla durdurur; aksi halde uygulama ayarını açar.",color=homeMuted(theme),fontSize=11.sp)
         if(recent.isEmpty()){

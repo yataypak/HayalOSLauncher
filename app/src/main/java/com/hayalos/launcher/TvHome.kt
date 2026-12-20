@@ -3025,7 +3025,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
         else if (sections.visible(target)) artAnchors[target]?.bringIntoView()
     }
     Column(
-        modifier.fillMaxSize().verticalScroll(contentScroll),
+        modifier.fillMaxSize().clipToBounds().verticalScroll(contentScroll),
         verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)
     ) {
         val heroSize = sections.sizeScale("poster")
@@ -3326,7 +3326,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
             primary.filter { it in order } + order.filterNot { it in primary }
         }.forEach { shelfKey ->
             androidx.compose.runtime.key(shelfKey) {
-                Column(Modifier.then(if (homeTheme.isArtReferenceTheme() && sections.visible(shelfKey)) Modifier.bringIntoViewRequester(artAnchors.getValue(shelfKey)) else Modifier)) {
+                Column(Modifier.then(if (sections.visible(shelfKey)) Modifier.bringIntoViewRequester(artAnchors.getValue(shelfKey)) else Modifier)) {
                 when (shelfKey) {
                     "favorite_tv" -> { 
         if (playerEnabled && sections.visible("favorite_tv") && favoriteTvItems.isNotEmpty()) {
@@ -3458,7 +3458,8 @@ val HayalDockAccentPalette = listOf(
 private fun mediaShelfCategories(type: String): List<String> = when (type) {
     "movie" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Bilim Kurgu", "Korku", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı")
     "series" -> listOf("Tümü", "Aksiyon", "Macera", "Komedi", "Dram", "Romantik", "Gerilim", "Bilim Kurgu", "Korku", "Fantastik", "Gizem", "Polisiye", "Suç", "Savaş", "Tarih", "Biyografi", "Belgesel", "Aile", "Çocuk", "Animasyon", "Anime", "Spor", "Vahşi Batı", "Reality Şov", "Talk Show", "Yarışma")
-    else -> listOf("Tümü", "Ulusal", "Yerel", "Haber", "Spor", "Müzik", "Çocuk", "Belgesel", "Film", "Dizi", "Eğlence", "Yaşam", "Ekonomi", "Eğitim", "Din", "Radyo", "Uluslararası", "Diğer")
+    "radio" -> listOf("Tümü", "Ulusal", "Yerel", "Haber", "Spor", "Müzik", "Din", "Uluslararası")
+    else -> listOf("Tümü", "Ulusal", "Yerel", "Haber", "Spor", "Müzik", "Çocuk", "Belgesel", "Film", "Dizi", "Eğlence", "Yaşam", "Ekonomi", "Eğitim", "Din", "Uluslararası", "Diğer")
 }
 
 private fun normalizeShelfCategoryText(value: String): String =
@@ -3515,7 +3516,7 @@ private fun mediaShelfMatches(item: MosaicMediaEntry, type: String, category: St
         else -> emptyList()
     }
 
-    if (type != "live") {
+    if (type != "live" && type != "radio") {
         val movieMetadata = listOf(genres, sourceGroup).filter { it.isNotBlank() }.joinToString(" ")
         return terms.any { movieMetadata.contains(it) }
     }
@@ -3642,7 +3643,9 @@ private fun MosaicContentShelf(
     onEntryClick: ((MosaicMediaEntry) -> Unit)? = null,
     onAction: () -> Unit
 ) {
-    val categories = remember(categoryType) { mediaShelfCategories(categoryType) }
+    val radioShelf = shelfId in setOf("radio", "favorite_radio")
+    val filterType = if (radioShelf) "radio" else categoryType
+    val categories = remember(filterType) { mediaShelfCategories(filterType) }
     val glassTheme = false
     val homeTheme = LocalTheme.current
     val palette = homePalette(homeTheme)
@@ -3659,7 +3662,9 @@ private fun MosaicContentShelf(
     val livePreviewsEnabled = previewPrefs.liveEnabled() && !previewPrefs.lowDataMode()
     val previewDelay = previewPrefs.delayMs()
     val shelfAppearance = ShelfTitleAppearancePrefs.get(shelfContext, shelfId)
-    val shelfDisplayTitle = shelfAppearance.titleOverride.ifBlank { if (homeTheme.isArtReferenceTheme()) title.lowercase(Locale("tr")).replaceFirstChar { it.titlecase(Locale("tr")) } else title }
+    val storedTitle = shelfAppearance.titleOverride.trim()
+    val obsoleteTitle = storedTitle.lowercase(Locale("tr")) in setOf("filmler", "diziler", "kanallar", "tüm kanallar", "canlı tv", "radyolar")
+    val shelfDisplayTitle = if (storedTitle.isBlank() || obsoleteTitle) title else storedTitle
     var showShelfAppearance by remember(categoryType) { mutableStateOf(false) }
     var categoryToRename by remember(categoryType) { mutableStateOf<String?>(null) }
     var categoryAppearanceTarget by remember(categoryType) { mutableStateOf<Pair<String, String>?>(null) }
@@ -3682,7 +3687,7 @@ private fun MosaicContentShelf(
     var selectedCategory by rememberSaveable(categoryType) { mutableStateOf("Tümü") }
     val filteredEntries = remember(entries, selectedCategory, categoryType) {
         if (selectedCategory == "Tümü") entries
-        else entries.filter { mediaShelfMatches(it, categoryType, selectedCategory) }
+        else entries.filter { mediaShelfMatches(it, filterType, selectedCategory) }
     }
     val posterRowState = rememberLazyListState()
     var focusedPosterIndex by remember(categoryType) { mutableIntStateOf(-1) }
@@ -3719,7 +3724,7 @@ private fun MosaicContentShelf(
     val shelfCardHeight = (if(homeTheme.isSignatureTheme()) { if(categoryType=="live") { if(compact) 52.dp else 76.dp } else if(categoryType=="series") { if(compact) 56.dp else 94.dp } else { if(compact) 63.dp else 105.dp } } else if (homeTheme.isArtReferenceTheme()) { if (categoryType == "live") { if (compact) 37.dp else 52.dp } else if (homeTheme.isParchmentTheme()) { if (compact) 58.dp else 82.dp } else { if (compact) 67.dp else 92.dp } } else if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight] * sectionSize
     val shelfCategoryHeight = (if(homeTheme.isSignatureTheme()) { if(compact) 19.dp else 28.dp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 16.dp else 22.dp } else if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight] * sectionSize
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
-    val shelfIcon = when (shelfAppearance.titleIcon) {
+    val shelfIcon = when (if (radioShelf && shelfAppearance.titleIcon !in 0..6) 6 else shelfAppearance.titleIcon) {
         0 -> Icons.Rounded.Movie
         1 -> Icons.Rounded.LiveTv
         2 -> Icons.Rounded.AutoAwesome
@@ -4028,7 +4033,7 @@ private fun MosaicContentShelf(
                         LaunchedEffect(item.id, item.artwork, item.kind, item.title, item.releaseYear, item.imdbId, posterFailed) {
                             if (posterFailed && item.kind in setOf("movie", "series") && posterModel == item.artwork) {
                                 val replacement = try {
-                                    HayalMediaDetailMetadata.load(item.kind, item.title, item.releaseYear, item.imdbId, HayalMediaDetailMetadata.token(shelfContext))?.poster.orEmpty()
+                                    HayalMediaDetailMetadata.load(item.kind, item.title, item.releaseYear, item.imdbId.ifBlank { HayalMediaDetailMetadata.imdbId(item.sourceItemId) }, HayalMediaDetailMetadata.token(shelfContext))?.poster.orEmpty()
                                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {

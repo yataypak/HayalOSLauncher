@@ -197,6 +197,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         updater = source("RemoteContentUpdates.kt")
         self.assertIn('kind = "radio", description', iptv)
         self.assertIn('db.page(kind = "radio", limit = 500)', iptv)
+        self.assertNotIn('setOf("radio-browser","rtsp")', iptv)
+        self.assertIn('key != "widgets"', source("TvThemeCatalog.kt"))
         self.assertIn("oldVersion < 3", index)
         self.assertIn("manualSelectionGeneration!=generation", player)
         self.assertIn("recordWallEnd", player)
@@ -344,7 +346,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         home = source("TvHome.kt")
         for marker in ("matchDetails", "refreshCatalogsIfStale", "turkishSynopsis", "probeTracks", "YouTubeStreamSurface", "playYouTube", "trailerLanguage"):
             self.assertIn(marker, detail)
-        self.assertNotIn('openUrl("https://www.youtube.com/watch?v="+trailerId)', detail)
+        self.assertIn('YouTubeStreamSurface', detail)
+        self.assertIn("YouTube'da aç", detail)
         self.assertIn('kind=? AND source_id<>?', index)
         self.assertIn("query.wikidata.org", metadata)
         self.assertIn("tr.wikipedia.org", metadata)

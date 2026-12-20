@@ -300,7 +300,7 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     private val prefs = context.getSharedPreferences("hayalos_unified_home", 0)
     fun visible(key: String): Boolean {
         revision.intValue
-        return prefs.getBoolean("$themeId.$key", if (themeId == "gold-parchment" && key == "widgets") true else key !in setOf("radio", "widgets"))
+        return prefs.getBoolean("$themeId.$key", if (themeId == "gold-parchment" && key == "widgets") true else key != "widgets")
     }
     fun set(key: String, visible: Boolean) {
         prefs.edit().putBoolean("$themeId.$key", visible).apply()

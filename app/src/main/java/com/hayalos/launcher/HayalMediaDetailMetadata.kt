@@ -25,8 +25,12 @@ internal object HayalMediaDetailMetadata {
     private val imdbPattern=Regex("tt[0-9]{5,12}")
     fun imdbId(value:String)=imdbPattern.find(value)?.value.orEmpty()
     fun normalized(value:String):String=java.text.Normalizer.normalize(value.lowercase(Locale.ROOT).replace('ı','i'),java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"),"").replace(Regex("[^a-z0-9]+")," ").trim()
+    internal fun cleanLookupTitle(value:String):String = value.trim()
+        .replace(Regex("""(?i)^(?:S\s*\d+\s*[:.\- ]*\s*[BE]\s*\d+|\d+\.\s*sezon\s*\d+\.\s*bölüm)\s*[:.\- ]*"""), "")
+        .replace(Regex("""(?i)\s+(?:izle|watch)\s*(?=\(|$)"""), " ")
+        .trim()
     private fun aliases(value:String):Set<String>{
-        val stripped=value.replace(Regex("\\s*\\((?:19|20)\\d{2}\\)\\s*$"),"")
+        val stripped=cleanLookupTitle(value).replace(Regex("\\s*\\((?:19|20)\\d{2}\\)\\s*$"),"")
         return (listOf(stripped, stripped.substringBeforeLast('(',stripped))+Regex("\\(([^()]+)\\)").findAll(stripped).map{it.groupValues[1]}).map{normalized(it)}.filter{it.length>2}.toSet()
     }
     fun sameTitle(a:String,b:String)=aliases(a).intersect(aliases(b)).isNotEmpty()
@@ -122,7 +126,7 @@ internal object HayalMediaDetailMetadata {
         cache[key]?.takeIf{System.currentTimeMillis()-it.first<6*3600000L}?.let{return@withContext it.second}
         var id=imdbId(knownId)
         if(id.isBlank()){
-            val queries=(Regex("\\(([^()]+)\\)").findAll(title).map{it.groupValues[1]}.toList()+title).distinct().take(3)
+            val queries=(Regex("\\(([^()]+)\\)").findAll(title).map{it.groupValues[1]}.toList()+cleanLookupTitle(title)+title).distinct().take(4)
             for(query in queries){
                 val results=runCatching{json("https://v3-cinemeta.strem.io/catalog/"+kind+"/top/search="+Uri.encode(query)+".json").optJSONArray("metas").objects()}.getOrDefault(emptyList())
                 val matches=results.filter{sameTitle(title,it.field("name"))&&compatibleYear(year,it.field("releaseInfo").ifBlank{it.field("year")})}.map{imdbId(it.field("id"))}.filter{it.isNotBlank()}.distinct()
@@ -131,7 +135,7 @@ internal object HayalMediaDetailMetadata {
         }
         if(id.isBlank()&&token.isNotBlank()){
             val type=if(kind=="series")"tv" else "movie"
-            val matches=runCatching{json("https://api.themoviedb.org/3/search/"+type+"?language=tr-TR&query="+Uri.encode(title),token).optJSONArray("results").objects().filter{
+            val matches=runCatching{json("https://api.themoviedb.org/3/search/"+type+"?language=tr-TR&query="+Uri.encode(cleanLookupTitle(title)),token).optJSONArray("results").objects().filter{
                 (sameTitle(title,it.field("title").ifBlank{it.field("name")})||sameTitle(title,it.field("original_title").ifBlank{it.field("original_name")}))&&compatibleYear(year,it.field("release_date").ifBlank{it.field("first_air_date")})
             }}.getOrDefault(emptyList())
             if(matches.size==1){id=runCatching{imdbId(json("https://api.themoviedb.org/3/"+type+"/"+matches.first().optInt("id")+"/external_ids",token).field("imdb_id"))}.getOrDefault("")}

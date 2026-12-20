@@ -677,7 +677,7 @@ object IptvHomeContentRepository {
         )
         // Read every user-configured source, not just Stremio. Home preview does not exhaustively import every catalog.
         val sources = (listOf(builtin,HAYALOS_OPEN_FILMS) + HAYALOS_BUILTIN_IPTV_SOURCES.filter{HayTvSourceConsent.builtInAllowed(appContext,it)} + IptvVault.load(appContext)).distinctBy { it.id }
-            .filterNot { it.type in setOf("radio-browser","rtsp") }
+            .filterNot { it.type == "rtsp" }
         val gate = Semaphore(3)
         coroutineScope {
             sources.map { source -> async {

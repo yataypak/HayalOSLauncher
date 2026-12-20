@@ -65,10 +65,24 @@ import java.util.Locale
         Text(title,color=homeMuted(theme),fontSize=11.sp,modifier=Modifier.width(91.dp))
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){
             if(values.isNullOrEmpty())Text(if(checked)"Akışta bildirilmedi" else "Oynatma sırasında belirlenir",fontSize=11.sp,color=homeMuted(theme))
-            else values.distinct().forEach{DetailTag(it)}
+            else values.distinct().forEach{DetailTag(detailTurkishLabel(it))}
         }
     }
 }
+private fun detailTurkishLabel(value:String):String {
+    val normalized=value.trim().lowercase(Locale.ROOT)
+    return when(normalized){
+        "action" -> "Aksiyon"; "adventure" -> "Macera"; "drama" -> "Dram"; "comedy" -> "Komedi"
+        "science fiction","sci-fi","sci fi" -> "Bilim Kurgu"; "fantasy" -> "Fantastik"; "thriller" -> "Gerilim"
+        "horror" -> "Korku"; "romance" -> "Romantik"; "crime" -> "Suç"; "mystery" -> "Gizem"
+        "documentary" -> "Belgesel"; "animation" -> "Animasyon"; "family" -> "Aile"; "history" -> "Tarih"
+        "war" -> "Savaş"; "western" -> "Vahşi Batı"; "biography" -> "Biyografi"; "music" -> "Müzik"
+        "sport","sports" -> "Spor"; "reality" -> "Gerçek Yaşam"; "talk show" -> "Sohbet Programı"
+        "prerelease" -> "Ön gösterim"; "subscription","flatrate" -> "Abonelik"; "rent" -> "Kiralama"; "buy" -> "Satın alma"; "free" -> "Ücretsiz"; "ads" -> "Reklamlı"
+        else -> value.replace(Regex("""(?i)\bmin\b"""), "dk")
+    }
+}
+
 private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId.ifBlank{m.id},m.packageName,m.intentUri).joinToString("|")
 
 @Composable internal fun HayalMediaDetailDialog(media:MosaicMediaEntry,onDismiss:()->Unit,onPlay:(MosaicMediaEntry)->Unit){
@@ -239,7 +253,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         val initialPlay=remember(trailerId,fullscreen){!fullscreen||trailerRunning}
         FocusBox(modifier,RoundedCornerShape(9.dp),bareSurface=true,scaleOnFocus=false,onClick={
             if(!trailerPlaying){trailerPlaying=true;trailerError=""}
-            else if(trailerError.isNotBlank()){trailerPlaying=false;trailerError="";trailerPlayer=null}
+            else if(trailerError.isNotBlank()){trailerFullscreen=true;trailerError="";trailerPlayer=null;trailerPlaying=true}
             else if(trailerRunning)trailerPlayer?.pause() else trailerPlayer?.play()
         },onLongClick={if(trailerPlaying){trailerFullscreen=!fullscreen}}){focused->
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(Color.Black).border(if(focused)2.dp else 1.dp,if(focused)accent else Color.Transparent,RoundedCornerShape(9.dp)),contentAlignment=Alignment.Center){
@@ -258,7 +272,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             sources.forEach{item->
                 val active=detailSourceKey(item)==detailSourceKey(chosen)
-                DetailButton(item.sourceName.ifBlank{item.subtitle.ifBlank{"Kaynak"}},if(active)Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow,Modifier.width(156.dp),selected=active){chosen=item}
+                DetailButton(detailTurkishLabel(item.sourceName.ifBlank{item.subtitle.ifBlank{"Kaynak"}}),if(active)Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow,Modifier.width(156.dp),selected=active){chosen=item}
             }
         }
     }
@@ -361,7 +375,12 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                     if(rating.isNotBlank())DetailTag("IMDb "+rating+"/10",true)
                                     else if(media.rating.isNotBlank())DetailTag("Kaynak puanı "+media.rating)
                                     listOf(metadata?.year.orEmpty().ifBlank{media.releaseYear},metadata?.runtime.orEmpty()).filter{it.isNotBlank()}.forEach{DetailTag(it)}
-                                    metadata?.genres.orEmpty().ifEmpty{media.genres.split(',').filter{it.isNotBlank()}}.forEach{DetailTag(it.trim())}
+                                    metadata?.genres.orEmpty().ifEmpty{media.genres.split(',').filter{it.isNotBlank()}}.forEach{DetailTag(detailTurkishLabel(it))}
+                                }
+                                if(isSeries){
+                                    val episodes = metadata?.episodes.orEmpty()
+                                    val seasons = episodes.map{it.season}.filter{it>0}.distinct().size
+                                    Text(if(episodes.isEmpty()) "Sezon ve bölüm sayısı doğrulanamadı" else "$seasons sezon • ${episodes.size} katalog bölümü",color=homeMuted(theme),fontSize=11.sp)
                                 }
                                 Text(description.ifBlank{if(lookupDone)"Konu bilgisi bulunamadı." else "İçerik bilgileri yükleniyor…"},color=homeInk(theme),fontSize=13.sp,lineHeight=18.sp,maxLines=if(wide)4 else 5,overflow=TextOverflow.Ellipsis)
                                 if(description.length>170)DetailButton("Konunun tamamı",Icons.Rounded.Info,Modifier.width(155.dp)){synopsis=true}
@@ -372,23 +391,23 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                 sourceCards()
                             }
                         }
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            DetailButton(if(chosen.intentUri.startsWith("https://www.justwatch.com/"))"Yayın yerini ara" else "Seçili kaynaktan oynat",Icons.Rounded.PlayArrow,Modifier.weight(1.5f).focusRequester(mainFocus),primary=true){play()}
-                            if(trailerId.isNotBlank())DetailButton("Fragman",Icons.Rounded.SmartDisplay,Modifier.weight(1f)){runCatching{trailerFocus.requestFocus()};if(!trailerPlaying){trailerPlaying=true;trailerError=""}}
-                            else Text(if(lookupDone)"Fragman bulunamadı" else "Fragman aranıyor…",fontSize=11.sp,color=homeMuted(theme),modifier=Modifier.weight(1f))
-                            if(isSeries)DetailButton("Bölümler",Icons.Rounded.List,Modifier.weight(.7f)){showEpisodes=true}
-                        }
                         if(trailerId.isNotBlank()){
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top){
-                                if(!trailerFullscreen)trailerSurface(Modifier.width(if(wide)320.dp else 208.dp).aspectRatio(16f/9f).focusRequester(trailerFocus),false)
-                                else Box(Modifier.width(if(wide)320.dp else 208.dp).aspectRatio(16f/9f).background(Color.Black),contentAlignment=Alignment.Center){Text("Tam ekran",color=Color.White)}
-                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                                     DetailSection("Fragman • "+if(trailerLanguage.startsWith("tr"))"Türkçe" else if(trailerLanguage.isNotBlank())Locale.forLanguageTag(trailerLanguage).getDisplayLanguage(Locale("tr","TR")) else "Dil doğrulanmadı")
                                     Text("OK: oynat / duraklat • Uzun OK: tam ekran",color=homeMuted(theme),fontSize=11.sp)
-                                    if(trailerError.isNotBlank())Text("Fragman gömülü oynatılamıyor. Yayıncı izin vermiyor olabilir.",color=homeMuted(theme),fontSize=11.sp)
-                                    if(discoveryLoading)Text("Türkçe fragman aranıyor…",color=homeMuted(theme),fontSize=11.sp)
+                                    if(trailerError.isNotBlank())Text("Gömülü oynatma başarısız. Tam ekranda tekrar dene veya YouTube uygulamasını aç.",color=homeMuted(theme),fontSize=11.sp)
+                                    if(trailerError.isNotBlank())DetailButton("YouTube'da aç",Icons.Rounded.SmartDisplay,Modifier.fillMaxWidth()){openUrl("https://www.youtube.com/watch?v="+trailerId)}
                                 }
+                                if(!trailerFullscreen)trailerSurface(Modifier.width(if(wide)250.dp else 160.dp).aspectRatio(16f/9f).focusRequester(trailerFocus),false)
+                                else Box(Modifier.width(if(wide)250.dp else 160.dp).aspectRatio(16f/9f).background(Color.Black),contentAlignment=Alignment.Center){Text("Tam ekran",color=Color.White)}
                             }
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            DetailButton(if(chosen.intentUri.startsWith("https://www.justwatch.com/"))"Yayın yerini ara" else "Seçili kaynaktan oynat",Icons.Rounded.PlayArrow,Modifier.weight(1.5f).focusRequester(mainFocus),primary=true){play()}
+                            if(trailerId.isNotBlank())DetailButton("Fragman",Icons.Rounded.SmartDisplay,Modifier.weight(1f)){if(trailerError.isNotBlank()){trailerFullscreen=true;trailerError="";trailerPlayer=null};trailerPlaying=true;runCatching{trailerFocus.requestFocus()}}
+                            else Text(if(lookupDone)"Fragman bulunamadı" else "Fragman aranıyor…",fontSize=11.sp,color=homeMuted(theme),modifier=Modifier.weight(1f))
+                            if(isSeries)DetailButton("Bölümler",Icons.Rounded.List,Modifier.weight(.7f)){showEpisodes=true}
                         }
                         val providers=(metadata?.providers.orEmpty()+extraProviders).groupBy{HayalMediaDetailMetadata.normalized(it.name)+"|"+it.access}.values.map{group->
                             val local=group.firstOrNull{it.regionVerified}?:group.first()
@@ -399,7 +418,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                                 providers.forEach{provider->
                                     val uri=provider.url.ifBlank{metadata?.providerLink.orEmpty()}
-                                    DetailButton(provider.name+" • "+provider.access+if(provider.regionVerified)" • TR" else "",Icons.Rounded.PlayArrow,Modifier.width(180.dp)){if(uri.isNotBlank())openUrl(uri)}
+                                    DetailButton(provider.name+" • "+detailTurkishLabel(provider.access)+if(provider.regionVerified)" • TR" else "",Icons.Rounded.PlayArrow,Modifier.width(180.dp)){if(uri.isNotBlank())openUrl(uri)}
                                 }
                             }
                             Text("TMDB / JustWatch: TR işaretli sonuçlar Türkiye kataloğuna aittir. WatchHub bağlantılarında ülke ve bölüm erişimi ayrıca kontrol edilir.",fontSize=10.sp,color=homeMuted(theme))
@@ -435,7 +454,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         }
     }
     LaunchedEffect(trailerFullscreen){if(!trailerFullscreen&&trailerPlaying){withFrameNanos{};runCatching{trailerFocus.requestFocus()}}}
-    if(sourceDialog)AlertDialog(onDismissRequest={sourceDialog=false},title={Text("Yayın kaynağı")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){sources.forEach{item->DetailButton(item.sourceName.ifBlank{item.subtitle.ifBlank{"Kaynak"}},Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),selected=detailSourceKey(item)==detailSourceKey(chosen)){chosen=item;sourceDialog=false}}}},confirmButton={TextButton(onClick={sourceDialog=false}){Text("Kapat")}})
+    if(sourceDialog)AlertDialog(onDismissRequest={sourceDialog=false},title={Text("Yayın kaynağı")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){sources.forEach{item->DetailButton(detailTurkishLabel(item.sourceName.ifBlank{item.subtitle.ifBlank{"Kaynak"}}),Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),selected=detailSourceKey(item)==detailSourceKey(chosen)){chosen=item;sourceDialog=false}}}},confirmButton={TextButton(onClick={sourceDialog=false}){Text("Kapat")}})
     program?.let{p->AlertDialog(onDismissRequest={program=null},title={Text(p.title)},text={Column(Modifier.heightIn(max=300.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){Text(dateFormat.format(Date(p.startMillis))+" – "+dateFormat.format(Date(p.endMillis)));if(p.category.isNotBlank())Text(p.category);Text(p.description.ifBlank{"Program açıklaması kaynakta bulunmuyor."})}},confirmButton={TextButton(onClick={program=null}){Text("Kapat")}})}
     if(synopsis)AlertDialog(onDismissRequest={synopsis=false},title={Text(title)},text={Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){Text(description)}},confirmButton={TextButton(onClick={synopsis=false}){Text("Kapat")}})
     if(showCast)AlertDialog(onDismissRequest={showCast=false},title={Text("Oyuncu kadrosu")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){actors.chunked(2).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){row.forEach{a->Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically){if(a.image.isNotBlank())AsyncImage(a.image,a.name,Modifier.size(48.dp),contentScale=ContentScale.Fit);Column{Text(a.name,fontWeight=FontWeight.Bold);Text(a.role,fontSize=11.sp)}}};if(row.size==1)Spacer(Modifier.weight(1f))}}}},confirmButton={TextButton(onClick={showCast=false}){Text("Kapat")}})

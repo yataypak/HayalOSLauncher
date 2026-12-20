@@ -34,9 +34,9 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
             Text("Seçili görünüm: ${theme.title} • Değişiklikler anında kaydedilir.", color = homeMuted(theme), fontSize = 12.sp)
             val context = androidx.compose.ui.platform.LocalContext.current
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                listOf("top" to "Üst menü", "poster" to "Büyük poster", "continue" to "İzlemeye devam et", "movies" to "Filmler",
-                    "series" to "Diziler", "channels" to "Kanallar", "favorite_tv" to "Favori TV", "favorite_radio" to "Favori Radyo",
-                    "radio" to "Radyolar", "widgets" to "Ek widget rafı", "catalog_permission" to "İçerik erişimi hatırlatması", "dock" to "Dock").forEach { (key, label) ->
+                listOf("top" to "Üst menü", "poster" to "Büyük poster", "continue" to "İzlemeye devam et", "movies" to "Film İzle",
+                    "series" to "Dizi İzle", "channels" to "TV İzle", "favorite_tv" to "Favori TV", "favorite_radio" to "Favori Radyo",
+                    "radio" to "Radyo Dinle", "widgets" to "Ek widget rafı", "catalog_permission" to "İçerik erişimi hatırlatması", "dock" to "Dock").forEach { (key, label) ->
                     val visible = sections.visible(key) && when(key) { "continue" -> ui.cfg.wContinue.value; "dock" -> ui.cfg.wDock.value; else -> true }
                     FocusBox(Modifier.fillMaxWidth().height(35.dp), RoundedCornerShape(9.dp), onClick = {
                         sections.set(key, !visible)
@@ -69,8 +69,8 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                     }
                 }
                 Text("RAF SIRALAMASI", color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                val labels = mapOf("favorite_tv" to "Favori TV", "favorite_radio" to "Favori Radyo", "movies" to "Filmler",
-                    "series" to "Diziler", "channels" to "Kanallar", "radio" to "Radyolar", "widgets" to "Widget rafı")
+                val labels = mapOf("favorite_tv" to "Favori TV", "favorite_radio" to "Favori Radyo", "movies" to "Film İzle",
+                    "series" to "Dizi İzle", "channels" to "TV İzle", "radio" to "Radyo Dinle", "widgets" to "Widget rafı")
                 sections.shelfOrder().forEachIndexed { index, key ->
                     androidx.compose.runtime.key(key) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
