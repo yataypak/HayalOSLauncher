@@ -122,10 +122,12 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
             lookupDone=false
             metadata=HayalMediaDetailMetadata.load(media.kind,media.title,media.releaseYear,media.imdbId.ifBlank{media.sourceItemId.ifBlank{media.id}},token)
             lookupDone=true
-            trailerId=metadata?.trailer.orEmpty()
-            trailerLanguage=metadata?.trailerLanguage.orEmpty()
+            val preferred=metadata?.trailer.orEmpty()
+            val preferredLanguage=metadata?.trailerLanguage.orEmpty()
+            if(trailerId.isBlank()||(preferred.isNotBlank()&&preferredLanguage=="tr")){trailerId=preferred;trailerLanguage=preferredLanguage}
             if(trailerId.isBlank()){
-                trailerId=withContext(Dispatchers.IO){runCatching{HayalTrailerRepository.findLatestTrailer(ctx,media.title,media.kind)}.getOrNull()}.orEmpty()
+                val fallback=withContext(Dispatchers.IO){runCatching{HayalTrailerRepository.findLatestTrailer(ctx,media.title,media.kind)}.getOrNull()}.orEmpty()
+                if(trailerId.isBlank())trailerId=fallback
             }
         }
     }
@@ -363,6 +365,21 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                     if(discoveryLoading)Text("Türkçe fragman aranıyor…",color=homeMuted(theme),fontSize=11.sp)
                                 }
                             }
+                        }
+                        val providers=metadata?.providers.orEmpty()
+                        if(providers.isNotEmpty()){
+                            DetailSection("Türkiye'de yayınlayan platformlar")
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                                providers.forEach{provider->
+                                    Column(Modifier.width(120.dp).clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha=.12f)).padding(7.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                        if(provider.logo.isNotBlank())AsyncImage(provider.logo,provider.name,Modifier.size(38.dp),contentScale=ContentScale.Fit)
+                                        Text(provider.name,color=homeInk(theme),fontSize=11.sp,maxLines=2)
+                                        Text(provider.access,color=homeMuted(theme),fontSize=10.sp)
+                                    }
+                                }
+                            }
+                            Text("Yayın bilgisi: TMDB / JustWatch. Bu liste abonelik veya doğrudan oynatma garantisi değildir.",fontSize=10.sp,color=homeMuted(theme))
+                            metadata?.providerLink?.takeIf{it.isNotBlank()}?.let{link->DetailButton("Platformların izleme sayfası",Icons.Rounded.Info,Modifier.fillMaxWidth()){openUrl(link)}}
                         }
                         val fullMovies=discoveredVideos.filter{it.fullMovie}
                         if(fullMovies.isNotEmpty()){
