@@ -174,7 +174,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         recent = source("Pages.kt")
         book = source("HayBookPage.kt")
         shelves = source("HayBookReferenceShelves.kt")
-        self.assertIn('top = 3.dp, bottom = 3.dp', home)
+        self.assertIn('top = 7.dp, bottom = 7.dp', home)
         self.assertIn('if(item.kind=="live")', home)
         self.assertIn('Triple("recent","AÇIKLAR"', home)
         self.assertIn("dockIconSize", dock)
@@ -209,6 +209,19 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("HayBookTextExtraction.createReadableCopy", reader)
         self.assertIn("fun saveExtracted", source("HayBookLibrary.kt"))
 
+    def test_haybook_translation_range_and_compact_headers(self):
+        book = source("HayBookPage.kt")
+        translation = source("HayBookTranslation.kt")
+        lib = source("HayBookLibrary.kt")
+        pages = source("Pages.kt")
+        for marker in ("openTurkishVersion()", "turkishEdition", "translateFirst", "translateLast", "prepareTranslationModels", "ACTION_INSTALL_TTS_DATA", "if(wide)14.dp else 10.dp"):
+            self.assertIn(marker, book)
+        self.assertIn("content.pages.subList(first,last+1)", translation)
+        self.assertIn("prepareLanguages", translation)
+        self.assertIn("turkishCatalogEdition", lib)
+        self.assertIn("Modifier.width(if(compact)120.dp else 200.dp)", pages)
+        self.assertIn("Modifier.width(146.dp).height(40.dp)", pages)
+
     def test_haybook_full_downloads_and_translation(self):
         import collections
         import json
@@ -224,7 +237,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("TAM KİTABI İNDİR", catalog)
         self.assertIn("HayBookDiscovery.wikiSearch", catalog)
         self.assertIn("TranslateLanguage.TURKISH", translation)
-        self.assertIn("content.pages.forEachIndexed", translation)
+        self.assertIn("selected.forEachIndexed", translation)
         self.assertIn("HayBookLibrary.saveTranslation", translation)
         self.assertIn("SHA-256", lib)
         self.assertIn("Eksik EPUB bölümü", lib)
