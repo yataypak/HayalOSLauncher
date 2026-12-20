@@ -35,33 +35,73 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     private val escapePrefs by lazy { getSharedPreferences("hayalos_remote_escape",Context.MODE_PRIVATE) }
     private var escapeFired=false
     private var escapeDownAt=0L
+    private var escapePackage=""
+    private var lastBackPackage=""
+    private var lastBackAt=0L
+    private var backCount=0
+    private val routedMenuKeys=mutableSetOf<Pair<Int,Int>>()
     private val escapeHandler=android.os.Handler(android.os.Looper.getMainLooper())
+    private fun escapeEnabled()=escapePrefs.getBoolean("longBackHome",true)
+    private fun externalPackage():String {
+        val active=runCatching{rootInActiveWindow?.packageName?.toString()}.getOrNull().orEmpty().ifBlank{foregroundPackageName}
+        return active.takeIf{it.isNotBlank()&&it!=packageName&&it!="android"&&it!="com.android.systemui"&&forceStopJob?.isActive!=true}.orEmpty()
+    }
+    private fun returnToHayalHome(){
+        escapeFired=true;backCount=0;lastBackAt=0L
+        val home=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val defaultHome=packageManager.resolveActivity(home,android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        val opened=if(defaultHome==packageName)runCatching{performGlobalAction(GLOBAL_ACTION_HOME)}.getOrDefault(false)else false
+        if(!opened)runCatching{
+            startActivity(Intent(this,com.hayalos.launcher.MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }.onFailure{performGlobalAction(GLOBAL_ACTION_HOME)}
+    }
     private val escapeHome=Runnable {
-        if(escapeDownAt>0L&&!escapeFired&&escapePrefs.getBoolean("longBackHome",false)&&foregroundPackageName.isNotBlank()&&foregroundPackageName!=packageName){
-            escapeFired=true
-            runCatching{performGlobalAction(GLOBAL_ACTION_HOME)}
-        }
+        if(escapeDownAt>0L&&!escapeFired&&escapeEnabled()&&escapePackage.isNotBlank()&&externalPackage()==escapePackage)returnToHayalHome()
     }
     private fun refreshEscapeFilter(){
         val info=serviceInfo?:return
         val flag=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-        val desired=if(escapePrefs.getBoolean("longBackHome",false))info.flags or flag else info.flags and flag.inv()
+        val desired=info.flags or flag
         if(info.flags!=desired){info.flags=desired;serviceInfo=info}
-        if(!escapePrefs.getBoolean("longBackHome",false)){escapeHandler.removeCallbacks(escapeHome);escapeDownAt=0L}
+        if(!escapeEnabled()){escapeHandler.removeCallbacks(escapeHome);escapeDownAt=0L;backCount=0}
     }
     private val escapeListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->if(key=="longBackHome")refreshEscapeFilter()}
     override fun onKeyEvent(event:android.view.KeyEvent):Boolean{
-        if(event.keyCode==android.view.KeyEvent.KEYCODE_BACK&&escapePrefs.getBoolean("longBackHome",false)){
-            when(event.action){
-                android.view.KeyEvent.ACTION_DOWN->if(event.repeatCount==0){
-                    escapeFired=false;escapeDownAt=event.downTime
-                    escapeHandler.removeCallbacks(escapeHome)
-                    if(foregroundPackageName.isNotBlank()&&foregroundPackageName!=packageName)escapeHandler.postDelayed(escapeHome,1200)
-                }
-                android.view.KeyEvent.ACTION_UP->{escapeHandler.removeCallbacks(escapeHome);escapeDownAt=0L;escapeFired=false}
+        // Secondary route for physical MENU, only while HayalOS owns the focused window.
+        if(com.hayalos.launcher.isHayalMenuKey(event)||event.keyCode==android.view.KeyEvent.KEYCODE_APP_SWITCH){
+            val id=event.deviceId to event.keyCode
+            if(event.action==android.view.KeyEvent.ACTION_UP&&routedMenuKeys.remove(id)){
+                com.hayalos.launcher.MainActivity.routeMenuFromAccessibility(event);return true
+            }
+            if(event.action==android.view.KeyEvent.ACTION_DOWN){
+                if(event.repeatCount>0&&id in routedMenuKeys)return true
+                if(event.repeatCount==0&&com.hayalos.launcher.MainActivity.routeMenuFromAccessibility(event)){routedMenuKeys.add(id);return true}
             }
         }
-        // Normal BACK, including its matching down/up events, remains owned by the active app.
+        val isBack=event.keyCode==android.view.KeyEvent.KEYCODE_BACK||
+            (event.keyCode==android.view.KeyEvent.KEYCODE_UNKNOWN&&event.scanCode==158)
+        if(isBack&&escapeEnabled()){
+            when(event.action){
+                android.view.KeyEvent.ACTION_DOWN->if(event.repeatCount==0){
+                    escapeFired=false;escapeDownAt=android.os.SystemClock.elapsedRealtime()
+                    escapePackage=externalPackage()
+                    escapeHandler.removeCallbacks(escapeHome)
+                    if(escapePackage.isNotBlank())escapeHandler.postDelayed(escapeHome,1200)
+                }
+                android.view.KeyEvent.ACTION_UP->{
+                    escapeHandler.removeCallbacks(escapeHome)
+                    val now=android.os.SystemClock.elapsedRealtime()
+                    if(!event.isCanceled&&!escapeFired&&escapeDownAt>0L&&escapePackage.isNotBlank()&&externalPackage()==escapePackage){
+                        backCount=if(lastBackPackage==escapePackage&&now-lastBackAt in 1L..1800L)backCount+1 else 1
+                        lastBackPackage=escapePackage;lastBackAt=now
+                        if(backCount>=3)returnToHayalHome()
+                    }else{backCount=0;lastBackAt=0L}
+                    escapeDownAt=0L;escapePackage="";escapeFired=false
+                }
+            }
+        }
+        // Preserve ordinary BACK down and up events for the foreground app.
         return super.onKeyEvent(event)
     }
     private var forceStopJob: kotlinx.coroutines.Job? = null
