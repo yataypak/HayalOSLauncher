@@ -22,6 +22,10 @@ internal class HayTvRecordingControl {
     @Volatile var stopRequested = false
 }
 
+internal data class HayRecordingMeta(val kind:String="live",val series:String="",val season:String="",val episode:String="",val year:String="",val date:String="") {
+    fun json()=org.json.JSONObject().put("kind",kind).put("series",series).put("season",season).put("episode",episode).put("year",year).put("date",date)
+}
+
 internal class HayTvLocalTimeshift(
     context: Context,
     private val streamUrl: String,
@@ -29,7 +33,9 @@ internal class HayTvLocalTimeshift(
     private val maxWindowSeconds: Int = 600,
     private val maxBytes: Long = 128L * 1024 * 1024,
     private val recordingTitle: String? = null,
-    private val recordingControl: HayTvRecordingControl? = null
+    private val recordingControl: HayTvRecordingControl? = null,
+    private val recordingMeta:HayRecordingMeta=HayRecordingMeta(),
+    private val vod:Boolean=false
 ) {
     private val folder = File(if (recordingTitle == null) context.cacheDir else File(context.filesDir, "haytv_recordings"), "haytv-dvr-" + java.util.UUID.randomUUID())
     private val manifest = File(folder, "index.m3u8")
@@ -107,7 +113,7 @@ internal class HayTvLocalTimeshift(
 
     private fun parse(address: String, text: String): List<Segment> {
         val list = lines(text)
-        require(list.none { it.startsWith("#EXT-X-ENDLIST") }) { "Bu HLS kaynağı canlı yayın değil." }
+        require(vod || list.none { it.startsWith("#EXT-X-ENDLIST") }) { "Bu HLS kaynağı canlı yayın değil." }
         val first = list.firstOrNull { it.startsWith("#EXT-X-MEDIA-SEQUENCE:") }?.substringAfter(':')?.toLongOrNull() ?: 0L
         val target = list.firstOrNull { it.startsWith("#EXT-X-TARGETDURATION:") }?.substringAfter(':')?.toIntOrNull() ?: 6
         require(target in 1..120) { "HLS hedef süresi geçersiz." }
@@ -185,11 +191,15 @@ internal class HayTvLocalTimeshift(
             var observedSequence: Long? = null
             while (recordingControl?.stopRequested != true) {
                 val (address, data) = fetch(media, 1024 * 1024)
-                val entries = parse(address, data.toString(Charsets.UTF_8))
+                val playlistText=data.toString(Charsets.UTF_8)
+                val entries = parse(address, playlistText)
+                if(vod)require(playlistText.lineSequence().any{it.trim()=="#EXT-X-ENDLIST"}){"Tamamlanmış VOD listesi gerekli."}
                 val last = if(recordingControl != null) observedSequence else lastSourceSequence
-                val fresh = if (last == null) entries.takeLast(3) else entries.filter { it.sequence > last }
+                val fresh = if (last == null) {if(vod)entries else entries.takeLast(3)} else entries.filter { it.sequence > last }
                 for (segment in fresh) {
                     if (recordingControl?.stopRequested == true) break
+                    while(vod&&recordingControl?.paused==true&&recordingControl.stopRequested!=true)delay(200)
+                    if(recordingControl?.stopRequested==true)break
                     if (recordingControl?.paused == true) {
                         observedSequence=segment.sequence;lastNew=SystemClock.elapsedRealtime();continue
                     }
@@ -204,7 +214,7 @@ internal class HayTvLocalTimeshift(
                     ready = true
                     withContext(Dispatchers.Main) { onReady(android.net.Uri.fromFile(manifest).toString()) }
                 }
-                if(recordingControl?.stopRequested == true)break
+                if(vod||recordingControl?.stopRequested == true)break
                 require(SystemClock.elapsedRealtime() - lastNew < 45_000L) { "Yerel canlı yayın güncellenmiyor." }
                 delay((targetSeconds * 500L).coerceIn(1000L, 6000L))
             }
@@ -212,6 +222,7 @@ internal class HayTvLocalTimeshift(
             if (recordingTitle != null && saved.isNotEmpty()) {
                 try {
                     publish(finalized = true)
+                    File(folder, "metadata.json").writeText(recordingMeta.json().toString())
                     File(folder, "title.txt").writeText(recordingTitle.take(200))
                 } catch (_: Exception) { folder.deleteRecursively() }
             } else folder.deleteRecursively()
@@ -219,14 +230,15 @@ internal class HayTvLocalTimeshift(
     }
 }
 
-internal data class HayTvRecording(val id: String, val title: String, val uri: String, val bytes: Long, val created: Long)
+internal data class HayTvRecording(val id: String, val title: String, val uri: String, val bytes: Long, val created: Long,val meta:HayRecordingMeta=HayRecordingMeta())
 internal object HayTvRecordings {
     private fun root(context: Context) = File(context.filesDir, "haytv_recordings")
     fun list(context: Context): List<HayTvRecording> = root(context).listFiles().orEmpty().mapNotNull { folder ->
         val manifest = File(folder, "index.m3u8")
         val title = File(folder, "title.txt")
         if (!folder.isDirectory || !title.isFile || !manifest.isFile) return@mapNotNull null
-        HayTvRecording(folder.name, title.readText().take(200), android.net.Uri.fromFile(manifest).toString(), folder.listFiles().orEmpty().sumOf { it.length() }, title.lastModified())
+        val meta=runCatching{org.json.JSONObject(File(folder,"metadata.json").readText())}.getOrNull()
+        HayTvRecording(folder.name, title.readText().take(200), android.net.Uri.fromFile(manifest).toString(), folder.listFiles().orEmpty().sumOf { it.length() }, title.lastModified(),HayRecordingMeta(meta?.optString("kind","live")?:"live",meta?.optString("series").orEmpty(),meta?.optString("season").orEmpty(),meta?.optString("episode").orEmpty(),meta?.optString("year").orEmpty(),meta?.optString("date").orEmpty()))
     }.sortedByDescending { it.created }
     fun delete(context: Context, id: String): Boolean {
         if (!id.matches(Regex("haytv-dvr-[0-9a-fA-F-]{36}"))) return false
