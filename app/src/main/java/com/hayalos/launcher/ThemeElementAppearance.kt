@@ -460,13 +460,15 @@ fun ThemeElementAppearanceDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp),
                     onClick = { change((value - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
-                Text(names.getOrElse(value) { names.last() }, color = Color(0xFFB9C8DA), fontSize = 10.sp)
+                Text(names.getOrElse(value) { names.last() }+"  ("+(value+1)+"/"+names.size+")", color = Color(0xFFEAF1FA), fontSize = 12.sp)
                 FocusBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(7.dp),
                     onClick = { change((value + 1).coerceAtMost(names.lastIndex)) }) { Text("+", color = Color.White) }
             }
         }
     }
 
+    var appearanceGroup by remember(elementId,themeId){mutableStateOf(0)}
+    val appearanceGroups=listOf("Hazır tasarımlar","Renkler","Boyut ve köşeler","Çerçeve ve başlık","Görsel konumu","Gölge ve animasyon","Yazı, ikon ve arka plan")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxWidth(.92f).widthIn(max = 900.dp).heightIn(max = 820.dp)
@@ -479,6 +481,13 @@ fun ThemeElementAppearanceDialog(
             Text("Alan: $elementLabel  •  Tema: $themeId", color = Color(0xFF91A6C0), fontSize = 10.sp)
             Text("Bu penceredeki değişiklikler yalnızca seçili öğeye uygulanır. Renk, boyut ve efektleri aşağıdaki önizlemeden takip edebilirsin.", color = Color(0xFFB9C8DA), fontSize = 10.sp)
             Text("CANLI ÖNİZLEME • DEĞİŞİKLİKLER ANINDA UYGULANIR", color = Color(0xFF75D8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            appearanceGroups.withIndex().toList().chunked(3).forEach{row->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    row.forEach{(i,name)->FocusBox(Modifier.weight(1f).height(36.dp),RoundedCornerShape(8.dp),selected=appearanceGroup==i,onClick={appearanceGroup=i}){focused->Text(name,color=Color.White,fontSize=11.sp,maxLines=2)}}
+                    repeat(3-row.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+            if(appearanceGroup==0){
             Text("HAZIR TASARIMLAR", color = Color(0xFF75D8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text("Tek dokunuşla görünüm uygula; ardından renk, boyut ve efektleri ayrıca değiştirebilirsin.",
                 color = Color(0xFFB9C8DA), fontSize = 9.sp)
@@ -508,6 +517,7 @@ fun ThemeElementAppearanceDialog(
                     repeat(3 - presetRow.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            }
             val previewShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[appearance.radius.coerceIn(0, 5)].dp)
             val previewFont = themeElementFontFamily(appearance)
             val previewBorderBrush = when (appearance.borderStyle.coerceIn(0, 3)) {
@@ -516,7 +526,7 @@ fun ThemeElementAppearanceDialog(
                 3 -> Brush.sweepGradient(listOf(Color(appearance.border), Color(appearance.glowColor), Color(appearance.shadowColor), Color(appearance.border)))
                 else -> Brush.linearGradient(listOf(Color(appearance.border), Color(appearance.border)))
             }
-            Box(Modifier.fillMaxWidth().height(62.dp * (0.70f + appearance.height.coerceIn(0, 4) * 0.15f))
+            Box(Modifier.fillMaxWidth(.55f + appearance.width.coerceIn(0,4)*.11f).height(62.dp * (0.70f + appearance.height.coerceIn(0, 4) * 0.15f))
                 .then(themeElementMotion(appearance))
                 .then(if (appearance.shadow > 0) Modifier.shadow((appearance.shadow * 2).dp, previewShape, ambientColor = Color(appearance.shadowColor), spotColor = Color(appearance.shadowColor)) else Modifier)
                 .then(if (appearance.glow > 0) Modifier.shadow((appearance.glow * 4).dp, previewShape, clip = false,
@@ -596,7 +606,7 @@ fun ThemeElementAppearanceDialog(
                                         .border(if (selected == color || focused) 2.dp else 1.dp,
                                             if (selected == color || focused) Color.White else Color.White.copy(alpha = .35f),
                                             RoundedCornerShape(6.dp)))
-                                    Text(paletteNames[index], color = Color.White, fontSize = 8.sp,
+                                    Text(paletteNames[index], color = Color.White, fontSize = 10.sp,
                                         fontWeight = if (selected == color) FontWeight.Bold else FontWeight.Normal,
                                         maxLines = 1)
                                 }
@@ -606,6 +616,7 @@ fun ThemeElementAppearanceDialog(
                     }
                 }
             }
+            if(appearanceGroup==1){
             Text("RENKLER", color = Color(0xFF75D8FF), fontSize = 10.sp)
             colorOptions("Arka plan rengi", appearance.background) { update(appearance.copy(background = it)) }
             inheritButton("background")
@@ -619,6 +630,8 @@ fun ThemeElementAppearanceDialog(
                 colorOptions("Işıma rengi", appearance.glowColor) { update(appearance.copy(glowColor = it)) }
                 inheritButton("glowColor")
             }
+            }
+            if(appearanceGroup==2){
             Text("BOYUT VE ŞEKİL", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Köşe / şekil", appearance.radius, listOf("Keskin", "Az yuvarlak", "Yuvarlak", "Oval", "Hap", "Tam yuvarlak")) { update(appearance.copy(radius = it)) }
             if (elementId.startsWith("shelf.")) {
@@ -631,6 +644,8 @@ fun ThemeElementAppearanceDialog(
             inheritButton("width")
             step("Yükseklik", appearance.height, listOf("Çok kısa", "Kısa", "Normal", "Uzun", "Çok uzun")) { update(appearance.copy(height = it)) }
             inheritButton("height")
+            }
+            if(appearanceGroup==3){
             Text("ÇERÇEVE VE YAZI", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Çerçeve kalınlığı", appearance.borderWidth, listOf("Kapalı", "İnce", "Normal", "Kalın", "Çok kalın")) { update(appearance.copy(borderWidth = it)) }
             inheritButton("borderWidth")
@@ -663,6 +678,8 @@ fun ThemeElementAppearanceDialog(
             step("Kapak karartma", appearance.overlay, listOf("Yok", "Çok hafif", "Hafif", "Orta", "Sinematik")) { update(appearance.copy(overlay = it)) }
             step("Afiş görsel yerleşimi", appearance.artworkFit, listOf("Otomatik", "Kırp / kapla", "Tamamını sığdır", "Esnet")) { update(appearance.copy(artworkFit = it)) }
             inheritButton("artworkFit")
+            }
+            if(appearanceGroup==4){
             Text("GÖRSEL KONUMLANDIRMA", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Yatay konum", appearance.artworkPositionX, listOf("En sol", "Sol", "Orta", "Sağ", "En sağ")) { update(appearance.copy(artworkPositionX = it)) }
             inheritButton("artworkPositionX")
@@ -684,6 +701,8 @@ fun ThemeElementAppearanceDialog(
                     }
                 }
             }
+            }
+            if(appearanceGroup==5){
             Text("DERİNLİK VE HAREKET", color = Color(0xFF75D8FF), fontSize = 10.sp)
             step("Gölge", appearance.shadow, listOf("Kapalı", "Hafif", "Orta", "Belirgin")) { update(appearance.copy(shadow = it)) }
             inheritButton("shadow")
@@ -691,6 +710,8 @@ fun ThemeElementAppearanceDialog(
             inheritButton("glow")
             step("Animasyon", appearance.animation, animations) { update(appearance.copy(animation = it)) }
             inheritButton("animation")
+            }
+            if(appearanceGroup==6){
             Text("YAZI VE HAZIR PAKETLER", color = Color(0xFF75D8FF), fontSize = 10.sp)
             Text("YAZI TİPİ ÖNİZLEMELERİ", color = Color(0xFFB9C8DA), fontSize = 9.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -715,7 +736,7 @@ fun ThemeElementAppearanceDialog(
                             verticalArrangement = Arrangement.Center) {
                             Text(glyph, color = themeElementIconTint(appearance.copy(iconPack = index),
                                 if (focused) Color.White else Color(0xFFB9C8DA), Color(0xFF75D8FF)), fontSize = 17.sp)
-                            Text(icons[index], color = Color.White, fontSize = 6.sp, maxLines = 1)
+                            Text(icons[index], color = Color.White, fontSize = 9.sp, maxLines = 2)
                         }
                     }
                 }
@@ -736,10 +757,11 @@ fun ThemeElementAppearanceDialog(
                             verticalArrangement = Arrangement.Center) {
                             Box(Modifier.fillMaxWidth().height(23.dp).clip(RoundedCornerShape(4.dp))
                                 .background(sample).border(if (focused) 1.5.dp else .5.dp, Color.White.copy(alpha = .65f), RoundedCornerShape(4.dp)))
-                            Text(name, color = Color.White, fontSize = 6.sp, maxLines = 1)
+                            Text(name, color = Color.White, fontSize = 9.sp, maxLines = 2)
                         }
                     }
                 }
+            }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(8.dp),
