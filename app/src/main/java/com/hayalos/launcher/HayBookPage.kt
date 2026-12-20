@@ -63,6 +63,49 @@ private fun bookAxisDirection(x:Float,y:Float):Int? {
     else if(y>0)NativeKey.KEYCODE_DPAD_DOWN else NativeKey.KEYCODE_DPAD_UP
 }
 
+private data class BookNarration(val label:String,val rate:Float,val tone:Float,val sample:String)
+private val bookNarrations=listOf(
+    BookNarration("Doğal roman",1f,1f,"Sabah güneşi pencereden içeri süzüldü. Yeni bir gün başlıyordu."),
+    BookNarration("Çocuk masalı",.88f,1.12f,"Bir varmış, bir yokmuş. Küçük tavşan ormanda yeni bir arkadaş arıyormuş!"),
+    BookNarration("Uyku masalı",.74f,.92f,"Ay ışığı usulca parladı. Minik kuş gözlerini kapatıp tatlı bir uykuya daldı."),
+    BookNarration("Macera",1.04f,1.04f,"Haydi, acele et! Gizli kapının ardında bizi ne bekliyor?"),
+    BookNarration("Fantastik",.88f,.94f,"Sislerin arasından büyülü bir ışık yükseldi."),
+    BookNarration("Romantik",.87f,1.02f,"Yıllar sonra karşılaştıklarında bir gülümseme her şeyi anlattı."),
+    BookNarration("Gizem ve korku",.83f,.83f,"Koridorda bir ses duyuldu. Kimse orada olmamalıydı."),
+    BookNarration("Tarih ve belgesel",.94f,.92f,"Bu dönemde şehirlerin gelişiminde ticaretin önemli bir rolü vardı."),
+    BookNarration("Eğitim ve sınav",.86f,1f,"Soruyu dikkatle okuyalım. Her seçeneği ayrı ayrı değerlendirelim."),
+    BookNarration("Şiir",.8f,1f,"Bir yaprak düşer sessizce, rüzgâr söyler eski bir şarkıyı."),
+    BookNarration("Mizah",1.03f,1.1f,"Kedi aynadaki kendisini görünce şaşkınlıkla geri sıçradı!"),
+    BookNarration("Özel ayarlar",1f,1f,"HayBook seslendirme denemesi.")
+)
+private fun automaticBookNarration(hint:String):Int {
+    val h=hint.lowercase(Locale("tr","TR"))
+    return when {
+        listOf("uyku","ninni").any{it in h}->2
+        listOf("çocuk","masal","okul öncesi").any{it in h}->1
+        listOf("ehliyet","sınav","eğitim","ders","bilim").any{it in h}->8
+        listOf("şiir","poetry").any{it in h}->9
+        listOf("tarih","belgesel","biyografi").any{it in h}->7
+        listOf("korku","gerilim","polisiye","gizem").any{it in h}->6
+        listOf("romantik","aşk").any{it in h}->5
+        listOf("fantastik","fantasy").any{it in h}->4
+        listOf("macera","aksiyon").any{it in h}->3
+        listOf("mizah","komedi").any{it in h}->10
+        else->0
+    }
+}
+private fun narrationSegmentEnd(text:String,start:Int,expressive:Boolean):Int {
+    val limit=(start+minOf(2800,TextToSpeech.getMaxSpeechInputLength())).coerceAtMost(text.length)
+    if(start>=limit)return limit
+    if(expressive){
+        val sentence=(start until limit).firstOrNull{i->text[i] in ".!?\n" && (i+1==text.length||text[i+1].isWhitespace())}
+        if(sentence!=null)return sentence+1
+    }
+    if(limit==text.length)return limit
+    val gap=text.lastIndexOf(' ',limit-1)
+    return if(gap>start)gap+1 else limit
+}
+
 private val BookGold=Color(0xFFE9C17B)
 private val BookInk=Color(0xFFF5E6D0)
 private val BookMuted=Color(0xFFBDAA90)
@@ -115,7 +158,7 @@ internal class BookSpeech(ctx:Context,enginePackage:String,private val event:(In
             override fun onRangeStart(id:String?,start:Int,end:Int,frame:Int){handler.post{if(!closed&&id==generation.toString())event(base+start,base+end,false,"")}}
         })
     }
-    fun speak(text:String,start:Int,speed:Float,language:String,voice:String,pitch:Float=1f,allowNetwork:Boolean=false):Boolean{
+    fun speak(text:String,start:Int,speed:Float,language:String,voice:String,pitch:Float=1f,allowNetwork:Boolean=false,endExclusive:Int=text.length):Boolean{
         val t=engine?:return false
         if(!ready)return false
         val available=t.setLanguage(Locale.forLanguageTag(language))
@@ -126,7 +169,11 @@ internal class BookSpeech(ctx:Context,enginePackage:String,private val event:(In
         if(!allowNetwork&&t.voice?.isNetworkConnectionRequired==true){status="Çevrimdışı ses bulunamadı; bir ses paketi yükle veya çevrimiçi seslere izin ver.";return false}
         t.setPitch(pitch.coerceIn(.65f,1.4f));t.setSpeechRate(speed);base=start.coerceIn(0,text.length);if(base==text.length)return false
         generation++
-        return t.speak(text.substring(base),TextToSpeech.QUEUE_FLUSH,null,generation.toString())==TextToSpeech.SUCCESS
+        val end=endExclusive.coerceIn(base,text.length)
+        if(end<=base)return false
+        val result=t.speak(text.substring(base,end),TextToSpeech.QUEUE_FLUSH,null,generation.toString())==TextToSpeech.SUCCESS
+        if(!result)status="Seslendirme başlatılamadı"
+        return result
     }
     fun voices(language:String,allowNetwork:Boolean):List<android.speech.tts.Voice> = engine?.voices.orEmpty().filter{it.locale.language==Locale.forLanguageTag(language).language&&(allowNetwork||!it.isNetworkConnectionRequired)&&"notInstalled" !in it.features.orEmpty()}.sortedWith(compareByDescending<android.speech.tts.Voice>{it.quality}.thenBy{it.name})
     fun engines():List<TextToSpeech.EngineInfo> = engine?.engines.orEmpty().sortedBy{it.label}
@@ -177,6 +224,9 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     var enginePackage by rememberSaveable{mutableStateOf(prefs.getString("engine","").orEmpty())}
     var pitch by rememberSaveable{mutableFloatStateOf(prefs.getFloat("pitch",1f).coerceIn(.65f,1.4f))}
     var allowNetwork by rememberSaveable{mutableStateOf(prefs.getBoolean("networkVoice",false))}
+    var narrationMode by rememberSaveable{mutableIntStateOf(prefs.getInt("narrationMode",-1).coerceIn(-1,bookNarrations.lastIndex))}
+    var expressive by rememberSaveable{mutableStateOf(prefs.getBoolean("expressive",true))}
+    var speechChunkEnd by remember{mutableIntStateOf(0)}
     var previewing by remember{mutableStateOf(false)}
     var languageOverride by rememberSaveable{mutableStateOf("")}
     var speakPage by remember{mutableIntStateOf(0)}
@@ -195,6 +245,9 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     val book=books.firstOrNull{it.id==chosen}
     val audio=book?.let{HayBookLibrary.isAudio(it)}==true
     val language=languageOverride.ifBlank{val tagged=book?.let{HayBookLibrary.tags(ctx,it.id).language};val known=mapOf("Türkçe" to "tr-TR","İngilizce" to "en-US","Arapça" to "ar","Almanca" to "de","Fransızca" to "fr","İspanyolca" to "es")[tagged];val origin=book?.origin.orEmpty();if(known!=null)known else if(origin.startsWith("Gutenberg")){val code=origin.substringAfter(" • ","en");if(code=="tr")"tr-TR" else if(code=="en")"en-US" else code}else "tr-TR"}
+    val narrationTags=book?.let{remember(it.id,tagRefresh){HayBookLibrary.tags(ctx,it.id)}}
+    val activeNarration=if(narrationMode<0)automaticBookNarration(listOf(book?.title.orEmpty(),book?.origin.orEmpty(),narrationTags?.genre.orEmpty(),narrationTags?.age.orEmpty()).joinToString(" ")) else narrationMode
+    val narration=bookNarrations[activeNarration]
     val total=loaded?.count?:0
     val textPages=loaded?.pages.orEmpty()
     val first=remember{FocusRequester()}
@@ -228,11 +281,24 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     LaunchedEffect(chosen,book){loaded=null;loadedId="";stopSpeech();val b=book?:return@LaunchedEffect;val pos=HayBookLibrary.position(ctx,b.id);page=pos.page;speakPage=page;offset=pos.offset;audioMs=pos.audio;audioSeek=-1;marks=HayBookLibrary.marks(ctx,b.id);notes=HayBookLibrary.notes(ctx,b.id);try{loaded=withContext(Dispatchers.IO){HayBookLibrary.load(b)};speakPage=page.coerceIn(0,(loaded!!.count-1).coerceAtLeast(0));page=spreadStart(speakPage);offset=offset.coerceIn(0,loaded!!.pages.getOrNull(speakPage)?.length?:0);speakEnd=offset;loadedId=b.id}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Kitap okunamadı."}}}
     LaunchedEffect(chosen,page,offset,audioMs,speakPage,loaded){if(chosen.isNotBlank()&&loaded!=null)savePosition()}
     LaunchedEffect(font,spacing,theme,texture,brightness,serif,doublePage,speed,tracking){prefs.edit().putInt("font",font).putInt("spacing",spacing).putInt("theme",theme).putInt("texture",texture).putFloat("brightness",brightness).putBoolean("serif",serif).putBoolean("double",doublePage).putFloat("speed",speed).putBoolean("tracking",tracking).apply()}
-    fun startSpeech(index:Int,start:Int){if(book?.origin?.startsWith("Tanzil Quran Text")==true)return;val text=textPages.getOrNull(index)?:return;speakPage=index;offset=start.coerceIn(0,text.length);speakEnd=offset;speaking=speech.speak(text,offset,speed,language,voice,pitch,allowNetwork);if(!speaking)error=speech.status}
+    fun startSpeech(index:Int,start:Int){
+        if(book?.origin?.startsWith("Tanzil Quran Text")==true)return
+        val text=textPages.getOrNull(index)?:return
+        speakPage=index;offset=start.coerceIn(0,text.length);speakEnd=offset
+        speechChunkEnd=narrationSegmentEnd(text,offset,expressive)
+        val part=text.substring(offset,speechChunkEnd).trimEnd()
+        val lively=expressive&&part.endsWith("!")
+        val question=expressive&&part.endsWith("?")
+        val rate=(speed*narration.rate*(if(lively)1.05f else if(question).96f else 1f)).coerceIn(.6f,1.8f)
+        val tone=(pitch*narration.tone*(if(lively)1.06f else if(question)1.03f else 1f)).coerceIn(.65f,1.4f)
+        speaking=speech.speak(text,offset,rate,language,voice,tone,allowNetwork,speechChunkEnd)
+        if(!speaking)error=speech.status
+    }
+    LaunchedEffect(narrationMode,expressive){prefs.edit().putInt("narrationMode",narrationMode).putBoolean("expressive",expressive).apply()}
     LaunchedEffect(enginePackage,voice,pitch,allowNetwork){prefs.edit().putString("engine",enginePackage).putString("voice",voice).putFloat("pitch",pitch).putBoolean("networkVoice",allowNetwork).apply()}
     SideEffect{speechEvent={s,e,done,msg->
         if(previewing){if(done||msg.isNotBlank()){previewing=false;if(msg.isNotBlank())error=msg}}else
-        if(msg.isNotBlank()){error=msg;stopSpeech()}else if(done){if(speaking&&autoRead&&speakPage+1<textPages.size){val next=speakPage+1;page=spreadStart(next);startSpeech(next,0)}else{offset=textPages.getOrNull(speakPage)?.length?:0;speaking=false}}else{offset=s;speakEnd=e}
+        if(msg.isNotBlank()){error=msg;stopSpeech()}else if(done){if(speaking&&speechChunkEnd<(textPages.getOrNull(speakPage)?.length?:0)){val current=textPages[speakPage];var next=speechChunkEnd;while(next<current.length&&current[next].isWhitespace())next++;if(next<current.length)startSpeech(speakPage,next)else{offset=current.length;speaking=false;if(autoRead&&speakPage+1<textPages.size){val following=speakPage+1;page=spreadStart(following);startSpeech(following,0)}}}else if(speaking&&autoRead&&speakPage+1<textPages.size){val next=speakPage+1;page=spreadStart(next);startSpeech(next,0)}else{offset=textPages.getOrNull(speakPage)?.length?:0;speaking=false}}else{offset=s;speakEnd=e}
     }}
     fun jump(next:Int,nextOffset:Int=0){if(total<=0)return;stopSpeech();speakPage=next.coerceIn(0,total-1);page=spreadStart(speakPage);offset=nextOffset.coerceIn(0,textPages.getOrNull(speakPage)?.length?:0);speakEnd=(offset+1).coerceAtMost(textPages.getOrNull(speakPage)?.length?:0)}
     fun turn(delta:Int,spread:Boolean=doublePage&&landscape){
@@ -465,12 +531,18 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                         val quality=when{v.quality>=400->"Çok yüksek";v.quality>=300->"Yüksek";else->"Standart"}
                         BookKey("Ses "+(i+1)+" • "+quality+" • "+(if(v.isNetworkConnectionRequired)"Çevrimiçi" else "Çevrimdışı")+"\n"+v.name,Icons.Rounded.RecordVoiceOver,Modifier.fillMaxWidth(),voice==v.name){stopSpeech();voice=v.name}
                     }
-                    Text("Anlatım profili • ses yüksekliği değil, ton ve hız",color=BookGold,fontSize=12.sp)
-                    listOf(Triple("Doğal anlatım",1f,1f),Triple("Sakin anlatım",.86f,.9f),Triple("Canlı anlatım",1.08f,1.08f),Triple("Derin anlatım",.90f,.78f)).forEach{v->BookKey(v.first,Icons.Rounded.Tune,Modifier.fillMaxWidth(),speed==v.second&&pitch==v.third){stopSpeech();speed=v.second;pitch=v.third}}
+                    Text("Anlatım profili • "+narration.label,color=BookGold,fontSize=12.sp)
+                    BookKey("Kitap türüne göre otomatik anlatım",Icons.Rounded.AutoAwesome,Modifier.fillMaxWidth(),narrationMode<0){stopSpeech();narrationMode=-1}
+                    bookNarrations.forEachIndexed{i,n->BookKey(n.label,Icons.Rounded.RecordVoiceOver,Modifier.fillMaxWidth(),narrationMode==i){stopSpeech();narrationMode=i}}
+                    BookKey("Cümleye göre hız ve ton",Icons.Rounded.Tune,Modifier.fillMaxWidth(),expressive){stopSpeech();expressive=!expressive}
+                    Text("Anlatım profilleri ses motorunun hız ve tonunu ayarlar; ayrı bir çocuk sesi veya gerçek duygu modeli değildir.",color=BookMuted,fontSize=11.sp)
+                    listOf(Triple("Doğal anlatım",1f,1f),Triple("Sakin anlatım",.86f,.9f),Triple("Canlı anlatım",1.08f,1.08f),Triple("Derin anlatım",.90f,.78f)).forEach{v->BookKey(v.first,Icons.Rounded.Tune,Modifier.fillMaxWidth(),speed==v.second&&pitch==v.third){stopSpeech();narrationMode=bookNarrations.lastIndex;speed=v.second;pitch=v.third}}
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Ton −",Icons.Rounded.Remove,Modifier.weight(1f)){stopSpeech();pitch=(pitch-.1f).coerceAtLeast(.65f)};BookKey("Ton +",Icons.Rounded.Add,Modifier.weight(1f)){stopSpeech();pitch=(pitch+.1f).coerceAtMost(1.4f)}}
                     Text("Ton: "+"%.2f".format(pitch)+" • Hız: "+"%.2f".format(speed),color=BookMuted,fontSize=11.sp)
-                    BookKey(if(previewing)"Örnek sesi durdur" else "Örnek sesi dinle",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){if(previewing)stopSpeech()else{stopSpeech();previewing=true;val example=if(language.startsWith("en"))"Welcome to HayBook. Enjoy your reading journey." else "HayBook'a hoş geldiniz. Kitapların dünyasında keyifli bir yolculuk dileriz.";if(!speech.speak(example,0,speed,language,voice,pitch,allowNetwork)){previewing=false;error=speech.status}}}
+                    BookKey(if(previewing)"Örnek sesi durdur" else "Örnek sesi dinle",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){if(previewing)stopSpeech()else{stopSpeech();previewing=true;val example=if(language.startsWith("en"))"Welcome to HayBook. Enjoy your reading journey." else narration.sample;if(!speech.speak(example,0,(speed*narration.rate).coerceIn(.6f,1.8f),language,voice,(pitch*narration.tone).coerceIn(.65f,1.4f),allowNetwork)){previewing=false;error=speech.status}}}
                     BookKey("Türkçe çevrimdışı ses paketleri • Sherpa / Piper",Icons.Rounded.Download,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://k2-fsa.github.io/sherpa/onnx/tts/apk-engine.html")))}}
+                    BookKey("Türkçe DFKI • örnek dinle",Icons.Rounded.Headphones,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse("https://k2-fsa.github.io/sherpa/onnx/tts/all/Turkish/vits-piper-tr_TR-dfki-medium.html")))}.onFailure{error="Ses örneği sayfası açılamadı."}}
+                    BookKey("SherpaTTS • çevrimdışı model indirici",Icons.Rounded.Download,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse("https://github.com/woheller69/ttsEngine/releases")))}.onFailure{error="Ses motoru sayfası açılamadı."}}
                     Text("Fahrettin ve DFKI Türkçe modelleri için cihazına uygun resmî TTS motor APK'sını kur; ardından HayBook'tan seç. Modeller uygulamaya gömülü değildir. Kelime vurgusu motorun aralık bildirimine bağlıdır.",color=BookMuted,fontSize=11.sp)
                     BookKey("Sistem ses ayarları",Icons.Rounded.Settings,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS"))}.onFailure{error="Bu cihazda ses ayarları ekranı bulunamadı."}}
                     BookKey(if(autoRead)"Sonraki sayfaya otomatik geç" else "Otomatik geçiş kapalı",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),autoRead){autoRead=!autoRead}
