@@ -75,6 +75,8 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     val ctx=LocalContext.current;val theme=LocalTheme.current;val accent=theme.hues.a
     val live=media.kind=="live";val isSeries=media.kind=="series"
     val mainFocus=remember(media.id){FocusRequester()}
+    val headerFocus=remember(media.id){FocusRequester()}
+    val guideFocus=remember(media.id){FocusRequester()}
     val prefs=remember(ctx){ctx.getSharedPreferences("hayal_media_detail_lists",Context.MODE_PRIVATE)}
     var token by remember{mutableStateOf(HayalMediaDetailMetadata.token(ctx))}
     var tokenDialog by remember{mutableStateOf(false)}
@@ -150,7 +152,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         }finally{epgLoading=false}
     }
     LaunchedEffect(live){if(live)while(true){now=System.currentTimeMillis();delay(15000)}}
-    LaunchedEffect(media.id){delay(120);runCatching{mainFocus.requestFocus()}}
+    LaunchedEffect(media.id){delay(120);runCatching{headerFocus.requestFocus()}}
     val keys=listOf(channel?.epgId.orEmpty(),channel?.id.orEmpty(),chosen.sourceItemId,chosen.title).filter{it.isNotBlank()}.map{HayalMediaDetailMetadata.normalized(it)}.toSet()
     val matched=guide.filter{HayalMediaDetailMetadata.normalized(it.channelId) in keys&&(it.sourceId.isBlank()||it.sourceId==chosen.sourceId)}.sortedBy{it.startMillis}.distinctBy{it.startMillis to it.title}
     val current=matched.firstOrNull{it.startMillis<=now&&it.endMillis>now}
@@ -199,7 +201,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     Icon(Icons.Rounded.PlayArrow,null,tint=accent,modifier=Modifier.size(22.dp))
                     Text("HayalOS  /  "+if(live)"Kanal detayı" else if(isSeries)"Dizi detayı" else "Film detayı",color=homeInk(theme),fontSize=14.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f),maxLines=1)
-                    DetailButton(if(!wide)"" else if(favorite)"Favoride" else "Favori",if(favorite)Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,Modifier.width(if(wide)96.dp else 38.dp),selected=favorite){toggleFavorite()}
+                    DetailButton(if(!wide)"" else if(favorite)"Favoride" else "Favori",if(favorite)Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,Modifier.width(if(wide)96.dp else 38.dp).focusRequester(headerFocus),selected=favorite){toggleFavorite()}
                     if(!live)DetailButton(if(!wide)"" else if(watchlist)"Listede" else "İzleme listesi",Icons.Rounded.Bookmark,Modifier.width(if(wide)112.dp else 38.dp),selected=watchlist){watchlist=!watchlist;prefs.edit().putBoolean("watch."+listKey,watchlist).apply()}
                     DetailButton("",Icons.Rounded.Info,Modifier.width(38.dp)){infoDialog=true}
                     DetailButton("",Icons.Rounded.Close,Modifier.width(38.dp)){onDismiss()}
@@ -210,8 +212,9 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                             if(poster.isNotBlank())AsyncImage(poster,title,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)else Icon(Icons.Rounded.LiveTv,null,tint=accent)
                         }
                         Column(Modifier.weight(1f)){Text(title,color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Black,maxLines=2);Text(chosen.sourceName.ifBlank{chosen.subtitle},color=homeMuted(theme),fontSize=12.sp,maxLines=1)}
-                        DetailButton("Kaynak",Icons.Rounded.SwapHoriz,Modifier.width(94.dp)){sourceDialog=true}
-                        DetailButton("Kaydet",Icons.Rounded.FiberManualRecord,Modifier.width(90.dp)){
+                        if(wide)DetailButton("EPG",Icons.Rounded.DateRange,Modifier.width(68.dp)){runCatching{guideFocus.requestFocus()}}
+                        DetailButton(if(wide)"Kaynak" else "",Icons.Rounded.SwapHoriz,Modifier.width(if(wide)94.dp else 37.dp)){sourceDialog=true}
+                        DetailButton(if(wide)"Kaydet" else "",Icons.Rounded.FiberManualRecord,Modifier.width(if(wide)90.dp else 37.dp)){
                             if(chosen.sourceId.isNotBlank()&&chosen.sourceItemId.isNotBlank()){
                                 ctx.getSharedPreferences("hayal_detail_record",Context.MODE_PRIVATE).edit().putString("source",chosen.sourceId).putString("item",chosen.sourceItemId).putLong("at",System.currentTimeMillis()).apply()
                                 play()
@@ -237,7 +240,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                     }
                     @Composable fun guidePanel(mod:Modifier){
                         Column(mod.clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha=.07f)).border(1.dp,accent.copy(alpha=.3f),RoundedCornerShape(12.dp)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                            Row(verticalAlignment=Alignment.CenterVertically){Text("Yayın akışı (EPG)",color=homeInk(theme),fontSize=15.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));DetailButton(if(day==0)"Bugün" else "Yarın",Icons.Rounded.DateRange,Modifier.width(92.dp)){day=1-day}}
+                            Row(verticalAlignment=Alignment.CenterVertically){Text("Yayın akışı (EPG)",color=homeInk(theme),fontSize=15.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));DetailButton(if(day==0)"Bugün" else "Yarın",Icons.Rounded.DateRange,Modifier.width(92.dp).focusRequester(guideFocus)){day=1-day}}
                             val cal=java.util.Calendar.getInstance().apply{timeInMillis=now;set(java.util.Calendar.HOUR_OF_DAY,0);set(java.util.Calendar.MINUTE,0);set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0);add(java.util.Calendar.DATE,day)}
                             val from=cal.timeInMillis;cal.add(java.util.Calendar.DATE,1);val until=cal.timeInMillis
                             val rows=matched.filter{it.endMillis>maxOf(from,now)&&it.startMillis<until}
@@ -288,7 +291,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                         }
                         Row(verticalAlignment=Alignment.CenterVertically){Text("Oyuncular",color=homeInk(theme),fontSize=15.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));if(actors.isNotEmpty())DetailButton("Tüm kadro",Icons.Rounded.People,Modifier.width(112.dp)){showCast=true}}
                         if(actors.isEmpty())Text("Oyuncu bilgisi bulunamadı.",fontSize=12.sp,color=homeMuted(theme))else actorCards(false)
-                        if(actors.isNotEmpty()&&actors.none{it.image.isNotBlank()})Text("Oyuncu fotoğrafları için Bilgi bölümünden TMDB erişimini tanımlayabilirsin.",fontSize=10.sp,color=homeMuted(theme))
+                        if(actors.isNotEmpty()&&actors.none{it.image.isNotBlank()})Text("Bu kaynakta oyuncu fotoğrafları bulunamadı. Bilgi bölümünden TMDB erişimini tanımlayabilirsin.",fontSize=10.sp,color=homeMuted(theme))
                         if(metadata?.attribution?.isNotBlank()==true)Text("Bilgi: "+metadata?.attribution,fontSize=10.sp,color=homeMuted(theme))
                     }
                 }
@@ -309,6 +312,8 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     }},confirmButton={TextButton(onClick={showEpisodes=false;play()}){Text("Oynatıcıda bölüm seç")}},dismissButton={TextButton(onClick={showEpisodes=false}){Text("Kapat")}})
     if(infoDialog)AlertDialog(onDismissRequest={infoDialog=false},title={Text("İçerik bilgisi")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Katalog ve EPG bilgileri seçilen kaynaktan alınır. Ses ve altyazı yalnızca oynatıcı tarafından doğrulanmışsa gösterilir.")
+        if(metadata?.attribution?.contains("TVmaze")==true)DetailButton("TVmaze • CC BY-SA",Icons.Rounded.Info,Modifier.fillMaxWidth()){openUrl("https://www.tvmaze.com/")}
+        if(metadata?.attribution?.contains("TMDB")==true)Text("This product uses the TMDB API but is not endorsed or certified by TMDB.",fontSize=10.sp)
         if(!live){val id=metadata?.imdb.orEmpty().ifBlank{HayalMediaDetailMetadata.imdbId(media.imdbId)};if(id.isNotBlank())DetailButton("IMDb sayfası",Icons.Rounded.Info,Modifier.fillMaxWidth()){openUrl("https://www.imdb.com/title/"+id+"/")};DetailButton("TMDB erişimini ayarla",Icons.Rounded.Settings,Modifier.fillMaxWidth()){infoDialog=false;tokenInput=token;tokenDialog=true}}
     }},confirmButton={TextButton(onClick={infoDialog=false}){Text("Kapat")}})
     if(tokenDialog)AlertDialog(onDismissRequest={tokenDialog=false},title={Text("TMDB • Türkçe bilgi ve oyuncu fotoğrafları")},text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Kendi TMDB API Read Access Token değerini gir. Anahtar yalnızca bu cihazda saklanır; Cinemeta anahtarsız çalışır.");OutlinedTextField(tokenInput,{tokenInput=it.trim()},singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text("Read Access Token")})}},confirmButton={TextButton(onClick={HayalMediaDetailMetadata.saveToken(ctx,tokenInput);token=tokenInput;tokenDialog=false}){Text("Kaydet")}},dismissButton={TextButton(onClick={tokenDialog=false}){Text("Vazgeç")}})
