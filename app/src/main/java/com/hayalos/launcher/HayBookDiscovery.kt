@@ -10,7 +10,17 @@ import java.net.URLEncoder
 internal object HayBookDiscovery {
     fun bundled(ctx:Context):List<HayBookCatalog> {
         val a=JSONArray(ctx.assets.open("haybook/catalog.json").bufferedReader().use{it.readText()})
-        return (0 until a.length()).map{val j=a.getJSONObject(it);HayBookCatalog(j.getInt("id"),j.getString("title"),j.getString("author"),j.getString("category"),"en",j.getInt("year"))}
+        val preferred=mapOf(
+            "Tarih ve biyografi" to listOf(148,699,1827,2484,4367),
+            "Bilim ve teknoloji" to listOf(944,1227,1228,33224,39272),
+            "Şiir ve tiyatro" to listOf(20,58,136,301,1045),
+            "Felsefe" to listOf(1998,4363,5827,10615,19796)
+        )
+        val fixes=mapOf(36 to "Bilim kurgu",308 to "Macera ve gezi",834 to "Polisiye ve gizem",863 to "Polisiye ve gizem",1155 to "Polisiye ve gizem",172 to "Dünya klasikleri",46 to "Dünya klasikleri",950 to "Macera ve gezi",1364 to "Macera ve gezi",3777 to "Macera ve gezi")
+        val entries=(0 until a.length()).map{val j=a.getJSONObject(it);val id=j.getInt("id");HayBookCatalog(id,j.getString("title"),j.getString("author"),fixes[id]?:j.getString("category"),j.optString("language","en"),j.getInt("year"))}
+        val byId=entries.associateBy{it.id}
+        val prioritized=hayBookHeritageDownloads+preferred.values.flatten().mapNotNull{byId[it]}
+        return (prioritized+entries).distinctBy{it.id}
     }
     fun online(query:String,language:String,page:Int):Pair<List<HayBookCatalog>,Int> {
         val q=URLEncoder.encode(query.take(120),"UTF-8")
