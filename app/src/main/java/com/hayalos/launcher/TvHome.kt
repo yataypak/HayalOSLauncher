@@ -2727,8 +2727,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
     val themedGlass = false
     val homeTheme = LocalTheme.current
     val sections = remember(homeTheme.id, context) { UnifiedHomeSections(context, homeTheme.id) }
-    val showHero = sections.visible("poster")
-    val showContinue = sections.visible("continue") && ui.cfg.wContinue.value
+    val playerEnabled=HayalSections.enabled(context,"player")
+    val showHero = playerEnabled&&sections.visible("poster")
+    val showContinue = playerEnabled&&sections.visible("continue") && ui.cfg.wContinue.value
     val themeHues = LocalTheme.current.hues
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
@@ -2764,7 +2765,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
     var touchContinuePreviewId by remember { mutableStateOf<String?>(null) }
     ContinueShelfPrefs.load(context)
 
-    LaunchedEffect(context, tvListingsGranted) {
+    LaunchedEffect(context, tvListingsGranted,playerEnabled) {
+        if(!playerEnabled){continueItems=emptyList();movieItems=emptyList();seriesItems=emptyList();liveItems=emptyList();favoriteTvItems=emptyList();favoriteRadioItems=emptyList();radioItems=emptyList();return@LaunchedEffect}
         delay(250L)
         // Katalogları arka planda yenile; ilk açılışta önbellekteki kartları bekletme.
         val catalogRefreshJob = launch(Dispatchers.IO) {
@@ -3324,7 +3326,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 Column(Modifier.then(if (homeTheme.isArtReferenceTheme() && sections.visible(shelfKey)) Modifier.bringIntoViewRequester(artAnchors.getValue(shelfKey)) else Modifier)) {
                 when (shelfKey) {
                     "favorite_tv" -> { 
-        if (sections.visible("favorite_tv") && favoriteTvItems.isNotEmpty()) {
+        if (playerEnabled && sections.visible("favorite_tv") && favoriteTvItems.isNotEmpty()) {
             MosaicContentShelf("FAVORİ TV", favoriteTvItems, compact, accent, categoryType = "live", availableWidth = contentWidth, shelfId = "favorite_tv",
                 onEntryClick = { item ->
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
@@ -3340,7 +3342,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
                     }
                     "favorite_radio" -> { 
-        if (sections.visible("favorite_radio") && favoriteRadioItems.isNotEmpty()) {
+        if (playerEnabled && sections.visible("favorite_radio") && favoriteRadioItems.isNotEmpty()) {
             MosaicContentShelf("FAVORİ RADYO", favoriteRadioItems, compact, accent, categoryType = "live", availableWidth = contentWidth, shelfId = "favorite_radio",
                 onEntryClick = { item ->
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
@@ -3356,19 +3358,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
                     }
                     "movies" -> { 
-        if (sections.visible("movies")) { MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie", availableWidth = contentWidth,
+        if (playerEnabled && sections.visible("movies")) { MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie", availableWidth = contentWidth,
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
         MosaicShelfDivider() }
 
                     }
                     "series" -> { 
-        if (sections.visible("series")) { MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series", availableWidth = contentWidth,
+        if (playerEnabled && sections.visible("series")) { MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series", availableWidth = contentWidth,
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
         MosaicShelfDivider() }
 
                     }
                     "channels" -> { 
-        if (sections.visible("channels")) {
+        if (playerEnabled && sections.visible("channels")) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(if (artDock != null) 1.22f else 1f)) {
             MosaicContentShelf(if (homeTheme.isParchmentTheme()) "Tüm Kanallar" else "KANALLAR", liveItems, compact, accent, categoryType = "live", availableWidth = if (artDock != null) contentWidth * .55f else contentWidth,
@@ -3385,7 +3387,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
                     }
                     "radio" -> { 
-        if (sections.visible("radio")) {
+        if (playerEnabled && sections.visible("radio")) {
             MosaicShelfDivider()
             MosaicContentShelf("RADYOLAR", radioItems, compact, accent, categoryType = "live", availableWidth = contentWidth, shelfId = "radio",
                 onEntryClick = { item ->
@@ -3404,7 +3406,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 Unit
             }
         }
-        if (artDock != null && !sections.visible("channels")) artDock()
+        if (artDock != null && (!playerEnabled||!sections.visible("channels"))) artDock()
         if (homeTheme.id == "watercolor" && showContinue) Row(Modifier.fillMaxWidth().height((if (compact) 125.dp else 155.dp) * continueSize)) { continueContent() }
     }
 }
@@ -4494,9 +4496,9 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 }
                 if (TopNavButtonPrefs.visible(homeContext, "home")) HayalTopNavItem("ANA", Icons.Rounded.Home, selected = false, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f),
                     onLongClick = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }) { ui.go("home") }
-                if (TopNavButtonPrefs.visible(homeContext, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_hayplayer"; showTopMenuActions = true }) { ui.go("haytv") }
-                if (TopNavButtonPrefs.visible(homeContext, "haylife")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haylife"; showTopMenuActions = true }) { ui.go("hayfeed") }
-                if (TopNavButtonPrefs.visible(homeContext, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haycast"; showTopMenuActions = true }) { ui.go("haycast") }
+                if (HayalSections.enabled(homeContext,"player")&&TopNavButtonPrefs.visible(homeContext, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_hayplayer"; showTopMenuActions = true }) { ui.go("haytv") }
+                if (HayalSections.enabled(homeContext,"book")&&TopNavButtonPrefs.visible(homeContext, "haylife")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haylife"; showTopMenuActions = true }) { ui.go("hayfeed") }
+                if (HayalSections.enabled(homeContext,"cast")&&TopNavButtonPrefs.visible(homeContext, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haycast"; showTopMenuActions = true }) { ui.go("haycast") }
                 HayalTopNavItem("AÇIKLAR", Icons.Rounded.Apps, compact=compact, ultraCompact=ultraTiny, shortLabels=narrow, modifier=Modifier.weight(.8f)) { ui.go("recent") }
                 if (TopNavButtonPrefs.visible(homeContext, "search")) FocusBox(Modifier.weight(1f).height(if (ultraTiny) 30.dp else 38.dp), TopIconAppearancePrefs.shape(homeContext, "search"), bareSurface = true, showFocusBorder = !glassTheme, onLongClick = { topNavSelectedIcon = "search"; showTopMenuActions = true }, onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize()
@@ -4777,9 +4779,9 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
                 horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!tiny) Text(if (theme.isArtReferenceTheme()) "HAYALOS" else "HayalOS", color = homeInk(theme), fontSize = if (compact) 16.sp else 22.sp, fontFamily = artTitleFont(theme), fontWeight = if (theme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black, maxLines = 1)
                 if (TopNavButtonPrefs.visible(context, "home")) HayalTopNavItem("ANA", Icons.Rounded.Home, selected = false, compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("home") }
-                if (TopNavButtonPrefs.visible(context, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haytv") }
-                if (TopNavButtonPrefs.visible(context, "haylife")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, selected = active == "hayfeed", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("hayfeed") }
-                if (TopNavButtonPrefs.visible(context, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, selected = active == "haycast", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haycast") }
+                if (HayalSections.enabled(context,"player")&&TopNavButtonPrefs.visible(context, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haytv") }
+                if (HayalSections.enabled(context,"book")&&TopNavButtonPrefs.visible(context, "haylife")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, selected = active == "hayfeed", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("hayfeed") }
+                if (HayalSections.enabled(context,"cast")&&TopNavButtonPrefs.visible(context, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, selected = active == "haycast", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haycast") }
                 HayalTopNavItem("AÇIKLAR", Icons.Rounded.Apps, compact=compact, ultraCompact=tiny, modifier=Modifier.weight(.8f)) { ui.go("recent") }
                 if (TopNavButtonPrefs.visible(context, "search")) HayalTopNavItem("ARA", Icons.Rounded.Search, selected = active == "search", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(.7f)) { ui.go("search") }
                 if (!tiny) CompactStatusStrip(ui, compact = compact, narrow = compact, ultraCompact = false)
