@@ -2548,12 +2548,12 @@ internal fun HayTvPlayerPage(
                     .padding(start = horizontal, top = 14.dp + infoCardHeight)
                     .clip(RoundedCornerShape(5.dp)).background(Color(0x99101C2A)).padding(horizontal = 6.dp, vertical = 2.dp))
             // One real channel rail, compact by default; the expanded chooser replaces it.
-            val slimHeight = if (wide) 39.dp else 35.dp
+            val slimHeight = if (wide) 39.dp else 36.dp
             val slimCardWidth = if (wide) 72.dp else 62.dp
             val slimLogoHeight = if (wide) 23.dp else 20.dp
             val channelRail: @Composable (Boolean) -> Unit = { slim ->
                 val railHeight = if (slim) slimHeight else channelStripHeight
-                LazyRow(Modifier.fillMaxWidth().height(railHeight).focusRestorer().focusGroup().padding(vertical = 3.dp),
+                LazyRow(Modifier.fillMaxWidth().height(railHeight).focusRestorer().focusGroup().padding(vertical = if (slim) 1.dp else 3.dp),
                             state = channelRailState, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 itemsIndexed(visibleChannels, key = { _, entry -> "${entry.sourceId}|${entry.id}" }) { absoluteIndex, entry ->
                     val selected = entry.id == currentChannel?.id && entry.sourceId == currentChannel?.sourceId
@@ -2575,7 +2575,7 @@ internal fun HayTvPlayerPage(
                             .border(if (remoteFocused) 2.dp else if (selected) 1.8.dp else 1.dp,
                                 if (remoteFocused) Color.White else if (selected) HayPlayerGold else Color(0x8053677C),
                                 RoundedCornerShape(7.dp))
-                            .clickable(enabled = !playerControlsLocked) { selectChannel(absoluteIndex) }.padding(2.dp),
+                            .clickable(enabled = !playerControlsLocked) { selectChannel(absoluteIndex) }.padding(if (slim) 1.dp else 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
