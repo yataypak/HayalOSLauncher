@@ -65,7 +65,7 @@ internal object HayExamBank {
     }
 }
 private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}}
-@Composable internal fun HayBookExamPage(onBack:()->Unit){
+@Composable internal fun HayBookExamPage(onBack:()->Unit,onPdf:(DrivingSource)->Unit){
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
     val prefs=remember{ctx.getSharedPreferences("haybook_exams",Context.MODE_PRIVATE)}
@@ -84,6 +84,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
     var now by remember{mutableLongStateOf(android.os.SystemClock.elapsedRealtime())}
     var confirm by rememberSaveable{mutableStateOf(false)}
     var history by remember{mutableStateOf(prefs.getString("history","").orEmpty())}
+    var drivingResults by remember{mutableStateOf(prefs.getString("driving_last10","").orEmpty())}
     var wrong by remember{mutableStateOf(prefs.getStringSet("wrong",emptySet()).orEmpty().toSet())}
     val first=remember{FocusRequester()}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)scope.launch{try{bank=withContext(Dispatchers.IO){HayExamBank.importQuestions(ctx,uri);HayExamBank.load(ctx)};error=""}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}}}
@@ -98,7 +99,8 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
         val missed=questions.indices.filter{answerList.getOrNull(it)!=questions[it].correct}.map{questions[it].id}.toSet()
         wrong=(wrong-questions.map{it.id}.toSet())+missed
         history=(java.text.DateFormat.getDateTimeInstance().format(java.util.Date())+" • "+group+" • "+correct+"/"+questions.size+" doğru, "+wrongCount+" yanlış\n"+history).take(6000)
-        prefs.edit().putString("history",history).putStringSet("wrong",wrong).apply();result=true;confirm=false
+        if(group=="Ehliyet"&&!practice){val score=correct*100/questions.size;val line=java.text.DateFormat.getDateTimeInstance().format(java.util.Date())+" • "+questions.first().exam+" • "+score+"/100 • "+correct+" doğru, "+wrongCount+" yanlış, "+(questions.size-correct-wrongCount)+" boş • "+(if(score>=70)"Başarılı" else "Tekrar çalış");drivingResults=(listOf(line)+drivingResults.lines().filter{it.isNotBlank()}).take(10).joinToString("\n")}
+        prefs.edit().putString("history",history).putString("driving_last10",drivingResults).putStringSet("wrong",wrong).apply();result=true;confirm=false
     }
     fun start(list:List<HayExamQuestion>,minutes:Int,learn:Boolean){if(list.isEmpty())return;sessionIds=ArrayList(list.map{it.id});answerList=ArrayList(List(list.size){-1});flags=arrayListOf();index=0;practice=learn;now=android.os.SystemClock.elapsedRealtime();deadline=if(learn)0 else now+minutes*60000L;active=true;result=false}
     fun back(){when{confirm->confirm=false;active&&!result->confirm=true;active->{active=false;result=false};else->onBack()}}
@@ -146,6 +148,8 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
                         BookKey("Özel soru bankası ekle (JSON)",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){picker.launch(arrayOf("application/json","text/plain","application/octet-stream"))}
                         Text("JSON dizi biçimi: stem (soru), options (seçenek dizisi), correct (0 tabanlı doğru sıra), note (açıklama). Yeni dosya önceki özel bankanın yerine geçer. Resmî kaynaklar tarayıcıda açılır.",color=muted,fontSize=11.sp)
                     }
+                    HayDrivingResources(onPdf)
+                    BookPanel(Modifier.fillMaxWidth()){Text("Son 10 ehliyet deneme sonucum",color=gold,fontSize=17.sp,fontWeight=FontWeight.Bold);Text(drivingResults.ifBlank{"Henüz süreli ehliyet denemesi tamamlanmadı."},color=ink,fontSize=12.sp)}
                     if(history.isNotBlank())BookPanel(Modifier.fillMaxWidth()){Text("Sonuç geçmişi",color=gold,fontSize=16.sp);Text(history,color=ink,fontSize=12.sp)}
                 }
             }else if(q==null){Text("Soru bankası hazırlanıyor…",color=ink)}
