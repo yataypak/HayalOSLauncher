@@ -17,13 +17,19 @@ import kotlin.math.ceil
  * Never rewrites encryption, DRM, fragmented MP4, byte ranges or low-latency parts.
  * The rolling manifest and segments stay in the app's private cache.
  */
+internal class HayTvRecordingControl {
+    @Volatile var paused = false
+    @Volatile var stopRequested = false
+}
+
 internal class HayTvLocalTimeshift(
     context: Context,
     private val streamUrl: String,
     private val source: IptvSource?,
     private val maxWindowSeconds: Int = 600,
     private val maxBytes: Long = 128L * 1024 * 1024,
-    private val recordingTitle: String? = null
+    private val recordingTitle: String? = null,
+    private val recordingControl: HayTvRecordingControl? = null
 ) {
     private val folder = File(if (recordingTitle == null) context.cacheDir else File(context.filesDir, "haytv_recordings"), "haytv-dvr-" + java.util.UUID.randomUUID())
     private val manifest = File(folder, "index.m3u8")
@@ -176,21 +182,29 @@ internal class HayTvLocalTimeshift(
             val media = mediaPlaylist()
             var ready = false
             var lastNew = SystemClock.elapsedRealtime()
-            while (true) {
+            var observedSequence: Long? = null
+            while (recordingControl?.stopRequested != true) {
                 val (address, data) = fetch(media, 1024 * 1024)
                 val entries = parse(address, data.toString(Charsets.UTF_8))
-                val last = lastSourceSequence
+                val last = if(recordingControl != null) observedSequence else lastSourceSequence
                 val fresh = if (last == null) entries.takeLast(3) else entries.filter { it.sequence > last }
                 for (segment in fresh) {
+                    if (recordingControl?.stopRequested == true) break
+                    if (recordingControl?.paused == true) {
+                        observedSequence=segment.sequence;lastNew=SystemClock.elapsedRealtime();continue
+                    }
                     if (recordingTitle != null && saved.sumOf { it.duration } >= maxWindowSeconds) return@withContext
                     store(segment)
+                    observedSequence=segment.sequence
                     lastNew = SystemClock.elapsedRealtime()
                 }
+                if(recordingControl?.paused == true)lastNew=SystemClock.elapsedRealtime()
                 if (saved.isNotEmpty()) publish()
                 if (!ready && saved.size >= 3) {
                     ready = true
                     withContext(Dispatchers.Main) { onReady(android.net.Uri.fromFile(manifest).toString()) }
                 }
+                if(recordingControl?.stopRequested == true)break
                 require(SystemClock.elapsedRealtime() - lastNew < 45_000L) { "Yerel canlı yayın güncellenmiyor." }
                 delay((targetSeconds * 500L).coerceIn(1000L, 6000L))
             }
