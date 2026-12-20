@@ -1969,7 +1969,17 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
                             }
                         ) { focused ->
                             val previewFocused = focused || (mobile && !item.playing && touchPreviewItemId == item.id)
-                            var trailerVideoId by remember(item.id) { mutableStateOf<String?>(null) }
+                            var posterModel by remember(item.id,item.artwork){mutableStateOf(item.artwork)}
+                        var posterFailed by remember(item.id,item.artwork){mutableStateOf(item.artwork.isBlank())}
+                        var posterAttempted by remember(item.id,item.artwork){mutableStateOf(false)}
+                        LaunchedEffect(item.id,posterFailed){
+                            if(posterFailed&&!posterAttempted&&item.kind in setOf("movie","series")){
+                                posterAttempted=true
+                                val replacement=runCatching{HayalMediaDetailMetadata.load(item.kind,item.title,item.releaseYear,item.imdbId,HayalMediaDetailMetadata.token(shelfContext))?.poster.orEmpty()}.getOrDefault("")
+                                if(replacement.isNotBlank()&&replacement!=posterModel){posterModel=replacement;posterFailed=false}
+                            }
+                        }
+                        var trailerVideoId by remember(item.id) { mutableStateOf<String?>(null) }
                             LaunchedEffect(previewFocused, item.id, item.title, app?.kind, previewsEnabled, previewDelay) {
                                 trailerVideoId = null
                                 if (previewFocused && previewsEnabled && app?.kind == Kind.VIDEO) {
@@ -4094,7 +4104,7 @@ private fun MosaicContentShelf(
                                     Text(item.title,color=if(foregroundCustomized)Color(itemAppearance.foreground)else homeInk(homeTheme),fontSize=if(compact)9.sp else 12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.fillMaxWidth())
                                 }
                             }else{
-                            if (item.artwork.isNotBlank()) AsyncImage(model = item.artwork, contentDescription = item.title,
+                            if (posterModel.isNotBlank()&&!posterFailed) AsyncImage(model = posterModel, contentDescription = item.title,onError={posterFailed=true},
                                 modifier = Modifier.fillMaxSize().graphicsLayer { val zoom = 0.8f + itemAppearance.artworkZoom.coerceIn(0, 4) * 0.1f; scaleX = zoom; scaleY = zoom }, alignment = androidx.compose.ui.BiasAlignment((itemAppearance.artworkPositionX.coerceIn(0, 4) - 2) * 0.5f, (itemAppearance.artworkPositionY.coerceIn(0, 4) - 2) * 0.5f), contentScale = when (itemAppearance.artworkFit) {
                                     1 -> androidx.compose.ui.layout.ContentScale.Crop
                                     2 -> androidx.compose.ui.layout.ContentScale.Fit
