@@ -107,13 +107,53 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
     fun back(){when{confirm->confirm=false;active&&!result->confirm=true;active->{active=false;result=false};else->onBack()}}
     fun choose(i:Int){if(result||q==null||i !in q.options.indices||index !in answerList.indices||(practice&&answerList[index]>=0))return;answerList=ArrayList(answerList).also{it[index]=i}}
     fun step(n:Int){if(questions.isNotEmpty())index=(index+n).coerceIn(0,questions.lastIndex)}
+    val speech=remember{BookSpeech(ctx,""){_,_,_,_->}}
+    DisposableEffect(speech){onDispose{speech.close()}}
+    var autoSpeak by rememberSaveable{mutableStateOf(false)}
+    fun readQuestion(){
+        val question=q?:return
+        val body="Soru "+(index+1)+". "+question.stem+". "+question.options.mapIndexed{i,opt->" "+('A'+i)+" şıkkı. "+opt}.joinToString(". ")
+        if(!speech.speak(body,0,.92f,"tr-TR","",1f,false))error=speech.status
+    }
+    val voiceInput=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){response->
+        if(response.resultCode==android.app.Activity.RESULT_OK&&active&&!confirm){
+            val heard=response.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            val normalized=heard.lowercase(java.util.Locale("tr","TR")).trim().trimEnd('.','!','?')
+            val choice=when(normalized){
+                "a","a şıkkı","a seçeneği","a şıkkını seç"->0
+                "b","be","b şıkkı","be şıkkı","b seçeneği","b şıkkını seç"->1
+                "c","ce","c şıkkı","ce şıkkı","c seçeneği","c şıkkını seç"->2
+                "d","de","d şıkkı","de şıkkı","d seçeneği","d şıkkını seç"->3
+                "e","e şıkkı","e seçeneği","e şıkkını seç"->4
+                else->-1
+            }
+            if(choice>=0&&!result)choose(choice)
+            else when(normalized){
+                "sonraki soru","devam et","ileri"->step(1)
+                "önceki soru","geri"->step(-1)
+                "soruyu oku","soruyu tekrar oku","tekrar oku"->readQuestion()
+                "dur","duraklat"->speech.stop()
+                "sınavı bitir"->if(!result)confirm=true
+                else->error="Komut tanınmadı: "+heard
+            }
+        }
+    }
+    fun listenExam(){
+        speech.stop()
+        runCatching{voiceInput.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"tr-TR")
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"Şıkkı veya soru komutunu söyle")
+        })}.onFailure{error="Bu cihazda konuşma tanıma hizmeti yok."}
+    }
+    LaunchedEffect(active,index,result,confirm,autoSpeak,speech.ready){speech.stop();if(active&&!confirm&&autoSpeak&&speech.ready)readQuestion()}
     BackHandler{back()}
     LaunchedEffect(active,result,practice,deadline,bank){if(active&&!result&&!practice&&bank.isNotEmpty())while(true){now=android.os.SystemClock.elapsedRealtime();if(now>=deadline){finish();break};delay(250)}}
     LaunchedEffect(active,result,index){withFrameNanos{};runCatching{first.requestFocus()}}
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF39271C),Color(0xFF171413),Color(0xFF0A0D10)))).onPreviewKeyEvent{e->
         val k=e.nativeKeyEvent.keyCode
-        val handles=active&&k in setOf(NativeKey.KEYCODE_BUTTON_A,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_PAGE_UP,NativeKey.KEYCODE_PAGE_DOWN,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START)
-        if(handles&&e.type==KeyEventType.KeyDown&&e.nativeKeyEvent.repeatCount==0)when(k){NativeKey.KEYCODE_BUTTON_A->dispatchPhoneRemoteKey(ctx,NativeKey.KEYCODE_DPAD_CENTER);NativeKey.KEYCODE_BUTTON_B->back();NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_PAGE_UP,NativeKey.KEYCODE_MEDIA_PREVIOUS->step(-1);NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_PAGE_DOWN,NativeKey.KEYCODE_MEDIA_NEXT->step(1);else->if(!result)confirm=true}
+        val handles=active&&k in setOf(NativeKey.KEYCODE_VOICE_ASSIST,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE,NativeKey.KEYCODE_BUTTON_A,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_PAGE_UP,NativeKey.KEYCODE_PAGE_DOWN,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START)
+        if(handles&&e.type==KeyEventType.KeyDown&&e.nativeKeyEvent.repeatCount==0)when(k){NativeKey.KEYCODE_VOICE_ASSIST->listenExam();NativeKey.KEYCODE_MEDIA_PLAY_PAUSE->readQuestion();NativeKey.KEYCODE_BUTTON_A->dispatchPhoneRemoteKey(ctx,NativeKey.KEYCODE_DPAD_CENTER);NativeKey.KEYCODE_BUTTON_B->back();NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_PAGE_UP,NativeKey.KEYCODE_MEDIA_PREVIOUS->step(-1);NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_PAGE_DOWN,NativeKey.KEYCODE_MEDIA_NEXT->step(1);else->if(!result)confirm=true}
         handles
     }){
         val wide=maxWidth>=650.dp&&maxWidth>maxHeight
@@ -161,6 +201,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
                         if(result){val correct=questions.indices.count{answerList.getOrNull(it)==questions[it].correct};val blank=answerList.count{it<0};Text("Sonuç • "+(correct*100/questions.size)+" / 100",color=gold,fontSize=25.sp,fontWeight=FontWeight.Bold);Text("$correct doğru • "+(questions.size-correct-blank)+" yanlış • $blank boş",color=ink,fontSize=14.sp)}
                         Text("Soru "+(index+1)+" / "+questions.size+" • "+q.section,color=gold,fontSize=13.sp,fontWeight=FontWeight.Bold)
                         LinearProgressIndicator(progress={(answerList.count{it>=0}.toFloat()/questions.size).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=gold)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("Soruyu ve şıkları oku",Icons.Rounded.VolumeUp,Modifier.weight(1f)){readQuestion()};BookKey("Sesli cevap / komut",Icons.Rounded.Mic,Modifier.weight(1f)){listenExam()};BookKey("Otomatik oku",Icons.Rounded.Headphones,Modifier.weight(1f),autoSpeak){autoSpeak=!autoSpeak}}
                         Text(q.stem,color=ink,fontSize=if(wide)21.sp else 18.sp,fontWeight=FontWeight.Medium)
                         val selected=answerList.getOrNull(index)?:-1
                         if(!result&&!practice)Text("Cevaplanan: "+answerList.count{it>=0}+" • Boş: "+answerList.count{it<0}+" • İşaretli: "+flags.size,color=muted,fontSize=12.sp)
