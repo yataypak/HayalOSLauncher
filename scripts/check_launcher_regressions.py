@@ -62,7 +62,27 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_player_modal_timer(self):
         player = source("HayTvPlayer.kt")
-        self.assertIn("!pinDialog && !pinSetupDialog && !infoDialog && !historyDialog && !backupDialog && !captionDialog", player)
+        modal = player.split("val playerModalOpen =", 1)[1].split("val playerPanelOpen =", 1)[0]
+        for state in ("pinDialog", "pinSetupDialog", "infoDialog", "historyDialog", "backupDialog", "captionDialog", "trackDialogType", "remoteResetConfirm", "receivedDeleteCandidate", "sourceCenterVisible", "settingsDialog", "recordingsDialog"):
+            self.assertIn(state, modal)
+        self.assertIn("val playerPanelOpen = toolsDrawer || libraryDialog || epgDialog || playerModalOpen", player)
+        self.assertIn("if (controlsVisible && !playerPanelOpen && controlsHideSeconds > 0)", player)
+
+    def test_player_single_entry_and_focus_routing(self):
+        player = source("HayTvPlayer.kt")
+        helper = source("HayTvRemoteNavigation.kt")
+        self.assertEqual(player.count('PlayerTopAction(Icons.Rounded.CalendarMonth, "EPG"'), 1)
+        self.assertNotIn('PlayerBottomIcon(Icons.Rounded.EventNote, "EPG rehberi"', player)
+        self.assertNotIn("quickMenuDialog", player)
+        self.assertNotIn("TrackSelectionDialogBuilder", player)
+        self.assertIn("HayTvRemoteDialogWindows.send(keyCode)", player)
+        self.assertIn("dispatchPhoneRemoteKey(context, android.view.KeyEvent.KEYCODE_DPAD_CENTER)", player)
+        self.assertIn("LaunchedEffect(maximizedSlot, slotCount)", player)
+        self.assertNotIn("LaunchedEffect(focusedSlot, maximizedSlot, slotCount)", player)
+        self.assertIn("HayTvDropdownMenu(", player)
+        self.assertIn("hasWindowFocus()", helper)
+        self.assertIn("unregisterPopup(root)", helper)
+        self.assertIn("fun canAssign(code: Int)", helper)
 
     def test_no_fresh_catalog_count_eviction(self):
         self.assertNotIn("?.drop(12)?.forEach { it.delete() }", source("Iptv.kt"))

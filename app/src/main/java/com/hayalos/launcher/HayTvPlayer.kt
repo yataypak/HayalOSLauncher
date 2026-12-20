@@ -3013,6 +3013,7 @@ internal fun HayTvPlayerPage(
             modifier = Modifier.fillMaxWidth(.92f),
             title = { Text("Kaynak ekle", color = Color.White) },
             text = {
+                LaunchedEffect(Unit) { withFrameNanos { }; runCatching { sourceFormFocusRequester.requestFocus() } }
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
