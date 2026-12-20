@@ -2934,12 +2934,12 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                         sourceId = item.sourceId, sourceItemId = item.id)
                 } + customCards.filter { it.kind == "live" }
 
-                val missing = (recent + movies.take(3) + series.take(3))
+                val missing = (recent + movies.take(12) + series.take(12))
                     .filter { it.artwork.isBlank() && it.kind in setOf("movie", "series", "media", "tv") }
-                    .distinctBy { it.id }.take(16)
+                    .distinctBy { it.id }.take(32)
                 val posters = missing.map { item ->
                     async(Dispatchers.IO) {
-                        runCatching { HayalPosterRepository.findPoster(context, item.title, item.kind) }
+                        runCatching { HayalPosterRepository.findPoster(context, item.title, item.kind)?.takeIf{it.isNotBlank()} ?: HayalMediaDetailMetadata.load(item.kind,item.title,item.releaseYear,item.imdbId,HayalMediaDetailMetadata.token(context))?.poster?.takeIf{it.isNotBlank()} }
                             .getOrNull()?.let { item.id to it }
                     }
                 }.awaitAll().filterNotNull().toMap()
@@ -3321,7 +3321,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
             }
         }
 
-        sections.shelfOrder().forEach { shelfKey ->
+        sections.shelfOrder().let{order->listOf("channels").filter{it in order}+order.filterNot{it=="channels"}}.forEach { shelfKey ->
             androidx.compose.runtime.key(shelfKey) {
                 Column(Modifier.then(if (homeTheme.isArtReferenceTheme() && sections.visible(shelfKey)) Modifier.bringIntoViewRequester(artAnchors.getValue(shelfKey)) else Modifier)) {
                 when (shelfKey) {
@@ -3767,7 +3767,7 @@ private fun MosaicContentShelf(
                 Column(Modifier.fillMaxSize().clip(labelShape).background(hayalSurfaceBrush(homeTheme,focused)).border(if(focused) 1.2.dp else .7.dp,hayalOutline(homeTheme,focused),labelShape).padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     Icon(shelfIcon,shelfDisplayTitle,tint=homeFocus(homeTheme),modifier=Modifier.size(if(compact) 17.dp else 22.dp))
                     Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                        Text(if(categoryType=="live" && title=="KANALLAR") "CANLI TV" else shelfDisplayTitle,modifier=Modifier.requiredSize(width=if(compact) 62.dp else 96.dp,height=if(compact) 14.dp else 19.dp).graphicsLayer{rotationZ=-90f},color=homeInk(homeTheme),fontSize=if(compact) 9.sp else 12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                        Text(if(categoryType=="live" && title=="KANALLAR") "CANLI TV" else shelfDisplayTitle,modifier=Modifier.requiredSize(width=(shelfContentHeight- (if(compact) 28.dp else 34.dp)).coerceAtLeast(48.dp),height=if(compact) 14.dp else 19.dp).graphicsLayer{rotationZ=-90f},color=homeInk(homeTheme),fontSize=if(compact) 9.sp else 12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             }
@@ -3850,7 +3850,7 @@ private fun MosaicContentShelf(
                                 detectTapGestures(onLongPress = { showShelfAppearance = true })
                             }
                             .requiredSize(
-                                width = if (compact) 56.dp else 88.dp,
+                                width = (shelfContentHeight-(if(compact) 38.dp else 46.dp)).coerceAtLeast(42.dp),
                                 height = if (compact) 15.dp else 19.dp
                             ).graphicsLayer { rotationZ = -90f },
                         color = shelfTitleColor,
