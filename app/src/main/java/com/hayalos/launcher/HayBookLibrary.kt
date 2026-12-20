@@ -24,11 +24,11 @@ internal data class HayBookNote(val page:Int,val offset:Int,val text:String)
 internal data class HayBookContent(val pages:List<String> = emptyList(),val pdfCount:Int=0,val images:List<String> = emptyList()){
     val count get()=if(pages.isNotEmpty())pages.size else if(pdfCount>0)pdfCount else images.size
 }
-internal data class HayBookCatalog(val id:Int,val title:String,val author:String,val category:String="Dünya klasikleri",val language:String="en",val year:Int=0)
+internal data class HayBookCatalog(val id:Int,val title:String,val author:String,val category:String="Dünya klasikleri",val language:String="en",val year:Int=0,val wikiPage:String="")
 internal val hayBookCatalog=listOf(HayBookCatalog(1342,"Aşk ve Gurur","Jane Austen"),HayBookCatalog(2554,"Suç ve Ceza","Fyodor Dostoyevski"),HayBookCatalog(84,"Frankenstein","Mary Shelley"),HayBookCatalog(11,"Alice Harikalar Diyarında","Lewis Carroll"),HayBookCatalog(164,"Denizler Altında Yirmi Bin Fersah","Jules Verne"),HayBookCatalog(135,"Sefiller","Victor Hugo"),HayBookCatalog(910,"Beyaz Diş","Jack London"),HayBookCatalog(98,"İki Şehrin Hikâyesi","Charles Dickens"))
 internal object HayBookLibrary{
     private val audioTypes=setOf("mp3","m4a","aac","ogg","opus","wav","flac")
-    private val bookTypes=setOf("pdf","epub","txt","fb2","cbz")
+    private val bookTypes=setOf("pdf","epub","txt","fb2","cbz","html","htm","xhtml","md","markdown","docx")
     private const val LIMIT=150L*1024*1024
     private const val TEXT_LIMIT=12*1024*1024
     private fun root(c:Context)=File(c.filesDir,"haybook").apply{mkdirs()}
@@ -74,11 +74,24 @@ internal object HayBookLibrary{
         Triple(title,author,pages)
     }
     private fun fb2(file:File):Triple<String,String,List<String>>{val doc=xml(read(file.inputStream()));return Triple(doc.getElementsByTag("book-title").firstOrNull()?.text().orEmpty(),doc.getElementsByTag("author").firstOrNull()?.text().orEmpty(),paginate(doc.getElementsByTag("body").flatMap{it.getElementsByTag("p")}.joinToString("\n\n"){it.text()}))}
+    private fun htmlText(file:File):String{
+        val doc=Jsoup.parse(file,"UTF-8")
+        doc.select("script,style,iframe,nav,object,embed").remove()
+        val blocks=doc.select("h1,h2,h3,h4,p,li,blockquote,pre").filter{e->e.children().none{it.tagName() in setOf("p","li","blockquote","pre")}}
+        return blocks.map{it.text()}.filter{it.isNotBlank()}.joinToString("\n\n").ifBlank{doc.body().text()}
+    }
+    private fun docxText(file:File):String=ZipFile(file).use{z->
+        val doc=xml(zipRead(z,"word/document.xml"))
+        doc.getElementsByTag("w:p").joinToString("\n\n"){p->p.getElementsByTag("w:t").joinToString(""){it.text()}}
+    }
     fun load(b:HayBookRecord):HayBookContent{val f=File(b.file);return when(b.format){
         "pdf"->PdfRenderer(ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY)).use{HayBookContent(pdfCount=it.pageCount)}
         "epub"->HayBookContent(epub(f).third)
         "fb2"->HayBookContent(fb2(f).third)
         "txt"->{val raw=String(read(f.inputStream()),Charsets.UTF_8).removePrefix("\uFEFF");HayBookContent(if(b.origin.startsWith("Tanzil Quran Text")||b.origin.startsWith("Elmalılı meal"))versePages(raw)else paginate(raw))}
+        "html","htm","xhtml"->HayBookContent(paginate(htmlText(f)))
+        "md","markdown"->HayBookContent(paginate(String(read(f.inputStream()),Charsets.UTF_8)))
+        "docx"->HayBookContent(paginate(docxText(f)))
         "cbz"->ZipFile(f).use{z->require(z.size()<=15000);HayBookContent(images=z.entries().asSequence().filter{!it.isDirectory&&it.name.substringAfterLast('.').lowercase() in setOf("jpg","jpeg","png","webp")}.map{it.name}.sortedBy{it.replace(Regex("\\d+")){m->m.value.padStart(12,'0')}}.toList())}
         else->HayBookContent()
     }}
@@ -89,7 +102,7 @@ internal object HayBookLibrary{
         else->null
     }}
     private fun ingest(c:Context,name:String,format:String,origin:String,input:InputStream,authorHint:String=""):HayBookRecord{
-        require(format in bookTypes+audioTypes){"Desteklenmeyen biçim. PDF, EPUB, TXT, FB2, CBZ veya ses dosyası seç."}
+        require(format in bookTypes+audioTypes){"Desteklenenler: PDF, EPUB, TXT, FB2, CBZ, HTML, Markdown, DOCX ve ses dosyaları. DRM/MOBI/AZW/DOC/CBR için önce açık biçime dönüştür."}
         val id=UUID.randomUUID().toString();val f=File(root(c),id+"."+format);val cover=File(root(c),id+".jpg")
         try{input.use{f.outputStream().use{out->copy(it,LIMIT,out)}};var title=name.substringBeforeLast('.',name);var author=authorHint
             val meta=when(format){"epub"->epub(f,cover);"fb2"->fb2(f);else->null};if(meta!=null){title=meta.first.ifBlank{title};author=meta.second.ifBlank{author}}
@@ -200,7 +213,7 @@ internal object HayBookLibrary{
             record
         }
     }
-    fun importBook(c:Context,u:Uri):HayBookRecord{val n=name(c,u);if(n.endsWith(".haybook",true))return importTransfer(c,u);val ext=n.substringAfterLast('.',"").lowercase();val format=if(ext in bookTypes+audioTypes)ext else when(c.contentResolver.getType(u)){"application/pdf"->"pdf";"application/epub+zip"->"epub";"text/plain"->"txt";"application/x-fictionbook+xml"->"fb2";"application/vnd.comicbook+zip"->"cbz";"audio/mpeg"->"mp3";"audio/mp4"->"m4a";else->ext};return ingest(c,n,format,"Yerel dosya",c.contentResolver.openInputStream(u)?:error("Dosya açılamadı."))}
+    fun importBook(c:Context,u:Uri):HayBookRecord{val n=name(c,u);if(n.endsWith(".haybook",true))return importTransfer(c,u);val ext=n.substringAfterLast('.',"").lowercase();val format=if(ext in bookTypes+audioTypes)ext else when(c.contentResolver.getType(u)){"application/pdf"->"pdf";"application/epub+zip"->"epub";"text/plain"->"txt";"application/x-fictionbook+xml"->"fb2";"application/vnd.comicbook+zip"->"cbz";"text/html"->"html";"application/xhtml+xml"->"xhtml";"text/markdown"->"md";"application/vnd.openxmlformats-officedocument.wordprocessingml.document"->"docx";"audio/mpeg"->"mp3";"audio/mp4"->"m4a";else->ext};return ingest(c,n,format,"Yerel dosya",c.contentResolver.openInputStream(u)?:error("Dosya açılamadı."))}
     fun downloadDrivingPdf(c:Context,source:DrivingSource):HayBookRecord{
         require(drivingOfficialUrl(source.url)&&URL(source.url).path.endsWith(".pdf",true)&&!URL(source.url).host.endsWith("kgm.gov.tr")){"Resmî PDF bağlantısı gerekli."}
         val origin="Ehliyet kaynağı • "+source.url
@@ -229,7 +242,82 @@ internal object HayBookLibrary{
             return record
         }finally{conn.disconnect()}
     }
-    fun download(c:Context,b:HayBookCatalog):HayBookRecord{val origin="Gutenberg #"+b.id+" • "+b.language;books(c).firstOrNull{it.origin==origin || it.origin=="Gutenberg #"+b.id}?.let{return it};val url=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".txt");val conn=url.openConnection() as HttpURLConnection;conn.connectTimeout=10000;conn.readTimeout=20000;conn.instanceFollowRedirects=false;conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0");try{require(conn.responseCode==200){"Kitap kaynağı HTTP "+conn.responseCode};val record=ingest(c,b.title+(if(b.language=="tr")" (Türkçe).txt" else if(b.language=="en")" (İngilizce).txt" else " ("+b.language+").txt"),"txt",origin,conn.inputStream,b.author);tags(c,record.id,HayBookTags("Belirtilmemiş",if(b.language=="tr")"Türkçe" else if(b.language=="en")"İngilizce" else "Diğer",b.category));return runCatching{val cover=File(root(c),record.id+".jpg");val imageUrl=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg");val imageConn=imageUrl.openConnection() as HttpURLConnection;imageConn.connectTimeout=6000;imageConn.readTimeout=8000;imageConn.instanceFollowRedirects=false;try{require(imageConn.responseCode==200);val bmp=decode(read(imageConn.inputStream,2_000_000),800)?:error("Kapak okunamadı");try{cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,85,it)}}finally{bmp.recycle()};record.copy(cover=cover.absolutePath).also{add(c,it)}}finally{imageConn.disconnect()}}.getOrDefault(record)}finally{conn.disconnect()}}
+    fun catalogOrigin(b:HayBookCatalog)=if(b.wikiPage.isNotBlank())"Vikikaynak • "+b.wikiPage else "Gutenberg #"+b.id+" • "+b.language
+    fun installed(c:Context,b:HayBookCatalog):HayBookRecord?=books(c).firstOrNull{it.origin==catalogOrigin(b)||(b.wikiPage.isBlank()&&it.origin=="Gutenberg #"+b.id)}
+    fun coverUrl(b:HayBookCatalog):String?=if(b.wikiPage.isNotBlank())null else "https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg"
+    private fun openBookConnection(address:String):HttpURLConnection{
+        var url=URL(address)
+        repeat(6){
+            require(url.protocol=="https"&&url.userInfo==null){"Yalnız güvenli HTTPS kitap bağlantıları kabul edilir."}
+            val conn=url.openConnection() as HttpURLConnection
+            conn.connectTimeout=15000;conn.readTimeout=45000;conn.instanceFollowRedirects=false
+            conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0 (https://github.com/yataypak/HayalOSLauncher)")
+            val status=conn.responseCode
+            if(status in setOf(301,302,303,307,308)){
+                val loc=conn.getHeaderField("Location");conn.disconnect();require(!loc.isNullOrBlank()){"Geçersiz yönlendirme"};url=URL(url,loc)
+            }else if(status==200)return conn
+            else{conn.disconnect();error("Kitap kaynağı HTTP "+status)}
+        }
+        error("Çok fazla yönlendirme")
+    }
+    fun importUrl(c:Context,address:String):HayBookRecord{
+        val conn=openBookConnection(address.trim())
+        try{
+            val mime=conn.contentType.orEmpty().substringBefore(';').lowercase()
+            val name=runCatching{java.net.URLDecoder.decode(conn.url.path.substringAfterLast('/'),"UTF-8")}.getOrDefault("Kitap").ifBlank{"Kitap"}
+            val ext=name.substringAfterLast('.', "").lowercase()
+            val format=if(ext in bookTypes+audioTypes)ext else when(mime){
+                "application/pdf"->"pdf";"application/epub+zip"->"epub";"text/plain"->"txt";"text/html"->"html";"application/xhtml+xml"->"xhtml";"text/markdown"->"md";"application/x-fictionbook+xml"->"fb2";"application/vnd.openxmlformats-officedocument.wordprocessingml.document"->"docx";"audio/mpeg"->"mp3";else->error("Doğrudan kitap dosyası bağlantısı gerekli: "+mime)
+            }
+            return ingest(c,if(ext==format)name else name+"."+format,format,"Kullanıcı HTTPS bağlantısı",conn.inputStream)
+        }finally{conn.disconnect()}
+    }
+    fun downloadWiki(c:Context,b:HayBookCatalog):HayBookRecord{
+        installed(c,b)?.let{return it}
+        val encoded=java.net.URLEncoder.encode(b.wikiPage,"UTF-8")
+        val conn=openBookConnection("https://ws-export.wmcloud.org/?lang=tr&format=epub-3&page="+encoded)
+        try{
+            val bytes=read(conn.inputStream,40_000_000)
+            require(bytes.size>1000&&bytes[0]==80.toByte()&&bytes[1]==75.toByte()){"Tam EPUB dosyası alınamadı"}
+            val record=ingest(c,b.title+".epub","epub",catalogOrigin(b),bytes.inputStream(),b.author)
+            if(load(record).pages.sumOf{it.length}<3000){removeRecord(c,record);error("Kaynak kısa veya eksik metin içeriyor.")}
+            tags(c,record.id,HayBookTags("Belirtilmemiş","Türkçe",b.category))
+            return record
+        }finally{conn.disconnect()}
+    }
+    @Synchronized private fun removeRecord(c:Context,b:HayBookRecord){
+        val a=JSONArray();books(c).filterNot{it.id==b.id}.forEach{a.put(JSONObject().put("id",it.id).put("title",it.title).put("author",it.author).put("format",it.format).put("file",it.file).put("cover",it.cover).put("origin",it.origin))}
+        prefs(c).edit().putString("books",a.toString()).putStringSet("favorites",favorites(c)-b.id).apply()
+        File(b.file).delete();if(b.cover.isNotBlank())File(b.cover).delete()
+    }
+    fun removeDemoBooks(c:Context){books(c).filter{it.id=="haybook_sample"||it.origin.startsWith("HayBook özgün kısa masal")}.forEach{removeRecord(c,it)}}
+    fun installBundled(c:Context):Int{
+        val a=runCatching{JSONArray(c.assets.open("haybook/starter/manifest.json").bufferedReader().use{it.readText()})}.getOrElse{return 0}
+        var count=0
+        for(i in 0 until a.length()){
+            val j=a.getJSONObject(i);val id=j.getInt("id")
+            val b=HayBookCatalog(id,j.getString("title"),j.getString("author"),j.getString("category"),j.optString("language","en"),0,j.optString("wikiPage"))
+            if(installed(c,b)!=null){count++;continue}
+            runCatching{
+                val file=j.getString("file");require(file.matches(Regex("[A-Za-z0-9_.-]+")))
+                val bytes=c.assets.open("haybook/starter/"+file).use{read(it,40_000_000)}
+                val digest=java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
+                require(digest==j.getString("sha256")){"Hazır kitap bütünlük hatası"}
+                val format=file.substringAfterLast('.')
+                val record=ingest(c,b.title+"."+format,format,catalogOrigin(b),bytes.inputStream(),b.author)
+                tags(c,record.id,HayBookTags("Belirtilmemiş",if(b.language=="tr")"Türkçe" else "İngilizce",b.category))
+                count++
+            }
+        }
+        return count
+    }
+    fun saveTranslation(c:Context,original:HayBookRecord,text:String):HayBookRecord{
+        val origin="HayBook otomatik Türkçe çeviri • "+original.id
+        books(c).firstOrNull{it.origin==origin}?.let{return it}
+        val record=ingest(c,original.title+" (Türkçe çeviri).txt","txt",origin,text.byteInputStream(Charsets.UTF_8),original.author)
+        val t=tags(c,original.id);tags(c,record.id,t.copy(language="Türkçe"));return record
+    }
+    fun download(c:Context,b:HayBookCatalog):HayBookRecord{if(b.wikiPage.isNotBlank())return downloadWiki(c,b);val origin="Gutenberg #"+b.id+" • "+b.language;books(c).firstOrNull{it.origin==origin || it.origin=="Gutenberg #"+b.id}?.let{return it};val url=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".txt");val conn=url.openConnection() as HttpURLConnection;conn.connectTimeout=10000;conn.readTimeout=20000;conn.instanceFollowRedirects=false;conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0");try{require(conn.responseCode==200){"Kitap kaynağı HTTP "+conn.responseCode};val record=ingest(c,b.title+(if(b.language=="tr")" (Türkçe).txt" else if(b.language=="en")" (İngilizce).txt" else " ("+b.language+").txt"),"txt",origin,read(conn.inputStream).let{bytes->val raw=String(bytes,Charsets.UTF_8);require(raw.contains(Regex("\\*\\*\\* END OF (THE |THIS )?PROJECT GUTENBERG",RegexOption.IGNORE_CASE))&&raw.length>3000){"Eksik veya geçersiz Gutenberg metni"};bytes.inputStream()},b.author);tags(c,record.id,HayBookTags("Belirtilmemiş",if(b.language=="tr")"Türkçe" else if(b.language=="en")"İngilizce" else "Diğer",b.category));return runCatching{val cover=File(root(c),record.id+".jpg");val imageUrl=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg");val imageConn=imageUrl.openConnection() as HttpURLConnection;imageConn.connectTimeout=6000;imageConn.readTimeout=8000;imageConn.instanceFollowRedirects=false;try{require(imageConn.responseCode==200);val bmp=decode(read(imageConn.inputStream,2_000_000),800)?:error("Kapak okunamadı");try{cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,85,it)}}finally{bmp.recycle()};record.copy(cover=cover.absolutePath).also{add(c,it)}}finally{imageConn.disconnect()}}.getOrDefault(record)}finally{conn.disconnect()}}
     @Synchronized fun ensureStarterStories(c:Context){
         val stories=listOf(
             Triple("Minik Tilki ve Yıldız","HayBook • Özgün kısa masal","Minik tilki her akşam gökyüzündeki en parlak yıldızı selamlardı. Bir gece bulutlar yıldızı saklayınca onun kaybolduğunu sandı. Bilge baykuş, yıldızın bulutların ardında olduğunu anlattı. Tilki sabırla bekledi. Rüzgâr bulutları uzaklaştırınca yıldız yeniden parladı. O gece tilki, göremediğimiz şeylerin her zaman kaybolmadığını öğrendi."),
