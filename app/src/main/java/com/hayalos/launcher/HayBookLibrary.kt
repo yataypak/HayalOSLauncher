@@ -100,6 +100,30 @@ internal object HayBookLibrary{
         return HayBookTags(p.getString("age_"+id,"Belirtilmemiş").orEmpty(),p.getString("language_"+id,inferred).orEmpty(),p.getString("genre_"+id,if(b!=null&&isAudio(b))"Sesli kitap" else if(b?.origin?.startsWith("Ehliyet")==true)"Ders ve sınav" else "Belirtilmemiş").orEmpty())
     }
     fun tags(c:Context,id:String,v:HayBookTags){prefs(c).edit().putString("age_"+id,v.age).putString("language_"+id,v.language).putString("genre_"+id,v.genre).apply()}
+    fun createAuthored(c:Context,title:String,author:String,genre:String,body:String):HayBookRecord {
+        require(title.isNotBlank()&&body.isNotBlank()&&body.length<=100000)
+        val record=ingest(c,title.trim()+".txt","txt","HayBook Yazar",body.byteInputStream(Charsets.UTF_8),author.trim())
+        tags(c,record.id,HayBookTags("Belirtilmemiş","Türkçe",genre.takeIf{it in hayBookGenres}?:"Diğer"))
+        return record
+    }
+    fun downloadQuran(c:Context):HayBookRecord {
+        val origin="Tanzil Quran Text (Uthmani 1.1) • https://tanzil.net/"
+        books(c).firstOrNull{it.origin==origin}?.let{return it}
+        val url=URL("https://raw.githubusercontent.com/acfatah/tanzil/052b515f3a24dfacbe4cafc3b89f0681a447f462/data/quran-uthmani.txt")
+        val conn=url.openConnection() as HttpURLConnection;conn.connectTimeout=10000;conn.readTimeout=25000;conn.instanceFollowRedirects=false
+        try{
+            require(conn.responseCode==200){"Tanzil kaynağı HTTP "+conn.responseCode}
+            val bytes=read(conn.inputStream,3_000_000)
+            val text=String(bytes,Charsets.UTF_8)
+            val verses=text.lineSequence().filter{it.matches(Regex("[0-9]+\\|[0-9]+\\|.+"))}.toList()
+            require(verses.size==6236&&verses.first().startsWith("1|1|")&&verses.last().startsWith("114|6|")){"Kur'an veri bütünlüğü kontrolü başarısız."}
+            val notice=c.assets.open("haybook/TANZIL_NOTICE.txt").bufferedReader().use{it.readText()}
+            val exact=bytes+("\n\n"+notice).toByteArray(Charsets.UTF_8)
+            val record=ingest(c,"Kur’an-ı Kerim • Arapça asıl.txt","txt",origin,exact.inputStream(),"Tanzil Project")
+            tags(c,record.id,HayBookTags("Belirtilmemiş","Arapça","Din"))
+            return record
+        }finally{conn.disconnect()}
+    }
     fun childBook(c:Context,s:ChildStory):HayBookRecord {
         require(s.text.isNotBlank())
         val origin="Storybooks #"+s.id
