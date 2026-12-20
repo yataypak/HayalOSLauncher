@@ -222,6 +222,27 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("Modifier.width(if(compact)120.dp else 200.dp)", pages)
         self.assertIn("Modifier.width(146.dp).height(40.dp)", pages)
 
+    def test_professional_media_detail_dialog(self):
+        home = source("TvHome.kt")
+        detail = source("HayalMediaDetailDialog.kt")
+        metadata = source("HayalMediaDetailMetadata.kt")
+        iptv = source("Iptv.kt")
+        player = source("HayTvPlayer.kt")
+        self.assertIn("HayalMediaDetailDialog(media,onDismiss=", home)
+        self.assertIn("aspectRatio(2f/3f)", detail)
+        self.assertIn("ContentScale.Fit", detail)
+        self.assertIn("detailSourceKey", detail)
+        self.assertIn("chosen.sourceItemId.ifBlank{chosen.id}", detail)
+        self.assertIn("Yayın akışı (EPG)", detail)
+        self.assertIn("current?.description", detail)
+        self.assertIn("detailRecordRequest", player)
+        self.assertIn("val description: String", iptv)
+        self.assertIn("v3-cinemeta.strem.io/meta/", metadata)
+        self.assertIn("api.tvmaze.com/lookup/shows?imdb=", metadata)
+        self.assertIn("external_source=imdb_id", metadata)
+        self.assertIn("compatibleYear", metadata)
+        self.assertIn("sources.forEach", detail)
+
     def test_haybook_full_downloads_and_translation(self):
         import collections
         import json
