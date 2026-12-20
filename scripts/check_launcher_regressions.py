@@ -70,6 +70,8 @@ class LauncherRegressionGuards(unittest.TestCase):
             self.assertIn(marker, lib)
         self.assertIn("HayBookPage(", source("MainActivity.kt"))
         self.assertIn("moveReadingOffset", reader)
+        self.assertIn("HayBookExamPage", reader)
+        self.assertIn("HayBookCatalogShelf", reader)
         self.assertIn("Sayfaya Git", reader)
         self.assertIn("readerFocus.requestFocus()", reader)
         self.assertIn("import androidx.compose.material.icons.rounded.MenuBook", source("TvHome.kt"))

@@ -364,3 +364,5 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - HayBook derleme düzeltmesi: TvHome.kt içindeki üç MenuBook kullanımına eksik Material Icons importu eklendi (CI #50640199851).
 
 - HayBook devam: sayfa numarasıyla doğrudan geçiş, tam ekran kumanda odağı, bitmiş sayfadan sesli okumaya devam, sesli kitap ileri/geri/durdur ve hata mesajı, gerçek Gutenberg kapağını yerel saklama, sayfa kaydırma sıfırlaması. Yeni APK ve cihaz doğrulaması bekleniyor.
+
+- HayBook kapsam genişletmesi: 852 gerçek katalog kaydı (10 otomatik kategori), Gutendex çevrimiçi dil/arama, 100 özgün ehliyet.digital MIT soru ve 240 HayBook işlem alıştırması; soru haritası, zamanlayıcı, sonuç, yanlışlar, JSON aktarımı, MEB/OGM resmî bağlantıları. Kitaplar seçilince indirilir; MEB telifli sorular kopyalanmadı. Çevrimiçi sağlayıcı/TV testleri açık.

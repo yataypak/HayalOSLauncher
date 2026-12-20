@@ -60,13 +60,13 @@ private val BookGold=Color(0xFFE9C17B)
 private val BookInk=Color(0xFFF5E6D0)
 private val BookMuted=Color(0xFFBDAA90)
 private val BookShape=RoundedCornerShape(11.dp)
-private val bookTabs=listOf("Kütüphanem","Okumaya Devam Et","Sesli Kitaplar","Keşfet","Favoriler","İndirilenler")
-private val bookIcons=listOf(Icons.Rounded.MenuBook,Icons.Rounded.PlayCircle,Icons.Rounded.Headphones,Icons.Rounded.Explore,Icons.Rounded.FavoriteBorder,Icons.Rounded.Download)
+private val bookTabs=listOf("Kütüphanem","Okumaya Devam Et","Sesli Kitaplar","Keşfet","Favoriler","İndirilenler","Sınav Merkezi")
+private val bookIcons=listOf(Icons.Rounded.MenuBook,Icons.Rounded.PlayCircle,Icons.Rounded.Headphones,Icons.Rounded.Explore,Icons.Rounded.FavoriteBorder,Icons.Rounded.Download,Icons.Rounded.Quiz)
 
-@Composable private fun BookPanel(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
+@Composable internal fun BookPanel(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
     Column(modifier.clip(BookShape).background(Brush.verticalGradient(listOf(Color(0xFF24201C),Color(0xFF131416)))).border(1.dp,Color(0xFF594B37),BookShape).padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)
 }
-@Composable private fun BookKey(label:String,icon:ImageVector,modifier:Modifier=Modifier,selected:Boolean=false,action:()->Unit){
+@Composable internal fun BookKey(label:String,icon:ImageVector,modifier:Modifier=Modifier,selected:Boolean=false,action:()->Unit){
     FocusBox(modifier.heightIn(min=32.dp),RoundedCornerShape(8.dp),selected=selected,bareSurface=true,onClick=action){focused->
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Brush.verticalGradient(if(focused||selected)listOf(Color(0xFF664C28),Color(0xFF2B2218))else listOf(Color(0xFF282524),Color(0xFF161719))))
             .border(if(focused)2.dp else 1.dp,if(focused)Color(0xFFFFE4A3) else if(selected)BookGold else Color(0xFF554536),RoundedCornerShape(8.dp)).padding(horizontal=6.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
@@ -136,6 +136,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     var error by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
     var tab by rememberSaveable{mutableIntStateOf(0)}
+    var examOpen by rememberSaveable{mutableStateOf(false)}
     var query by rememberSaveable{mutableStateOf("")}
     var favorites by remember{mutableStateOf(HayBookLibrary.favorites(ctx))}
     var page by rememberSaveable{mutableIntStateOf(0)}
@@ -209,6 +210,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     fun back(){when{dialog.isNotBlank()->dialog="";!showLibrary->{showLibrary=true;controls=true};else->{savePosition();stopSpeech();onBack()}}}
     BackHandler{back()}
     DisposableEffect(ctx){var current:Context?=ctx;while(current!=null&&current !is MainActivity)current=(current as? ContextWrapper)?.baseContext;val owner=current as? MainActivity;var last=0L;val h:(MotionEvent)->Boolean={e->val code=HayUniverseMath.axisDirection(e.getAxisValue(MotionEvent.AXIS_X),e.getAxisValue(MotionEvent.AXIS_Y))?:HayUniverseMath.axisDirection(e.getAxisValue(MotionEvent.AXIS_HAT_X),e.getAxisValue(MotionEvent.AXIS_HAT_Y));if(code!=null&&android.os.SystemClock.uptimeMillis()-last>170){last=android.os.SystemClock.uptimeMillis();dispatchPhoneRemoteKey(ctx,code)};true};owner?.universeJoystickHandler=h;onDispose{if(owner!=null&&owner.universeJoystickHandler===h)owner.universeJoystickHandler=null}}
+    if(examOpen){HayBookExamPage(onBack={examOpen=false});return}
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF352416),Color(0xFF100D0C),Color(0xFF090B0D)))).onPreviewKeyEvent{e->
         val code=e.nativeKeyEvent.keyCode
         if(textFocus||dialog.isNotBlank())false else {
@@ -238,7 +240,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
                     Image(androidx.compose.ui.res.painterResource(R.drawable.ic_haybook),null,Modifier.size(43.dp));Column{Text("HayBook",color=BookGold,fontFamily=FontFamily.Serif,fontSize=26.sp,fontWeight=FontWeight.Bold);Text("Dijital Kütüphane",color=BookMuted,fontSize=10.sp)}
                 }
                 HorizontalDivider(color=BookGold.copy(.30f))
-                bookTabs.forEachIndexed{i,label->BookKey(label,bookIcons[i],Modifier.fillMaxWidth().then(if(i==0)Modifier.focusRequester(first) else Modifier),tab==i){tab=i;showLibrary=true;if(i==1){val last=HayBookLibrary.last(ctx);if(last.isNotBlank())selectBook(last)}}}
+                bookTabs.forEachIndexed{i,label->BookKey(label,bookIcons[i],Modifier.fillMaxWidth().then(if(i==0)Modifier.focusRequester(first) else Modifier),tab==i){if(i==6){savePosition();stopSpeech();examOpen=true}else{tab=i;showLibrary=true};if(i==1){val last=HayBookLibrary.last(ctx);if(last.isNotBlank())selectBook(last)}}}
                 Spacer(Modifier.height(4.dp))
                 book?.let{b->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){BookCover(b,Modifier.width(48.dp).height(68.dp));Column(Modifier.weight(1f)){Text("Kaldığın yerden devam et",color=BookGold,fontSize=11.sp);Text(b.title,color=BookInk,fontSize=11.sp,maxLines=2);Text(if(total>0)"%"+((page+1)*100/total)else "Sesli kitap",color=BookMuted,fontSize=10.sp)}}}
                 BookKey("Dosya ekle",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){importFile()}
@@ -249,7 +251,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
         val shelf:@Composable ()->Unit={
             BookPanel(Modifier.fillMaxWidth()){
                 Row(verticalAlignment=Alignment.CenterVertically){Text(bookTabs[tab],color=BookInk,fontFamily=FontFamily.Serif,fontSize=18.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text("("+books.size+" kitap)",color=BookMuted,fontSize=9.sp)}
-                if(tab==3){Text("Project Gutenberg • İngilizce klasikler (ABD kamu malı; yerel telif durumuna dikkat).",color=BookMuted,fontSize=10.sp);hayBookCatalog.chunked(if(wide)3 else 4).forEach{row->Column(Modifier.fillMaxWidth().background(Color(0xFF3B2517),RoundedCornerShape(5.dp))){Row(Modifier.fillMaxWidth().padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{item->FocusBox(Modifier.weight(1f).height(if(wide)125.dp else 145.dp),RoundedCornerShape(4.dp),bareSurface=true,onClick={download(item)}){focused->Column(Modifier.fillMaxSize().border(if(focused)2.dp else 1.dp,BookGold,RoundedCornerShape(4.dp)).padding(3.dp)){AsyncImage(model="https://www.gutenberg.org/cache/epub/"+item.id+"/pg"+item.id+".cover.medium.jpg",contentDescription=item.title,modifier=Modifier.weight(1f).fillMaxWidth(),contentScale=ContentScale.Fit);Text(item.title,color=BookInk,fontSize=9.sp,maxLines=2);Text("İndir",color=BookGold,fontSize=9.sp)}}};repeat((if(wide)3 else 4)-row.size){Spacer(Modifier.weight(1f))}};Box(Modifier.fillMaxWidth().height(6.dp).background(Brush.verticalGradient(listOf(Color(0xFFC1884B),Color(0xFF704420),Color(0xFF2D160C)))))}}}
+                if(tab==3){HayBookCatalogShelf(wide,books,onDownload={download(it)})}
                 else{
                     val list=books.filter{b->(query.isBlank()||(b.title+" "+b.author).contains(query,true))&&when(tab){2->HayBookLibrary.isAudio(b);4->b.id in favorites;5->b.origin.startsWith("Gutenberg");else->true}}
                     OutlinedTextField(query,{query=it.take(100)},singleLine=true,modifier=Modifier.fillMaxWidth().onFocusChanged{textFocus=it.hasFocus},label={Text("Kitap ara",fontSize=10.sp)},textStyle=TextStyle(color=BookInk,fontSize=12.sp))
