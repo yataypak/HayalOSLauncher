@@ -112,12 +112,37 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("drawerOpen", reader)
         self.assertIn("downloadTurkishStory", source("HayBookLibrary.kt"))
         self.assertIn("BookPaperSound", reader)
+        voice = source("HayBookVoice.kt")
+        self.assertIn("RecognizerIntent.ACTION_RECOGNIZE_SPEECH", voice)
+        self.assertIn("SpeechRecognizer.createSpeechRecognizer", voice)
         for text in (reader, exam):
-            self.assertIn("RecognizerIntent.ACTION_RECOGNIZE_SPEECH", text)
+            self.assertIn("rememberHayVoice", text)
             self.assertIn("KEYCODE_F10", text)
+        for marker in ("hayExamChoice", "engine.destroy()", "Lifecycle.State.RESUMED", "RequestPermission()"):
+            self.assertIn(marker, voice)
+        self.assertIn("readingQuestion||mediaPlaying", exam)
+        self.assertIn("key(q.id){HayExamMedia", exam)
         for action in ("book_a", "book_next", "book_read", "book_scroll_down"):
             self.assertIn(action, remote)
             self.assertIn(action, source("MainActivity.kt"))
+
+    def test_exam_visual_media_grouped_appearance_and_back_escape(self):
+        exam = source("HayBookExamPage.kt")
+        media = source("HayBookExamMedia.kt")
+        resources = source("HayBookDrivingResources.kt")
+        appearance = source("ThemeElementAppearance.kt")
+        dock = source("Widgets.kt")
+        escape = source("service/HayalRemoteAccessibilityService.kt")
+        for marker in ("imageUrl", "videoUrl", "hayExamVisualQuestions"):
+            self.assertIn(marker, exam)
+        for marker in ("VideoView", "ContentScale.Fit", "Canlandırmayı izle", "Görseli büyüt"):
+            self.assertIn(marker, media)
+        self.assertIn("Eğitim videoları", resources)
+        self.assertIn("appearanceGroups", appearance)
+        self.assertIn("dockGroup", dock)
+        self.assertIn('getBoolean("longBackHome",false)', escape)
+        self.assertIn("GLOBAL_ACTION_HOME", escape)
+        self.assertIn("return super.onKeyEvent(event)", escape)
 
     def test_launcher_remote_focus_recovery(self):
         ui = source("Ui.kt")
