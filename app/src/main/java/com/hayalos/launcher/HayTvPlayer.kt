@@ -2980,9 +2980,9 @@ internal fun HayTvPlayerPage(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("Kaynağını tanımla ve bağlantı bilgilerini gir. Alanlar dar ekranda kesilmeden kaydırılabilir.", color = HayTextMuted, fontSize = 12.sp)
-                    OutlinedTextField(
+                    HayalGatedTextField(
                         value = sourceName, onValueChange = { sourceName = it },
-                        modifier = Modifier.fillMaxWidth().focusRequester(sourceFormFocusRequester).hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Kaynak adı") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth().focusRequester(sourceFormFocusRequester), label = { Text("Kaynak adı") }, singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = HayPurpleBright, unfocusedLabelColor = HayTextMuted, cursorColor = HayPurpleBright)
                     )
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2997,9 +2997,9 @@ internal fun HayTvPlayerPage(
                         }
                         if (sourceUrl.startsWith("content://")) Text(sourceUrl.substringAfterLast('/'), color = HayTextMuted, fontSize = 11.sp)
                     } else {
-                        OutlinedTextField(
+                        HayalGatedTextField(
                             value = sourceUrl,
-                            modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController),
+                            modifier = Modifier.fillMaxWidth(),
                             onValueChange = { sourceUrl = it; sourceError = "" },
                             label = { Text(when (sourceType) {
                                 "xtream" -> "Xtream sunucu adresi"
@@ -3015,14 +3015,14 @@ internal fun HayTvPlayerPage(
                         )
                     }
                     if (sourceType in setOf("xtream", "stalker", "enigma2", "tvheadend")) {
-                        OutlinedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text(if (sourceType == "stalker") "Yetkili MAC adresi" else "Kullanıcı adı") }, singleLine = true)
-                        OutlinedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Şifre") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                        HayalGatedTextField(value = sourceUsername, onValueChange = { sourceUsername = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (sourceType == "stalker") "Yetkili MAC adresi" else "Kullanıcı adı") }, singleLine = true)
+                        HayalGatedTextField(value = sourcePassword, onValueChange = { sourcePassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Şifre") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                     }
                     if (sourceType == "stalker") {
                         HayTvPortalProfileFields(sourcePortalProfile, { sourcePortalProfile = it }, isTelevisionDevice, keyboardController)
                         HayTvTextButton(onClick = { testPortal(IptvSource(id = editingSourceId.ifBlank { "portal-test" }, name = sourceName, type = "stalker", address = sourceUrl.trim(), username = sourceUsername.trim(), epgUrl = epgAddress.trim(), portalModel = sourcePortalProfile.model, portalSerial = sourcePortalProfile.serial, portalDeviceId = sourcePortalProfile.deviceId, portalTimeZone = sourcePortalProfile.zone)) }, enabled = !loading && sourceUrl.isNotBlank() && sourceUsername.isNotBlank()) { Text("Portal bağlantısını test et") }
                     }
-                    OutlinedTextField(value = epgAddress, onValueChange = { epgAddress = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
+                    HayalGatedTextField(value = epgAddress, onValueChange = { epgAddress = it }, modifier = Modifier.fillMaxWidth(), label = { Text("EPG / XMLTV adresi (isteğe bağlı)") }, singleLine = true)
                     if (loading) CircularProgressIndicator(color = HayPurple)
                     if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A), fontSize = 12.sp)
                 }
@@ -3132,8 +3132,8 @@ internal fun HayTvPlayerPage(
                             HayPlayerKey(null,"Yarın",30.dp,Modifier.weight(1f),selected=recordTomorrow){recordTomorrow=true}
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                            OutlinedTextField(recordStartText,{recordStartText=it.filter{c->c.isDigit()||c==':'}.take(5)},modifier=Modifier.weight(1f),label={Text("Başlangıç HH:mm")},singleLine=true)
-                            OutlinedTextField(recordEndText,{recordEndText=it.filter{c->c.isDigit()||c==':'}.take(5)},modifier=Modifier.weight(1f),label={Text("Bitiş HH:mm")},singleLine=true)
+                            HayalGatedTextField(recordStartText,{recordStartText=it.filter{c->c.isDigit()||c==':'}.take(5)},modifier=Modifier.weight(1f),label={Text("Başlangıç HH:mm")},singleLine=true)
+                            HayalGatedTextField(recordEndText,{recordEndText=it.filter{c->c.isDigit()||c==':'}.take(5)},modifier=Modifier.weight(1f),label={Text("Bitiş HH:mm")},singleLine=true)
                         }
                         Text("Bitiş saati başlangıçtan önceyse ertesi güne geçer.",color=HayTextMuted,fontSize=11.sp)
                     }
@@ -3218,7 +3218,7 @@ internal fun HayTvPlayerPage(
                     Text(SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(guideDayStart)), modifier = Modifier.weight(1f))
                     HayTvTextButton(onClick = { guideDayOffset = (guideDayOffset + 1).coerceAtMost(7) }) { Text("›") }
                 }
-                OutlinedTextField(value = fullGuideSearch, onValueChange = { fullGuideSearch = it }, label = { Text("Kanal / program ara") }, singleLine = true, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController))
+                HayalGatedTextField(value = fullGuideSearch, onValueChange = { fullGuideSearch = it }, label = { Text("Kanal / program ara") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (fullGuideEntries.isEmpty()) Text("Bu tarihte eşleşen program yok.")
                 LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     items(fullGuideEntries) { (entry, schedule) ->
@@ -3242,7 +3242,7 @@ internal fun HayTvPlayerPage(
         if (searchDialog) HayTvAlertDialog(
             onDismissRequest = { searchDialog = false }, containerColor = HayPanel,
             title = { Text("İçerik ara", color = Color.White) },
-            text = { OutlinedTextField(value = searchText, onValueChange = { searchText = it }, modifier = Modifier.hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Kanal, film, dizi veya tür") }, singleLine = true) },
+            text = { HayalGatedTextField(value = searchText, onValueChange = { searchText = it }, modifier = Modifier, label = { Text("Kanal, film, dizi veya tür") }, singleLine = true) },
             confirmButton = { HayTvTextButton(onClick = { searchDialog = false }) { Text("Tamam") } }
         )
         if (epgDialog && mediaMode == "live") {
@@ -3319,7 +3319,7 @@ internal fun HayTvPlayerPage(
                         HayPlayerKey(null, "Bugün", 25.dp) { guideDayOffset = 0; guideSearch = "" }
                         HayPlayerKey(null, "Tüm kanallar", 25.dp) { fullGuideDialog = true }
                     }
-                    OutlinedTextField(value = guideSearch, onValueChange = { guideSearch = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), singleLine = true, label = { Text("Program ara", fontSize = 10.sp) })
+                    HayalGatedTextField(value = guideSearch, onValueChange = { guideSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Program ara", fontSize = 10.sp) })
 
                             }
                         }
@@ -3708,7 +3708,7 @@ internal fun HayTvPlayerPage(
             title = { Text("Ebeveyn PIN'i oluştur", color = Color.White) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Kilitli kanallar için 4-8 haneli PIN belirle.", color = HayTextMuted)
-                OutlinedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, modifier = Modifier.hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("Yeni PIN") }, singleLine = true)
+                HayalGatedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, modifier = Modifier, label = { Text("Yeni PIN") }, singleLine = true)
                 if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF8A8A))
             } },
             confirmButton = { HayTvTextButton(onClick = {
@@ -3732,7 +3732,7 @@ internal fun HayTvPlayerPage(
             title = { Text("Ebeveyn kilidi", color = Color.White) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Bu kanal PIN korumasında.", color = HayTextMuted)
-                OutlinedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, modifier = Modifier.hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), label = { Text("PIN") }, singleLine = true)
+                HayalGatedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, modifier = Modifier, label = { Text("PIN") }, singleLine = true)
                 if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF8A8A))
             } },
             confirmButton = { HayTvTextButton(onClick = {
@@ -3869,7 +3869,7 @@ internal fun HayTvPlayerPage(
             title = { Text("Şifreli kaynak yedeği", color = Color.White) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Xtream kullanıcı bilgileri dahil kaynaklar ve favoriler, yalnızca senin belirlediğin parola ile şifrelenir. Yedek parolasını unutma; başka cihazda geri yüklemek için aynı parola gerekir.", color = HayTextMuted, fontSize = 12.sp)
-                OutlinedTextField(value = backupPassphrase, onValueChange = { backupPassphrase = it.take(128) }, modifier = Modifier.hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController),
+                HayalGatedTextField(value = backupPassphrase, onValueChange = { backupPassphrase = it.take(128) }, modifier = Modifier,
                     label = { Text("Yedek parolası (en az 8 karakter)") }, singleLine = true,
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                 if (backupStatus.isNotBlank()) Text(backupStatus, color = if (backupStatus.contains("kaydedildi") || backupStatus.contains("geri yüklendi")) Color(0xFF75D6AD) else Color(0xFFFFA0A0), fontSize = 11.sp)
@@ -4832,7 +4832,7 @@ internal fun HayTvMultiViewDialog(
                                         ) { Text("×", color = Color(0xFFFF8A8A), fontSize = 16.sp) }
                                     }
                                     HayTvDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false; pickerSearch = ""; pickerFavoritesOnly = false; slotFocusRequesters[slotIndex].requestFocus() }) {
-                                        androidx.compose.material3.OutlinedTextField(
+                                        HayalGatedTextField(
                                             value = pickerSearch,
                                             onValueChange = { pickerSearch = it },
                                             modifier = Modifier.width(260.dp).padding(horizontal = 10.dp),
