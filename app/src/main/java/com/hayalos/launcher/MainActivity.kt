@@ -81,13 +81,15 @@ internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
 
 internal fun isHayalMenuKey(event: android.view.KeyEvent): Boolean {
     val key=event.keyCode
-    return key==android.view.KeyEvent.KEYCODE_MENU || key==android.view.KeyEvent.KEYCODE_MEDIA_TOP_MENU ||
+    return key==android.view.KeyEvent.KEYCODE_MENU || key==android.view.KeyEvent.KEYCODE_MEDIA_TOP_MENU || key==android.view.KeyEvent.KEYCODE_TV_CONTENTS_MENU || key==android.view.KeyEvent.KEYCODE_TV_MEDIA_CONTEXT_MENU ||
         (key==android.view.KeyEvent.KEYCODE_UNKNOWN && event.scanCode in setOf(127,139))
 }
 
 class MainActivity : ComponentActivity() {
     internal var launcherMenuHandler: ((android.view.KeyEvent) -> Boolean)? = null
     private val handledMenuKeys=mutableSetOf<Pair<Int,Int>>()
+    internal var keyDiagnosticsActive=false
+    private val backKeysDown=mutableSetOf<Pair<Int,Int>>()
     companion object {
         private var focusedActivity:java.lang.ref.WeakReference<MainActivity>?=null
         internal fun routeMenuFromAccessibility(event:android.view.KeyEvent):Boolean =
@@ -106,7 +108,12 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if(routeLauncherMenu(event))return true
         val menu=isHayalMenuKey(event)
-        val backFallback=event.keyCode==android.view.KeyEvent.KEYCODE_UNKNOWN && event.scanCode==158
+        val backFallback=event.keyCode==android.view.KeyEvent.KEYCODE_UNKNOWN && event.scanCode==158 || event.keyCode==android.view.KeyEvent.KEYCODE_ESCAPE || event.keyCode==android.view.KeyEvent.KEYCODE_BUTTON_B
+        if(!keyDiagnosticsActive&&(event.keyCode==android.view.KeyEvent.KEYCODE_BACK||backFallback)){
+            val key=event.deviceId to event.keyCode
+            if(event.action==android.view.KeyEvent.ACTION_DOWN){backKeysDown.add(key);return true}
+            if(event.action==android.view.KeyEvent.ACTION_UP){backKeysDown.remove(key);if(!event.isCanceled)onBackPressedDispatcher.onBackPressed();return true}
+        }
         if((menu&&event.keyCode!=android.view.KeyEvent.KEYCODE_MENU)||backFallback){
             val normalized=android.view.KeyEvent(event.downTime,event.eventTime,event.action,if(backFallback)android.view.KeyEvent.KEYCODE_BACK else android.view.KeyEvent.KEYCODE_MENU,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source)
             return super.dispatchKeyEvent(normalized)
@@ -558,7 +565,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     var lastMenuTapAt by remember { mutableLongStateOf(0L) }
 
 
-    LaunchedEffect(page, cfg.moduleMedia.value, cfg.wMedia.value, cfg.wContinue.value, advanced.profile) {
+    LaunchedEffect(page, cfg.moduleMedia.value, cfg.wMedia.value, cfg.wContinue.value, advanced.profile,HayalSections.enabled(ctx,"player")) {
         // Medya oturumu sorgusunu ilk çizimden sonraya bırak.
         delay(1400)
         val saved = ctx.getSharedPreferences("hayalos_continue", 0)
@@ -574,7 +581,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 live.lastMedia = LastMediaInfo(savedTitle, saved.getString("artist", "").orEmpty(), saved.getString("app", "").orEmpty(), saved.getString("package", "").orEmpty())
             }
         }
-        while (cfg.moduleMedia.value && (cfg.wMedia.value || cfg.wContinue.value || page == "nowplaying")) {
+        while (HayalSections.enabled(ctx,"player")&&cfg.moduleMedia.value && (cfg.wMedia.value || cfg.wContinue.value || page == "nowplaying")) {
             val r = try {
                 withContext(Dispatchers.Default) { readMedia(ctx) }
             } catch (cancel: kotlinx.coroutines.CancellationException) {
@@ -628,6 +635,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         var lastConsentPhone = ""
         var lastConsentAt = 0L
         HayTvPhoneRemote.relaySignals.collect { event ->
+            if(!HayalSections.enabled(ctx,"cast"))return@collect
             val signal = event.optJSONObject("signal") ?: return@collect
             val phoneHash = event.optString("phoneHash")
             if (!phoneHash.matches(Regex("[a-f0-9]{64}"))) return@collect
@@ -693,6 +701,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
+            if(!HayalSections.enabled(ctx,"cast"))return@collect
             val externalNavigation = action in setOf("up", "down", "left", "right", "ok", "select", "a", "back", "b") &&
                 HayalRemoteAccessibilityService.connected &&
                 HayalRemoteAccessibilityService.foregroundPackageName.isNotBlank() &&
@@ -891,6 +900,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         }
     }
 
+    val pageEnabled=HayalSections.pageEnabled(ctx,page)
+    LaunchedEffect(page,pageEnabled){
+        if(!pageEnabled){pendingSharedMedia="";pendingBookUri="";page="home";Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlar > Modüler özellik yönetimi ile açabilirsin.",Toast.LENGTH_SHORT).show()}
+    }
+
     val apps = rawApps.map { a -> store.names[a.pkg]?.let { a.copy(label = it) } ?: a }
     val visibleApps = orderApps(apps.filter { it.pkg !in store.hidden && advanced.canLaunch(it.pkg) }, cfg, store)
 
@@ -904,6 +918,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
         { p ->
+            if (!HayalSections.pageEnabled(ctx,p)) {Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlardan etkinleştir.",Toast.LENGTH_SHORT).show()}
+            else {
             if (p == "perf") perfReturnPage = page
             if (p == "recent") recentReturnPage = page
             if (isSettingsSubpage(p)) settingsSubpageReturnPage = page
@@ -913,6 +929,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 pageStateHolder.removeState("setup")
             }
             page = when (p) { "store", "haylife" -> "hayfeed"; "games" -> "haycast"; else -> p }
+            }
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },
         { AppCache.clear(); tick++ }
@@ -993,7 +1010,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     val menuHandler = rememberUpdatedState<(android.view.KeyEvent)->Boolean>({ event ->
         val appSwitch=event.keyCode==android.view.KeyEvent.KEYCODE_APP_SWITCH
-        if(page=="keytest" || (!appSwitch && page in setOf("haytv","haybook","hayfeed","haylife"))) false
+        if(page=="keytest" || (page=="haytv"&&HayTvRemoteActionBus.capturingKey)) false
         else {
             if(event.action==android.view.KeyEvent.ACTION_DOWN && event.repeatCount==0 && !event.isCanceled){
                 val now=SystemClock.elapsedRealtime()
@@ -1013,9 +1030,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             true
         }
     })
+    LaunchedEffect(page,menuActivity){menuActivity?.keyDiagnosticsActive=page=="keytest"}
     DisposableEffect(menuActivity){
         menuActivity?.launcherMenuHandler={event->menuHandler.value(event)}
-        onDispose{menuActivity?.launcherMenuHandler=null}
+        onDispose{menuActivity?.launcherMenuHandler=null;menuActivity?.keyDiagnosticsActive=false}
     }
     val dens = LocalDensity.current
     val densityFactors = floatArrayOf(0.92f, 1f, 1.08f)
@@ -1025,7 +1043,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     )
     val glass = floatArrayOf(0.6f, 1f, 1.35f)[cfg.glass.intValue.coerceIn(0, 2)]
     val grow = floatArrayOf(1.03f, 1.06f, 1.10f)[cfg.focusGrow.intValue.coerceIn(0, 2)]
-    val localNavigationPage = page in setOf("home", "apps", "recent", "haytv", "hayfeed", "haylife", "haybook", "keytest", "advanced", "advanced_remote", "advanced_security")
+    val localNavigationPage = page in setOf("settings","modules","home", "apps", "recent", "haytv", "hayfeed", "haylife", "haybook", "keytest", "advanced", "advanced_remote", "advanced_security")
     val remoteLongOnlyKeys = if (localNavigationPage) emptySet()
         else advanced.mappedRemoteKeyCodes().filter { code ->
             (isRemoteConfirmKey(code) && advanced.remoteAction(code, true) != "none") || (advanced.remoteAction(code, false) == "none" &&
@@ -1058,7 +1076,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         Box(
             Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                 val native = e.nativeKeyEvent
-                val isPhysicalMenuKey = native.keyCode == android.view.KeyEvent.KEYCODE_MENU || e.key == Key.Menu
+                val isPhysicalMenuKey = isHayalMenuKey(native) || e.key == Key.Menu
                 val isPhysicalAppSwitchKey = native.keyCode == android.view.KeyEvent.KEYCODE_APP_SWITCH
                 if (e.type == KeyEventType.KeyDown && native.repeatCount == 0 && page != "keytest" &&
                     (isPhysicalMenuKey || isPhysicalAppSwitchKey)) {
@@ -1217,7 +1235,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             WallpaperLayer()
             Box(Modifier.fillMaxSize().onFocusChanged { pageHasFocus = it.hasFocus }.focusGroup()) {
             pageStateHolder.SaveableStateProvider(page) {
-                when (page) {
+                when (if(pageEnabled)page else "home") {
                 "apps" -> HayalCenterShell(ui, "apps") { AppsPage(ui, apps.filter { advanced.canLaunch(it.pkg) }, appsTab) { page = "home" } }
                 "recent" -> RecentAppsPage(ui) { page = recentReturnPage }
                 "control" -> ControlCenterPage(ui) { page = "home" }
