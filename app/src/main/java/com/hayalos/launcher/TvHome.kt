@@ -2897,16 +2897,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 }
                 val movies = mergeShelf("movie", publishedMovies)
                 val series = mergeShelf("series", publishedSeries)
-                val radioSourceId = HAYALOS_BUILTIN_IPTV_SOURCES.last().id
-                val allLive = snapshot.third.filter {
-                    it.kind == "live" && it.title.isNotBlank() &&
-                        it.sourceId != radioSourceId &&
-                        !it.group.contains("radio", true) && !it.group.contains("radyo", true)
-                }.distinctBy { it.sourceId + "|" + it.id }
-                val allRadio = snapshot.third.filter {
-                    it.kind == "live" && it.title.isNotBlank() &&
-                        (it.sourceId == radioSourceId || it.group.contains("radio", true) || it.group.contains("radyo", true))
-                }.distinctBy { it.sourceId + "|" + it.id }
+                val allLive = snapshot.third.filter { it.kind=="live"&&it.title.isNotBlank()&&!hayRadioKind(it.kind,it.group,it.sourceId) }.distinctBy{it.sourceId+"|"+it.id}
+                val allRadio = snapshot.third.filter { it.title.isNotBlank()&&hayRadioKind(it.kind,it.group,it.sourceId) }.distinctBy{it.sourceId+"|"+it.id}
                 radioItems = allRadio.map { item -> MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title, item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L, sourceId = item.sourceId, sourceItemId = item.id) }
                 val favoriteIds = IptvVault.favorites(context)
                 val shownLive = allLive.sortedByDescending { item -> IptvVault.isFavorite(favoriteIds, item.id, item.sourceId) }
