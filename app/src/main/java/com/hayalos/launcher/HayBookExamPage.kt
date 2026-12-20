@@ -99,10 +99,11 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
         val missed=questions.indices.filter{answerList.getOrNull(it)!=questions[it].correct}.map{questions[it].id}.toSet()
         wrong=(wrong-questions.map{it.id}.toSet())+missed
         history=(java.text.DateFormat.getDateTimeInstance().format(java.util.Date())+" • "+group+" • "+correct+"/"+questions.size+" doğru, "+wrongCount+" yanlış\n"+history).take(6000)
-        if(group=="Ehliyet"&&!practice){val score=correct*100/questions.size;val line=java.text.DateFormat.getDateTimeInstance().format(java.util.Date())+" • "+questions.first().exam+" • "+score+"/100 • "+correct+" doğru, "+wrongCount+" yanlış, "+(questions.size-correct-wrongCount)+" boş • "+(if(score>=70)"Başarılı" else "Tekrar çalış");drivingResults=(listOf(line)+drivingResults.lines().filter{it.isNotBlank()}).take(10).joinToString("\n")}
+        if(group=="Ehliyet"&&!practice){val score=correct*100/questions.size;val line=java.text.DateFormat.getDateTimeInstance().format(java.util.Date())+" • "+(if(questions.map{it.exam}.distinct().size>1)"Karma ehliyet denemesi" else questions.first().exam)+" • "+score+"/100 • "+correct+" doğru, "+wrongCount+" yanlış, "+(questions.size-correct-wrongCount)+" boş • "+(if(score>=70)"Başarılı" else "Tekrar çalış");drivingResults=(listOf(line)+drivingResults.lines().filter{it.isNotBlank()}).take(10).joinToString("\n")}
         prefs.edit().putString("history",history).putString("driving_last10",drivingResults).putStringSet("wrong",wrong).apply();result=true;confirm=false
     }
     fun start(list:List<HayExamQuestion>,minutes:Int,learn:Boolean){if(list.isEmpty())return;sessionIds=ArrayList(list.map{it.id});answerList=ArrayList(List(list.size){-1});flags=arrayListOf();index=0;practice=learn;now=android.os.SystemClock.elapsedRealtime();deadline=if(learn)0 else now+minutes*60000L;active=true;result=false}
+    fun startDriving(){val quotas=linkedMapOf("İlk Yardım" to 12,"Trafik ve Çevre" to 23,"Araç Tekniği" to 9,"Trafik Adabı" to 6);val selected=quotas.flatMap{(section,count)->bank.filter{it.group=="Ehliyet"&&it.section==section}.shuffled().take(count)};if(selected.size!=50){error="50 soruluk sınav için soru bankası eksik.";return};group="Ehliyet";start(selected.shuffled(),45,false)}
     fun back(){when{confirm->confirm=false;active&&!result->confirm=true;active->{active=false;result=false};else->onBack()}}
     fun choose(i:Int){if(result||q==null||i !in q.options.indices||index !in answerList.indices||(practice&&answerList[index]>=0))return;answerList=ArrayList(answerList).also{it[index]=i}}
     fun step(n:Int){if(questions.isNotEmpty())index=(index+n).coerceIn(0,questions.lastIndex)}
@@ -135,6 +136,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
                         val filtered=selected.filter{section=="Tümü"||it.section==section}
                         BookKey("Konu çalış • "+filtered.size+" soru",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth().focusRequester(first)){start(filtered,0,true)}
                         BookKey("Yanlışlarım • "+selected.count{it.id in wrong},Icons.Rounded.Refresh,Modifier.fillMaxWidth()){start(selected.filter{it.id in wrong},0,true)}
+                        if(group=="Ehliyet"){BookPanel(Modifier.fillMaxWidth()){Text("GERÇEK SINAV DÜZENİNDE DENEME",color=gold,fontSize=18.sp,fontWeight=FontWeight.Bold);Text("50 soru • 45 dakika • 70 puan başarı sınırı",color=ink,fontSize=14.sp);Text("23 Trafik ve çevre · 12 İlk yardım · 9 Araç tekniği · 6 Trafik adabı",color=muted,fontSize=12.sp);Text("Sınav sırasında cevap açıklaması gösterilmez. Süre dolunca değerlendirilir. Alıştırma sorularıyla simülasyondur, resmî sınav değildir.",color=muted,fontSize=11.sp);BookKey("Sınavı başlat",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){startDriving()}}}
                         Text("Deneme kitapları",color=gold,fontSize=15.sp,fontWeight=FontWeight.Bold)
                         selected.groupBy{it.exam}.entries.toList().chunked(if(wide)3 else 2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{(name,qs)->BookKey(name+" • "+qs.size,Icons.Rounded.Timer,Modifier.weight(1f)){start(qs,if(group=="Ehliyet")45 else 25,false)}}}}
                         Text("Ehliyet: ehliyet.digital özgün çalışma soruları (MIT), MEB'in resmî sınavı değildir. Matematik: temel işlem alıştırmaları, YKS/LGS kapsamının tamamı değildir.",color=muted,fontSize=11.sp)
@@ -161,11 +163,13 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
                         LinearProgressIndicator(progress={(answerList.count{it>=0}.toFloat()/questions.size).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=gold)
                         Text(q.stem,color=ink,fontSize=if(wide)21.sp else 18.sp,fontWeight=FontWeight.Medium)
                         val selected=answerList.getOrNull(index)?:-1
+                        if(!result&&!practice)Text("Cevaplanan: "+answerList.count{it>=0}+" • Boş: "+answerList.count{it<0}+" • İşaretli: "+flags.size,color=muted,fontSize=12.sp)
                         q.options.forEachIndexed{i,opt->
                             val reveal=result||(practice&&selected>=0)
                             val prefix=if(reveal&&i==q.correct)"✓ " else if(reveal&&i==selected&&i!=q.correct)"✗ " else ""
                             BookKey(prefix+('A'+i)+") "+opt,Icons.Rounded.CheckCircle,Modifier.fillMaxWidth().then(if(i==0)Modifier.focusRequester(first)else Modifier),i==selected||(reveal&&i==q.correct)){choose(i)}
                         }
+                        if(!result&&!practice&&selected>=0)BookKey("Cevabı temizle",Icons.Rounded.Close,Modifier.fillMaxWidth()){answerList=ArrayList(answerList).also{it[index]=-1}}
                         if(result||(practice&&selected>=0)){Text(if(selected==q.correct)"Doğru cevap!" else "Doğru seçenek: "+('A'+q.correct),color=gold,fontSize=14.sp);Text(q.note.ifBlank{"Kaynak açıklama vermiyor."},color=ink,fontSize=13.sp)}
                         Text(q.source,color=muted,fontSize=10.sp)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){step(-1)};BookKey(if(index in flags)"İşaretli" else "İşaretle",Icons.Rounded.Bookmark,Modifier.weight(1f),index in flags){flags=ArrayList(if(index in flags)flags-index else flags+index)};BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){step(1)}}

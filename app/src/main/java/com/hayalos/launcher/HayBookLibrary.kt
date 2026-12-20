@@ -106,7 +106,43 @@ internal object HayBookLibrary{
         val book=books(c).firstOrNull{it.origin==origin}?:ingest(c,s.title+".txt","txt",origin,s.text.byteInputStream(),s.author)
         tags(c,book.id,HayBookTags(s.age,"Türkçe",s.category));return book
     }
-    fun importBook(c:Context,u:Uri):HayBookRecord{val n=name(c,u);val ext=n.substringAfterLast('.',"").lowercase();val format=if(ext in bookTypes+audioTypes)ext else when(c.contentResolver.getType(u)){"application/pdf"->"pdf";"application/epub+zip"->"epub";"text/plain"->"txt";"application/x-fictionbook+xml"->"fb2";"application/vnd.comicbook+zip"->"cbz";"audio/mpeg"->"mp3";"audio/mp4"->"m4a";else->ext};return ingest(c,n,format,"Yerel dosya",c.contentResolver.openInputStream(u)?:error("Dosya açılamadı."))}
+    fun exportTransfer(c:Context,b:HayBookRecord,u:Uri){
+        val pos=position(c,b.id);val tag=tags(c,b.id)
+        val meta=JSONObject().put("version",1).put("title",b.title).put("author",b.author).put("format",b.format).put("page",pos.page).put("offset",pos.offset).put("audio",pos.audio).put("age",tag.age).put("language",tag.language).put("genre",tag.genre)
+        val marksArray=JSONArray();marks(c,b.id).take(2000).forEach{marksArray.put(JSONObject().put("p",it.page).put("o",it.offset).put("a",it.audio))}
+        val notesArray=JSONArray();notes(c,b.id).take(1000).forEach{notesArray.put(JSONObject().put("p",it.page).put("o",it.offset).put("t",it.text.take(2000)))}
+        meta.put("marks",marksArray).put("notes",notesArray).put("favorite",b.id in favorites(c))
+        val bytes=meta.toString().toByteArray(Charsets.UTF_8);require(bytes.size<=4_000_000){"Notlar çok büyük."}
+        val out=c.contentResolver.openOutputStream(u,"w")?:error("Aktarım dosyası açılamadı.")
+        java.util.zip.ZipOutputStream(out).use{z->
+            z.putNextEntry(java.util.zip.ZipEntry("haybook.json"));z.write(bytes);z.closeEntry()
+            z.putNextEntry(java.util.zip.ZipEntry("book."+b.format));File(b.file).inputStream().use{copy(it,LIMIT,z)};z.closeEntry()
+        }
+    }
+    fun importTransfer(c:Context,u:Uri):HayBookRecord{
+        val input=c.contentResolver.openInputStream(u)?:error("Aktarım dosyası açılamadı.")
+        return java.util.zip.ZipInputStream(input).use{z->
+            require(z.nextEntry?.name=="haybook.json"){"Geçerli HayBook aktarımı değil."}
+            val out=java.io.ByteArrayOutputStream();copy(z,4_000_000,out);val meta=JSONObject(out.toString("UTF-8"));z.closeEntry()
+            require(meta.optInt("version")==1){"Aktarım sürümü desteklenmiyor."}
+            val format=meta.optString("format");require(format in bookTypes+audioTypes)
+            require(z.nextEntry?.name=="book."+format){"Kitap dosyası eksik."}
+            val title=meta.optString("title","Kitap").take(160);val author=meta.optString("author").take(100)
+            val nonClosing=object:java.io.FilterInputStream(z){override fun close(){}}
+            val record=ingest(c,title+"."+format,format,"HayBook aktarımı",nonClosing,author)
+            z.closeEntry()
+            val total=if(isAudio(record))0 else load(record).count
+            fun page(v:Int)=v.coerceIn(0,(total-1).coerceAtLeast(0))
+            fun positionOf(v:JSONObject)=HayBookPosition(page(v.optInt("p")),v.optInt("o").coerceIn(0,12_000_000),v.optLong("a").coerceAtLeast(0))
+            savePosition(c,record.id,HayBookPosition(page(meta.optInt("page")),meta.optInt("offset").coerceIn(0,12_000_000),meta.optLong("audio").coerceAtLeast(0)))
+            val ma=meta.optJSONArray("marks")?:JSONArray();marks(c,record.id,(0 until minOf(ma.length(),2000)).mapNotNull{ma.optJSONObject(it)?.let(::positionOf)})
+            val na=meta.optJSONArray("notes")?:JSONArray();notes(c,record.id,(0 until minOf(na.length(),1000)).mapNotNull{na.optJSONObject(it)?.let{n->HayBookNote(page(n.optInt("p")),n.optInt("o").coerceIn(0,12_000_000),n.optString("t").take(2000))}})
+            tags(c,record.id,HayBookTags(meta.optString("age").takeIf{it in hayBookAges}?:"Belirtilmemiş",meta.optString("language").takeIf{it in hayBookLanguages}?:"Belirtilmemiş",meta.optString("genre").takeIf{it in hayBookGenres}?:"Belirtilmemiş"))
+            if(meta.optBoolean("favorite"))favorites(c,favorites(c)+record.id)
+            record
+        }
+    }
+    fun importBook(c:Context,u:Uri):HayBookRecord{val n=name(c,u);if(n.endsWith(".haybook",true))return importTransfer(c,u);val ext=n.substringAfterLast('.',"").lowercase();val format=if(ext in bookTypes+audioTypes)ext else when(c.contentResolver.getType(u)){"application/pdf"->"pdf";"application/epub+zip"->"epub";"text/plain"->"txt";"application/x-fictionbook+xml"->"fb2";"application/vnd.comicbook+zip"->"cbz";"audio/mpeg"->"mp3";"audio/mp4"->"m4a";else->ext};return ingest(c,n,format,"Yerel dosya",c.contentResolver.openInputStream(u)?:error("Dosya açılamadı."))}
     fun downloadDrivingPdf(c:Context,source:DrivingSource):HayBookRecord{
         require(drivingOfficialUrl(source.url)&&URL(source.url).path.endsWith(".pdf",true)&&!URL(source.url).host.endsWith("kgm.gov.tr")){"Resmî PDF bağlantısı gerekli."}
         val origin="Ehliyet kaynağı • "+source.url
