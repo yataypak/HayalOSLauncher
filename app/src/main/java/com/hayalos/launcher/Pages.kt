@@ -1628,24 +1628,39 @@ private fun Context.findActivity(): Activity? {
 // ───────────────────────── Tuş test ekranı ─────────────────────────
 @Composable
 fun KeyTestPage(onBack: () -> Unit) {
-    val log = remember { mutableStateListOf<String>() }
-    val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(100); try { fr.requestFocus() } catch (_: Exception) {} }
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)
-            .onPreviewKeyEvent { e ->
-                if (e.key == Key.Back) false else {
-                    val n = e.nativeKeyEvent
-                    log.add(0, AndroidKeyEvent.keyCodeToString(n.keyCode) + " (" + n.keyCode + ") • scan " + n.scanCode + " • " + (if (e.type == KeyEventType.KeyDown) "BAS" else "BIRAK"))
-                    while (log.size > 14) log.removeAt(log.lastIndex)
-                    true
-                }
+    val ctx=LocalContext.current
+    val log=remember{mutableStateListOf<String>()}
+    val fr=remember{FocusRequester()}
+    var target by remember{mutableStateOf("")}
+    var message by remember{mutableStateOf("")}
+    LaunchedEffect(Unit){withFrameNanos{};runCatching{fr.requestFocus()}}
+    Column(Modifier.fillMaxSize().padding(horizontal=24.dp,vertical=14.dp).onPreviewKeyEvent{e->
+        val n=e.nativeKeyEvent
+        if(target.isNotBlank()){
+            if(e.type==KeyEventType.KeyDown&&n.repeatCount==0){
+                if(HayalPhysicalKeys.save(ctx,target,n)){message="Tuş kaydedildi: "+AndroidKeyEvent.keyCodeToString(n.keyCode)+" / "+n.scanCode;target=""}
+                else message="Bu tuş atanamaz veya başka göreve kayıtlı. Başka tuşa bas."
             }
-            .focusRequester(fr).focusable()
-    ) {
-        PageHeader("Tuş test ekranı", "Kumandada bir tuşa bas • Geri tuşu çıkar", onBack)
-        if (log.isEmpty()) Text("Henüz tuş basılmadı.", color = Ink.muted, fontSize = 12.sp)
-        log.forEachIndexed { i, l -> Text(l, color = if (i == 0) LocalTheme.current.hues.a else Ink.muted, fontSize = if (i == 0) 18.sp else 12.sp, fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal) }
+            true
+        }else{
+            if(e.type==KeyEventType.KeyDown){
+                log.add(0,AndroidKeyEvent.keyCodeToString(n.keyCode)+" ("+n.keyCode+") • scan "+n.scanCode+" • "+n.device?.name.orEmpty())
+                while(log.size>8)log.removeAt(log.lastIndex)
+            }
+            // Test records keys but normal navigation stays usable for the buttons below.
+            false
+        }
+    }.focusRequester(fr).focusGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        PageHeader("Tuş testi ve kalibrasyon","Menü ve Geri tuşunu cihazından öğren",onBack)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            GlassButton("Menü tuşunu öğren",Icons.Rounded.Tune,Modifier.weight(1f)){target="menu";message="Şimdi fiziksel MENÜ tuşuna bas."}
+            GlassButton("Geri tuşunu öğren",Icons.Rounded.Tune,Modifier.weight(1f)){target="back";message="Şimdi fiziksel GERİ tuşuna bas."}
+            GlassButton("Sıfırla",Icons.Rounded.Refresh,Modifier.weight(.6f)){HayalPhysicalKeys.clear(ctx);message="Özel eşlemeler sıfırlandı."}
+        }
+        LaunchedEffect(target){if(target.isNotBlank()){delay(12000);target="";message="Tuş gelmedi. Üretici veya başka bir tuş eşleme hizmeti olayı engelliyor olabilir."}}
+        if(message.isNotBlank())Text(message,color=homeInk(LocalTheme.current),fontSize=13.sp)
+        Text("Tuş olayları",color=Ink.muted,fontSize=12.sp)
+        log.forEachIndexed{i,line->Text(line,color=if(i==0)LocalTheme.current.hues.a else Ink.muted,fontSize=12.sp)}
     }
 }
 
