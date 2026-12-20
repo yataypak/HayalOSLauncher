@@ -3030,7 +3030,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
     }
     Column(
         modifier.fillMaxSize().verticalScroll(contentScroll),
-        verticalArrangement = Arrangement.spacedBy(if (homeTheme.isSignatureTheme()) 5.dp else if (homeTheme.isArtReferenceTheme()) 3.dp else if (compact) 5.dp else 9.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)
     ) {
         val heroSize = sections.sizeScale("poster")
         val continueSize = sections.sizeScale("continue")
@@ -3560,7 +3560,7 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
 @Composable
 private fun MosaicShelfDivider() {
     Box(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 3.dp, bottom = 3.dp).height(1.dp)
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp).height(1.dp)
             .background(if (LocalTheme.current.id == "midnight") Brush.horizontalGradient(listOf(Color.Transparent, HayalMainDockPalette[2].copy(alpha = .22f), HayalMainDockPalette[6], HayalMainDockPalette[4].copy(alpha = .35f), Color.Transparent)) else Brush.horizontalGradient(listOf(Color.Transparent, themeColor(Color(0x66B88618), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0x66B88618), LocalTheme.current), Color.Transparent)))
     )
 }
