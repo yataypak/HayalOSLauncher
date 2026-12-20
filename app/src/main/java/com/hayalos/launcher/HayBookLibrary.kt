@@ -230,6 +230,23 @@ internal object HayBookLibrary{
         }finally{conn.disconnect()}
     }
     fun download(c:Context,b:HayBookCatalog):HayBookRecord{val origin="Gutenberg #"+b.id+" • "+b.language;books(c).firstOrNull{it.origin==origin || it.origin=="Gutenberg #"+b.id}?.let{return it};val url=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".txt");val conn=url.openConnection() as HttpURLConnection;conn.connectTimeout=10000;conn.readTimeout=20000;conn.instanceFollowRedirects=false;conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0");try{require(conn.responseCode==200){"Kitap kaynağı HTTP "+conn.responseCode};val record=ingest(c,b.title+(if(b.language=="tr")" (Türkçe).txt" else if(b.language=="en")" (İngilizce).txt" else " ("+b.language+").txt"),"txt",origin,conn.inputStream,b.author);tags(c,record.id,HayBookTags("Belirtilmemiş",if(b.language=="tr")"Türkçe" else if(b.language=="en")"İngilizce" else "Diğer",b.category));return runCatching{val cover=File(root(c),record.id+".jpg");val imageUrl=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg");val imageConn=imageUrl.openConnection() as HttpURLConnection;imageConn.connectTimeout=6000;imageConn.readTimeout=8000;imageConn.instanceFollowRedirects=false;try{require(imageConn.responseCode==200);val bmp=decode(read(imageConn.inputStream,2_000_000),800)?:error("Kapak okunamadı");try{cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,85,it)}}finally{bmp.recycle()};record.copy(cover=cover.absolutePath).also{add(c,it)}}finally{imageConn.disconnect()}}.getOrDefault(record)}finally{conn.disconnect()}}
+    @Synchronized fun ensureStarterStories(c:Context){
+        val stories=listOf(
+            Triple("Minik Tilki ve Yıldız","HayBook • Özgün kısa masal","Minik tilki her akşam gökyüzündeki en parlak yıldızı selamlardı. Bir gece bulutlar yıldızı saklayınca onun kaybolduğunu sandı. Bilge baykuş, yıldızın bulutların ardında olduğunu anlattı. Tilki sabırla bekledi. Rüzgâr bulutları uzaklaştırınca yıldız yeniden parladı. O gece tilki, göremediğimiz şeylerin her zaman kaybolmadığını öğrendi."),
+            Triple("Kayıp Renkler Bahçesi","HayBook • Özgün kısa masal","Bir sabah bahçedeki çiçekler renklerini kaybetmiş gibi solgun görünüyordu. Elif, toprağın kuru olduğunu fark etti. Arkadaşlarıyla birlikte çiçekleri suladı, dökülen yaprakları temizledi ve tohum ekti. Günler sonra bahçe kırmızı, sarı ve mor çiçeklerle doldu. Elif, güzelliklerin küçük ama düzenli emeklerle büyüdüğünü anladı."),
+            Triple("Uykucu Bulut","HayBook • Özgün kısa masal","Küçük bir bulut bütün gün gökyüzünde dolaşmıştı. Akşam olunca ay ona yumuşacık bir ışık gönderdi. Bulut, rüzgâra artık dinlenmek istediğini söyledi. Rüzgâr usulca esti, bulut tepenin ardına süzüldü. Aşağıdaki çocuklar gözlerini kapatırken bulut da yıldızların yanında uykuya daldı."),
+            Triple("Deniz Fenerinin Dostları","HayBook • Özgün kısa masal","Kıyıdaki deniz feneri, bir gece sis yüzünden görünmeyen küçük tekneye yol gösterdi. Teknedeki kardeşler ışığı takip ederek güvenli limana ulaştı. Ertesi gün fenerin bekçisine teşekkür etmek için bir resim yaptılar. Bekçi gülümsedi: Işığın görevi yol göstermektir, dedi. Kardeşler de birbirlerine yardım ettiklerinde küçük birer deniz feneri olabileceklerini düşündüler."),
+            Triple("Sabırlı Tohum","HayBook • Özgün kısa masal","Zeynep bir saksıya küçücük bir tohum ekti. Her sabah toprağa bakıyor ama hiçbir şey göremiyordu. Dedesi ona köklerin önce toprağın altında büyüdüğünü anlattı. Zeynep suyunu verdi, ışığını kontrol etti ve bekledi. Bir sabah iki yeşil yaprak belirdi. Zeynep sevindi. O günden sonra öğrenmenin de bir tohum gibi zaman istediğini hiç unutmadı.")
+        )
+        val existing=books(c).map{it.origin}.toSet()
+        stories.forEachIndexed{i,(title,author,body)->
+            val origin="HayBook özgün kısa masal #"+(i+1)
+            if(origin !in existing){
+                val record=ingest(c,title+".txt","txt",origin,(title+"\n\n"+body+"\n\nSON").byteInputStream(),author)
+                tags(c,record.id,HayBookTags("Belirtilmemiş","Türkçe","Çocuk ve masal"))
+            }
+        }
+    }
     @Synchronized fun ensureSample(c:Context):HayBookRecord{books(c).firstOrNull{it.id=="haybook_sample"}?.let{return it};val f=File(root(c),"sample.txt");f.writeText("""İstanbul'da Bir Sabah
 
 Bölüm 1 • Şehrin Uyanışı
