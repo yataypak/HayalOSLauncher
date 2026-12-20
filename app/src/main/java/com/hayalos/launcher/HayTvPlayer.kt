@@ -338,7 +338,7 @@ internal fun HayTvPlayerPage(
     var startWithFavorites by remember { mutableStateOf(prefs.getBoolean("start_with_favorites", false)) }
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
     var radioScreenOff by remember { mutableStateOf(prefs.getBoolean("radio_screen_off", false)) }
-    var sources by remember { mutableStateOf(initialSources ?: (HAYALOS_BUILTIN_IPTV_SOURCES + IptvVault.load(context))) }
+    var sources by remember { mutableStateOf(initialSources ?: (HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS + IptvVault.load(context))) }
     var activeSourceId by remember { mutableStateOf("") }
     var epgSnapshot by remember { mutableStateOf<Pair<IptvSource, List<IptvProgram>>?>(null) }
     val epgCache = remember { linkedMapOf<IptvSource, Pair<Long, List<IptvProgram>>>() }
@@ -723,7 +723,7 @@ internal fun HayTvPlayerPage(
     }
     DisposableEffect(playerLifecycleOwner, entryPlaybackKey) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) { recordScheduledAt=0L; recordingActive = false; localTimeshiftEnabled = false; localTimeshiftUrl = null }
+            if (event == Lifecycle.Event.ON_STOP) { recordScheduledAt=0L;recordWallEnd=0L; recordingActive = false; localTimeshiftEnabled = false; localTimeshiftUrl = null }
         }
         playerLifecycleOwner.lifecycle.addObserver(observer)
         onDispose { playerLifecycleOwner.lifecycle.removeObserver(observer) }
@@ -1047,7 +1047,7 @@ internal fun HayTvPlayerPage(
         scope.launch {
             sourceCenterLoading = true
             sourceCenterError = ""
-            val builtIn = HAYALOS_BUILTIN_IPTV_SOURCES.firstOrNull {
+            val builtIn = (HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS).firstOrNull {
                 it.type == type && (it.address == address.trim() || type == "radio-browser")
             }
             if (builtIn != null) {
@@ -1068,7 +1068,7 @@ internal fun HayTvPlayerPage(
                         allEntries = allEntries.filterNot { it.sourceId == builtIn.id } + builtInEntries
                     }
                 }
-                if (builtInEntries.isNotEmpty()) { setMediaMode("live", builtIn.id); sourceCenterVisible = false }
+                if (builtInEntries.isNotEmpty()) { IptvHomeContentRepository.save(context,builtIn,builtInEntries);setMediaMode(if(builtIn.type=="open-films")"movie" else "live", builtIn.id); sourceCenterVisible = false }
                 else { sourceCenterVisible = true; sourceCenterError = "Türkiye TV kataloğu şu anda alınamadı. Daha sonra yeniden deneyin." }
                 sourceCenterLoading = false
                 return@launch
@@ -2820,7 +2820,7 @@ internal fun HayTvPlayerPage(
                     if (loading) CircularProgressIndicator(color = HayPurple)
                     if (sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9A9A))
                     sources.forEach { item ->
-                        val isBuiltInSource = item.id.startsWith("hayalos-builtin-")
+                        val isBuiltInSource = item.id.startsWith("hayalos-builtin-") || item.id==HAYALOS_OPEN_FILMS.id
                         var sourceRowFocused by remember(item.id) { mutableStateOf(false) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         HayTvTextButton(onClick = {
