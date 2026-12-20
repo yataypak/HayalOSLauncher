@@ -79,6 +79,22 @@ internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
 )
 
 class MainActivity : ComponentActivity() {
+    internal var launcherMenuHandler: ((android.view.KeyEvent) -> Boolean)? = null
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val key=event.keyCode
+        val menu=key==android.view.KeyEvent.KEYCODE_MENU ||
+            key==android.view.KeyEvent.KEYCODE_MEDIA_TOP_MENU ||
+            (key==android.view.KeyEvent.KEYCODE_UNKNOWN && event.scanCode==139)
+        if(menu || key==android.view.KeyEvent.KEYCODE_APP_SWITCH){
+            if(launcherMenuHandler?.invoke(event)==true)return true
+            if(menu && key!=android.view.KeyEvent.KEYCODE_MENU){
+                val normalized=android.view.KeyEvent(event.downTime,event.eventTime,event.action,android.view.KeyEvent.KEYCODE_MENU,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source)
+                return super.dispatchKeyEvent(normalized)
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     // Only the active HayTv page registers this listener. Other launcher pages retain Android input handling.
     internal var hayTvJoystickHandler: ((android.view.MotionEvent) -> Boolean)? = null
     internal var bookJoystickHandler: ((android.view.MotionEvent) -> Boolean)? = null
@@ -949,6 +965,37 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
 
 
+    // Activity-level routing still works when no Compose child currently holds focus.
+    val menuActivity = remember(ctx) {
+        var owner: Context? = ctx
+        while(owner != null && owner !is MainActivity) owner=(owner as? android.content.ContextWrapper)?.baseContext
+        owner as? MainActivity
+    }
+    val menuHandler = rememberUpdatedState<(android.view.KeyEvent)->Boolean>({ event ->
+        val appSwitch=event.keyCode==android.view.KeyEvent.KEYCODE_APP_SWITCH
+        if(page=="keytest" || (!appSwitch && page !in setOf("home","apps","recent"))) false
+        else {
+            if(event.action==android.view.KeyEvent.ACTION_UP && !event.isCanceled){
+                val now=SystemClock.elapsedRealtime()
+                when{
+                    renaming!=null -> renaming=null
+                    noteEdit -> noteEdit=false
+                    quick -> quick=false
+                    sheet!=null -> sheet=null
+                    appSwitch -> {if(page!="recent"){recentReturnPage=page;page="recent"};lastMenuTapAt=0L}
+                    page=="home" -> {appsTab="Tümü";page="apps";lastMenuTapAt=now}
+                    page=="apps" && lastMenuTapAt>0L && now-lastMenuTapAt<=700L -> {recentReturnPage="home";page="recent";lastMenuTapAt=0L}
+                    page=="apps" -> {page="home";lastMenuTapAt=0L}
+                    page=="recent" -> {page=recentReturnPage;lastMenuTapAt=0L}
+                }
+            }
+            true
+        }
+    })
+    DisposableEffect(menuActivity){
+        menuActivity?.launcherMenuHandler={event->menuHandler.value(event)}
+        onDispose{menuActivity?.launcherMenuHandler=null}
+    }
     val dens = LocalDensity.current
     val densityFactors = floatArrayOf(0.92f, 1f, 1.08f)
     val density = Density(
