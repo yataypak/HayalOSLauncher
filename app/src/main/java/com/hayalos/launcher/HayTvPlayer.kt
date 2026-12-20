@@ -536,6 +536,8 @@ internal fun HayTvPlayerPage(
     var controlsVisible by remember { mutableStateOf(false) }
     var adaptiveTray by remember { mutableStateOf("none") }
     var adaptiveToolsTab by remember { mutableIntStateOf(0) }
+    var adaptiveSettingsSection by remember { mutableStateOf("general") }
+    LaunchedEffect(settingsDialog) { if (!settingsDialog) adaptiveSettingsSection = "general" }
     val playerModalOpen = sourceCenterVisible || sourceListDialog || sourceDialog || searchDialog || settingsDialog ||
         pinDialog || pinSetupDialog || multiViewDialog || fullGuideDialog || recordingsDialog || infoDialog || historyDialog || categoryDialog || backupDialog || captionDialog || playbackStatsDialog ||
         trackDialogType != C.TRACK_TYPE_UNKNOWN || recordingDelete != null || receivedPreviewImage != null || receivedDeleteCandidate != null || remotePendingEntry != null || deleteSourceId.isNotBlank() || portalTestReport != null || remoteResetConfirm
@@ -2404,15 +2406,10 @@ internal fun HayTvPlayerPage(
         val compactPortrait = maxHeight > maxWidth
         val uiScale = (minOf(maxWidth / 360.dp, maxHeight / 200.dp)).coerceIn(.55f, 1.15f)
         val wide = maxWidth >= 720.dp && !compactPortrait && maxWidth / maxHeight >= 1.35f
-        val screenHeight = maxHeight
         val horizontal = maxWidth * 0.02f
         val topBarHeight = (maxHeight * 0.035f).coerceIn(25.dp, 34.dp) * uiScale
-        val compactLandscape = maxWidth > maxHeight && maxHeight < 600.dp
-        val categoryHeight = (maxHeight * 0.048f).coerceIn(25.dp, 36.dp) * uiScale
-        val bottomBarHeight = (maxHeight * 0.07f).coerceIn(38.dp, 64.dp) * uiScale
         val channelStripHeight = (maxHeight * 0.105f).coerceIn(55.dp, 80.dp) * uiScale
-        val modeRowHeight = (maxHeight * 0.05f).coerceIn(29.dp, 40.dp) * uiScale
-        val channelCardWidth = if (wide) ((maxWidth - horizontal * 2 - 60.dp) / 12f).coerceIn(56.dp, 92.dp) else (maxWidth * 0.064f).coerceIn(64.dp, 104.dp) * uiScale
+        val channelCardWidth = if (wide) ((maxWidth - horizontal * 2 - 60.dp) / 10f).coerceIn(72.dp, 108.dp) else (maxWidth * .18f).coerceIn(64.dp, 104.dp)
         val channelLogoSize = (channelStripHeight * .54f).coerceAtLeast(18.dp).coerceAtMost(42.dp)
         val imageStream = currentChannel?.streamUrl?.let { hayIsImageStream(context, it) } == true
 
@@ -2509,13 +2506,13 @@ internal fun HayTvPlayerPage(
                 mediaMode == "radio" -> "Radyo"
                 else -> "TV"
             }
-            val compactControls = maxWidth < 680.dp
+            val compactControls = maxWidth < 760.dp
             val keyHeight = if (wide) 40.dp else if (maxWidth < 380.dp) 28.dp else 32.dp
             val topShape = RoundedCornerShape(10.dp)
             Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 var infoFocused by remember { mutableStateOf(false) }
-                Row(Modifier.weight(1f, fill = false).widthIn(max = (if (wide) 330.dp else 225.dp) * infoPanelScale)
+                Row(Modifier.weight(1f, fill = false).widthIn(max = (if (wide) (maxWidth * .29f).coerceIn(220.dp, 390.dp) else 225.dp) * infoPanelScale)
                     .onFocusChanged { infoFocused = it.isFocused }.shadow(3.dp, topShape).clip(topShape)
                     .background(hayPlayerPanelBrush()).border(if (infoFocused) 2.dp else 1.dp, if (infoFocused) Color.White else Color(0xFF526579), topShape)
                     .clickable { infoDialog = true }.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -3064,7 +3061,7 @@ internal fun HayTvPlayerPage(
                             Text("YAYIN AKIŞI", color = Color.White, fontSize = if (wide) 15.sp else 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                             Text(currentChannel?.name ?: "Kanal seçilmedi", color = HayPurpleBright, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        PlayerTopAction(Icons.Rounded.Close, "Kapat", wide, Modifier.focusRequester(epgCloseFocusRequester)) { epgDialog = false }
+                        HayPlayerKey(Icons.Rounded.Close, "Kapat", if (wide) 34.dp else 27.dp, Modifier.focusRequester(epgCloseFocusRequester)) { epgDialog = false }
                     }
                     Divider(color = Color.White.copy(.16f))
                     Spacer(Modifier.height(10.dp))
@@ -3195,8 +3192,9 @@ internal fun HayTvPlayerPage(
                     Spacer(Modifier.height(8.dp))
                     key(adaptiveToolsTab) {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            @Composable fun ToolAction(icon: ImageVector, title: String, subtitle: String = "", action: () -> Unit) {
-                                HayPlayerToolTile(icon, title, subtitle, Modifier.fillMaxWidth(), onClick = { toolsDrawer = false; action() })
+                            val actions = mutableListOf<Triple<ImageVector, String, () -> Unit>>()
+                            fun ToolAction(icon: ImageVector, title: String, subtitle: String = "", action: () -> Unit) {
+                                actions.add(Triple(icon, title, action))
                             }
                             when (adaptiveToolsTab) {
                                 0 -> {
@@ -3260,13 +3258,23 @@ internal fun HayTvPlayerPage(
                                     ToolAction(Icons.Rounded.List, "Kütüphanem", "Dosyalar, devam et, kataloglar, kaynaklar") { libraryDialog = true }
                                     ToolAction(Icons.Rounded.History, "İzleme geçmişi") { historyDialog = true }
                                     ToolAction(Icons.Rounded.Folder, "Kayıtlarım") { recordingsDialog = true }
+                                    ToolAction(Icons.Rounded.FileDownload, "Gelen dosyalar") { libraryDialog = true }
                                 }
                                 else -> if (playerControlsLocked) Text("Önce kontrol kilidini açın.", color = HayTextMuted) else {
                         ToolAction(Icons.Rounded.Save, "Kaynak ve favori yedekleme", "Şifreli dışa aktar / geri yükle") { backupStatus = ""; backupDialog = true }
                         ToolAction(Icons.Rounded.Cast, "HayCast bağlantı ve izinleri", "Telefon ve tablet kontrolü") { onOpenHayCast?.invoke() ?: onBack() }
                         ToolAction(Icons.Rounded.Settings, "Player ayarları", "Oynatma ve görünüm seçenekleri") { settingsDialog = true }
+                                    ToolAction(Icons.Rounded.Settings, "Kumanda ayarları") { adaptiveSettingsSection = "remote"; settingsDialog = true }
+                                    ToolAction(Icons.Rounded.Star, "Favori sırası") { adaptiveSettingsSection = "favorites"; settingsDialog = true }
+                                    ToolAction(Icons.Rounded.Lock, "Ebeveyn PIN") { pinInput = ""; pinError = ""; pinSetupDialog = true }
                                     ToolAction(Icons.Rounded.Search, "Ara", "Kanal, film, dizi, radyo") { searchDialog = true }
-                                    ToolAction(Icons.Rounded.Timer, "Uyku zamanlayıcısı", if (sleepTimerMinutes == 0) "Kapalı" else "$sleepTimerMinutes dakika") { dispatchRemoteAction("sleep_timer") }
+                                    ToolAction(Icons.Rounded.Timer, "Uyku zamanlayıcısı", if (sleepTimerMinutes == 0) "Kapalı" else "$sleepTimerMinutes dakika") { adaptiveSettingsSection = "sleep"; settingsDialog = true }
+                                }
+                            }
+                            actions.chunked(3).forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    row.forEach { (icon, label, action) -> HayPlayerToolTile(icon, label, "", Modifier.weight(1f)) { toolsDrawer = false; action() } }
+                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                         }
@@ -3712,7 +3720,15 @@ internal fun HayTvPlayerPage(
                     .padding(horizontal = 22.dp, vertical = 16.dp)
             ) {
                 val settingsFirstFocus = remember { FocusRequester() }
-                LaunchedEffect(Unit) { withFrameNanos { }; runCatching { settingsFirstFocus.requestFocus() } }
+                val remoteSectionFocus = remember { FocusRequester() }
+                val favoritesSectionFocus = remember { FocusRequester() }
+                val sleepSectionFocus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { withFrameNanos { }; runCatching { when (adaptiveSettingsSection) {
+                    "remote" -> remoteSectionFocus.requestFocus()
+                    "favorites" -> favoritesSectionFocus.requestFocus()
+                    "sleep" -> sleepSectionFocus.requestFocus()
+                    else -> settingsFirstFocus.requestFocus()
+                } } }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("PLAYER AYARLARI", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
@@ -3777,7 +3793,7 @@ internal fun HayTvPlayerPage(
                 }
                 Text("Kumanda profili", color = HayPurpleBright, fontWeight = FontWeight.Bold)
                 listOf("tv" to "Android TV", "box" to "TV Box", "universal" to "Evrensel", "gamepad" to "Gamepad").forEach { (profile, label) ->
-                    HayTvTextButton(onClick = { changeRemoteProfile(profile) }) {
+                    HayTvTextButton(onClick = { changeRemoteProfile(profile) }, modifier = if (profile == "tv") Modifier.focusRequester(remoteSectionFocus) else Modifier) {
                         Text((if (remoteProfile == profile) "✓ " else "") + label, color = if (remoteProfile == profile) HayPurpleBright else HayTextMuted)
                     }
                 }
@@ -3952,11 +3968,11 @@ internal fun HayTvPlayerPage(
                 if (favoriteSettingsEntries.isEmpty()) {
                     Text("Bu kategoride henüz favori kanal yok.", color = HayTextMuted, fontSize = 11.sp)
                 }
-                favoriteSettingsEntries.take(12).forEach { entry ->
+                favoriteSettingsEntries.forEachIndexed { favoriteIndex, entry ->
                     val key = entry.sourceId + "|" + entry.id
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.name, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
-                        HayTvIconButton(onClick = {
+                        HayTvIconButton(modifier = if (favoriteIndex == 0) Modifier.focusRequester(favoritesSectionFocus) else Modifier, onClick = {
                             val order = favoriteSettingsEntries.map { it.sourceId + "|" + it.id }.toMutableList()
                             val index = order.indexOf(key)
                             if (index > 0) {
@@ -3983,7 +3999,7 @@ internal fun HayTvPlayerPage(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (sleepTimerMinutes == 0) "Uyku zamanlayıcısı: Kapalı" else "Uyku zamanlayıcısı: ${sleepTimerMinutes} dk", color = Color.White, modifier = Modifier.weight(1f))
                     listOf(0, 15, 30, 60, 90).forEach { minutes ->
-                        HayTvTextButton(onClick = { sleepTimerMinutes = minutes }) { Text(if (minutes == 0) "Kapat" else minutes.toString(), color = if (sleepTimerMinutes == minutes) HayPurpleBright else Color.White) }
+                        HayTvTextButton(modifier = if (minutes == 0) (if (favoriteSettingsEntries.isEmpty() && adaptiveSettingsSection == "favorites") Modifier.focusRequester(favoritesSectionFocus) else Modifier.focusRequester(sleepSectionFocus)) else Modifier, onClick = { sleepTimerMinutes = minutes }) { Text(if (minutes == 0) "Kapat" else minutes.toString(), color = if (sleepTimerMinutes == minutes) HayPurpleBright else Color.White) }
                     }
                 }
                 HayTvTextButton(onClick = { pinInput = ""; pinError = ""; pinSetupDialog = true }) { Text("Ebeveyn PIN'ini ayarla / değiştir") }
