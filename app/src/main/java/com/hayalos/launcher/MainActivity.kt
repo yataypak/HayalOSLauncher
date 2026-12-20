@@ -79,10 +79,24 @@ internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
     "modules", "phone_edit", "quran", "prayer_settings", "studio", "notif", "theme_install"
 )
 
+internal object HayalPhysicalKeys {
+    private var menuBinding=""
+    private var backBinding=""
+    private fun signature(e:android.view.KeyEvent):String= listOf(e.device?.descriptor.orEmpty(),e.keyCode.toString(),e.scanCode.toString()).joinToString("|")
+    fun load(ctx:Context){val p=ctx.getSharedPreferences("hayal_physical_keys",Context.MODE_PRIVATE);menuBinding=p.getString("menu","").orEmpty();backBinding=p.getString("back","").orEmpty()}
+    fun save(ctx:Context,action:String,e:android.view.KeyEvent):Boolean{
+        if(action !in setOf("menu","back")||e.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_HOME,android.view.KeyEvent.KEYCODE_POWER,android.view.KeyEvent.KEYCODE_VOLUME_UP,android.view.KeyEvent.KEYCODE_VOLUME_DOWN))return false
+        val value=signature(e);if(value==if(action=="menu")backBinding else menuBinding)return false
+        ctx.getSharedPreferences("hayal_physical_keys",Context.MODE_PRIVATE).edit().putString(action,value).apply();load(ctx);return true
+    }
+    fun matches(action:String,event:android.view.KeyEvent):Boolean{val stored=if(action=="menu")menuBinding else backBinding;return stored.isNotBlank()&&stored==signature(event)}
+    fun clear(ctx:Context){ctx.getSharedPreferences("hayal_physical_keys",Context.MODE_PRIVATE).edit().clear().apply();load(ctx)}
+}
+internal fun isHayalBackKey(e:android.view.KeyEvent):Boolean=e.keyCode in setOf(android.view.KeyEvent.KEYCODE_BACK,android.view.KeyEvent.KEYCODE_ESCAPE,android.view.KeyEvent.KEYCODE_BUTTON_B)||(e.keyCode==android.view.KeyEvent.KEYCODE_UNKNOWN&&e.scanCode==158)||HayalPhysicalKeys.matches("back",e)
 internal fun isHayalMenuKey(event: android.view.KeyEvent): Boolean {
     val key=event.keyCode
-    return key==android.view.KeyEvent.KEYCODE_MENU || key==android.view.KeyEvent.KEYCODE_MEDIA_TOP_MENU || key==android.view.KeyEvent.KEYCODE_TV_CONTENTS_MENU || key==android.view.KeyEvent.KEYCODE_TV_MEDIA_CONTEXT_MENU ||
-        (key==android.view.KeyEvent.KEYCODE_UNKNOWN && event.scanCode in setOf(127,139))
+    return HayalPhysicalKeys.matches("menu",event)||key==android.view.KeyEvent.KEYCODE_MENU || key==android.view.KeyEvent.KEYCODE_MEDIA_TOP_MENU || key==android.view.KeyEvent.KEYCODE_TV_CONTENTS_MENU || key==android.view.KeyEvent.KEYCODE_TV_MEDIA_CONTEXT_MENU ||
+        ((key==android.view.KeyEvent.KEYCODE_UNKNOWN || (event.device?.vendorId==0x2717&&event.device?.productId==0x32b9)) && event.scanCode in setOf(127,139))
 }
 
 class MainActivity : ComponentActivity() {
@@ -106,9 +120,10 @@ class MainActivity : ComponentActivity() {
         return true
     }
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if(keyDiagnosticsActive)return super.dispatchKeyEvent(event)
         if(routeLauncherMenu(event))return true
         val menu=isHayalMenuKey(event)
-        val backFallback=event.keyCode==android.view.KeyEvent.KEYCODE_UNKNOWN && event.scanCode==158 || event.keyCode==android.view.KeyEvent.KEYCODE_ESCAPE || event.keyCode==android.view.KeyEvent.KEYCODE_BUTTON_B
+        val backFallback=isHayalBackKey(event)&&event.keyCode!=android.view.KeyEvent.KEYCODE_BACK
         if(!keyDiagnosticsActive&&(event.keyCode==android.view.KeyEvent.KEYCODE_BACK||backFallback)){
             val key=event.deviceId to event.keyCode
             if(event.action==android.view.KeyEvent.ACTION_DOWN){backKeysDown.add(key);return true}
@@ -202,6 +217,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        HayalPhysicalKeys.load(this)
         runCatching { HayalDiagnostics.installCrashHandler(applicationContext) }
         // Remove only the obsolete HayalOS DNS preference file. Android's own DNS setting belongs to the user.
         runCatching { deleteSharedPreferences("hayalos_network_privacy") }
