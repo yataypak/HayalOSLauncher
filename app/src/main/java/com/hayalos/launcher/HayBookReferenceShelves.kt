@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
@@ -87,9 +89,9 @@ internal data class ReferenceShelfBook(
     }
 }
 
-@Composable private fun ReferenceBook(b:ReferenceShelfBook,index:Int,width:Dp,height:Dp){
+@Composable private fun ReferenceBook(b:ReferenceShelfBook,index:Int,width:Dp,height:Dp,firstFocus:FocusRequester?=null){
     val tint=listOf(Color(0xFF5C2316),Color(0xFF264443),Color(0xFF49321A),Color(0xFF243855),Color(0xFF642F34))[index%5]
-    FocusBox(Modifier.width(width).height(height),RoundedCornerShape(3.dp),selected=b.selected,bareSurface=true,onClick=b.open){focused->
+    FocusBox(Modifier.width(width).height(height).then(if(firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier),RoundedCornerShape(3.dp),selected=b.selected,bareSurface=true,onClick=b.open){focused->
         Box(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=3.dp).graphicsLayer{
             rotationY=if(focused)0f else if(index%3==1)-9f else 6f
             rotationZ=if(focused)0f else if(index%4==0)-2.5f else if(index%4==3)2f else 0f
@@ -118,7 +120,7 @@ internal data class ReferenceShelfBook(
 
 @Composable internal fun ReferenceLibraryShelf(
     title:String,icon:ImageVector,books:List<ReferenceShelfBook>,row:Int,
-    height:Dp,wide:Boolean,atlas:ImageBitmap?,hint:String="",onMore:()->Unit
+    height:Dp,wide:Boolean,atlas:ImageBitmap?,hint:String="",firstFocus:FocusRequester?=null,onMore:()->Unit
 ){
     BoxWithConstraints(Modifier.fillMaxWidth().height(height).background(Color(0xFF180B05))){
         val w=maxWidth
@@ -126,7 +128,7 @@ internal data class ReferenceShelfBook(
         val left=if(wide&&row in 0..4)w*.22f else 0.dp
         val right=if(wide&&row in 0..4)w*(if(row==0).32f else .13f) else 0.dp
         val hero=row==0
-        val bookHeight=(height-ledge-(if(wide)16.dp else 32.dp)).coerceAtLeast(48.dp)
+        val bookHeight=(height-ledge-(if(wide)24.dp else 32.dp)).coerceAtLeast(48.dp)
         val available=(w-left-right-10.dp).coerceAtLeast(80.dp)
         val count=if(hero)3 else if(row==1)7 else 6
         val tileWidth=if(wide)minOf((available-6.dp*(count-1))/count,bookHeight*(if(hero).96f else 1.02f)).coerceAtLeast(42.dp) else 94.dp
@@ -136,7 +138,7 @@ internal data class ReferenceShelfBook(
             ShelfDecorImage(atlas,row,true,Modifier.align(Alignment.BottomEnd).padding(bottom=ledge).width(right).height((height-13.dp-ledge).coerceAtLeast(20.dp)))
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start=left+4.dp,end=right+4.dp,bottom=ledge+1.dp).height(bookHeight+2.dp).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.Bottom){
-            books.forEachIndexed{i,b->ReferenceBook(b,i,tileWidth,bookHeight)}
+            books.forEachIndexed{i,b->ReferenceBook(b,i,tileWidth,bookHeight,if(i==0)firstFocus else null)}
         }
         FocusBox(Modifier.align(Alignment.TopStart).padding(start=if(wide)w*.06f else 7.dp,top=2.dp).width(if(wide)w*.30f else w*.94f).height(if(wide)25.dp else 30.dp),RoundedCornerShape(4.dp),bareSurface=true,onClick=onMore){focused->
             Row(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xC41D0D04),Color(0x401D0D04),Color.Transparent))).then(if(focused)Modifier.border(1.dp,shelfGold,RoundedCornerShape(4.dp))else Modifier).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
