@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -240,6 +241,26 @@ internal object HayTvRecordings {
         val meta=runCatching{org.json.JSONObject(File(folder,"metadata.json").readText())}.getOrNull()
         HayTvRecording(folder.name, title.readText().take(200), android.net.Uri.fromFile(manifest).toString(), folder.listFiles().orEmpty().sumOf { it.length() }, title.lastModified(),HayRecordingMeta(meta?.optString("kind","live")?:"live",meta?.optString("series").orEmpty(),meta?.optString("season").orEmpty(),meta?.optString("episode").orEmpty(),meta?.optString("year").orEmpty(),meta?.optString("date").orEmpty()))
     }.sortedByDescending { it.created }
+    private fun safeName(value:String)=value.replace(Regex("[^\\p{L}\\p{N} ._-]"),"_").trim('.',' ').take(80).ifBlank{"Bilinmiyor"}
+    suspend fun export(context:Context,uri:android.net.Uri,ids:Set<String>)=withContext(Dispatchers.IO){
+        val records=list(context).filter{it.id in ids}
+        require(records.isNotEmpty()){"Yedeklenecek kayıt yok."}
+        val stream=context.contentResolver.openOutputStream(uri,"w")?:error("Hedef açılamadı.")
+        java.util.zip.ZipOutputStream(stream.buffered()).use{zip->
+            zip.setLevel(0)
+            for(record in records){
+                val meta=record.meta
+                val section=when(meta.kind){"movie"->"Filmler";"episode"->"Diziler/"+safeName(meta.series)+"/Sezon "+safeName(meta.season);else->"TV"}
+                val folder=File(root(context),record.id)
+                val prefix=section+"/"+safeName(record.title)+"_"+record.id+"/"
+                for(file in folder.listFiles().orEmpty().filter{it.isFile&&(it.name in setOf("title.txt","metadata.json","index.m3u8")||it.name.matches(Regex("s-[0-9]+[.]ts"))||it.name.matches(Regex("video[.](mp4|mkv|mov|webm)")))}){
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    zip.putNextEntry(java.util.zip.ZipEntry(prefix+file.name));file.inputStream().use{it.copyTo(zip,128*1024)};zip.closeEntry()
+                }
+            }
+        }
+        records.size
+    }
     fun delete(context: Context, id: String): Boolean {
         if (!id.matches(Regex("haytv-dvr-[0-9a-fA-F-]{36}"))) return false
         return File(root(context), id).deleteRecursively()
