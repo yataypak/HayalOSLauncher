@@ -33,8 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import coil.compose.AsyncImage
 
-private val shelfGold:Color @Composable get()=homeFocus(LocalTheme.current)
-private val shelfInk:Color @Composable get()=homeInk(LocalTheme.current)
+private val shelfGold:Color
+    @Composable get()=homeFocus(LocalTheme.current)
+private val shelfInk:Color
+    @Composable get()=homeInk(LocalTheme.current)
 
 internal data class ReferenceShelfBook(
     val title:String,val author:String,val cover:Any?,val badge:String="",
