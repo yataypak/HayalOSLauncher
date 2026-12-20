@@ -265,6 +265,28 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("Modifier.width(if(compact)120.dp else 200.dp)", pages)
         self.assertIn("Modifier.width(146.dp).height(40.dp)", pages)
 
+    def test_detail_source_discovery_and_embedded_video(self):
+        detail = source("HayalMediaDetailDialog.kt")
+        metadata = source("HayalMediaDetailMetadata.kt")
+        discovery = source("HayalDetailDiscovery.kt")
+        index = source("HayTvHomeIndex.kt")
+        player = source("HayTvPlayer.kt")
+        home = source("TvHome.kt")
+        for marker in ("matchDetails", "refreshCatalogsIfStale", "turkishSynopsis", "probeTracks", "YouTubeStreamSurface", "playYouTube", "trailerLanguage"):
+            self.assertIn(marker, detail)
+        self.assertNotIn('openUrl("https://www.youtube.com/watch?v="+trailerId)', detail)
+        self.assertIn('kind=? AND source_id<>?', index)
+        self.assertIn("query.wikidata.org", metadata)
+        self.assertIn("tr.wikipedia.org", metadata)
+        self.assertIn("include_video_language=tr,en,null", metadata)
+        self.assertIn("/watch/providers", metadata)
+        self.assertIn("videoEmbeddable", discovery)
+        self.assertIn("channelId !in channels", discovery)
+        self.assertIn("player.release()", discovery)
+        self.assertIn("consumePlayback()", player)
+        self.assertIn("extractYouTubeVideoId(effectiveStreamUrl)", player)
+        self.assertIn('item.sourceName=="YouTube"', home)
+
     def test_professional_media_detail_dialog(self):
         home = source("TvHome.kt")
         detail = source("HayalMediaDetailDialog.kt")
