@@ -864,80 +864,97 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
 // ───────────────────────── Son uygulamalar değiştiricisi ─────────────────────────
 @Composable
 fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
-    val ctx = LocalContext.current
-    val store = ui.store
-    val recent = if (store.guestMode) emptyList() else ui.apps
-        .distinctBy { it.pkg }
-        .filter { (store.last[it.pkg] ?: 0L) > 0L }
-        .sortedWith(compareByDescending<TvApp> { store.last[it.pkg] ?: 0L }.thenBy { it.label.lowercase(TrLocale) })
-    val timeFormat = remember { SimpleDateFormat("dd MMM • HH:mm", TrLocale) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
-        PageHeader("Açık / son uygulamalar", if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir" else "${recent.size} son kullanılan uygulama", onBack) {
-            if (recent.isNotEmpty()) {
-                GlassButton("Tüm arka plan uygulamalarını kapat", Icons.Rounded.Close) {
-                    val manager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-                    recent.forEach { app -> if (app.pkg != ctx.packageName) runCatching { manager.killBackgroundProcesses(app.pkg) } }
-                    store.clearUsage()
-                    Toast.makeText(ctx, "Arka plan uygulamaları için kapatma isteği gönderildi.", Toast.LENGTH_LONG).show()
+    val ctx=LocalContext.current
+    val theme=LocalTheme.current
+    val store=ui.store
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var revision by remember { mutableIntStateOf(0) }
+    var hidden by remember { mutableStateOf(setOf<String>()) }
+    var usage by remember { mutableStateOf<Map<String,Long>>(emptyMap()) }
+    var access by remember { mutableStateOf(false) }
+    var closeTarget by remember { mutableStateOf<TvApp?>(null) }
+    var grid by rememberSaveable { mutableStateOf(true) }
+    androidx.compose.runtime.DisposableEffect(lifecycle){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME)revision++}
+        lifecycle.lifecycle.addObserver(observer)
+        onDispose{lifecycle.lifecycle.removeObserver(observer)}
+    }
+    LaunchedEffect(revision,store.guestMode){
+        if(store.guestMode){usage=emptyMap();access=false}
+        else {
+            val result=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+                runCatching{
+                    val ops=ctx.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+                    val allowed=ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),ctx.packageName)==android.app.AppOpsManager.MODE_ALLOWED
+                    val now=System.currentTimeMillis()
+                    val rows=if(allowed)(ctx.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager).queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_DAILY,now-7L*86400000L,now).orEmpty() else emptyList()
+                    allowed to rows.groupBy{it.packageName}.mapValues{(_,items)->items.maxOf{it.lastTimeUsed}}
+                }.getOrDefault(false to emptyMap())
+            }
+            access=result.first;usage=result.second
+        }
+    }
+    val recent=if(store.guestMode)emptyList()else ui.apps.distinctBy{it.pkg}.filter{it.pkg!=ctx.packageName&&it.pkg !in hidden&&maxOf(store.last[it.pkg]?:0L,usage[it.pkg]?:0L)>0L}.sortedByDescending{maxOf(store.last[it.pkg]?:0L,usage[it.pkg]?:0L)}
+    val date=remember{SimpleDateFormat("dd MMM • HH:mm",TrLocale)}
+    fun systemRecents(){
+        if(com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected){
+            ctx.sendBroadcast(Intent(com.hayalos.launcher.service.HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName))
+        }else{
+            Toast.makeText(ctx,"Gerçek pencere listesi için HayalOS erişilebilirlik hizmetini etkinleştir.",Toast.LENGTH_LONG).show()
+            runCatching{ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}
+        }
+    }
+    fun appDetails(app:TvApp){
+        runCatching{ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+app.pkg)))}
+            .onFailure{Toast.makeText(ctx,"Uygulama ayarları açılamadı.",Toast.LENGTH_SHORT).show()}
+    }
+    Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(horizontal=18.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        PageHeader("Açık Uygulamalar",if(store.guestMode)"Misafir oturumu" else "${recent.size} son kullanılan uygulama",onBack)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            GlassButton("Sistem pencereleri",Icons.Rounded.Dashboard,Modifier.weight(1.5f)){systemRecents()}
+            if(!store.guestMode){
+                GlassButton(if(grid)"Liste" else "Izgara",Icons.Rounded.Apps,Modifier.weight(.8f)){grid=!grid}
+                GlassButton("Yenile",Icons.Rounded.Refresh,Modifier.weight(.8f)){hidden=emptySet();revision++}
+                if(!access)GlassButton("Kullanım izni",Icons.Rounded.Settings,Modifier.weight(1f)){
+                    runCatching{ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}
+                        .onFailure{Toast.makeText(ctx,"Bu cihazda kullanım erişimi ayarı bulunamadı.",Toast.LENGTH_LONG).show()}
                 }
             }
         }
-        Panel(Modifier.fillMaxWidth()) {
-            Text("Bu liste HayalOS üzerinden açılan son uygulamaları gösterir. Android, launcher uygulamalarına başka bir uygulamayı sistem düzeyinde zorla durdurma yetkisi vermez. Kapat düğmesi yalnızca arka plandaki işlemi sonlandırmayı dener; ön plandaki uygulamayı kapatmak için cihazın kendi Son Uygulamalar ekranını kullan.", color = Ink.muted, fontSize = 10.sp)
-        }
-        if (recent.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Apps, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(42.dp))
-                    Text(if (store.guestMode) "Misafir oturumunda uygulama geçmişi gösterilmez." else "Henüz açılmış uygulama yok.", color = Ink.muted, fontSize = 13.sp)
-                    if (!store.guestMode) GlassButton("Uygulamalara göz at", Icons.Rounded.Apps) { ui.goApps("Tümü") }
-                }
+        Text("Kartlar son kullanılan uygulamalardır; canlı pencere veya çalışan işlem listesi değildir. Gerçek sistem pencerelerini üstteki düğmeyle aç. Bir uygulamayı zorla durdurmak için karttaki Kapat düğmesi Android uygulama ayarını açar.",color=homeMuted(theme),fontSize=11.sp)
+        if(recent.isEmpty()){
+            Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
+                Text(if(store.guestMode)"Misafir oturumunda kişisel geçmiş gizlidir." else "Henüz gösterilecek uygulama yok.",color=homeMuted(theme))
             }
-        } else {
-            LazyColumn(Modifier.fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
-                items(recent, key = { it.pkg }) { app ->
-                    val appearanceContext = LocalContext.current
-                    val appearanceTheme = LocalTheme.current
-                    val appAppearance = ThemeElementAppearancePrefs.get(
-                        appearanceContext, appearanceTheme.id, "app.${app.pkg}", defaultRadius = 4
-                    )
-                    val appCustomized = ThemeElementAppearancePrefs.isCustomized(
-                        appearanceContext, appearanceTheme.id, "app.${app.pkg}"
-                    )
-                    val appShape = if (appCustomized) RoundedCornerShape((appAppearance.radius.coerceIn(0, 5) * 4).dp)
-                        else RoundedCornerShape(22.dp)
-                    val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FocusBox(Modifier.weight(1f).height(76.dp).then(appScale), appShape,
-                            onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
-                            Row(Modifier.fillMaxSize().clip(appShape)
-                                .background(if (appCustomized) themeElementBackgroundBrush(appAppearance, Color(appAppearance.background), appearanceTheme.hues.a) else SolidColor(Color.Transparent))
-                                .border(if (appCustomized) (1 + appAppearance.glow.coerceIn(0, 3) * .5f).dp else 0.dp,
-                                    if (appCustomized) Color(appAppearance.border) else Color.Transparent, appShape)
-                                .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Image(app.icon, null, Modifier.size(48.dp))
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else Ink.text,
-                                        fontFamily = if (appCustomized) themeElementFontFamily(appAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
-                                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(timeFormat.format(Date(store.last[app.pkg] ?: 0L)), color = if (appCustomized) Color(appAppearance.foreground).copy(alpha = .72f) else Ink.muted, fontSize = 10.sp)
+        }else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
+            val columns=if(!grid)1 else if(maxWidth>=850.dp)4 else if(maxWidth>=540.dp)3 else 2
+            LazyVerticalGrid(GridCells.Fixed(columns),modifier=Modifier.fillMaxSize().focusRestorer(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(4.dp)){
+                items(recent,key={it.pkg}){app->
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp,hayalOutline(theme),RoundedCornerShape(12.dp)).padding(7.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        FocusBox(Modifier.fillMaxWidth().height(if(grid)86.dp else 60.dp),RoundedCornerShape(8.dp),bareSurface=true,scaleOnFocus=false,onClick={ui.open(app)}){
+                            focused->
+                            Row(Modifier.fillMaxSize().padding(6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                Image(app.icon,app.label,Modifier.size(44.dp))
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                                    Text(app.label,color=homeInk(theme),fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                    Text(date.format(Date(maxOf(store.last[app.pkg]?:0L,usage[app.pkg]?:0L))),color=homeMuted(theme),fontSize=10.sp,maxLines=1)
+                                    Text("Son kullanım",color=homeMuted(theme),fontSize=9.sp)
                                 }
-                                Text((store.counts[app.pkg] ?: 0).toString() + " açılış", color = if (focused) appearanceTheme.hues.a else Ink.muted, fontSize = 10.sp)
-                                Spacer(Modifier.width(12.dp))
-                                Icon(Icons.Rounded.PlayArrow, null, tint = if (focused) appearanceTheme.hues.a else Ink.muted)
                             }
                         }
-                        GlassButton("Kapat", Icons.Rounded.Close) {
-                            val manager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-                            val result = runCatching { manager.killBackgroundProcesses(app.pkg) }
-                            store.clearAppUsage(app.pkg)
-                            Toast.makeText(ctx, if (result.isSuccess) "${app.label}: arka plan kapatma isteği gönderildi." else "Uygulama kapatılamadı.", Toast.LENGTH_SHORT).show()
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                            GlassButton("Aç",Icons.Rounded.PlayArrow,Modifier.weight(1f)){ui.open(app)}
+                            GlassButton("Kapat",Icons.Rounded.Close,Modifier.weight(1f)){closeTarget=app}
                         }
                     }
                 }
             }
         }
+    }
+    closeTarget?.let{app->
+        AlertDialog(onDismissRequest={closeTarget=null},title={Text(app.label)},text={Text("Android uygulama bilgileri ekranında Zorla durdur seçeneğini kullan. Bu işlem kayıtlı kullanım geçmişini silmez. İstersen yalnızca kartı bu listeden gizleyebilirsin.")},
+            confirmButton={TextButton(onClick={closeTarget=null;appDetails(app)}){Text("Uygulama ayarını aç")}},
+            dismissButton={Row{TextButton(onClick={hidden=hidden+app.pkg;closeTarget=null}){Text("Kartı gizle")};TextButton(onClick={closeTarget=null}){Text("Vazgeç")}}})
     }
 }
 
