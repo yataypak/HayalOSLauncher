@@ -382,6 +382,18 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             finally{busy=false;operationLabel="";operationProgress=-1f}
         }
     }
+    fun downloadTurkishVoice(){
+        if(busy)return
+        stopSpeech();busy=true;error="";dialog="";operationLabel="Türkçe DFKI ses motoru indiriliyor…";operationProgress=-1f
+        scope.launch{
+            try{
+                val apk=HayBookVoiceDownload.download(ctx){progress->withContext(Dispatchers.Main){operationProgress=if(progress<0)-1f else progress/100f;operationLabel="Türkçe ses paketi "+if(progress<0)"indiriliyor…" else "%"+progress}}
+                HayBookVoiceDownload.install(ctx,apk)
+                error="Android kurulumunu onayladıktan sonra Ses menüsünden yeni motoru seç."
+            }catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Ses motoru kurulamadı."}}
+            finally{busy=false;operationLabel="";operationProgress=-1f}
+        }
+    }
     fun prepareTranslationModels(all:Boolean){
         if(busy)return
         stopSpeech();busy=true;dialog="";operationLabel="Dil modelleri indiriliyor…";operationProgress=0f;error=""
@@ -797,9 +809,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     BookKey(if(previewing)"Örnek sesi durdur" else "Örnek sesi dinle",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){if(previewing)stopSpeech()else{stopSpeech();previewing=true;val example=if(language.startsWith("en"))"Welcome to HayBook. Enjoy your reading journey." else narration.sample;if(!speech.speak(example,0,(speed*narration.rate).coerceIn(.6f,1.8f),language,voice,(pitch*narration.tone).coerceIn(.65f,1.4f),allowNetwork)){previewing=false;error=speech.status}}}
                     BookKey("Çeviri dil paketlerini indir",Icons.Rounded.Download,Modifier.fillMaxWidth()){dialog="Dil paketleri"}
                     BookKey("Cihaz ses verilerini yükle",Icons.Rounded.Download,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply{if(enginePackage.isNotBlank())setPackage(enginePackage)})}.onFailure{error="Bu ses motoru kurulum ekranı sunmuyor."}}
-                    BookKey("Türkçe DFKI • örnek dinle",Icons.Rounded.Headphones,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse("https://k2-fsa.github.io/sherpa/onnx/tts/all/Turkish/vits-piper-tr_TR-dfki-medium.html")))}.onFailure{error="Ses örneği sayfası açılamadı."}}
-                    BookKey("SherpaTTS • çevrimdışı model indirici",Icons.Rounded.Download,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse("https://github.com/woheller69/ttsEngine/releases")))}.onFailure{error="Ses motoru sayfası açılamadı."}}
-                    Text("Fahrettin ve DFKI Türkçe modelleri için cihazına uygun resmî TTS motor APK'sını kur; ardından HayBook'tan seç. Modeller uygulamaya gömülü değildir. Kelime vurgusu motorun aralık bildirimine bağlıdır.",color=BookMuted,fontSize=11.sp)
+                    BookKey("Türkçe DFKI • indir ve kur",Icons.Rounded.Download,Modifier.fillMaxWidth()){downloadTurkishVoice()}
+                    Text("Çevrimdışı Türkçe DFKI motoru resmî Sherpa paketinden doğrudan indirilir. Android kurulum onayı gerekir. Kurulum sonrasında Ses motoru listesinden seçilebilir.",color=BookMuted,fontSize=11.sp)
                     BookKey("Sistem ses ayarları",Icons.Rounded.Settings,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS"))}.onFailure{error="Bu cihazda ses ayarları ekranı bulunamadı."}}
                     BookKey(if(autoRead)"Sonraki sayfaya otomatik geç" else "Otomatik geçiş kapalı",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),autoRead){autoRead=!autoRead}
                 }
