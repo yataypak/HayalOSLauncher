@@ -163,13 +163,15 @@ private val bookTabs=listOf("Kütüphanem","Okumaya Devam Et","Sesli Kitaplar","
 private val bookIcons=listOf(Icons.Rounded.MenuBook,Icons.Rounded.PlayCircle,Icons.Rounded.Headphones,Icons.Rounded.Explore,Icons.Rounded.FavoriteBorder,Icons.Rounded.Download,Icons.Rounded.Quiz,Icons.Rounded.AutoStories,Icons.Rounded.Store,Icons.Rounded.EditNote,Icons.Rounded.Edit,Icons.Rounded.AccountBalance)
 
 @Composable internal fun BookPanel(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
-    Column(modifier.clip(BookShape).background(Brush.verticalGradient(listOf(Color(0xFF24201C),Color(0xFF131416)))).border(1.dp,Color(0xFF594B37),BookShape).padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)
+    val theme=LocalTheme.current
+    Column(modifier.clip(BookShape).background(Brush.verticalGradient(listOf(lerp(Color(0xFF17191D),theme.panelFill,.55f),lerp(Color(0xFF0C1119),theme.panelFill,.35f)))).border(1.dp,homeFocus(theme).copy(alpha=.38f),BookShape).padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)
 }
 @Composable internal fun BookKey(label:String,icon:ImageVector,modifier:Modifier=Modifier,selected:Boolean=false,action:()->Unit){
-    FocusBox(modifier.heightIn(min=32.dp),RoundedCornerShape(8.dp),selected=selected,bareSurface=true,onClick=action){focused->
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Brush.verticalGradient(if(focused||selected)listOf(Color(0xFF664C28),Color(0xFF2B2218))else listOf(Color(0xFF282524),Color(0xFF161719))))
-            .border(if(focused)2.dp else 1.dp,if(focused)Color(0xFFFFE4A3) else if(selected)BookGold else Color(0xFF554536),RoundedCornerShape(8.dp)).padding(horizontal=6.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
-            Icon(icon,null,tint=BookGold,modifier=Modifier.size(17.dp));if(label.isNotBlank())Text(label,color=BookInk,fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+    val theme=LocalTheme.current
+    FocusBox(modifier.heightIn(min=32.dp),RoundedCornerShape(8.dp),bareSurface=true,showFocusBorder=false,onClick=action){focused->
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(hayalSurfaceBrush(theme,focused))
+            .border(if(focused)2.dp else 1.dp,if(focused)homeFocus(theme) else if(selected)homeFocus(theme).copy(alpha=.6f) else hayalOutline(theme),RoundedCornerShape(8.dp)).padding(horizontal=6.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
+            Icon(icon,null,tint=homeFocus(theme),modifier=Modifier.size(17.dp));if(label.isNotBlank())Text(label,color=homeInk(theme),fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
         }
     }
 }
@@ -500,7 +502,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     BackHandler{back()}
     DisposableEffect(ctx){var current:Context?=ctx;while(current!=null&&current !is MainActivity)current=(current as? ContextWrapper)?.baseContext;val owner=current as? MainActivity;var last=0L;val h:(MotionEvent)->Boolean={e->val code=bookAxisDirection(e.getAxisValue(MotionEvent.AXIS_X),e.getAxisValue(MotionEvent.AXIS_Y))?:bookAxisDirection(e.getAxisValue(MotionEvent.AXIS_HAT_X),e.getAxisValue(MotionEvent.AXIS_HAT_Y));if(code!=null&&android.os.SystemClock.uptimeMillis()-last>170){last=android.os.SystemClock.uptimeMillis();dispatchPhoneRemoteKey(ctx,code)};true};owner?.bookJoystickHandler=h;onDispose{if(owner!=null&&owner.bookJoystickHandler===h)owner.bookJoystickHandler=null}}
     if(examOpen){HayBookExamPage(onBack={examOpen=false},onPdf={source->if(!busy){busy=true;scope.launch{try{val record=withContext(Dispatchers.IO){HayBookLibrary.downloadDrivingPdf(ctx,source)};books=HayBookLibrary.books(ctx);examOpen=false;selectBook(record.id);tab=0}catch(c:CancellationException){throw c}catch(ex:Exception){error=ex.message.orEmpty().ifBlank{"Belge açılamadı."};examOpen=false}finally{busy=false}}}});return}
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF352416),Color(0xFF100D0C),Color(0xFF090B0D)))).onPreviewKeyEvent{e->
+    BoxWithConstraints(Modifier.fillMaxSize().background(if(showLibrary)homeBackgroundBrush(LocalTheme.current) else Brush.radialGradient(listOf(Color(0xFF352416),Color(0xFF100D0C),Color(0xFF090B0D)))).onPreviewKeyEvent{e->
         val code=e.nativeKeyEvent.keyCode
         if((textFocus&&showLibrary&&controls)||dialog.isNotBlank())false else {
             val supported=(!showLibrary&&code in NativeKey.KEYCODE_F1..NativeKey.KEYCODE_F12) || code in setOf(NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START,NativeKey.KEYCODE_VOICE_ASSIST,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE,NativeKey.KEYCODE_BUTTON_X,NativeKey.KEYCODE_BUTTON_Y,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_STOP,NativeKey.KEYCODE_MEDIA_REWIND,NativeKey.KEYCODE_MEDIA_FAST_FORWARD,NativeKey.KEYCODE_PAGE_UP,NativeKey.KEYCODE_PAGE_DOWN) || (!controls&&!showLibrary&&code in setOf(NativeKey.KEYCODE_DPAD_UP,NativeKey.KEYCODE_DPAD_DOWN,NativeKey.KEYCODE_DPAD_LEFT,NativeKey.KEYCODE_DPAD_RIGHT,NativeKey.KEYCODE_DPAD_CENTER,NativeKey.KEYCODE_ENTER,NativeKey.KEYCODE_NUMPAD_ENTER,NativeKey.KEYCODE_BUTTON_A))
