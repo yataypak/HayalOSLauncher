@@ -50,6 +50,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Cache verified HayBook editions
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/haybook/starter
+          key: haybook-full-v1-${{ hashFiles('app/src/main/assets/haybook/starter_plan.json', 'scripts/prepare_haybook_starter.py') }}
+
+      - name: Prepare full offline HayBook books
+        run: python3 scripts/prepare_haybook_starter.py
+
       - name: Check launcher source regression guards
         run: python3 scripts/check_launcher_regressions.py
 
