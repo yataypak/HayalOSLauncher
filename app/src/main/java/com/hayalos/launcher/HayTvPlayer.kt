@@ -2403,6 +2403,7 @@ internal fun HayTvPlayerPage(
             }
     ) {
         val playerMaxWidth = maxWidth
+        val playerMaxHeight = maxHeight
         val compactPortrait = maxHeight > maxWidth
         val uiScale = (minOf(maxWidth / 360.dp, maxHeight / 200.dp)).coerceIn(.55f, 1.15f)
         val wide = maxWidth >= 720.dp && !compactPortrait && maxWidth / maxHeight >= 1.35f
@@ -2512,7 +2513,7 @@ internal fun HayTvPlayerPage(
             Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 var infoFocused by remember { mutableStateOf(false) }
-                Row(Modifier.weight(1f, fill = false).widthIn(max = (if (wide) (maxWidth * .29f).coerceIn(220.dp, 390.dp) else 225.dp) * infoPanelScale)
+                Row(Modifier.weight(1f, fill = false).widthIn(max = (if (wide) (playerMaxWidth * .29f).coerceIn(220.dp, 390.dp) else 225.dp) * infoPanelScale)
                     .onFocusChanged { infoFocused = it.isFocused }.shadow(3.dp, topShape).clip(topShape)
                     .background(hayPlayerPanelBrush()).border(if (infoFocused) 2.dp else 1.dp, if (infoFocused) Color.White else Color(0xFF526579), topShape)
                     .clickable { infoDialog = true }.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -2623,7 +2624,7 @@ internal fun HayTvPlayerPage(
                                 }
                             }
                         }
-                        "categories" -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = maxHeight * .24f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        "categories" -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = playerMaxHeight * .24f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(visibleCategoryItems.chunked(3)) { row ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     row.forEach { item ->
