@@ -3331,7 +3331,10 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
             }
         }
 
-        sections.shelfOrder().let{order->listOf("channels").filter{it in order}+order.filterNot{it=="channels"}}.forEach { shelfKey ->
+        sections.shelfOrder().let { order ->
+            val primary = listOf("movies", "series", "channels", "radio")
+            primary.filter { it in order } + order.filterNot { it in primary }
+        }.forEach { shelfKey ->
             androidx.compose.runtime.key(shelfKey) {
                 Column(Modifier.then(if (homeTheme.isArtReferenceTheme() && sections.visible(shelfKey)) Modifier.bringIntoViewRequester(artAnchors.getValue(shelfKey)) else Modifier)) {
                 when (shelfKey) {
@@ -3368,13 +3371,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
                     }
                     "movies" -> { 
-        if (playerEnabled && sections.visible("movies")) { MosaicContentShelf("FİLMLER", movieItems, compact, accent, categoryType = "movie", availableWidth = contentWidth,
+        if (playerEnabled && sections.visible("movies")) { MosaicContentShelf("Film İzle", movieItems, compact, accent, categoryType = "movie", availableWidth = contentWidth,
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(movieItems.firstOrNull()) }
         MosaicShelfDivider() }
 
                     }
                     "series" -> { 
-        if (playerEnabled && sections.visible("series")) { MosaicContentShelf("DİZİLER", seriesItems, compact, accent, categoryType = "series", availableWidth = contentWidth,
+        if (playerEnabled && sections.visible("series")) { MosaicContentShelf("Dizi İzle", seriesItems, compact, accent, categoryType = "series", availableWidth = contentWidth,
             onEntryClick = { item -> openHomeMediaEntry(item) }) { openHomeMediaEntry(seriesItems.firstOrNull()) }
         MosaicShelfDivider() }
 
@@ -3383,7 +3386,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
         if (playerEnabled && sections.visible("channels")) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(if (artDock != null) 1.22f else 1f)) {
-            MosaicContentShelf(if (homeTheme.isParchmentTheme()) "Tüm Kanallar" else "KANALLAR", liveItems, compact, accent, categoryType = "live", availableWidth = if (artDock != null) contentWidth * .55f else contentWidth,
+            MosaicContentShelf("TV İzle", liveItems, compact, accent, categoryType = "live", availableWidth = if (artDock != null) contentWidth * .55f else contentWidth,
             onEntryClick = { item ->
                 if (item.sourceId.isNotBlank() && item.sourceItemId.isNotBlank()) {
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
@@ -3399,7 +3402,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                     "radio" -> { 
         if (playerEnabled && sections.visible("radio")) {
             MosaicShelfDivider()
-            MosaicContentShelf("RADYOLAR", radioItems, compact, accent, categoryType = "live", availableWidth = contentWidth, shelfId = "radio",
+            MosaicContentShelf("Radyo Dinle", radioItems, compact, accent, categoryType = "live", availableWidth = contentWidth, shelfId = "radio",
                 onEntryClick = { item ->
                     IptvHomeContentRepository.requestOpen(context, item.sourceId, item.sourceItemId)
                     ui.go("haytv")
