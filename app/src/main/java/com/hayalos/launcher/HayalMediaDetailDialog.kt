@@ -134,7 +134,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         val details=metadata?:return@LaunchedEffect
         if(details.synopsisLanguage!="tr"&&details.description.isNotBlank())translatedSynopsis=HayalDetailDiscovery.turkishSynopsis(details.description,details.synopsisLanguage)
     }
-    LaunchedEffect(media.id,metadata?.imdb,discoveryRevision){
+    LaunchedEffect(media.id,metadata?.imdb,metadata?.trailer,metadata?.originalTitle,metadata?.turkishTitle,discoveryRevision){
         if(live)return@LaunchedEffect
         discoveryLoading=true
         try{
@@ -195,7 +195,20 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     val next=matched.firstOrNull{it.startMillis>now}
     val timeFormat=remember{SimpleDateFormat("HH:mm",Locale("tr","TR"))}
     val dateFormat=remember{SimpleDateFormat("dd MMM HH:mm",Locale("tr","TR"))}
-    val tracks=remember(chosen.sourceId,chosen.sourceItemId){HayTvStreamLanguageCache.read(ctx,chosen.sourceId,chosen.sourceItemId.ifBlank{chosen.id})}
+    var tracks by remember(chosen.sourceId,chosen.sourceItemId){mutableStateOf(HayTvStreamLanguageCache.read(ctx,chosen.sourceId,chosen.sourceItemId.ifBlank{chosen.id}))}
+    var trackChecking by remember(chosen.sourceId,chosen.sourceItemId){mutableStateOf(false)}
+    var trackAttempted by remember(chosen.sourceId,chosen.sourceItemId){mutableStateOf(false)}
+    var trackRevision by remember(chosen.sourceId,chosen.sourceItemId){mutableIntStateOf(0)}
+    LaunchedEffect(chosen.sourceId,chosen.sourceItemId,trackRevision){
+        if(!live&&chosen.kind=="movie"&&chosen.sourceId.isNotBlank()&&chosen.sourceId!="builtin-stremio-cinemeta"&&(tracks==null||trackRevision>0)){
+            trackChecking=true
+            try{
+                val found=HayalDetailDiscovery.probeTracks(ctx,chosen.sourceId,chosen.sourceItemId.ifBlank{chosen.id})
+                if(found!=null)tracks=found
+            }catch(c:kotlinx.coroutines.CancellationException){throw c}catch(_:Exception){}
+            finally{trackChecking=false;trackAttempted=true}
+        }
+    }
     val title=media.title
     val poster=metadata?.poster.orEmpty().ifBlank{media.artwork.ifBlank{chosen.artwork}}
     val actors=metadata?.cast.orEmpty().ifEmpty{media.cast.split(',').map{it.trim()}.filter{it.isNotBlank()}.map{DetailActor(it)}}
@@ -318,6 +331,8 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                 if(description.length>170)DetailButton("Konunun tamamı",Icons.Rounded.Info,Modifier.width(155.dp)){synopsis=true}
                                 DetailTrackLine("Dil / ses",tracks?.audio,tracks?.checked==true)
                                 DetailTrackLine("Altyazı",tracks?.subtitles,tracks?.checked==true)
+                                if(trackChecking)Text("Seçili kaynağın ses ve altyazı izleri denetleniyor…",fontSize=10.sp,color=homeMuted(theme))
+                                else if(trackAttempted&&tracks==null)Text("Bu kaynakta dil izleri önceden okunamadı; oynatıcıda kontrol edilecek.",fontSize=10.sp,color=homeMuted(theme))
                                 sourceCards()
                             }
                         }
