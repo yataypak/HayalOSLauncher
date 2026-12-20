@@ -344,6 +344,10 @@ fun FocusBox(
                         // Uzun basmayla açılan menüde tuş bırakılınca ilk düğme yanlışlıkla çalışmasın: yalnızca bu düğmede başlayan basış sayılır.
                         if (pressed) {
                             pressed = false
+                            if (!longFired && !n.isCanceled && onLongClick!=null && code !in remoteLongPressKeys && n.eventTime-n.downTime>=550L) {
+                                longFired=true
+                                onLongClick()
+                            }
                             if (!longFired && !n.isCanceled) {
                                 val clickAt = android.os.SystemClock.uptimeMillis()
                                 if (onDoubleClick != null && lastRemoteClickAt > 0L && clickAt - lastRemoteClickAt in 1L..360L) {
