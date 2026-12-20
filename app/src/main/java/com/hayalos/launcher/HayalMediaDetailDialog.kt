@@ -84,6 +84,17 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     var metadata by remember(media.id){mutableStateOf<DetailMetadata?>(null)}
     var lookupDone by remember(media.id){mutableStateOf(false)}
     var trailerId by remember(media.id){mutableStateOf("")}
+    var trailerLanguage by remember(media.id){mutableStateOf("")}
+    var trailerPlaying by remember(media.id){mutableStateOf(false)}
+    var trailerError by remember(media.id){mutableStateOf("")}
+    var trailerPlayer by remember(media.id){mutableStateOf<com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer?>(null)}
+    var translatedSynopsis by remember(media.id){mutableStateOf("")}
+    var discoveredVideos by remember(media.id){mutableStateOf<List<DetailYouTube>>(emptyList())}
+    var discoveryRevision by remember{mutableIntStateOf(0)}
+    var discoveryLoading by remember(media.id){mutableStateOf(false)}
+    var youtubeSettings by remember{mutableStateOf(false)}
+    var youtubeKey by remember{mutableStateOf(HayalDetailDiscovery.apiKey(ctx))}
+    var youtubeChannels by remember{mutableStateOf(HayalDetailDiscovery.trustedChannels(ctx))}
     var showEpisodes by remember(media.id){mutableStateOf(false)}
     var season by remember(media.id){mutableIntStateOf(1)}
     var showCast by remember(media.id){mutableStateOf(false)}
@@ -112,10 +123,26 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
             metadata=HayalMediaDetailMetadata.load(media.kind,media.title,media.releaseYear,media.imdbId.ifBlank{media.sourceItemId.ifBlank{media.id}},token)
             lookupDone=true
             trailerId=metadata?.trailer.orEmpty()
+            trailerLanguage=metadata?.trailerLanguage.orEmpty()
             if(trailerId.isBlank()){
                 trailerId=withContext(Dispatchers.IO){runCatching{HayalTrailerRepository.findLatestTrailer(ctx,media.title,media.kind)}.getOrNull()}.orEmpty()
             }
         }
+    }
+    LaunchedEffect(media.id,metadata?.description,metadata?.synopsisLanguage){
+        translatedSynopsis=""
+        val details=metadata?:return@LaunchedEffect
+        if(details.synopsisLanguage!="tr"&&details.description.isNotBlank())translatedSynopsis=HayalDetailDiscovery.turkishSynopsis(details.description,details.synopsisLanguage)
+    }
+    LaunchedEffect(media.id,metadata?.imdb,discoveryRevision){
+        if(live)return@LaunchedEffect
+        discoveryLoading=true
+        try{
+            val found=HayalDetailDiscovery.youtube(ctx,metadata?.turkishTitle.orEmpty().ifBlank{media.title},metadata?.originalTitle.orEmpty(),metadata?.year.orEmpty().ifBlank{media.releaseYear},media.kind)
+            discoveredVideos=found
+            val trailer=found.firstOrNull{!it.fullMovie&&it.language.startsWith("tr")}?:found.firstOrNull{!it.fullMovie}
+            if(trailer!=null&&(trailerLanguage!="tr"||trailerId.isBlank())){trailerPlaying=false;trailerId=trailer.id;trailerLanguage=trailer.language}
+        }finally{discoveryLoading=false}
     }
     LaunchedEffect(media.id,metadata?.imdb){
         val imdb=metadata?.imdb.orEmpty().ifBlank{HayalMediaDetailMetadata.imdbId(media.imdbId)}
@@ -163,8 +190,9 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     val title=media.title
     val poster=metadata?.poster.orEmpty().ifBlank{media.artwork.ifBlank{chosen.artwork}}
     val actors=metadata?.cast.orEmpty().ifEmpty{media.cast.split(',').map{it.trim()}.filter{it.isNotBlank()}.map{DetailActor(it)}}
-    val description=metadata?.description.orEmpty().ifBlank{media.description.ifBlank{chosen.description}}
+    val description=translatedSynopsis.ifBlank{metadata?.description.orEmpty().ifBlank{media.description.ifBlank{chosen.description}}}
     fun play(){onDismiss();onPlay(chosen)}
+    fun playYouTube(v:DetailYouTube){HayalDetailDiscovery.requestPlayback(v.id,v.title);onDismiss();onPlay(media.copy(sourceId="",sourceItemId="",streamUrl="https://www.youtube.com/watch?v="+v.id,packageName="",intentUri="",sourceName="YouTube"))}
     fun openUrl(url:String){runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}.onFailure{android.widget.Toast.makeText(ctx,"Bağlantı açılamadı",android.widget.Toast.LENGTH_SHORT).show()}}
     @Composable fun sourceCards(){
         DetailSection("İzleme kaynakları ("+sources.size+")")
@@ -285,10 +313,38 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             DetailButton(if(chosen.intentUri.startsWith("https://www.justwatch.com/"))"Yayın yerini ara" else "Seçili kaynaktan oynat",Icons.Rounded.PlayArrow,Modifier.weight(1.5f).focusRequester(mainFocus),primary=true){play()}
-                            if(trailerId.isNotBlank())DetailButton("Fragmanı izle",Icons.Rounded.SmartDisplay,Modifier.weight(1f)){openUrl("https://www.youtube.com/watch?v="+trailerId)}
+                            if(trailerId.isNotBlank())DetailButton(if(trailerPlaying)"Fragmanı kapat" else "Fragmanı izle",Icons.Rounded.SmartDisplay,Modifier.weight(1f)){trailerPlaying=!trailerPlaying;trailerError=""}
                             else Text(if(lookupDone)"Fragman bulunamadı" else "Fragman aranıyor…",fontSize=11.sp,color=homeMuted(theme),modifier=Modifier.weight(1f))
                             if(isSeries)DetailButton("Bölümler",Icons.Rounded.List,Modifier.weight(.7f)){showEpisodes=true}
                         }
+                        if(trailerId.isNotBlank()){
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top){
+                                Box(Modifier.width(if(wide)270.dp else 150.dp).aspectRatio(16f/9f).clip(RoundedCornerShape(9.dp)).background(Color.Black),contentAlignment=Alignment.Center){
+                                    if(trailerPlaying){
+                                        key(trailerId){YouTubeStreamSurface(videoId=trailerId,autoPlay=true,onPlayerReady={trailerPlayer=it},onPlayerError={trailerError=it},onTap={})}
+                                    }else FocusBox(Modifier.fillMaxSize(),RoundedCornerShape(9.dp),bareSurface=true,onClick={trailerPlaying=true;trailerError=""}){focused->
+                                        AsyncImage("https://i.ytimg.com/vi/"+trailerId+"/hqdefault.jpg","Fragman",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+                                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=if(focused).12f else .25f)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.PlayArrow,"Fragmanı oynat",tint=Color.White,modifier=Modifier.size(42.dp))}
+                                    }
+                                }
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                    DetailSection("Fragman • "+if(trailerLanguage.startsWith("tr"))"Türkçe" else if(trailerLanguage.isNotBlank())Locale.forLanguageTag(trailerLanguage).getDisplayLanguage(Locale("tr","TR")) else "Dil doğrulanmadı")
+                                    if(trailerPlaying){
+                                        DetailButton("Duraklat",Icons.Rounded.Pause,Modifier.fillMaxWidth()){trailerPlayer?.pause()}
+                                        DetailButton("Devam et",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){trailerPlayer?.play()}
+                                        DetailButton("Kapat",Icons.Rounded.Close,Modifier.fillMaxWidth()){trailerPlaying=false;trailerPlayer=null}
+                                    }
+                                    if(trailerError.isNotBlank())Text("Fragman gömülü oynatılamıyor. Yayıncı izin vermiyor olabilir.",color=homeMuted(theme),fontSize=11.sp)
+                                    if(discoveryLoading)Text("Türkçe fragman aranıyor…",color=homeMuted(theme),fontSize=11.sp)
+                                }
+                            }
+                        }
+                        val fullMovies=discoveredVideos.filter{it.fullMovie}
+                        if(fullMovies.isNotEmpty()){
+                            DetailSection("YouTube • Tam film seçenekleri")
+                            fullMovies.forEach{v->DetailButton(v.title+" • "+v.channel,Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){playYouTube(v)}}
+                        }
+                        if(translatedSynopsis.isNotBlank())Text("Konu: otomatik Türkçe çeviri",fontSize=10.sp,color=homeMuted(theme))
                         Row(verticalAlignment=Alignment.CenterVertically){Text("Oyuncular",color=homeInk(theme),fontSize=15.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));if(actors.isNotEmpty())DetailButton("Tüm kadro",Icons.Rounded.People,Modifier.width(112.dp)){showCast=true}}
                         if(actors.isEmpty())Text("Oyuncu bilgisi bulunamadı.",fontSize=12.sp,color=homeMuted(theme))else actorCards(false)
                         if(actors.isNotEmpty()&&actors.none{it.image.isNotBlank()})Text("Bu kaynakta oyuncu fotoğrafları bulunamadı. Bilgi bölümünden TMDB erişimini tanımlayabilirsin.",fontSize=10.sp,color=homeMuted(theme))
@@ -314,7 +370,13 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         Text("Katalog ve EPG bilgileri seçilen kaynaktan alınır. Ses ve altyazı yalnızca oynatıcı tarafından doğrulanmışsa gösterilir.")
         if(metadata?.attribution?.contains("TVmaze")==true)DetailButton("TVmaze • CC BY-SA",Icons.Rounded.Info,Modifier.fillMaxWidth()){openUrl("https://www.tvmaze.com/")}
         if(metadata?.attribution?.contains("TMDB")==true)Text("This product uses the TMDB API but is not endorsed or certified by TMDB.",fontSize=10.sp)
-        if(!live){val id=metadata?.imdb.orEmpty().ifBlank{HayalMediaDetailMetadata.imdbId(media.imdbId)};if(id.isNotBlank())DetailButton("IMDb sayfası",Icons.Rounded.Info,Modifier.fillMaxWidth()){openUrl("https://www.imdb.com/title/"+id+"/")};DetailButton("TMDB erişimini ayarla",Icons.Rounded.Settings,Modifier.fillMaxWidth()){infoDialog=false;tokenInput=token;tokenDialog=true}}
+        if(!live){val id=metadata?.imdb.orEmpty().ifBlank{HayalMediaDetailMetadata.imdbId(media.imdbId)};if(id.isNotBlank())DetailButton("IMDb sayfası",Icons.Rounded.Info,Modifier.fillMaxWidth()){openUrl("https://www.imdb.com/title/"+id+"/")};DetailButton("TMDB erişimini ayarla",Icons.Rounded.Settings,Modifier.fillMaxWidth()){infoDialog=false;tokenInput=token;tokenDialog=true};DetailButton("YouTube kaynak taramasını ayarla",Icons.Rounded.Settings,Modifier.fillMaxWidth()){infoDialog=false;youtubeSettings=true}}
     }},confirmButton={TextButton(onClick={infoDialog=false}){Text("Kapat")}})
     if(tokenDialog)AlertDialog(onDismissRequest={tokenDialog=false},title={Text("TMDB • Türkçe bilgi ve oyuncu fotoğrafları")},text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){Text("Kendi TMDB API Read Access Token değerini gir. Anahtar yalnızca bu cihazda saklanır; Cinemeta anahtarsız çalışır.");OutlinedTextField(tokenInput,{tokenInput=it.trim()},singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text("Read Access Token")})}},confirmButton={TextButton(onClick={HayalMediaDetailMetadata.saveToken(ctx,tokenInput);token=tokenInput;tokenDialog=false}){Text("Kaydet")}},dismissButton={TextButton(onClick={tokenDialog=false}){Text("Vazgeç")}})
+    if(youtubeSettings)AlertDialog(onDismissRequest={youtubeSettings=false},title={Text("YouTube kaynak taraması")},text={Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Text("YouTube Data API anahtarı ile gömülebilir Türkçe fragmanlar aranır. Tam film araması yalnız yayın hakkına sahip olduğunu doğruladığın kanal kimliklerinde yapılır.")
+        OutlinedTextField(youtubeKey,{youtubeKey=it.trim()},singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text("YouTube API anahtarı")})
+        OutlinedTextField(youtubeChannels,{youtubeChannels=it},label={Text("İzinli kanal kimlikleri (UC…)")},maxLines=3)
+    }},confirmButton={TextButton(onClick={HayalDetailDiscovery.save(ctx,youtubeKey,youtubeChannels);youtubeSettings=false;discoveryRevision++}){Text("Kaydet ve tara")}},dismissButton={TextButton(onClick={youtubeSettings=false}){Text("Vazgeç")}})
+
 }
