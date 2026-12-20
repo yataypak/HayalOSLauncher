@@ -75,6 +75,7 @@ internal fun drivingDocuments(source:DrivingSource):List<DrivingSource>{
     val ctx=LocalContext.current;val scope=rememberCoroutineScope()
     val gold=Color(0xFFE9C17B);val muted=Color(0xFFBDAA90)
     var tab by remember{mutableIntStateOf(0)}
+    var lessonVideo by remember{mutableStateOf<DrivingSource?>(null)}
     var selected by remember{mutableStateOf<DrivingSource?>(null)}
     var docs by remember{mutableStateOf<List<DrivingSource>>(emptyList())}
     var busy by remember{mutableStateOf(false)}
@@ -87,7 +88,7 @@ internal fun drivingDocuments(source:DrivingSource):List<DrivingSource>{
     BookPanel(Modifier.fillMaxWidth()){
         Text("Ehliyet • Resmî kaynak kütüphanesi",color=gold,fontSize=19.sp,fontWeight=FontWeight.Bold)
         Text("MEB 2026 kılavuzuna göre güncel gerçek e-sınav soru ve cevapları yayımlanmaz. Aşağıdaki 10 tarih, yayımlanmış eski yazılı sınav arşividir.",color=muted,fontSize=12.sp)
-        listOf("Son 10 yayımlanmış sınav","Güncel e-sınav ve cevaplar","Ücretsiz ders kaynakları","Resmî sonuç sorgulama").forEachIndexed{i,title->
+        listOf("Son 10 yayımlanmış sınav","Güncel e-sınav ve cevaplar","Ücretsiz ders kaynakları","Resmî sonuç sorgulama","Eğitim videoları").forEachIndexed{i,title->
             BookKey(title,Icons.Rounded.MenuBook,Modifier.fillMaxWidth(),tab==i){if(!busy){tab=i;selected=null;docs=emptyList();message=""}}
         }
         when(tab){
@@ -98,7 +99,7 @@ internal fun drivingDocuments(source:DrivingSource):List<DrivingSource>{
                     Text(source.category+" • "+source.title,color=gold,fontSize=12.sp)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                         BookKey("Resmî kaynak",Icons.Rounded.OpenInNew,Modifier.weight(1f)){open(source.url)}
-                        if(!source.url.contains("kgm.gov.tr")){
+                        if(drivingOfficialUrl(source.url)){
                             if(source.url.endsWith(".pdf",true))BookKey("HayBook'ta oku",Icons.Rounded.MenuBook,Modifier.weight(1f)){onPdf(source)}
                             else BookKey("PDF'leri göster",Icons.Rounded.FolderOpen,Modifier.weight(1f)){if(!busy)expand(source)}
                         }
@@ -109,7 +110,7 @@ internal fun drivingDocuments(source:DrivingSource):List<DrivingSource>{
                     if(busy)Text("Resmî bağlantılar okunuyor…",color=muted)
                     docs.forEach{doc->BookKey(doc.title,Icons.Rounded.PictureAsPdf,Modifier.fillMaxWidth()){onPdf(doc)}}
                 }
-                Text("Eski sınavlarda mevzuat ve uygulamalar değişmiş olabilir. Güncel kılavuzu esas alın. KGM kitapları doğrudan kaynakta açılır.",color=muted,fontSize=11.sp)
+                Text("Eski sınavlarda mevzuat ve uygulamalar değişmiş olabilir. Güncel kılavuzu esas alın. KGM PDF kitapları da HayBook okuyucusunda açılabilir.",color=muted,fontSize=11.sp)
             }
             1->{
                 Text("Resmî deneme ekranları ve ayrı cevap anahtarları",color=gold,fontSize=13.sp)
@@ -118,6 +119,13 @@ internal fun drivingDocuments(source:DrivingSource):List<DrivingSource>{
                     BookKey(officialKeys[i].title,Icons.Rounded.PictureAsPdf,Modifier.fillMaxWidth()){onPdf(officialKeys[i])}
                 }
                 BookKey("MEB güncel deneme duyurusu",Icons.Rounded.OpenInNew,Modifier.fillMaxWidth()){open("https://odsgm.meb.gov.tr/www/motorlu-tasit-surucu-kursiyerleri-icin-e-sinav-denemesi-yayimlandi/icerik/760")}
+            }
+            4->{
+                val videos=listOf(DrivingSource("MEB • B sınıfı direksiyon uygulaması","https://ookgm.meb.gov.tr/video/k_B_sinifi_yeni.mp4","Eğitim videosu"),DrivingSource("MEB • Motosiklet uygulaması","https://ookgm.meb.gov.tr/video/motor_b.mp4","Eğitim videosu"),DrivingSource("MEB • Römorklu araç uygulaması","https://ookgm.meb.gov.tr/video/R%C3%B6morklu_Araclar_Sinav_Yapimi_rev2_b.mp4","Eğitim videosu"))
+                videos.forEach{v->BookKey(v.title,Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){lessonVideo=v}}
+                lessonVideo?.let{v->Text(v.title,color=gold,fontSize=14.sp);key(v.url){HayExamMedia(HayExamQuestion(v.url,"Ehliyet","Eğitim","Direksiyon",v.title,listOf(""),0,"","MEB",videoUrl=v.url),true,{})};BookKey("Videoyu kapat",Icons.Rounded.Close,Modifier.fillMaxWidth()){lessonVideo=null}}
+                Text("MEB tarafından yayımlanan eğitim bağlantılarıdır. Video bağlantısı veya cihaz oynatıcısı çalışmazsa kaynak sayfası kullanılabilir.",color=muted,fontSize=11.sp)
+                BookKey("MEB eğitim video kaynakları",Icons.Rounded.OpenInNew,Modifier.fillMaxWidth()){open("https://cankaya.meb.gov.tr/www/mtsk-ve-src-sinavlari-uygulma-videolari/icerik/1601")}
             }
             3->{
                 BookKey("MEB • Kendi e-sınav sonucunu sorgula",Icons.Rounded.OpenInNew,Modifier.fillMaxWidth()){open("https://esinav.meb.gov.tr/")}
