@@ -296,6 +296,13 @@ internal object HayBookLibrary{
         }
         return count
     }
+    fun saveExtracted(c:Context,original:HayBookRecord,text:String):HayBookRecord{
+        val origin="HayBook çıkarılmış metin • "+original.id
+        books(c).firstOrNull{it.origin==origin}?.let{return it}
+        val note="Metin çıkarımı / Latin OCR. Özgün dosya korunmuştur; tanınamayan sayfalar işaretlenmiştir.\n\n"
+        val record=ingest(c,original.title+" (Okunabilir metin).txt","txt",origin,(note+text).byteInputStream(Charsets.UTF_8),original.author)
+        tags(c,record.id,tags(c,original.id));return record
+    }
     fun saveTranslation(c:Context,original:HayBookRecord,text:String):HayBookRecord{
         val origin="HayBook otomatik Türkçe çeviri • "+original.id
         books(c).firstOrNull{it.origin==origin}?.let{return it}
