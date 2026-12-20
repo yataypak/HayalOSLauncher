@@ -119,6 +119,21 @@ class LauncherRegressionGuards(unittest.TestCase):
             self.assertIn(action, remote)
             self.assertIn(action, source("MainActivity.kt"))
 
+    def test_haybook_reference_library_layout(self):
+        reader = source("HayBookPage.kt")
+        shelves = source("HayBookReferenceShelves.kt")
+        expected = ("Okumaya Devam Et", "En Çok Okunan", "Favori Kitaplar",
+                    "Çocuk ve Masal", "Dinî ve Tarihî Eserler")
+        offsets = [reader.index('ReferenceLibraryShelf("' + title + '"') for title in expected]
+        self.assertEqual(offsets, sorted(offsets))
+        for feature in ("ShelfWood", "ShelfDecorImage", "rotationY", "rotationZ",
+                        "horizontalScroll", "ReferenceBook", "focusRequester"):
+            self.assertIn(feature, shelves)
+        self.assertIn("referenceFirst", reader)
+        self.assertIn("downloadSacred(false)", reader)
+        self.assertIn("downloadSacred(true)", reader)
+        self.assertIn("Öneriler • favorilerin ayrı tutulur", reader)
+
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")
         remote = source("HayTvPhoneRemote.kt")
