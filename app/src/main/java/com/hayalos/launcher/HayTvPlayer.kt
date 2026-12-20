@@ -2095,7 +2095,13 @@ internal fun HayTvPlayerPage(
                 }
                 adaptiveTray != "none" -> runCatching { adaptiveTrayHeaderFocus.requestFocus() }
                 playerControlsLocked -> runCatching { adaptiveToolsFocus.requestFocus() }
-                else -> runCatching { adaptiveBrowseFocus.requestFocus() }
+                else -> {
+                    if (shownChannels.isNotEmpty()) {
+                        val index = selectedChannelPosition.coerceIn(0, shownChannels.lastIndex)
+                        if (channelRailState.layoutInfo.visibleItemsInfo.none { it.index == index }) channelRailState.scrollToItem(index)
+                    }
+                    runCatching { adaptiveBrowseFocus.requestFocus() }
+                }
             }
         }
     }
@@ -2509,41 +2515,94 @@ internal fun HayTvPlayerPage(
             }
             val compactControls = maxWidth < 760.dp
             val keyHeight = if (wide) 40.dp else if (maxWidth < 380.dp) 28.dp else 32.dp
-            val topShape = RoundedCornerShape(10.dp)
-            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp),
+            val topShape = RoundedCornerShape(9.dp)
+            val infoCardHeight = (if (wide) 39.dp else 40.dp) * infoPanelScale
+            val infoCardWidth = if (wide) ((playerMaxWidth * .29f).coerceIn(220.dp, 390.dp) * 1.25f * infoPanelScale).coerceAtMost(playerMaxWidth * .56f) else minOf(playerMaxWidth * .55f, 240.dp * infoPanelScale)
+            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = horizontal, top = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 var infoFocused by remember { mutableStateOf(false) }
-                Row(Modifier.weight(1f, fill = false).widthIn(max = (if (wide) (playerMaxWidth * .29f).coerceIn(220.dp, 390.dp) else 225.dp) * infoPanelScale)
+                Row(Modifier.width(infoCardWidth).height(infoCardHeight)
                     .onFocusChanged { infoFocused = it.isFocused }.shadow(3.dp, topShape).clip(topShape)
-                    .background(hayPlayerPanelBrush()).border(if (infoFocused) 2.dp else 1.dp, if (infoFocused) Color.White else Color(0xFF526579), topShape)
-                    .clickable { infoDialog = true }.padding(horizontal = 8.dp, vertical = 6.dp),
+                    .background(hayPlayerGlassBrush()).border(if (infoFocused) 2.dp else 1.dp, if (infoFocused) Color.White else Color(0x887E94A8), topShape)
+                    .clickable { infoDialog = true }.padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(if (wide) 40.dp else 28.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF27394B)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(if (wide) 48.dp * infoPanelScale else 34.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color.White.copy(.12f)), contentAlignment = Alignment.Center) {
                         val logo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
                         if (logo.isNotBlank()) AsyncImage(model = logo, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(2.dp))
                         else Icon(Icons.Rounded.LiveTv, null, tint = HayPlayerGold, modifier = Modifier.size(19.dp))
                     }
-                    Column(Modifier.weight(1f, fill = false)) {
-                        Text((currentChannel?.name ?: "HayPlayer") + " · " + modeLabel, color = Color.White, fontSize = (if (wide) 13.sp else 10.sp) * infoPanelScale,
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                        Text((currentChannel?.name ?: "HayPlayer") + " · " + modeLabel, color = Color.White, fontSize = (if (wide) 12.sp else 10.sp) * infoPanelScale, lineHeight = (if (wide) 14.sp else 12.sp) * infoPanelScale,
                             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (mediaMode == "live") "Şimdi: " + (currentProgram?.title ?: "Program bilgisi yok") + " • Sonra: " + (nextProgram?.title ?: "Program bilgisi yok") else "Seçili içerik",
-                            color = HayTextMuted, fontSize = (if (wide) 9.sp else 8.sp) * infoPanelScale, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            color = Color(0xFFE1E9F2), fontSize = (if (wide) 9.sp else 8.sp) * infoPanelScale, lineHeight = 11.sp * infoPanelScale, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Spacer(Modifier.weight(.35f))
+                Spacer(Modifier.weight(1f))
                 HayPlayerKey(Icons.Rounded.PlaylistAdd, if (compactControls) "" else "Kaynaklar", keyHeight, Modifier.focusRequester(topSourceFocusRequester), description = "Kaynaklar") { sourceCenterError = ""; sourceCenterVisible = true }
                 if (mediaMode == "live") HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", keyHeight) { epgDialog = true }
                 HayPlayerKey(Icons.Rounded.Fullscreen, "", keyHeight, description = "Tam ekran / kontrolleri gizle") { controlsVisible = false }
             }
             Text(if (mediaMode == "live") "● CANLI" else if (mediaMode == "radio") "♫ RADYO" else "▶ MEDYA",
                 color = Color.White, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart)
-                    .padding(start = horizontal, top = (if (wide) 62.dp else 52.dp) * infoPanelScale)
-                    .clip(RoundedCornerShape(5.dp)).background(Color(0xCC101C2A)).padding(horizontal = 8.dp, vertical = 4.dp))
+                    .padding(start = horizontal, top = 14.dp + infoCardHeight)
+                    .clip(RoundedCornerShape(5.dp)).background(Color(0x99101C2A)).padding(horizontal = 6.dp, vertical = 2.dp))
+            // One real channel rail, compact by default; the expanded chooser replaces it.
+            val slimHeight = if (wide) 39.dp else 35.dp
+            val slimCardWidth = if (wide) 72.dp else 62.dp
+            val slimLogoHeight = if (wide) 23.dp else 20.dp
+            val channelRail: @Composable (Boolean) -> Unit = { slim ->
+                val railHeight = if (slim) slimHeight else channelStripHeight
+                LazyRow(Modifier.fillMaxWidth().height(railHeight).focusRestorer().focusGroup().padding(vertical = 3.dp),
+                            state = channelRailState, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                itemsIndexed(visibleChannels, key = { _, entry -> "${entry.sourceId}|${entry.id}" }) { absoluteIndex, entry ->
+                    val selected = entry.id == currentChannel?.id && entry.sourceId == currentChannel?.sourceId
+                    var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
+                    val itemBringIntoView = remember(entry.sourceId, entry.id) { BringIntoViewRequester() }
+                    Column(
+                        Modifier.then(if (absoluteIndex == browseChannelIndex) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
+                            .bringIntoViewRequester(itemBringIntoView)
+                            .onFocusChanged { state ->
+                                remoteFocused = state.isFocused
+                                if (state.isFocused) {
+                                    browseChannelIndex = absoluteIndex
+                                    scope.launch { delay(60); runCatching { itemBringIntoView.bringIntoView() } }
+                                }
+                            }
+                            .width(if (slim) slimCardWidth else channelCardWidth).fillMaxHeight()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (slim) hayPlayerGlassBrush(selected || remoteFocused) else hayPlayerKeyBrush(selected || remoteFocused))
+                            .border(if (remoteFocused) 2.dp else if (selected) 1.8.dp else 1.dp,
+                                if (remoteFocused) Color.White else if (selected) HayPlayerGold else Color(0x8053677C),
+                                RoundedCornerShape(7.dp))
+                            .clickable(enabled = !playerControlsLocked) { selectChannel(absoluteIndex) }.padding(2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(Modifier.width(if (slim) slimLogoHeight * 1.65f else channelLogoSize).height(if (slim) slimLogoHeight else channelLogoSize).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
+                            if (hayChannelLogoUrl(entry).isNotBlank()) AsyncImage(model = hayChannelLogoUrl(entry), contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).padding(2.dp))
+                            else Text(entry.name.trim().take(2).uppercase(Locale("tr", "TR")), color = Color.White, fontSize = if (wide) 13.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1)
+                        }
+                        Text(entry.name, color = Color.White, fontSize = if (slim) 8.sp else if (wide) 10.sp else 8.sp, lineHeight = if (slim) 9.sp else 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+
+                    }
+                }
+                        }
+            }
             if (adaptiveTray == "none") {
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp)
-                    .shadow(5.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp)).background(hayPlayerPanelBrush())
-                    .border(1.dp, Color(0xFF52677B), RoundedCornerShape(13.dp)).padding(if (wide) 10.dp else 6.dp),
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (!playerControlsLocked && visibleChannels.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(hayPlayerGlassBrush())
+                            .border(1.dp, Color(0x557E94A8), RoundedCornerShape(8.dp)).padding(horizontal = 4.dp, vertical = 2.dp)) {
+                            channelRail(true)
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp)).background(hayPlayerPanelBrush())
+                        .border(1.dp, Color(0xFF52677B), RoundedCornerShape(13.dp)).padding(if (wide) 10.dp else 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (mediaMode !in setOf("live", "radio") && duration > 0L) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(timeLabel(position), color = HayTextMuted, fontSize = 10.sp)
@@ -2588,6 +2647,7 @@ internal fun HayTvPlayerPage(
                         browseKey(); Box(Modifier.width(1.dp).height(keyHeight).background(Color(0xFF415365))); transport()
                         Box(Modifier.width(1.dp).height(keyHeight).background(Color(0xFF415365))); sound(Modifier.weight(1f))
                         Box(Modifier.width(1.dp).height(keyHeight).background(Color(0xFF415365))); toolsKey()
+                    }
                     }
                 }
             } else {
@@ -2637,43 +2697,7 @@ internal fun HayTvPlayerPage(
                             }
                         }
                         else -> if (visibleChannels.isEmpty()) Text(if (loading) "İçerikler yükleniyor…" else "Bu kategoride içerik yok.", color = HayTextMuted, modifier = Modifier.padding(8.dp))
-                        else LazyRow(Modifier.fillMaxWidth().height(channelStripHeight).focusRestorer().focusGroup().padding(vertical = 3.dp),
-                            state = channelRailState, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                itemsIndexed(visibleChannels, key = { _, entry -> "${entry.sourceId}|${entry.id}" }) { absoluteIndex, entry ->
-                    val selected = entry.id == currentChannel?.id && entry.sourceId == currentChannel?.sourceId
-                    var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
-                    val itemBringIntoView = remember(entry.sourceId, entry.id) { BringIntoViewRequester() }
-                    Column(
-                        Modifier.then(if (absoluteIndex == browseChannelIndex) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
-                            .bringIntoViewRequester(itemBringIntoView)
-                            .onFocusChanged { state ->
-                                remoteFocused = state.isFocused
-                                if (state.isFocused) {
-                                    browseChannelIndex = absoluteIndex
-                                    scope.launch { delay(60); runCatching { itemBringIntoView.bringIntoView() } }
-                                }
-                            }
-                            .width(channelCardWidth).fillMaxHeight()
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(hayPlayerKeyBrush(selected || remoteFocused))
-                            .border(if (remoteFocused) 2.dp else if (selected) 1.8.dp else 1.dp,
-                                if (remoteFocused) Color.White else if (selected) HayPlayerGold else Color(0xFF53677C),
-                                RoundedCornerShape(15.dp))
-                            .clickable(enabled = !playerControlsLocked) { selectChannel(absoluteIndex) }.padding(2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Box(Modifier.size(channelLogoSize).clip(RoundedCornerShape(7.dp)).background(hayalSurface(LocalTheme.current, video = true)), contentAlignment = Alignment.Center) {
-                            if (hayChannelLogoUrl(entry).isNotBlank()) AsyncImage(model = hayChannelLogoUrl(entry), contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).padding(2.dp))
-                            else Text(entry.name.trim().take(2).uppercase(Locale("tr", "TR")), color = Color.White, fontSize = if (wide) 13.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1)
-                        }
-                        Text(entry.name, color = Color.White, fontSize = if (wide) 10.sp else 8.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-
-                    }
-                }
-                        }
+                        else channelRail(false)
                     }
                 }
             }
@@ -3044,83 +3068,85 @@ internal fun HayTvPlayerPage(
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier.fillMaxSize()
-                        .background(Color.Black.copy(alpha = .20f))
+                        .background(Color.Black.copy(alpha = .08f))
                         .focusProperties { canFocus = false }
                         .clickable { epgDialog = false }
                 )
                 Column(
                     Modifier.align(Alignment.CenterEnd)
                         .fillMaxHeight()
-                        .width(if (wide) playerMaxWidth * .40f else minOf(playerMaxWidth * .92f, 270.dp))
-                        .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp))
-                        .background(HayPanel)
-                        .border(1.dp, Color.White.copy(.20f), RoundedCornerShape(22.dp))
-                        .padding(horizontal = 17.dp, vertical = 15.dp)
+                        .width(if (wide) (playerMaxWidth * .30f).coerceIn(215.dp, 340.dp) else minOf(playerMaxWidth * .74f, 255.dp))
+                        .padding(top = 5.dp, bottom = 5.dp)
+                        .clip(RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
+                        .background(hayPlayerGlassBrush())
+                        .border(1.dp, Color(0x667E94A8), RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
+                        .padding(horizontal = 9.dp, vertical = 7.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("YAYIN AKIŞI", color = Color.White, fontSize = if (wide) 15.sp else 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                            Text(currentChannel?.name ?: "Kanal seçilmedi", color = HayPurpleBright, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("YAYIN AKIŞI", color = Color.White, fontSize = if (wide) 12.sp else 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                            Text(currentChannel?.name ?: "Kanal seçilmedi", color = HayPlayerGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        HayPlayerKey(Icons.Rounded.Close, "Kapat", if (wide) 34.dp else 27.dp, Modifier.focusRequester(epgCloseFocusRequester)) { epgDialog = false }
+                        HayPlayerKey(Icons.Rounded.Close, "", 27.dp, Modifier.focusRequester(epgCloseFocusRequester), description = "EPG kapat") { epgDialog = false }
                     }
+                    val upcomingPrograms = selectedDayPrograms
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth().focusGroup(),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Divider(color = Color.White.copy(.16f))
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(4.dp))
                     if (currentProgram != null) {
                         Text("ŞİMDİ YAYINDA", color = Color(0xFF75DDBA), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text(currentProgram.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(currentProgram.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             "${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentProgram.startMillis))} – ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(currentProgram.endMillis))}",
                             color = HayTextMuted, fontSize = 10.sp
                         )
                         val progress = ((guideNow - currentProgram.startMillis).toDouble() / (currentProgram.endMillis - currentProgram.startMillis).coerceAtLeast(1L)).toFloat().coerceIn(0f, 1f)
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp), color = HayPurpleBright)
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp), color = HayPlayerGold)
                     } else {
                         Text("Şu anda yayın bilgisi yok.", color = HayTextMuted, fontSize = 11.sp)
                     }
                     if (nextProgram != null) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(4.dp))
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(.06f)).padding(10.dp),
+                                .background(Color.White.copy(.06f)).padding(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.SkipNext, null, tint = HayPurpleBright, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.SkipNext, null, tint = HayPlayerGold, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("SIRADAKİ", color = HayPurpleBright, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                Text("SIRADAKİ", color = HayPlayerGold, fontSize = 8.sp, fontWeight = FontWeight.Black)
                                 Text(nextProgram.title, color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(5.dp))
                     Divider(color = Color.White.copy(.12f))
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text("PROGRAM AKIŞI", color = HayTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
-                    Spacer(Modifier.height(7.dp))
+                    Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        HayTvTextButton(onClick = { guideDayOffset = (guideDayOffset - 1).coerceAtLeast(-7) }, enabled = guideDayOffset > -7) { Text("‹") }
+                        HayPlayerKey(Icons.Rounded.ChevronLeft, "", 25.dp, enabled = guideDayOffset > -7, description = "Önceki gün") { guideDayOffset = (guideDayOffset - 1).coerceAtLeast(-7) }
                         Text(SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(guideDayStart)), color = Color.White, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        HayTvTextButton(onClick = { guideDayOffset = (guideDayOffset + 1).coerceAtMost(7) }, enabled = guideDayOffset < 7) { Text("›") }
+                        HayPlayerKey(Icons.Rounded.ChevronRight, "", 25.dp, enabled = guideDayOffset < 7, description = "Sonraki gün") { guideDayOffset = (guideDayOffset + 1).coerceAtMost(7) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        HayTvTextButton(onClick = { guideDayOffset = 0; guideSearch = "" }) { Text("Bugün") }
-                        HayTvTextButton(onClick = { fullGuideDialog = true }) { Text("Tüm kanallar") }
+                        HayPlayerKey(null, "Bugün", 25.dp) { guideDayOffset = 0; guideSearch = "" }
+                        HayPlayerKey(null, "Tüm kanallar", 25.dp) { fullGuideDialog = true }
                     }
                     OutlinedTextField(value = guideSearch, onValueChange = { guideSearch = it }, modifier = Modifier.fillMaxWidth().hideHayTvKeyboardOnFocus(isTelevisionDevice, keyboardController), singleLine = true, label = { Text("Program ara", fontSize = 10.sp) })
-                    val upcomingPrograms = selectedDayPrograms
-                    if (upcomingPrograms.isEmpty()) {
+
+                            }
+                        }
+                    if (upcomingPrograms.isEmpty()) item {
                         Text(if (epgLoading) "Program rehberi yükleniyor…" else epgError.ifBlank { "Bu kanal için EPG programı bulunamadı." }, color = HayTextMuted, fontSize = 11.sp)
                         if (!epgLoading) HayTvTextButton(onClick = { guideSource?.let { epgCache.remove(it) }; epgRefreshSignal += 1 }) { Text("EPG'yi yenile") }
                     } else {
-                        LazyColumn(
-                            Modifier.weight(1f).fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color.Black.copy(alpha = .12f))
-                                .focusGroup(),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
+
                             items(upcomingPrograms) { program ->
                                 val archiveUrl = currentChannel?.let { hayTvArchiveUrl(it, program, guideNow, guideSource) }
                                 var programFocused by remember(program.channelId, program.startMillis) { mutableStateOf(false) }
@@ -3129,33 +3155,33 @@ internal fun HayTvPlayerPage(
                                         .clip(RoundedCornerShape(9.dp))
                                         .background(
                                             when {
-                                                programFocused -> Color(0x553F2B68)
+                                                programFocused -> Color(0x556A573B)
                                                 program == currentProgram -> Color(0x222FBD91)
                                                 else -> Color.Transparent
                                             }
                                         )
                                         .border(
                                             if (programFocused) 1.dp else 0.dp,
-                                            if (programFocused) HayPurpleBright.copy(alpha = .8f) else Color.Transparent,
+                                            if (programFocused) Color.White else Color.Transparent,
                                             RoundedCornerShape(9.dp)
                                         )
                                         .onFocusChanged { programFocused = it.isFocused }
                                         .then(if (archiveUrl != null) Modifier.clickable { recordingActive = false; localTimeshiftEnabled = false; localTimeshiftUrl = null; archiveSelection = archiveUrl to program.title; epgDialog = false; controlsVisible = false } else Modifier.focusable())
-                                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                                        .padding(horizontal = 5.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis)),
-                                        color = if (program == currentProgram) Color(0xFF75DDBA) else HayPurpleBright,
+                                        color = if (program == currentProgram) Color(0xFF75DDBA) else HayPlayerGold,
                                         fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.width(43.dp)
+                                        modifier = Modifier.width(36.dp)
                                     )
                                     Box(
-                                        Modifier.width(2.dp).height(24.dp)
+                                        Modifier.width(2.dp).height(19.dp)
                                             .clip(RoundedCornerShape(2.dp))
                                             .background(if (program == currentProgram) Color(0xFF75DDBA) else Color.White.copy(.14f))
                                     )
-                                    Spacer(Modifier.width(9.dp))
+                                    Spacer(Modifier.width(5.dp)
                                     Text(
                                         program.title + if (archiveUrl != null) " • Arşiv" else "",
                                         color = if (program == currentProgram) Color.White else HayTextMuted,
@@ -3165,7 +3191,7 @@ internal fun HayTvPlayerPage(
                                     )
                                 }
                             }
-                        }
+                    }
                     }
                 }
             }
@@ -4162,6 +4188,9 @@ private fun PlayerTopAction(
 }
 
 private val HayPlayerGold = Color(0xFFE7C58E)
+private fun hayPlayerGlassBrush(selected: Boolean = false): Brush = Brush.verticalGradient(
+    if (selected) listOf(Color(0xBA786343), Color(0xB0392C1C)) else listOf(Color(0xA6263646), Color(0x990D1722))
+)
 private fun hayPlayerPanelBrush(): Brush = Brush.linearGradient(listOf(Color(0xF5263646), Color(0xFA0D1722)))
 private fun hayPlayerKeyBrush(selected: Boolean): Brush = Brush.verticalGradient(
     if (selected) listOf(Color(0xFF786343), Color(0xFF392C1C))
