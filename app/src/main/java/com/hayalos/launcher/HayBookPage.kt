@@ -308,6 +308,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     val textPages=loaded?.pages.orEmpty()
     val first=remember{FocusRequester()}
     val menuToggle=remember{FocusRequester()}
+    val referenceFirst=remember{FocusRequester()}
     val readerFocus=remember{FocusRequester()}
     val visibleLines=remember(chosen){mutableStateMapOf<Int,List<Int>>()}
     fun spreadStart(index:Int):Int=if(doublePage&&landscape)index.coerceAtLeast(0)/2*2 else index.coerceAtLeast(0)
@@ -315,7 +316,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
         if(!examOpen&&dialog.isBlank()){
             textFocus=false
             withFrameNanos{}
-            runCatching{if(showLibrary&&controls){if(drawerOpen)first.requestFocus() else menuToggle.requestFocus()} else readerFocus.requestFocus()}
+            runCatching{if(showLibrary&&controls){if(drawerOpen)first.requestFocus() else if(tab==0&&query.isBlank()&&ageFilter=="Tümü"&&languageFilter=="Tümü"&&genreFilter=="Tümü"&&books.isNotEmpty()){runCatching{referenceFirst.requestFocus()}.onFailure{menuToggle.requestFocus()}} else menuToggle.requestFocus()} else readerFocus.requestFocus()}
         }
     }
     LaunchedEffect(doublePage,landscape){page=spreadStart(speakPage)}
@@ -332,6 +333,17 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     val transferExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->if(uri!=null&&!busy){val record=books.firstOrNull{it.id==transferId};if(record!=null){busy=true;scope.launch{try{withContext(Dispatchers.IO){HayBookLibrary.exportTransfer(ctx,record,uri)};error="Aktarım dosyası kaydedildi. Telefona gönderip HayBook aktarımını aç."}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Aktarım kaydedilemedi."}}finally{busy=false}}}}}
     val transferImport=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&!busy){busy=true;scope.launch{try{val record=withContext(Dispatchers.IO){HayBookLibrary.importTransfer(ctx,uri)};books=HayBookLibrary.books(ctx);favorites=HayBookLibrary.favorites(ctx);selectBook(record.id);tab=0;error=""}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Aktarım okunamadı."}}finally{busy=false}}}}
     fun importFile(){picker.launch(arrayOf("*/*"))}
+    fun downloadSacred(meal:Boolean){
+        if(busy)return
+        busy=true;error=""
+        scope.launch{
+            try{
+                val b=withContext(Dispatchers.IO){if(meal)HayBookLibrary.downloadElmalili(ctx)else HayBookLibrary.downloadQuran(ctx)}
+                books=HayBookLibrary.books(ctx);selectBook(b.id);tab=0
+            }catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Eser indirilemedi."}}
+            finally{busy=false}
+        }
+    }
     fun downloadTurkish(title:String){if(busy)return;busy=true;error="";scope.launch{try{val b=withContext(Dispatchers.IO){HayBookLibrary.downloadTurkishStory(ctx,title)};books=HayBookLibrary.books(ctx);selectBook(b.id);tab=0}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Eser indirilemedi."}}finally{busy=false}}}
     fun download(item:HayBookCatalog){if(busy)return;busy=true;error="";scope.launch{try{val b=withContext(Dispatchers.IO){HayBookLibrary.download(ctx,item)};books=HayBookLibrary.books(ctx);selectBook(b.id);tab=0}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"İndirme başarısız."}}finally{busy=false}}}
     LaunchedEffect(Unit){try{withContext(Dispatchers.IO){HayBookLibrary.ensureSample(ctx);HayBookLibrary.ensureStarterStories(ctx)};books=HayBookLibrary.books(ctx);if(chosen.isBlank()||books.none{it.id==chosen})chosen=HayBookLibrary.last(ctx).takeIf{id->books.any{it.id==id}}?:books.firstOrNull()?.id.orEmpty();withFrameNanos{};runCatching{first.requestFocus()}}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}}
@@ -508,11 +520,11 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 val popularBooks=fillRow(popular.map{localTile(it,"Oku")},7,seed)
                 val favBooks=fillRow(fav.map{localTile(it,"Favori")},6,recommended.drop(3).map{onlineTile(it)}+seed)
                 val children=fillRow(books.filter{tags[it.id]?.genre=="Çocuk ve masal"}.map{localTile(it,"Türkçe • Oku")},6,catalog.filter{it.category=="Çocuk ve masal"}.map{onlineTile(it)})
-                val religious=(listOf(ReferenceShelfBook("Kur’an-ı Kerim","Arapça asıl",null,"İndir / oku"){tab=11},ReferenceShelfBook("Elmalılı Türkçe meal","Elmalılı M. Hamdi Yazır",null,"İndir / oku"){tab=11})+hayBookHeritageDownloads.map{onlineTile(it)}).take(6)
+                val religious=(listOf(ReferenceShelfBook("Kur’an-ı Kerim","Arapça asıl",null,"İndir / oku"){downloadSacred(false)},ReferenceShelfBook("Elmalılı Türkçe meal","Elmalılı M. Hamdi Yazır",null,"İndir / oku"){downloadSacred(true)})+hayBookHeritageDownloads.map{onlineTile(it)}).take(6)
                 val heroHeight=if(wide)shelfViewport*.265f else 185.dp
                 val normalHeight=if(wide)shelfViewport*.181f else 158.dp
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(0.dp)){
-                    ReferenceLibraryShelf("Okumaya Devam Et",Icons.Rounded.MenuBook,hero,0,heroHeight,wide,referenceAtlas,if(history.isEmpty())"Okumaya başlamak için öneriler" else if(history.size<3)"Diğer kitaplar: öneri" else ""){popularShelf=false;tab=1}
+                    ReferenceLibraryShelf("Okumaya Devam Et",Icons.Rounded.MenuBook,hero,0,heroHeight,wide,referenceAtlas,if(history.isEmpty())"Okumaya başlamak için öneriler" else if(history.size<3)"Diğer kitaplar: öneri" else "",firstFocus=referenceFirst){popularShelf=false;tab=1}
                     ReferenceLibraryShelf("En Çok Okunan",Icons.Rounded.BarChart,popularBooks,1,normalHeight,wide,referenceAtlas,if(popular.size<7)"Önerilen kitaplar da gösterilir" else ""){popularShelf=true;tab=1}
                     ReferenceLibraryShelf("Favori Kitaplar",Icons.Rounded.FavoriteBorder,favBooks,2,normalHeight,wide,referenceAtlas,if(fav.size<6)"Öneriler • favorilerin ayrı tutulur" else ""){popularShelf=false;tab=4}
                     ReferenceLibraryShelf("Çocuk ve Masal",Icons.Rounded.AutoStories,children,3,normalHeight,wide,referenceAtlas){tab=7}
