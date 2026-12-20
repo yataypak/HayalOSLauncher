@@ -89,7 +89,7 @@ internal object HayalMediaDetailMetadata {
                     val page=entity.optJSONObject("sitelinks")?.optJSONObject("enwiki")?.field("title").orEmpty()
                     val image=if(page.isBlank())"" else runCatching{
                         val result=json("https://en.wikipedia.org/w/api.php?action=query&prop=pageimages%7Cpageprops&piprop=thumbnail&pithumbsize=220&pilicense=free&format=json&formatversion=2&titles="+Uri.encode(page)).optJSONObject("query")?.optJSONArray("pages").objects().singleOrNull()
-                        if(result?.optJSONObject("pageprops")?.field("wikibase_item")==entity.field("id"))picture(result.optJSONObject("thumbnail")?.field("source").orEmpty())else ""
+                        if(result?.optJSONObject("pageprops")?.field("wikibase_item")==entity.field("id"))picture(result?.optJSONObject("thumbnail")?.field("source").orEmpty())else ""
                     }.getOrDefault("")
                     names to a.copy(image=image)
                 }
