@@ -147,6 +147,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     var notes by remember{mutableStateOf<List<HayBookNote>>(emptyList())}
     var dialog by rememberSaveable{mutableStateOf("")}
     var draft by rememberSaveable{mutableStateOf("")}
+    var pageDraft by rememberSaveable{mutableStateOf("")}
     var doublePage by rememberSaveable{mutableStateOf(prefs.getBoolean("double",true))}
     var font by rememberSaveable{mutableIntStateOf(prefs.getInt("font",17).coerceIn(12,32))}
     var spacing by rememberSaveable{mutableIntStateOf(prefs.getInt("spacing",5).coerceIn(2,12))}
@@ -177,6 +178,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     val total=loaded?.count?:0
     val textPages=loaded?.pages.orEmpty()
     val first=remember{FocusRequester()}
+    val readerFocus=remember{FocusRequester()}
+    LaunchedEffect(controls,showLibrary,book?.id){if(!showLibrary){withFrameNanos{};runCatching{readerFocus.requestFocus()}}}
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     var foreground by remember{mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))}
     DisposableEffect(lifecycle){val observer=androidx.lifecycle.LifecycleEventObserver{_,_->foreground=lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
@@ -199,7 +202,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     }}
     fun jump(next:Int,nextOffset:Int=0){if(total<=0)return;stopSpeech();page=next.coerceIn(0,total-1);speakPage=page;offset=nextOffset.coerceIn(0,textPages.getOrNull(page)?.length?:0);speakEnd=offset}
     fun turn(delta:Int,spread:Boolean=doublePage&&landscape){if(turning||total==0)return;val next=page+delta*(if(spread)2 else 1);if(next>=total||next==page)return;val target=next.coerceAtLeast(0);if(target==page)return;scope.launch{turning=true;try{if(animate)flip.animateTo(if(delta>0)-88f else 88f,tween(170));jump(target);if(animate){flip.snapTo(if(delta>0)88f else -88f);flip.animateTo(0f,tween(230))}}finally{turning=false;flip.snapTo(0f)}}}
-    fun toggleRead(){if(audio){audioToggle++;return};if(speaking)stopSpeech()else if(textPages.isNotEmpty())startSpeech(speakPage,offset)else error="Bu dosya görsel sayfalardan oluşuyor; metin seslendirme desteklenmiyor."}
+    fun toggleRead(){if(audio){audioToggle=if(audioToggle<0)1 else audioToggle+1;return};if(speaking){stopSpeech();return};if(textPages.isEmpty()){error="Bu dosya görsel sayfalardan oluşuyor; metin seslendirme desteklenmiyor.";return};val current=textPages.getOrNull(speakPage)?:return;if(offset>=current.length&&speakPage<textPages.lastIndex){page=speakPage+1;startSpeech(page,0)}else startSpeech(speakPage,if(offset>=current.length)0 else offset)}
     fun moveReadingOffset(delta:Int){val text=textPages.getOrNull(speakPage)?:return;stopSpeech();val next=if(delta>0)text.indexOfAny(charArrayOf('.','!','?','\n'),offset.coerceIn(0,text.length)).let{if(it<0)text.length else (it+1).coerceAtMost(text.length)} else text.lastIndexOfAny(charArrayOf('.','!','?','\n'),(offset-2).coerceAtLeast(0)).let{(it+1).coerceIn(0,text.length)};offset=next;speakEnd=(next+1).coerceAtMost(text.length)}
     fun mark(){if(book==null)return;val pos=HayBookPosition(speakPage,offset,audioMs);marks=if(pos in marks)marks-pos else marks+pos;HayBookLibrary.marks(ctx,chosen,marks)}
     fun toggleFavorite(){if(book==null)return;favorites=if(chosen in favorites)favorites-chosen else favorites+chosen;HayBookLibrary.favorites(ctx,favorites)}
@@ -209,13 +212,16 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF352416),Color(0xFF100D0C),Color(0xFF090B0D)))).onPreviewKeyEvent{e->
         val code=e.nativeKeyEvent.keyCode
         if(textFocus||dialog.isNotBlank())false else {
-            val supported=code in setOf(NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE,NativeKey.KEYCODE_BUTTON_X,NativeKey.KEYCODE_BUTTON_Y,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_A,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_PAGE_UP,NativeKey.KEYCODE_PAGE_DOWN) || (!controls&&!showLibrary&&code in setOf(NativeKey.KEYCODE_DPAD_LEFT,NativeKey.KEYCODE_DPAD_RIGHT,NativeKey.KEYCODE_DPAD_CENTER,NativeKey.KEYCODE_ENTER))
+            val supported=code in setOf(NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE,NativeKey.KEYCODE_BUTTON_X,NativeKey.KEYCODE_BUTTON_Y,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_A,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_STOP,NativeKey.KEYCODE_MEDIA_REWIND,NativeKey.KEYCODE_MEDIA_FAST_FORWARD,NativeKey.KEYCODE_PAGE_UP,NativeKey.KEYCODE_PAGE_DOWN) || (!controls&&!showLibrary&&code in setOf(NativeKey.KEYCODE_DPAD_LEFT,NativeKey.KEYCODE_DPAD_RIGHT,NativeKey.KEYCODE_DPAD_CENTER,NativeKey.KEYCODE_ENTER))
             if(!supported)false else{if(e.type==KeyEventType.KeyDown&&e.nativeKeyEvent.repeatCount==0)when(code){
                 NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START->dialog="Ayarlar"
                 NativeKey.KEYCODE_BUTTON_B->back()
                 NativeKey.KEYCODE_BUTTON_A->dispatchPhoneRemoteKey(ctx,NativeKey.KEYCODE_DPAD_CENTER)
                 NativeKey.KEYCODE_BUTTON_Y->{controls=!controls;showLibrary=false}
                 NativeKey.KEYCODE_BUTTON_X,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE->toggleRead()
+                NativeKey.KEYCODE_MEDIA_STOP->if(audio){audioSeek=0;audioToggle= -1}else stopSpeech()
+                NativeKey.KEYCODE_MEDIA_REWIND->if(audio)audioSeek=(audioMs-15000).coerceAtLeast(0)else moveReadingOffset(-1)
+                NativeKey.KEYCODE_MEDIA_FAST_FORWARD->if(audio)audioSeek=audioMs+15000 else moveReadingOffset(1)
                 NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_PAGE_UP,NativeKey.KEYCODE_DPAD_LEFT->turn(-1)
                 NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_PAGE_DOWN,NativeKey.KEYCODE_DPAD_RIGHT->turn(1)
                 NativeKey.KEYCODE_DPAD_CENTER,NativeKey.KEYCODE_ENTER->controls=true
@@ -276,7 +282,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
                         if(spread)Box(Modifier.align(Alignment.Center).fillMaxHeight().width(12.dp).background(Brush.horizontalGradient(listOf(Color.Transparent,Color.Black.copy(.32f),Color.Transparent))))
                         Canvas(Modifier.align(Alignment.TopCenter).width(18.dp).height(50.dp)){val path=Path().apply{moveTo(0f,0f);lineTo(size.width,0f);lineTo(size.width,size.height);lineTo(size.width/2,size.height*.82f);lineTo(0f,size.height);close()};drawPath(path,Brush.horizontalGradient(listOf(Color(0xFF7D1822),Color(0xFFC54A47),Color(0xFF6D1020))));drawLine(BookGold,Offset(2f,1f),Offset(2f,size.height*.84f),1f)}
                     }
-                    if(controls){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){turn(-1,spread)};Text("Sayfa "+(if(total>0)page+1 else 0)+" / "+total,color=BookGold,fontSize=11.sp,modifier=Modifier.weight(1f),textAlign=TextAlign.Center);BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){turn(1,spread)}}
+                    if(controls){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f).focusRequester(readerFocus)){turn(-1,spread)};BookKey("Sayfa "+(if(total>0)page+1 else 0)+" / "+total,Icons.Rounded.MenuBook,Modifier.weight(1f)){pageDraft=(page+1).toString();dialog="Sayfaya Git"};BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){turn(1,spread)}}
                         if(total>0)LinearProgressIndicator(progress={((page+1f)/total).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(3.dp),color=BookGold,trackColor=Color(0xFF483C30))
                     }
                 }
@@ -302,7 +308,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
                         BookKey("Favori",Icons.Rounded.Favorite,Modifier.weight(.9f),chosen in favorites){toggleFavorite()}
                         BookKey("Tam ekran",Icons.Rounded.Fullscreen,Modifier.weight(1f)){controls=false;showLibrary=false}
                     }
-                }}else BookKey("Okuma menüsü",Icons.Rounded.FullscreenExit,Modifier.fillMaxWidth()){controls=true}
+                }}else BookKey("Okuma menüsü",Icons.Rounded.FullscreenExit,Modifier.fillMaxWidth().focusRequester(readerFocus)){controls=true}
             }
         }
         Column(Modifier.fillMaxSize().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -319,6 +325,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     if(dialog.isNotBlank())AlertDialog(onDismissRequest={dialog="";textFocus=false},containerColor=Color(0xFF24201B),title={Text(dialog,color=BookGold,fontWeight=FontWeight.Bold)},text={
         Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
             when(dialog){
+                "Sayfaya Git"->{Text("1 – "+total+" arası sayfa numarası",color=BookMuted);OutlinedTextField(pageDraft,{pageDraft=it.filter(Char::isDigit).take(7)},singleLine=true,label={Text("Sayfa numarası")},modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number));BookKey("Sayfayı aç",Icons.Rounded.ArrowForward,Modifier.fillMaxWidth()){val n=pageDraft.toIntOrNull();if(n!=null&&n in 1..total){jump(n-1);dialog=""}}}
                 "Yer İşaretleri"->{if(marks.isEmpty())Text("Henüz işaret yok.",color=BookMuted);marks.forEach{m->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey(if(audio)(m.audio/1000).toString()+" sn" else "Sayfa "+(m.page+1)+" • "+m.offset,Icons.Rounded.Bookmark,Modifier.weight(1f)){if(audio)audioSeek=m.audio else jump(m.page,m.offset);dialog=""};BookKey("Sil",Icons.Rounded.Delete,Modifier.width(65.dp)){marks=marks-m;HayBookLibrary.marks(ctx,chosen,marks)}}};BookKey("Burayı işaretle",Icons.Rounded.BookmarkAdd,Modifier.fillMaxWidth()){mark()};Text("Okuma konumu • karakter "+offset,color=BookMuted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Önceki cümle",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){moveReadingOffset(-1)};BookKey("Sonraki cümle",Icons.Rounded.SkipNext,Modifier.weight(1f)){moveReadingOffset(1)}}}
                 "Notlar"->{OutlinedTextField(draft,{draft=it.take(2000)},modifier=Modifier.fillMaxWidth(),label={Text("Okuma notu")});BookKey("Notu kaydet",Icons.Rounded.Save,Modifier.fillMaxWidth()){if(draft.isNotBlank()&&book!=null){notes=notes+HayBookNote(speakPage,offset,draft.trim());HayBookLibrary.notes(ctx,chosen,notes);draft=""}};notes.forEach{n->Text("Sayfa "+(n.page+1)+" • "+n.text,color=BookInk,fontSize=12.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Sayfaya git",Icons.Rounded.ArrowForward,Modifier.weight(1f)){jump(n.page,n.offset);dialog=""};BookKey("Sil",Icons.Rounded.Delete,Modifier.weight(1f)){notes=notes-n;HayBookLibrary.notes(ctx,chosen,notes)}}}}
                 "Ses"->{Text(speech.status,color=BookMuted);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Türkçe",Icons.Rounded.Language,Modifier.weight(1f),language=="tr-TR"){stopSpeech();languageOverride="tr-TR";voice=""};BookKey("İngilizce",Icons.Rounded.Language,Modifier.weight(1f),language=="en-US"){stopSpeech();languageOverride="en-US";voice=""}};BookKey("Sistem varsayılan sesi",Icons.Rounded.RecordVoiceOver,Modifier.fillMaxWidth(),voice.isBlank()){stopSpeech();voice=""};speech.voices(language).take(25).forEach{v->BookKey(v,Icons.Rounded.RecordVoiceOver,Modifier.fillMaxWidth(),voice==v){stopSpeech();voice=v}};BookKey(if(autoRead)"Sonraki sayfaya otomatik geç" else "Otomatik geçiş kapalı",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),autoRead){autoRead=!autoRead}}
@@ -346,10 +353,11 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
             HorizontalDivider(color=shade.copy(.8f))
             if(text!=null){
                 val annotated=buildAnnotatedString{append(text);if(start>=0&&end>start&&start<text.length)addStyle(SpanStyle(background=Color(0xFFF2C65A),color=Color(0xFF2D200F)),start,end.coerceAtMost(text.length))}
-                val scroll=rememberScrollState()
-                var layout by remember{mutableStateOf<TextLayoutResult?>(null)}
+                val scroll=key(book.id,index){rememberScrollState()}
+                val markOffset by rememberUpdatedState(onMarkOffset)
+                var layout by remember(book.id,index){mutableStateOf<TextLayoutResult?>(null)}
                 LaunchedEffect(start,layout){if(start>=0&&text.isNotEmpty()){layout?.let{val y=it.getCursorRect(start.coerceIn(0,text.length)).top.toInt();if(y<scroll.value||y>scroll.value+160)scroll.scrollTo((y-50).coerceIn(0,scroll.maxValue))}}}
-                Text(annotated,color=ink,fontFamily=if(serif)FontFamily.Serif else FontFamily.SansSerif,fontSize=font.sp,lineHeight=(font+spacing).sp,modifier=Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).pointerInput(text){detectTapGestures{pos->layout?.let{onMarkOffset(it.getOffsetForPosition(pos).coerceIn(0,text.length))}}},onTextLayout={layout=it})
+                Text(annotated,color=ink,fontFamily=if(serif)FontFamily.Serif else FontFamily.SansSerif,fontSize=font.sp,lineHeight=(font+spacing).sp,modifier=Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).pointerInput(text){detectTapGestures{pos->layout?.let{markOffset(it.getOffsetForPosition(pos).coerceIn(0,text.length))}}},onTextLayout={layout=it})
             }else if(bitmap!=null)Image(bitmap!!.asImageBitmap(),"Kitap sayfası",Modifier.weight(1f).fillMaxWidth(),contentScale=ContentScale.Fit)
             else Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(if(imageError)"Sayfa açılamadı" else if(content!=null&&index>=content.count)"" else "Sayfa yükleniyor…",color=ink,fontSize=12.sp)}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(if(marked)"◆ İşaretli" else "",color=ink,fontSize=9.sp);Text(if(index<(content?.count?:0))(index+1).toString()else "",color=ink,fontSize=10.sp)}
@@ -365,12 +373,14 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     var duration by remember{mutableLongStateOf(0)}
     var lastToggle by remember{mutableIntStateOf(toggle)}
     val updatePosition by rememberUpdatedState(onPosition)
-    DisposableEffect(player){onDispose{updatePosition(player.currentPosition.coerceAtLeast(0));player.release()}}
+    var audioError by remember(book.id){mutableStateOf("")}
+    DisposableEffect(player){val listener=object:androidx.media3.common.Player.Listener{override fun onPlayerError(error:androidx.media3.common.PlaybackException){audioError=error.errorCodeName;playing=false};override fun onPlaybackStateChanged(state:Int){if(state==androidx.media3.common.Player.STATE_ENDED)playing=false}};player.addListener(listener);onDispose{player.removeListener(listener);updatePosition(player.currentPosition.coerceAtLeast(0));player.release()}}
     LaunchedEffect(foreground,playing){player.playWhenReady=foreground&&playing}
-    LaunchedEffect(toggle){if(toggle!=lastToggle){lastToggle=toggle;playing=!playing}}
-    LaunchedEffect(seek){if(seek>=0){player.seekTo(seek);onSeekHandled()}}
+    LaunchedEffect(toggle){if(toggle!=lastToggle){lastToggle=toggle;playing=if(toggle<0)false else !playing}}
+    LaunchedEffect(seek){if(seek>=0){player.seekTo(if(duration>0)seek.coerceAtMost(duration)else seek);onSeekHandled()}}
     LaunchedEffect(player){while(true){pos=player.currentPosition.coerceAtLeast(0);duration=player.duration.coerceAtLeast(0);updatePosition(pos);delay(1000)}}
     Text((pos/1000).toString()+" / "+(duration/1000)+" sn",color=BookInk)
+    if(audioError.isNotBlank()){Text("Sesli kitap oynatılamadı: "+audioError,color=BookMuted,fontSize=11.sp);BookKey("Tekrar dene",Icons.Rounded.Refresh,Modifier.fillMaxWidth()){audioError="";player.prepare();playing=true}}
     if(duration>0)LinearProgressIndicator(progress={(pos.toFloat()/duration).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=BookGold)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("−15 sn",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){player.seekTo((pos-15000).coerceAtLeast(0))};BookKey(if(playing)"Duraklat" else "Oynat",if(playing)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,Modifier.weight(1f)){playing=!playing};BookKey("+15 sn",Icons.Rounded.SkipNext,Modifier.weight(1f)){player.seekTo((pos+15000).coerceAtMost(duration.coerceAtLeast(pos)))}}
 }

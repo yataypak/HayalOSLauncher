@@ -362,3 +362,5 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - HayBook iyileştirmesi: gerçek Gutenberg kapaklı keşfet rafı, doğrulanmış kitap kimlikleri, metne dokunarak konum seçimi ve kumanda ile cümle geçişi, TTS servis görünürlüğü, Android/HayCast belge seçicisinden kitap içe aktarma ve okuma konumu koruması.
 
 - HayBook derleme düzeltmesi: TvHome.kt içindeki üç MenuBook kullanımına eksik Material Icons importu eklendi (CI #50640199851).
+
+- HayBook devam: sayfa numarasıyla doğrudan geçiş, tam ekran kumanda odağı, bitmiş sayfadan sesli okumaya devam, sesli kitap ileri/geri/durdur ve hata mesajı, gerçek Gutenberg kapağını yerel saklama, sayfa kaydırma sıfırlaması. Yeni APK ve cihaz doğrulaması bekleniyor.

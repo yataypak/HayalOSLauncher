@@ -70,6 +70,9 @@ class LauncherRegressionGuards(unittest.TestCase):
             self.assertIn(marker, lib)
         self.assertIn("HayBookPage(", source("MainActivity.kt"))
         self.assertIn("moveReadingOffset", reader)
+        self.assertIn("Sayfaya Git", reader)
+        self.assertIn("readerFocus.requestFocus()", reader)
+        self.assertIn("import androidx.compose.material.icons.rounded.MenuBook", source("TvHome.kt"))
         self.assertIn("HayBookLibrary.isBookUri", source("PhoneEditCenter.kt"))
 
     def test_haycast_discovery_does_not_bypass_pairing(self):
