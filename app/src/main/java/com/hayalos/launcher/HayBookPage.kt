@@ -294,6 +294,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     var openedRevision by remember{mutableIntStateOf(0)}
     var importAddress by rememberSaveable{mutableStateOf("")}
     var translationSource by rememberSaveable(chosen){mutableStateOf("")}
+    var translateFirst by rememberSaveable(chosen){mutableStateOf("1")}
+    var translateLast by rememberSaveable(chosen){mutableStateOf("")}
     var operationLabel by remember{mutableStateOf("")}
     var operationProgress by remember{mutableFloatStateOf(-1f)}
     LaunchedEffect(Unit){catalog=withContext(Dispatchers.IO){runCatching{HayBookDiscovery.bundled(ctx)}.getOrDefault(emptyList())}}
@@ -380,13 +382,25 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             finally{busy=false;operationLabel="";operationProgress=-1f}
         }
     }
-    fun translateBook(){
+    fun prepareTranslationModels(all:Boolean){
+        if(busy)return
+        stopSpeech();busy=true;dialog="";operationLabel="Dil modelleri indiriliyor…";operationProgress=0f;error=""
+        scope.launch{
+            try{
+                val codes=if(all)com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages() else listOf("en","ar","de","fr","es","ru","it","fa","az").filter{it in com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages()}
+                val failures=HayBookTranslation.prepareLanguages(codes){done,count,code->withContext(Dispatchers.Main){operationLabel="Dil paketi: "+Locale.forLanguageTag(code).getDisplayLanguage(Locale("tr","TR"))+" • "+done+"/"+count;operationProgress=done.toFloat()/count.coerceAtLeast(1)}}
+                error=if(failures.isEmpty())"Çeviri dil paketleri hazır." else "İndirilemeyen diller: "+failures.joinToString(", ")
+            }catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}
+            finally{busy=false;operationLabel="";operationProgress=-1f}
+        }
+    }
+    fun translateBook(first:Int=0,last:Int=-1){
         val original=book?:return
         if(busy)return
         stopSpeech();busy=true;error="";dialog="";operationLabel="Türkçe dil modeli hazırlanıyor…";operationProgress=0f
         scope.launch{
             try{
-                val translated=HayBookTranslation.translate(ctx,original,translationSource.ifBlank{language}){done,count->
+                val translated=HayBookTranslation.translate(ctx,original,translationSource.ifBlank{language},first,last){done,count->
                     withContext(Dispatchers.Main){operationLabel=if(done==0)"Türkçe dil modeli hazırlanıyor…" else "Türkçeye çevriliyor: "+done+"/"+count;operationProgress=done.toFloat()/count}
                 }
                 books=HayBookLibrary.books(ctx);languageOverride="";selectBook(translated.id)
@@ -404,6 +418,19 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             }catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Eser indirilemedi."}}
             finally{busy=false}
         }
+    }
+    fun openTurkishVersion(){
+        val original=book?:return
+        if(busy)return
+        if(original.origin.startsWith("Tanzil Quran Text")){downloadSacred(true);return}
+        HayBookLibrary.turkishEdition(ctx,original)?.let{selectBook(it.id);dialog="";return}
+        val edition=HayBookLibrary.turkishCatalogEdition(ctx,original,catalog)
+        if(edition!=null){dialog="";busy=true;error="";operationLabel="Türkçe baskı indiriliyor…";scope.launch{
+            try{val record=withContext(Dispatchers.IO){HayBookLibrary.download(ctx,edition)};books=HayBookLibrary.books(ctx);selectBook(record.id)}
+            catch(c:CancellationException){throw c}catch(e:Exception){error="Türkçe baskı indirilemedi: "+e.message.orEmpty();dialog="Türkçeye çevir"}
+            finally{busy=false;operationLabel=""}
+        };return}
+        translateFirst=(speakPage+1).coerceAtLeast(1).toString();translateLast="";dialog="Türkçeye çevir"
     }
     fun downloadTurkish(title:String){if(busy)return;busy=true;error="";scope.launch{try{val b=withContext(Dispatchers.IO){HayBookLibrary.downloadTurkishStory(ctx,title)};books=HayBookLibrary.books(ctx);selectBook(b.id);tab=0}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Eser indirilemedi."}}finally{busy=false}}}
     fun download(item:HayBookCatalog,open:Boolean=true){if(busy)return;busy=true;error="";operationLabel="Tam kitap indiriliyor: "+item.title;scope.launch{try{val b=withContext(Dispatchers.IO){HayBookLibrary.download(ctx,item)};books=HayBookLibrary.books(ctx);if(open){selectBook(b.id);tab=0}}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"İndirme başarısız."}}finally{busy=false;operationLabel="";operationProgress=-1f}}}
@@ -670,7 +697,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                         BookKey("Satır",Icons.Rounded.FormatLineSpacing,Modifier.weight(1f)){spacing=if(spacing>=12)2 else spacing+2}
                         BookKey(if(spread)"Çift" else "Tek",Icons.Rounded.MenuBook,Modifier.weight(1f)){doublePage=!doublePage}
                         BookKey("Ayar",Icons.Rounded.Settings,Modifier.weight(1f)){dialog="Ayarlar"}
-                        if(!audio)BookKey("Türkçeye çevir",Icons.Rounded.Translate,Modifier.weight(1.4f)){dialog="Türkçeye çevir"}
+                        if(!audio)BookKey(if(book?.origin?.startsWith("Tanzil Quran Text")==true)"Türkçe meal" else "Türkçesi / Çevir",Icons.Rounded.Translate,Modifier.weight(1.4f)){openTurkishVersion()}
                         if(book?.format in setOf("pdf","cbz"))BookKey("Metni çıkar",Icons.Rounded.TextFields,Modifier.weight(1.3f)){dialog="Metni çıkar"}
                     }
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -714,7 +741,30 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 "Cihazlar arası aktarım"->{Text("Kitabı, okuma konumunu, yer işaretlerini ve notlarını tek .haybook dosyasına kaydet. USB, yerel paylaşım veya kendi bulut depolamana aktar; telefondaki HayBook uygulamasında içe aktar. Otomatik senkronizasyon değildir.",color=BookInk,fontSize=13.sp);BookKey("Aktarım dosyasını kaydet",Icons.Rounded.Save,Modifier.fillMaxWidth()){if(book!=null&&!busy){stopSpeech();savePosition();transferId=book.id;dialog="";transferExport.launch("kitap-"+book.id.take(12)+".haybook")}};BookKey("HayBook aktarımını aç",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){dialog="";transferImport.launch(arrayOf("*/*"))};Text("Yalnızca kişisel kullanım ve aktarma hakkın olan kitapları taşı. Dosya notlarını da içerir.",color=BookMuted,fontSize=11.sp)}
                 "Kitap ekle"->{Text("Birden fazla dosya seçebilir, doğrudan HTTPS kitap bağlantısı yapıştırabilir veya telefondan HayBook aktarımı açabilirsin.",color=BookInk,fontSize=12.sp);BookKey("Dosya / çoklu seçim",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){dialog="";importFile()};OutlinedTextField(importAddress,{importAddress=it.take(2048)},label={Text("Doğrudan kitap dosyası HTTPS adresi")},modifier=Modifier.fillMaxWidth());BookKey("Bağlantıdan indir",Icons.Rounded.Download,Modifier.fillMaxWidth()){importLink()};BookKey("HayBook aktarımı aç",Icons.Rounded.PhoneAndroid,Modifier.fillMaxWidth()){dialog="";transferImport.launch(arrayOf("*/*"))}}
                 "Metni çıkar"->{Text("PDF içindeki yazılar doğrudan çıkarılır; taranmış ve görsel sayfalarda Latin alfabesi OCR kullanılır. İşlem cihazda yapılır. Orijinal dosya korunur, okunamayan sayfalar işaretlenir. OCR her yazı dilini desteklemez ve hata yapabilir.",color=BookInk,fontSize=12.sp);BookKey("Okunabilir kitap oluştur",Icons.Rounded.TextFields,Modifier.fillMaxWidth()){extractReadableBook()}}
-                "Türkçeye çevir"->{Text("Kitabın tüm çıkarılabilir metni Türkçeye çevrilir ve ayrı bir kitap olarak saklanır. İlk kullanımda dil modeli indirilir. Orijinal kitap korunur. Taranmış PDF/çizgi romanlarda önce Metni çıkar seçeneğini kullan.",color=BookInk,fontSize=12.sp);Text("Kaynak dil: "+Locale.forLanguageTag(translationSource.ifBlank{language}).getDisplayLanguage(Locale("tr","TR")),color=BookGold);BookKey("Kitabın tamamını Türkçeye çevir",Icons.Rounded.Translate,Modifier.fillMaxWidth()){translateBook()};BookKey("Kaynak dili seç",Icons.Rounded.Language,Modifier.fillMaxWidth()){dialog="Çeviri dili"}}
+                "Türkçeye çevir"->{
+                    Text("Hazır Türkçe baskı bulunamazsa seçtiğin sayfalar cihazda çevrilir. Orijinal dosya korunur. Taranmış PDF için önce Metni çıkar.",color=BookInk,fontSize=12.sp)
+                    Text("Kaynak dil: "+Locale.forLanguageTag(translationSource.ifBlank{language}).getDisplayLanguage(Locale("tr","TR"))+" • "+textPages.size+" metin sayfası",color=BookGold,fontSize=12.sp)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        BookKey("Bu sayfa",Icons.Rounded.MenuBook,Modifier.weight(1f)){translateBook(speakPage,speakPage)}
+                        BookKey("Sonraki 5 sayfa",Icons.Rounded.MenuBook,Modifier.weight(1f)){translateBook(speakPage,(speakPage+4).coerceAtMost((textPages.size-1).coerceAtLeast(0)))}
+                    }
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        OutlinedTextField(translateFirst,{translateFirst=it.filter(Char::isDigit).take(6)},label={Text("İlk sayfa")},modifier=Modifier.weight(1f),singleLine=true)
+                        OutlinedTextField(translateLast,{translateLast=it.filter(Char::isDigit).take(6)},label={Text("Son sayfa")},modifier=Modifier.weight(1f),singleLine=true)
+                    }
+                    BookKey("Sayfa aralığını Türkçeye çevir",Icons.Rounded.Translate,Modifier.fillMaxWidth()){
+                        val first=translateFirst.toIntOrNull();val last=translateLast.toIntOrNull()
+                        if(first==null||last==null||first<1||last<first||last>textPages.size)error="1 ile "+textPages.size+" arasında geçerli sayfa aralığı seç." else translateBook(first-1,last-1)
+                    }
+                    BookKey("Kitabın tamamını Türkçeye çevir",Icons.Rounded.Translate,Modifier.fillMaxWidth()){translateBook()}
+                    BookKey("Kaynak dili seç",Icons.Rounded.Language,Modifier.fillMaxWidth()){dialog="Çeviri dili"}
+                    BookKey("Dil paketleri",Icons.Rounded.Download,Modifier.fillMaxWidth()){dialog="Dil paketleri"}
+                }
+                "Dil paketleri"->{
+                    Text("Çeviri paketleri yaklaşık 30 MB/dil. Wi-Fi üzerinden cihaz içine indirilir, siteye yönlendirme yapılmaz. Tüm diller 1 GB üzerinde yer kaplayabilir.",color=BookInk,fontSize=12.sp)
+                    BookKey("Türkçe ve yaygın dilleri indir",Icons.Rounded.Download,Modifier.fillMaxWidth()){prepareTranslationModels(false)}
+                    BookKey("Desteklenen tüm dilleri indir",Icons.Rounded.Download,Modifier.fillMaxWidth()){prepareTranslationModels(true)}
+                }
                 "Çeviri dili"->{com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages().filter{it!="tr"}.sortedBy{Locale.forLanguageTag(it).getDisplayLanguage(Locale("tr","TR"))}.forEach{code->BookKey(Locale.forLanguageTag(code).getDisplayLanguage(Locale("tr","TR")),Icons.Rounded.Language,Modifier.fillMaxWidth(),translationSource==code){translationSource=code;dialog="Türkçeye çevir"}}}
                 "Kitap ara"->{OutlinedTextField(query,{query=it.take(100)},singleLine=true,label={Text("Kitap veya yazar")},modifier=Modifier.fillMaxWidth());BookKey("Ara",Icons.Rounded.Search,Modifier.fillMaxWidth()){dialog=""};BookKey("Aramayı temizle",Icons.Rounded.Close,Modifier.fillMaxWidth()){query="";dialog=""}}
                 "Kitap filtreleri"->{Text("Yaş grubu",color=BookGold);(listOf("Tümü")+hayBookAges).forEach{v->BookKey(v,Icons.Rounded.Person,Modifier.fillMaxWidth(),ageFilter==v){ageFilter=v}};Text("Dil",color=BookGold);(listOf("Tümü")+hayBookLanguages).forEach{v->BookKey(v,Icons.Rounded.Language,Modifier.fillMaxWidth(),languageFilter==v){languageFilter=v}};Text("Tür",color=BookGold);(listOf("Tümü")+hayBookGenres+catalog.map{it.category}+"Hikâye").distinct().forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.fillMaxWidth(),genreFilter==v){genreFilter=v}}}
@@ -745,7 +795,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Ton −",Icons.Rounded.Remove,Modifier.weight(1f)){stopSpeech();pitch=(pitch-.1f).coerceAtLeast(.65f)};BookKey("Ton +",Icons.Rounded.Add,Modifier.weight(1f)){stopSpeech();pitch=(pitch+.1f).coerceAtMost(1.4f)}}
                     Text("Ton: "+"%.2f".format(pitch)+" • Hız: "+"%.2f".format(speed),color=BookMuted,fontSize=11.sp)
                     BookKey(if(previewing)"Örnek sesi durdur" else "Örnek sesi dinle",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){if(previewing)stopSpeech()else{stopSpeech();previewing=true;val example=if(language.startsWith("en"))"Welcome to HayBook. Enjoy your reading journey." else narration.sample;if(!speech.speak(example,0,(speed*narration.rate).coerceIn(.6f,1.8f),language,voice,(pitch*narration.tone).coerceIn(.65f,1.4f),allowNetwork)){previewing=false;error=speech.status}}}
-                    BookKey("Türkçe çevrimdışı ses paketleri • Sherpa / Piper",Icons.Rounded.Download,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://k2-fsa.github.io/sherpa/onnx/tts/apk-engine.html")))}}
+                    BookKey("Çeviri dil paketlerini indir",Icons.Rounded.Download,Modifier.fillMaxWidth()){dialog="Dil paketleri"}
+                    BookKey("Cihaz ses verilerini yükle",Icons.Rounded.Download,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply{if(enginePackage.isNotBlank())setPackage(enginePackage)})}.onFailure{error="Bu ses motoru kurulum ekranı sunmuyor."}}
                     BookKey("Türkçe DFKI • örnek dinle",Icons.Rounded.Headphones,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse("https://k2-fsa.github.io/sherpa/onnx/tts/all/Turkish/vits-piper-tr_TR-dfki-medium.html")))}.onFailure{error="Ses örneği sayfası açılamadı."}}
                     BookKey("SherpaTTS • çevrimdışı model indirici",Icons.Rounded.Download,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse("https://github.com/woheller69/ttsEngine/releases")))}.onFailure{error="Ses motoru sayfası açılamadı."}}
                     Text("Fahrettin ve DFKI Türkçe modelleri için cihazına uygun resmî TTS motor APK'sını kur; ardından HayBook'tan seç. Modeller uygulamaya gömülü değildir. Kelime vurgusu motorun aralık bildirimine bağlıdır.",color=BookMuted,fontSize=11.sp)
