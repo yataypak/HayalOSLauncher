@@ -298,10 +298,10 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
     val appShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else defaultTileShape
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
-    FocusBox(Modifier.then(themeElementMotion(appearance)), appShape,
+    FocusBox(Modifier.then(themeElementMotion(appearance)), appShape, scaleOnFocus = dockTileWidth == null,
         onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
-            targetValue = if (focused) focusScaleFactor.coerceIn(1f, if(activeTheme.isSignatureTheme()) 1.06f else 1.3f) else 1f,
+            targetValue = if (focused && dockTileWidth == null) focusScaleFactor.coerceIn(1f, if(activeTheme.isSignatureTheme()) 1.06f else 1.3f) else 1f,
             animationSpec = tween(durationMillis = 190),
             label = "tv-app-focus"
         )
@@ -349,7 +349,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
                     if (activeTheme.isSignatureTheme() || activeTheme.isArtReferenceTheme() || showIconRing || appearance.backgroundPack > 0 || appearance.background != 0x332A3548) {
                         Modifier.clip(appShape).background(effectiveFill, appShape)
                             .border(if (appearance.border != 0x667E9AB8) 1.dp else if (angledDockTile) 1.2.dp else 1.dp, effectiveBorder, appShape)
-                            .artFrame(activeTheme, focused).padding(horizontal = if (activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 7.dp, vertical = if (activeTheme.isSignatureTheme() || activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 10.dp)
+                            .artFrame(activeTheme, focused).padding(horizontal = if (activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 7.dp, vertical = if (dockTileWidth != null) 2.dp else if (activeTheme.isSignatureTheme() || activeTheme.isArtReferenceTheme() || angledDockTile) 4.dp else 10.dp)
                     } else {
                         Modifier.padding(horizontal = if (angledDockTile) 4.dp else 7.dp, vertical = if (angledDockTile) 4.dp else 10.dp)
                     }
@@ -370,8 +370,9 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             if (label) Text(
                 app.label,
                 color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (activeTheme.isArtReferenceTheme()) (labelColorOverride ?: homeInk(activeTheme)) else if (activeTheme.light) homeInk(activeTheme) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
-                fontSize = if (angledDockTile) 7.sp else labelSize,
+                fontSize = if (angledDockTile) 7.sp else if(dockTileWidth != null) labelSize.coerceIn(8.sp,11.sp) else labelSize,
                 fontFamily = themeElementFontFamily(appearance),
+                modifier=Modifier.fillMaxWidth().padding(top=2.dp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
@@ -1529,6 +1530,8 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             ).graphicsLayer { scaleX = dockWidthScale; scaleY = dockHeightScale }
     ) {
         val uniqueDockItems = dockItems.distinctBy { it.pkg }
+        val iconBudget = ((maxHeight - (dockRows-1).coerceAtLeast(0).dp) / dockRows.coerceAtLeast(1) - if(showLabels) 22.dp else 8.dp).coerceAtLeast(18.dp)
+        val dockIconSize=(size*iconScale).coerceIn(20.dp,52.dp).coerceAtMost(iconBudget)
         val tilesPerRow = if (dockRows == 1) uniqueDockItems.size else
             (uniqueDockItems.size + dockRows.coerceIn(2, 3) - 1) / dockRows.coerceIn(2, 3)
         val overlapRatio = .18f
@@ -1540,7 +1543,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         fun fullDockTileWidth(count: Int, hasAll: Boolean): Dp? {
             if (!t.isSignatureTheme() || angledTiles || count <= 0) return null
             val rowWidth = maxWidth - (if (hasAll) 60.dp else 0.dp)
-            return ((rowWidth - itemGap * (count - 1)) / count).coerceAtLeast(54.dp)
+            return ((rowWidth - itemGap * (count - 1)) / count).coerceAtLeast(82.dp)
         }
         if (dockRows == 1) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1548,7 +1551,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                     GlassButton("Uygulama ekle", Icons.Rounded.Add, Modifier.weight(1f)) { ui.goApps("Tümü") }
                 } else {
                     LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
-                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton), onLongClick = { dockItemAppearanceTarget = app }) }
+                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton), onLongClick = { dockItemAppearanceTarget = app }) }
                     }
                     if (showAllButton) {
                         if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
@@ -1569,7 +1572,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             itemsIndexed(rowItems, key = { _, app -> app.pkg }) { index, app ->
-                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, (size * (if (rows == 3) 0.62f else 0.78f) * iconScale).coerceIn(26.dp, 82.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(rowItems.size, rowIndex == rows - 1 && showAllButton), onLongClick = { dockItemAppearanceTarget = app })
+                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { dockItemAppearanceTarget = app }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(rowItems.size, rowIndex == rows - 1 && showAllButton), onLongClick = { dockItemAppearanceTarget = app })
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) {
