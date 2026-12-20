@@ -366,3 +366,6 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - HayBook devam: sayfa numarasıyla doğrudan geçiş, tam ekran kumanda odağı, bitmiş sayfadan sesli okumaya devam, sesli kitap ileri/geri/durdur ve hata mesajı, gerçek Gutenberg kapağını yerel saklama, sayfa kaydırma sıfırlaması. Yeni APK ve cihaz doğrulaması bekleniyor.
 
 - HayBook kapsam genişletmesi: 852 gerçek katalog kaydı (10 otomatik kategori), Gutendex çevrimiçi dil/arama, 100 özgün ehliyet.digital MIT soru ve 240 HayBook işlem alıştırması; soru haritası, zamanlayıcı, sonuç, yanlışlar, JSON aktarımı, MEB/OGM resmî bağlantıları. Kitaplar seçilince indirilir; MEB telifli sorular kopyalanmadı. Çevrimiçi sağlayıcı/TV testleri açık.
+
+- Ses Stüdyosu: gerçek kurulu Android TTS motorları, kaliteye göre ses seçimi, çevrimdışı varsayılan, açık izinli çevrimiçi ses, ton/hız profili, ön dinleme; Sherpa/Piper Fahrettin ve DFKI resmî motor sayfası. Model APK'ları ayrıca kullanıcı kurar; kelime takibi motor desteğine bağlıdır.
+- Araştırılan GitLab altyapıları: Moodle aynası ve OPDS katalog projeleri; kodları taşınmadı. MEB deneme / OGM resmî kaynakları dış tarayıcıda, 100 özgün ehliyet ve 240 matematik sorusu yerel uygulamada çalışacak şekilde eklendi.

@@ -58,7 +58,7 @@ internal object HayExamBank {
         val imported=runCatching{parse(java.io.File(c.filesDir,"haybook_exam_import.json").readText()).map{it.copy(id="user-"+it.id,group="İçe aktarılan",source="Kullanıcı dosyası")}}.getOrDefault(emptyList())
         return native+math()+imported
     }
-    fun import(c:Context,u:Uri){
+    fun importQuestions(c:Context,u:Uri){
         val raw=c.contentResolver.openInputStream(u)?.use{input->val out=java.io.ByteArrayOutputStream();val buf=ByteArray(8192);while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=5_000_000){"Dosya çok büyük."};out.write(buf,0,n)};out.toString("UTF-8")}?:error("Dosya açılamadı.")
         parse(raw)
         java.io.File(c.filesDir,"haybook_exam_import.json").writeText(raw)
@@ -86,7 +86,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
     var history by remember{mutableStateOf(prefs.getString("history","").orEmpty())}
     var wrong by remember{mutableStateOf(prefs.getStringSet("wrong",emptySet()).orEmpty().toSet())}
     val first=remember{FocusRequester()}
-    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)scope.launch{try{withContext(Dispatchers.IO){HayExamBank.import(ctx,uri);bank=HayExamBank.load(ctx)};error=""}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}}}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)scope.launch{try{bank=withContext(Dispatchers.IO){HayExamBank.importQuestions(ctx,uri);HayExamBank.load(ctx)};error=""}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}}}
     LaunchedEffect(Unit){try{bank=withContext(Dispatchers.IO){HayExamBank.load(ctx)}}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}}
     val byId=remember(bank){bank.associateBy{it.id}}
     val questions=remember(bank,sessionIds){sessionIds.mapNotNull{byId[it]}}

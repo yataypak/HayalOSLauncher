@@ -89,7 +89,7 @@ private val bookIcons=listOf(Icons.Rounded.MenuBook,Icons.Rounded.PlayCircle,Ico
         }
     }
 }
-private class BookSpeech(ctx:Context,private val event:(Int,Int,Boolean,String)->Unit){
+private class BookSpeech(ctx:Context,enginePackage:String,private val event:(Int,Int,Boolean,String)->Unit){
     var ready by mutableStateOf(false);private set
     var status by mutableStateOf("Ses motoru hazırlanıyor");private set
     private val handler=android.os.Handler(android.os.Looper.getMainLooper())
@@ -98,9 +98,9 @@ private class BookSpeech(ctx:Context,private val event:(Int,Int,Boolean,String)-
     private var base=0
     private var engine:TextToSpeech?=null
     init{
-        engine=TextToSpeech(ctx.applicationContext){result->handler.post{
+        engine=TextToSpeech(ctx.applicationContext,{result->handler.post{
             if(!closed){ready=result==TextToSpeech.SUCCESS;status=if(ready)"Sesli okuma hazır" else "Android ses motoru kullanılamıyor"}
-        }}
+        }},enginePackage.ifBlank{null})
         engine?.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
             override fun onStart(id:String?){}
             override fun onDone(id:String?){handler.post{if(!closed&&id==generation.toString())event(0,0,true,"")}}
@@ -108,17 +108,21 @@ private class BookSpeech(ctx:Context,private val event:(Int,Int,Boolean,String)-
             override fun onRangeStart(id:String?,start:Int,end:Int,frame:Int){handler.post{if(!closed&&id==generation.toString())event(base+start,base+end,false,"")}}
         })
     }
-    fun speak(text:String,start:Int,speed:Float,language:String,voice:String):Boolean{
+    fun speak(text:String,start:Int,speed:Float,language:String,voice:String,pitch:Float=1f,allowNetwork:Boolean=false):Boolean{
         val t=engine?:return false
         if(!ready)return false
         val available=t.setLanguage(Locale.forLanguageTag(language))
         if(available==TextToSpeech.LANG_MISSING_DATA||available==TextToSpeech.LANG_NOT_SUPPORTED){status="Bu dil için Android ses verisi gerekli";return false}
-        if(voice.isNotBlank())t.voices?.firstOrNull{it.name==voice}?.let{t.voice=it}
-        t.setSpeechRate(speed);base=start.coerceIn(0,text.length);if(base==text.length)return false
+        val candidates=t.voices.orEmpty().filter{it.locale.language==Locale.forLanguageTag(language).language&&(allowNetwork||!it.isNetworkConnectionRequired)&&"notInstalled" !in it.features.orEmpty()}
+        val picked=candidates.firstOrNull{it.name==voice}?:candidates.maxWithOrNull(compareBy<android.speech.tts.Voice>{it.quality}.thenBy{if(it.isNetworkConnectionRequired)0 else 1})
+        if(picked!=null)t.voice=picked
+        if(!allowNetwork&&t.voice?.isNetworkConnectionRequired==true){status="Çevrimdışı ses bulunamadı; bir ses paketi yükle veya çevrimiçi seslere izin ver.";return false}
+        t.setPitch(pitch.coerceIn(.65f,1.4f));t.setSpeechRate(speed);base=start.coerceIn(0,text.length);if(base==text.length)return false
         generation++
         return t.speak(text.substring(base),TextToSpeech.QUEUE_FLUSH,null,generation.toString())==TextToSpeech.SUCCESS
     }
-    fun voices(language:String):List<String> = engine?.voices.orEmpty().filter{it.locale.language==Locale.forLanguageTag(language).language&&!it.isNetworkConnectionRequired}.map{it.name}.sorted()
+    fun voices(language:String,allowNetwork:Boolean):List<android.speech.tts.Voice> = engine?.voices.orEmpty().filter{it.locale.language==Locale.forLanguageTag(language).language&&(allowNetwork||!it.isNetworkConnectionRequired)&&"notInstalled" !in it.features.orEmpty()}.sortedWith(compareByDescending<android.speech.tts.Voice>{it.quality}.thenBy{it.name})
+    fun engines():List<TextToSpeech.EngineInfo> = engine?.engines.orEmpty().sortedBy{it.label}
     fun stop(){generation++;engine?.stop()}
     fun close(){closed=true;stop();engine?.shutdown();engine=null}
 }
@@ -158,7 +162,11 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     var serif by rememberSaveable{mutableStateOf(prefs.getBoolean("serif",true))}
     var speed by rememberSaveable{mutableFloatStateOf(prefs.getFloat("speed",1f).coerceIn(.6f,1.8f))}
     var tracking by rememberSaveable{mutableStateOf(prefs.getBoolean("tracking",true))}
-    var voice by rememberSaveable{mutableStateOf("")}
+    var voice by rememberSaveable{mutableStateOf(prefs.getString("voice","").orEmpty())}
+    var enginePackage by rememberSaveable{mutableStateOf(prefs.getString("engine","").orEmpty())}
+    var pitch by rememberSaveable{mutableFloatStateOf(prefs.getFloat("pitch",1f).coerceIn(.65f,1.4f))}
+    var allowNetwork by rememberSaveable{mutableStateOf(prefs.getBoolean("networkVoice",false))}
+    var previewing by remember{mutableStateOf(false)}
     var languageOverride by rememberSaveable{mutableStateOf("")}
     var speakPage by remember{mutableIntStateOf(0)}
     var speakEnd by remember{mutableIntStateOf(0)}
@@ -171,11 +179,11 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     val flip=remember{Animatable(0f)}
     var turning by remember{mutableStateOf(false)}
     var speechEvent by remember{mutableStateOf<(Int,Int,Boolean,String)->Unit>({_,_,_,_->})}
-    val speech=remember{BookSpeech(ctx){s,e,d,msg->speechEvent(s,e,d,msg)}}
+    val speech=remember(enginePackage){BookSpeech(ctx,enginePackage){s,e,d,msg->speechEvent(s,e,d,msg)}}
     DisposableEffect(speech){onDispose{speech.close()}}
     val book=books.firstOrNull{it.id==chosen}
     val audio=book?.let{HayBookLibrary.isAudio(it)}==true
-    val language=languageOverride.ifBlank{if(book?.origin?.startsWith("Gutenberg")==true)"en-US" else "tr-TR"}
+    val language=languageOverride.ifBlank{val origin=book?.origin.orEmpty();if(origin.startsWith("Gutenberg")){val code=origin.substringAfter(" • ","en");if(code=="tr")"tr-TR" else if(code=="en")"en-US" else code}else "tr-TR"}
     val total=loaded?.count?:0
     val textPages=loaded?.pages.orEmpty()
     val first=remember{FocusRequester()}
@@ -184,7 +192,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     var foreground by remember{mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))}
     DisposableEffect(lifecycle){val observer=androidx.lifecycle.LifecycleEventObserver{_,_->foreground=lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
-    fun stopSpeech(){speech.stop();speaking=false}
+    fun stopSpeech(){speech.stop();speaking=false;previewing=false}
     LaunchedEffect(foreground){if(!foreground)stopSpeech()}
     fun savePosition(){if(chosen.isNotBlank()&&loaded!=null&&loadedId==chosen)HayBookLibrary.savePosition(ctx,chosen,HayBookPosition(speakPage,offset,audioMs))}
     fun selectBook(id:String){savePosition();stopSpeech();if(chosen!=id){loaded=null;loadedId="";chosen=id};showLibrary=false}
@@ -197,8 +205,10 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
     LaunchedEffect(chosen,book){loaded=null;loadedId="";stopSpeech();val b=book?:return@LaunchedEffect;val pos=HayBookLibrary.position(ctx,b.id);page=pos.page;speakPage=page;offset=pos.offset;audioMs=pos.audio;audioSeek=-1;marks=HayBookLibrary.marks(ctx,b.id);notes=HayBookLibrary.notes(ctx,b.id);try{loaded=withContext(Dispatchers.IO){HayBookLibrary.load(b)};page=page.coerceIn(0,(loaded!!.count-1).coerceAtLeast(0));speakPage=page;offset=offset.coerceIn(0,loaded!!.pages.getOrNull(page)?.length?:0);speakEnd=offset;loadedId=b.id}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Kitap okunamadı."}}}
     LaunchedEffect(chosen,page,offset,audioMs,speakPage,loaded){if(chosen.isNotBlank()&&loaded!=null)savePosition()}
     LaunchedEffect(font,spacing,theme,texture,brightness,serif,doublePage,speed,tracking){prefs.edit().putInt("font",font).putInt("spacing",spacing).putInt("theme",theme).putInt("texture",texture).putFloat("brightness",brightness).putBoolean("serif",serif).putBoolean("double",doublePage).putFloat("speed",speed).putBoolean("tracking",tracking).apply()}
-    fun startSpeech(index:Int,start:Int){val text=textPages.getOrNull(index)?:return;speakPage=index;offset=start.coerceIn(0,text.length);speakEnd=offset;speaking=speech.speak(text,offset,speed,language,voice);if(!speaking)error=speech.status}
+    fun startSpeech(index:Int,start:Int){val text=textPages.getOrNull(index)?:return;speakPage=index;offset=start.coerceIn(0,text.length);speakEnd=offset;speaking=speech.speak(text,offset,speed,language,voice,pitch,allowNetwork);if(!speaking)error=speech.status}
+    LaunchedEffect(enginePackage,voice,pitch,allowNetwork){prefs.edit().putString("engine",enginePackage).putString("voice",voice).putFloat("pitch",pitch).putBoolean("networkVoice",allowNetwork).apply()}
     SideEffect{speechEvent={s,e,done,msg->
+        if(previewing){if(done||msg.isNotBlank()){previewing=false;if(msg.isNotBlank())error=msg}}else
         if(msg.isNotBlank()){error=msg;stopSpeech()}else if(done){if(speaking&&autoRead&&speakPage+1<textPages.size){val next=speakPage+1;page=next;startSpeech(next,0)}else{offset=textPages.getOrNull(speakPage)?.length?:0;speaking=false}}else{offset=s;speakEnd=e}
     }}
     fun jump(next:Int,nextOffset:Int=0){if(total<=0)return;stopSpeech();page=next.coerceIn(0,total-1);speakPage=page;offset=nextOffset.coerceIn(0,textPages.getOrNull(page)?.length?:0);speakEnd=offset}
@@ -324,17 +334,40 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit,onUniverse:()->Uni
             else{Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){if(controls)BookKey("Kütüphanem",Icons.Rounded.ArrowBack,Modifier.fillMaxWidth()){showLibrary=true};reader()}}
         }
     }
-    if(dialog.isNotBlank())AlertDialog(onDismissRequest={dialog="";textFocus=false},containerColor=Color(0xFF24201B),title={Text(dialog,color=BookGold,fontWeight=FontWeight.Bold)},text={
+    if(dialog.isNotBlank())AlertDialog(onDismissRequest={if(previewing)stopSpeech();dialog="";textFocus=false},containerColor=Color(0xFF24201B),title={Text(dialog,color=BookGold,fontWeight=FontWeight.Bold)},text={
         Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
             when(dialog){
                 "Sayfaya Git"->{Text("1 – "+total+" arası sayfa numarası",color=BookMuted);OutlinedTextField(pageDraft,{pageDraft=it.filter(Char::isDigit).take(7)},singleLine=true,label={Text("Sayfa numarası")},modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number));BookKey("Sayfayı aç",Icons.Rounded.ArrowForward,Modifier.fillMaxWidth()){val n=pageDraft.toIntOrNull();if(n!=null&&n in 1..total){jump(n-1);dialog=""}}}
                 "Yer İşaretleri"->{if(marks.isEmpty())Text("Henüz işaret yok.",color=BookMuted);marks.forEach{m->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey(if(audio)(m.audio/1000).toString()+" sn" else "Sayfa "+(m.page+1)+" • "+m.offset,Icons.Rounded.Bookmark,Modifier.weight(1f)){if(audio)audioSeek=m.audio else jump(m.page,m.offset);dialog=""};BookKey("Sil",Icons.Rounded.Delete,Modifier.width(65.dp)){marks=marks-m;HayBookLibrary.marks(ctx,chosen,marks)}}};BookKey("Burayı işaretle",Icons.Rounded.BookmarkAdd,Modifier.fillMaxWidth()){mark()};Text("Okuma konumu • karakter "+offset,color=BookMuted,fontSize=11.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Önceki cümle",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){moveReadingOffset(-1)};BookKey("Sonraki cümle",Icons.Rounded.SkipNext,Modifier.weight(1f)){moveReadingOffset(1)}}}
                 "Notlar"->{OutlinedTextField(draft,{draft=it.take(2000)},modifier=Modifier.fillMaxWidth(),label={Text("Okuma notu")});BookKey("Notu kaydet",Icons.Rounded.Save,Modifier.fillMaxWidth()){if(draft.isNotBlank()&&book!=null){notes=notes+HayBookNote(speakPage,offset,draft.trim());HayBookLibrary.notes(ctx,chosen,notes);draft=""}};notes.forEach{n->Text("Sayfa "+(n.page+1)+" • "+n.text,color=BookInk,fontSize=12.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Sayfaya git",Icons.Rounded.ArrowForward,Modifier.weight(1f)){jump(n.page,n.offset);dialog=""};BookKey("Sil",Icons.Rounded.Delete,Modifier.weight(1f)){notes=notes-n;HayBookLibrary.notes(ctx,chosen,notes)}}}}
-                "Ses"->{Text(speech.status,color=BookMuted);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Türkçe",Icons.Rounded.Language,Modifier.weight(1f),language=="tr-TR"){stopSpeech();languageOverride="tr-TR";voice=""};BookKey("İngilizce",Icons.Rounded.Language,Modifier.weight(1f),language=="en-US"){stopSpeech();languageOverride="en-US";voice=""}};BookKey("Sistem varsayılan sesi",Icons.Rounded.RecordVoiceOver,Modifier.fillMaxWidth(),voice.isBlank()){stopSpeech();voice=""};speech.voices(language).take(25).forEach{v->BookKey(v,Icons.Rounded.RecordVoiceOver,Modifier.fillMaxWidth(),voice==v){stopSpeech();voice=v}};BookKey(if(autoRead)"Sonraki sayfaya otomatik geç" else "Otomatik geçiş kapalı",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),autoRead){autoRead=!autoRead}}
+                "Ses"->{
+                    Text("HayBook • Ses Stüdyosu",color=BookGold,fontSize=17.sp,fontWeight=FontWeight.Bold)
+                    Text(speech.status,color=BookMuted)
+                    Text("Ses motoru",color=BookGold,fontSize=13.sp)
+                    BookKey("Android varsayılan motor",Icons.Rounded.Settings,Modifier.fillMaxWidth(),enginePackage.isBlank()){stopSpeech();enginePackage="";voice=""}
+                    speech.engines().forEach{v->BookKey(v.label,Icons.Rounded.RecordVoiceOver,Modifier.fillMaxWidth(),enginePackage==v.name){stopSpeech();enginePackage=v.name;voice=""}}
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Türkçe",Icons.Rounded.Language,Modifier.weight(1f),language=="tr-TR"){stopSpeech();languageOverride="tr-TR";voice=""};BookKey("İngilizce",Icons.Rounded.Language,Modifier.weight(1f),language=="en-US"){stopSpeech();languageOverride="en-US";voice=""}}
+                    BookKey(if(allowNetwork)"Çevrimiçi seslere izin verildi" else "Yalnızca çevrimdışı sesler",Icons.Rounded.Public,Modifier.fillMaxWidth(),allowNetwork){stopSpeech();allowNetwork=!allowNetwork;voice=""}
+                    if(allowNetwork)Text("Çevrimiçi ses seçildiğinde kitap metni ses sağlayıcısına gönderilebilir.",color=BookMuted,fontSize=11.sp)
+                    BookKey("En kaliteli uygun sesi otomatik seç",Icons.Rounded.AutoAwesome,Modifier.fillMaxWidth(),voice.isBlank()){stopSpeech();voice=""}
+                    speech.voices(language,allowNetwork).take(35).forEachIndexed{i,v->
+                        val quality=when{v.quality>=400->"Çok yüksek";v.quality>=300->"Yüksek";else->"Standart"}
+                        BookKey("Ses "+(i+1)+" • "+quality+" • "+(if(v.isNetworkConnectionRequired)"Çevrimiçi" else "Çevrimdışı")+"\n"+v.name,Icons.Rounded.RecordVoiceOver,Modifier.fillMaxWidth(),voice==v.name){stopSpeech();voice=v.name}
+                    }
+                    Text("Anlatım profili • ses yüksekliği değil, ton ve hız",color=BookGold,fontSize=12.sp)
+                    listOf(Triple("Doğal anlatım",1f,1f),Triple("Sakin anlatım",.86f,.9f),Triple("Canlı anlatım",1.08f,1.08f),Triple("Derin anlatım",.90f,.78f)).forEach{v->BookKey(v.first,Icons.Rounded.Tune,Modifier.fillMaxWidth(),speed==v.second&&pitch==v.third){stopSpeech();speed=v.second;pitch=v.third}}
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Ton −",Icons.Rounded.Remove,Modifier.weight(1f)){stopSpeech();pitch=(pitch-.1f).coerceAtLeast(.65f)};BookKey("Ton +",Icons.Rounded.Add,Modifier.weight(1f)){stopSpeech();pitch=(pitch+.1f).coerceAtMost(1.4f)}}
+                    Text("Ton: "+"%.2f".format(pitch)+" • Hız: "+"%.2f".format(speed),color=BookMuted,fontSize=11.sp)
+                    BookKey(if(previewing)"Örnek sesi durdur" else "Örnek sesi dinle",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){if(previewing)stopSpeech()else{stopSpeech();previewing=true;val example=if(language.startsWith("en"))"Welcome to HayBook. Enjoy your reading journey." else "HayBook'a hoş geldiniz. Kitapların dünyasında keyifli bir yolculuk dileriz.";if(!speech.speak(example,0,speed,language,voice,pitch,allowNetwork)){previewing=false;error=speech.status}}}
+                    BookKey("Türkçe çevrimdışı ses paketleri • Sherpa / Piper",Icons.Rounded.Download,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://k2-fsa.github.io/sherpa/onnx/tts/apk-engine.html")))}}
+                    Text("Fahrettin ve DFKI Türkçe modelleri için cihazına uygun resmî TTS motor APK'sını kur; ardından HayBook'tan seç. Modeller uygulamaya gömülü değildir. Kelime vurgusu motorun aralık bildirimine bağlıdır.",color=BookMuted,fontSize=11.sp)
+                    BookKey("Sistem ses ayarları",Icons.Rounded.Settings,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS"))}.onFailure{error="Bu cihazda ses ayarları ekranı bulunamadı."}}
+                    BookKey(if(autoRead)"Sonraki sayfaya otomatik geç" else "Otomatik geçiş kapalı",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),autoRead){autoRead=!autoRead}
+                }
                 else->{Text("Kâğıt teması",color=BookGold);listOf("Eski kâğıt","Beyaz","Gece","Mavi gece").forEachIndexed{i,n->BookKey(n,Icons.Rounded.Palette,Modifier.fillMaxWidth(),theme==i){theme=i}};BookKey(if(serif)"Kitap yazı tipi" else "Modern yazı tipi",Icons.Rounded.TextFields,Modifier.fillMaxWidth()){serif=!serif};BookKey("Sayfa dokusu • "+(texture+1),Icons.Rounded.Layers,Modifier.fillMaxWidth()){texture=(texture+1)%3};BookKey("Parlaklık • "+(brightness*100).toInt()+"%",Icons.Rounded.Brightness6,Modifier.fillMaxWidth()){brightness=if(brightness<=.4f)1f else (brightness-.1f).coerceAtLeast(.4f)};BookKey(if(animate)"Yaprak animasyonu açık" else "Yaprak animasyonu kapalı",Icons.Rounded.AutoAwesome,Modifier.fillMaxWidth(),animate){animate=!animate};BookKey("Kumanda: L1/R1 veya sayfa tuşları",Icons.Rounded.SettingsRemote,Modifier.fillMaxWidth()){dialog=""}}
             }
         }
-    },confirmButton={TextButton(onClick={dialog="";textFocus=false}){Text("Kapat",color=BookGold)}})
+    },confirmButton={TextButton(onClick={if(previewing)stopSpeech();dialog="";textFocus=false}){Text("Kapat",color=BookGold)}})
 }
 @Composable private fun PaperLeaf(book:HayBookRecord,content:HayBookContent?,index:Int,font:Int,spacing:Int,theme:Int,texture:Int,brightness:Float,serif:Boolean,start:Int,end:Int,marked:Boolean,modifier:Modifier,right:Boolean,onMarkOffset:(Int)->Unit){
     val base=listOf(Color(0xFFF4E3C5),Color(0xFFFAF8F1),Color(0xFF282525),Color(0xFF172332))[theme]
