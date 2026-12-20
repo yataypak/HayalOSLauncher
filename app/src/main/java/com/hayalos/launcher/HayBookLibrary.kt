@@ -303,11 +303,27 @@ internal object HayBookLibrary{
         val record=ingest(c,original.title+" (Okunabilir metin).txt","txt",origin,(note+text).byteInputStream(Charsets.UTF_8),original.author)
         tags(c,record.id,tags(c,original.id));return record
     }
-    fun saveTranslation(c:Context,original:HayBookRecord,text:String):HayBookRecord{
-        val origin="HayBook otomatik Türkçe çeviri • "+original.id
+    fun saveTranslation(c:Context,original:HayBookRecord,text:String,first:Int=0,last:Int=-1):HayBookRecord{
+        val range=if(last<0)"" else " • "+(first+1)+"-"+(last+1)
+        val origin="HayBook otomatik Türkçe çeviri • "+original.id+range
         books(c).firstOrNull{it.origin==origin}?.let{return it}
-        val record=ingest(c,original.title+" (Türkçe çeviri).txt","txt",origin,text.byteInputStream(Charsets.UTF_8),original.author)
+        val suffix=if(range.isBlank())"Türkçe çeviri" else "Türkçe çeviri, sayfa "+(first+1)+"-"+(last+1)
+        val record=ingest(c,original.title+" ("+suffix+").txt","txt",origin,text.byteInputStream(Charsets.UTF_8),original.author)
         val t=tags(c,original.id);tags(c,record.id,t.copy(language="Türkçe"));return record
+    }
+    fun turkishEdition(c:Context,original:HayBookRecord):HayBookRecord?{
+        if(original.origin.startsWith("Tanzil Quran Text"))return books(c).firstOrNull{it.origin.startsWith("Elmalılı meal")}
+        fun normalized(v:String)=normalizeHayVoice(v.replace(Regex("\\s*\\((Türkçe|İngilizce|[a-z]{2,3})\\)\\s*$",RegexOption.IGNORE_CASE),""))
+        val title=normalized(original.title);val author=normalized(original.author)
+        return books(c).firstOrNull{it.id!=original.id&&tags(c,it.id).language=="Türkçe"&&!it.origin.startsWith("HayBook otomatik Türkçe çeviri")&&title.isNotBlank()&&author.isNotBlank()&&normalized(it.title)==title&&normalized(it.author)==author}
+            ?:books(c).firstOrNull{it.origin=="HayBook otomatik Türkçe çeviri • "+original.id}
+    }
+    fun turkishCatalogEdition(c:Context,original:HayBookRecord,catalog:List<HayBookCatalog>):HayBookCatalog?{
+        val source=catalog.firstOrNull{catalogOrigin(it)==original.origin||original.origin=="Gutenberg #"+it.id}
+        fun norm(v:String)=normalizeHayVoice(v.replace(Regex("\\s*\\((Türkçe|İngilizce|[a-z]{2,3})\\)\\s*$",RegexOption.IGNORE_CASE),""))
+        val title=norm(source?.title?:original.title);val author=norm(source?.author?:original.author)
+        if(title.isBlank()||author.isBlank())return null
+        return catalog.firstOrNull{it.language=="tr"&&norm(it.title)==title&&norm(it.author)==author}
     }
     fun download(c:Context,b:HayBookCatalog):HayBookRecord{if(b.wikiPage.isNotBlank())return downloadWiki(c,b);val origin="Gutenberg #"+b.id+" • "+b.language;books(c).firstOrNull{it.origin==origin || it.origin=="Gutenberg #"+b.id}?.let{return it};val url=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".txt");val conn=url.openConnection() as HttpURLConnection;conn.connectTimeout=10000;conn.readTimeout=20000;conn.instanceFollowRedirects=false;conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0");try{require(conn.responseCode==200){"Kitap kaynağı HTTP "+conn.responseCode};val record=ingest(c,b.title+(if(b.language=="tr")" (Türkçe).txt" else if(b.language=="en")" (İngilizce).txt" else " ("+b.language+").txt"),"txt",origin,read(conn.inputStream).let{bytes->val raw=String(bytes,Charsets.UTF_8);require(raw.contains(Regex("\\*\\*\\* END OF (THE |THIS )?PROJECT GUTENBERG",RegexOption.IGNORE_CASE))&&raw.length>3000){"Eksik veya geçersiz Gutenberg metni"};bytes.inputStream()},b.author);tags(c,record.id,HayBookTags("Belirtilmemiş",if(b.language=="tr")"Türkçe" else if(b.language=="en")"İngilizce" else "Diğer",b.category));return runCatching{val cover=File(root(c),record.id+".jpg");val imageUrl=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg");val imageConn=imageUrl.openConnection() as HttpURLConnection;imageConn.connectTimeout=6000;imageConn.readTimeout=8000;imageConn.instanceFollowRedirects=false;try{require(imageConn.responseCode==200);val bmp=decode(read(imageConn.inputStream,2_000_000),800)?:error("Kapak okunamadı");try{cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,85,it)}}finally{bmp.recycle()};record.copy(cover=cover.absolutePath).also{add(c,it)}}finally{imageConn.disconnect()}}.getOrDefault(record)}finally{conn.disconnect()}}
     @Synchronized fun ensureStarterStories(c:Context){
