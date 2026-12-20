@@ -132,6 +132,33 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("!isRemoteConfirmKey(it.first)", advanced)
         self.assertIn("horizontalScroll(rememberScrollState()).focusGroup()", book)
 
+    def test_haybook_full_downloads_and_translation(self):
+        import collections
+        import json
+        reader = source("HayBookPage.kt")
+        lib = source("HayBookLibrary.kt")
+        catalog = source("HayBookCatalogShelf.kt")
+        translation = source("HayBookTranslation.kt")
+        self.assertIn("HayBookLibrary.installBundled(ctx)", reader)
+        self.assertNotIn("HayBookLibrary.ensureSample(ctx)", reader)
+        self.assertNotIn("HayBookLibrary.ensureStarterStories(ctx)", reader)
+        self.assertIn("ActivityResultContracts.OpenMultipleDocuments()", reader)
+        self.assertIn("HayBookLibrary.importUrl(ctx", reader)
+        self.assertIn("TAM KİTABI İNDİR", catalog)
+        self.assertIn("HayBookDiscovery.wikiSearch", catalog)
+        self.assertIn("TranslateLanguage.TURKISH", translation)
+        self.assertIn("content.pages.forEachIndexed", translation)
+        self.assertIn("HayBookLibrary.saveTranslation", translation)
+        self.assertIn("SHA-256", lib)
+        self.assertIn("Eksik EPUB bölümü", lib)
+        from pathlib import Path
+        plan_path = Path(__file__).resolve().parents[1] / "app/src/main/assets/haybook/starter_plan.json"
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        counts = collections.Counter(row["category"] for row in plan)
+        self.assertGreaterEqual(len(plan), 60)
+        self.assertTrue(all(counts[key] >= 5 for key in counts))
+        self.assertTrue(all(row["minChars"] >= 3000 for row in plan))
+
     def test_haybook_reference_library_layout(self):
         reader = source("HayBookPage.kt")
         shelves = source("HayBookReferenceShelves.kt")
