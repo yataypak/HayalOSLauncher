@@ -571,6 +571,14 @@ internal fun HayTvPlayerPage(
     var clock by remember { mutableStateOf("--:--") }
     var lastResumeSavedBucket by remember { mutableLongStateOf(-1L) }
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
+    val detailRecordRequest=remember(context,pendingHomeOpen){
+        val request=context.getSharedPreferences("hayal_detail_record",Context.MODE_PRIVATE)
+        val source=request.getString("source","").orEmpty();val item=request.getString("item","").orEmpty()
+        val age=System.currentTimeMillis()-request.getLong("at",0)
+        request.edit().clear().apply()
+        (source to item).takeIf{age in 0L..120000L&&it==pendingHomeOpen}
+    }
+    var detailRecordHandled by remember{mutableStateOf(false)}
 
     val currentChannel = channels.getOrNull(channelIndex)
     val entryPlaybackKey = currentChannel?.let { "${it.sourceId}|${it.id}" }.orEmpty()
@@ -648,6 +656,13 @@ internal fun HayTvPlayerPage(
     }
     fun toggleRecordingPause(){
         if(recordingActive&&!recordingFinishing){recordingPaused=!recordingPaused;recordControl.paused=recordingPaused}
+    }
+    LaunchedEffect(entryPlaybackKey,canLocalTimeshift,mayPlaySelectedEntry,providerPlaybackUrl,loading){
+        if(!detailRecordHandled&&detailRecordRequest!=null&&currentChannel?.sourceId==detailRecordRequest.first&&currentChannel?.id==detailRecordRequest.second&&mayPlaySelectedEntry&&providerPlaybackUrl.isNotBlank()&&!loading){
+            detailRecordHandled=true
+            if(canLocalTimeshift&&entryPlaybackKey !in lockedChannelKeys){controlsVisible=true;recordPlanDialog=true}
+            else android.widget.Toast.makeText(context,"Bu yayın için yerel HLS kayıt desteği bulunamadı.",android.widget.Toast.LENGTH_LONG).show()
+        }
     }
     LaunchedEffect(recordScheduledAt,entryPlaybackKey,canLocalTimeshift,mayPlaySelectedEntry){
         val target=recordScheduledAt
