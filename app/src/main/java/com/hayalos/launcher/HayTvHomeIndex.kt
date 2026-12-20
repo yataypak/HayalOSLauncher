@@ -134,6 +134,23 @@ internal class HayTvHomeIndex private constructor(context: Context) :
         }
     }
 
+    /** Search the full index, not the 500-card launcher preview. */
+    fun matchDetails(kind:String,titles:List<String>,year:String,imdb:String):List<IptvHomeItem>{
+        val result=mutableListOf<IptvHomeItem>()
+        val clean=titles.filter{it.isNotBlank()}.distinct()
+        readableDatabase.query("catalog",
+            arrayOf("item_id","source_id","source_name","title","group_name","logo","kind","description","genre","release_year","rating","imdb_id","cast_names"),
+            "kind=? AND source_id<>?",arrayOf(kind,"builtin-stremio-cinemeta"),null,null,"source_id, position").use{c->
+            while(c.moveToNext()){
+                val other=HayalMediaDetailMetadata.imdbId(c.getString(11).ifBlank{c.getString(0)})
+                val match=if(imdb.isNotBlank()&&other.isNotBlank())imdb==other else
+                    clean.any{HayalMediaDetailMetadata.sameTitle(it,c.getString(3))}&&HayalMediaDetailMetadata.compatibleYear(year,c.getString(9))
+                if(match)result.add(IptvHomeItem(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getString(7),c.getString(8),c.getString(9),c.getString(10),c.getString(11),c.getString(12)))
+            }
+        }
+        return result
+    }
+
     fun selected(ids: Set<String>): List<IptvHomeItem> {
         if (ids.isEmpty()) return emptyList()
         val output = ArrayList<IptvHomeItem>()
