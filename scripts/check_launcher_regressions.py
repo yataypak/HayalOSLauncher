@@ -350,6 +350,8 @@ class LauncherRegressionGuards(unittest.TestCase):
             self.assertIn(marker, detail)
         self.assertIn('YouTubeStreamSurface', detail)
         self.assertIn("YouTube'da aç", detail)
+        self.assertIn("if(wide)trailerPanel", detail)
+        self.assertIn("trailerAttempt", detail)
         self.assertIn('kind=? AND source_id<>?', index)
         self.assertIn("query.wikidata.org", metadata)
         self.assertIn("tr.wikipedia.org", metadata)
@@ -512,6 +514,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('signatureSkinCatalogV1', source("Model.kt"))
         home = source("TvHome.kt")
         self.assertIn("rotationZ=-90f", home)
+        self.assertIn("centeredShelfRailText()", home)
+        self.assertIn("constraints.maxHeight", home)
         self.assertIn('val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) 2', home)
 
     def test_professional_theme_and_single_player_rail(self):

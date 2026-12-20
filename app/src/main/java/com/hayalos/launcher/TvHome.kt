@@ -129,6 +129,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -3635,6 +3637,16 @@ private fun turkishShelfCardLabel(rawLabel: String, fallbackKind: String): Strin
     }
 }
 
+/** Measure vertical label inside its real rail, then rotate around its center. */
+private fun Modifier.centeredShelfRailText():Modifier = this.layout { measurable, constraints ->
+    val child=measurable.measure(Constraints(maxWidth=constraints.maxHeight,maxHeight=constraints.maxWidth))
+    val width=child.height.coerceIn(constraints.minWidth,constraints.maxWidth)
+    val height=child.width.coerceIn(constraints.minHeight,constraints.maxHeight)
+    layout(width,height){
+        child.placeWithLayer((width-child.width)/2,(height-child.height)/2){rotationZ=-90f}
+    }
+}
+
 @Composable
 private fun MosaicContentShelf(
     title: String,
@@ -3780,7 +3792,7 @@ private fun MosaicContentShelf(
                 Column(Modifier.fillMaxSize().clip(labelShape).background(hayalSurfaceBrush(homeTheme,focused)).border(if(focused) 1.2.dp else .7.dp,hayalOutline(homeTheme,focused),labelShape).padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     Icon(shelfIcon,shelfDisplayTitle,tint=homeFocus(homeTheme),modifier=Modifier.size(if(compact) 17.dp else 22.dp))
                     Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                        Text(if(categoryType=="live" && title=="KANALLAR") "CANLI TV" else shelfDisplayTitle,modifier=Modifier.requiredSize(width=(shelfContentHeight- (if(compact) 28.dp else 34.dp)).coerceAtLeast(48.dp),height=if(compact) 14.dp else 19.dp).graphicsLayer{rotationZ=-90f},color=homeInk(homeTheme),fontSize=if(compact) 9.sp else 12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                        Text(shelfDisplayTitle,modifier=Modifier.centeredShelfRailText(),color=shelfTitleColor,fontSize=(if(compact) 8.5.sp else 10.5.sp)*dimensionScale[shelfAppearance.titleSize],fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             }
@@ -3862,15 +3874,12 @@ private fun MosaicContentShelf(
                             .pointerInput(categoryType) {
                                 detectTapGestures(onLongPress = { showShelfAppearance = true })
                             }
-                            .requiredSize(
-                                width = (shelfContentHeight-(if(compact) 38.dp else 46.dp)).coerceAtLeast(42.dp),
-                                height = if (compact) 15.dp else 19.dp
-                            ).graphicsLayer { rotationZ = -90f },
+                            .centeredShelfRailText(),
                         color = shelfTitleColor,
                         fontSize = (if (compact) 9.5.sp else 12.sp) * dimensionScale[shelfAppearance.titleSize],
                         fontWeight = FontWeight.Black,
                         fontFamily = listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)],
-                        letterSpacing = if (compact) .75.sp else 1.15.sp,
+                        letterSpacing = if (compact) .1.sp else .25.sp,
                         maxLines = 1,
                         softWrap = false,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
