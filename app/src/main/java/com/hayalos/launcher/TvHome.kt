@@ -4775,7 +4775,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 if (TopNavButtonPrefs.visible(homeContext, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_hayplayer"; showTopMenuActions = true }) { ui.go("haytv") }
                 if (TopNavButtonPrefs.visible(homeContext, "haylife")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haylife"; showTopMenuActions = true }) { ui.go("hayfeed") }
                 if (TopNavButtonPrefs.visible(homeContext, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haycast"; showTopMenuActions = true }) { ui.go("haycast") }
-                HayalTopNavItem("AÇIKLAR", Icons.Rounded.Layers, compact=compact, ultraCompact=ultraTiny, shortLabels=narrow, modifier=Modifier.weight(.8f)) { ui.go("recent") }
+                HayalTopNavItem("AÇIKLAR", Icons.Rounded.Apps, compact=compact, ultraCompact=ultraTiny, shortLabels=narrow, modifier=Modifier.weight(.8f)) { ui.go("recent") }
                 if (TopNavButtonPrefs.visible(homeContext, "search")) FocusBox(Modifier.weight(1f).height(if (ultraTiny) 30.dp else 38.dp), TopIconAppearancePrefs.shape(homeContext, "search"), bareSurface = true, showFocusBorder = !glassTheme, onLongClick = { topNavSelectedIcon = "search"; showTopMenuActions = true }, onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize()
                         .clip(TopIconAppearancePrefs.shape(homeContext, "search"))
@@ -4882,7 +4882,7 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
     val shape=RoundedCornerShape(8.dp)
     Row(Modifier.fillMaxWidth().height(if(tiny) 38.dp else 48.dp).focusRestorer().focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.weight(1f).fillMaxHeight().clip(shape).background(hayalSurfaceBrush(theme)).border(.7.dp,hayalOutline(theme),shape).padding(2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-            val items=listOf(Triple("home","ANA",Icons.Rounded.Home),Triple("tv","HAYPLAYER",Icons.Rounded.PlayArrow),Triple("hayfeed","HAYBOOK",Icons.Rounded.Favorite),Triple("haycast","HAYCAST",Icons.Rounded.Tv),Triple("apps","UYGULAMALAR",Icons.Rounded.Apps),Triple("recent","AÇIKLAR",Icons.Rounded.Layers),Triple("search","ARA",Icons.Rounded.Search))
+            val items=listOf(Triple("home","ANA",Icons.Rounded.Home),Triple("tv","HAYPLAYER",Icons.Rounded.PlayArrow),Triple("hayfeed","HAYBOOK",Icons.Rounded.Favorite),Triple("haycast","HAYCAST",Icons.Rounded.Tv),Triple("apps","UYGULAMALAR",Icons.Rounded.Apps),Triple("recent","AÇIKLAR",Icons.Rounded.Apps),Triple("search","ARA",Icons.Rounded.Search))
             items.forEach { (key,label,icon) ->
                 if(key=="recent" || TopNavButtonPrefs.visible(context,key)) {
                     val selected=active==key || (key=="tv" && active=="haytv")
@@ -4926,7 +4926,7 @@ private fun ReferenceArtHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, nar
                 }
             }
         } else Spacer(Modifier.weight(1f))
-        FocusBox(Modifier.width(if(tiny)32.dp else 65.dp).height(30.dp),RoundedCornerShape(7.dp),onClick={ui.go("recent")}) { focused -> Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){Icon(Icons.Rounded.Layers,"Açık uygulamalar",tint=homeInk(theme),modifier=Modifier.size(16.dp));if(!tiny)Text("Açıklar",color=homeInk(theme),fontSize=9.sp)} }
+        FocusBox(Modifier.width(if(tiny)32.dp else 65.dp).height(30.dp),RoundedCornerShape(7.dp),onClick={ui.go("recent")}) { focused -> Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){Icon(Icons.Rounded.Apps,"Açık uygulamalar",tint=homeInk(theme),modifier=Modifier.size(16.dp));if(!tiny)Text("Açıklar",color=homeInk(theme),fontSize=9.sp)} }
         if (TopNavButtonPrefs.visible(context,"search")) FocusBox(Modifier.width(if (gold && !tiny) 138.dp else 27.dp).height(27.dp), RoundedCornerShape(50),
             bareSurface=true, onClick={ui.go("search")},onLongClick=onEdit) { focused ->
             Row(Modifier.fillMaxSize().then(if(gold) Modifier.clip(RoundedCornerShape(50)).background(hayalSurfaceBrush(theme,focused)).border(1.dp,hayalOutline(theme,focused),RoundedCornerShape(50)) else Modifier).padding(horizontal=4.dp),
@@ -5058,7 +5058,7 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
                 if (TopNavButtonPrefs.visible(context, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haytv") }
                 if (TopNavButtonPrefs.visible(context, "haylife")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, selected = active == "hayfeed", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("hayfeed") }
                 if (TopNavButtonPrefs.visible(context, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, selected = active == "haycast", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haycast") }
-                HayalTopNavItem("AÇIKLAR", Icons.Rounded.Layers, compact=compact, ultraCompact=tiny, modifier=Modifier.weight(.8f)) { ui.go("recent") }
+                HayalTopNavItem("AÇIKLAR", Icons.Rounded.Apps, compact=compact, ultraCompact=tiny, modifier=Modifier.weight(.8f)) { ui.go("recent") }
                 if (TopNavButtonPrefs.visible(context, "search")) HayalTopNavItem("ARA", Icons.Rounded.Search, selected = active == "search", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(.7f)) { ui.go("search") }
                 if (!tiny) CompactStatusStrip(ui, compact = compact, narrow = compact, ultraCompact = false)
             }
