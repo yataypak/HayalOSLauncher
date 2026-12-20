@@ -96,7 +96,7 @@ class LauncherRegressionGuards(unittest.TestCase):
                        "page=spreadStart(speakPage)", "page=spreadStart(next)",
                        "targetPage !in textPages.indices", "getLineStart(line)",
                        "scroll.viewportSize", "if(showLibrary&&controls)",
-                       "if(openMenu){if(e.type==KeyEventType.KeyUp)controls=true}"):
+                       "if(openMenu){if(e.type==KeyEventType.KeyUp&&!e.nativeKeyEvent.isCanceled)controls=true}"):
             self.assertIn(marker, reader)
         local_keys = main.split('page in setOf("hayfeed","haylife","haybook") && native.keyCode', 1)[1].split("false //", 1)[0]
         for key in ("KEYCODE_PAGE_UP", "KEYCODE_PAGE_DOWN", "KEYCODE_MEDIA_PLAY_PAUSE", "KEYCODE_BUTTON_L1", "KEYCODE_BUTTON_R1"):
@@ -118,6 +118,19 @@ class LauncherRegressionGuards(unittest.TestCase):
         for action in ("book_a", "book_next", "book_read", "book_scroll_down"):
             self.assertIn(action, remote)
             self.assertIn(action, source("MainActivity.kt"))
+
+    def test_launcher_remote_focus_recovery(self):
+        ui = source("Ui.kt")
+        main = source("MainActivity.kt")
+        advanced = source("Advanced.kt")
+        book = source("HayBookPage.kt")
+        for marker in ("focusVisibilityRequester.bringIntoView()", "focused && television", "!n.isCanceled"):
+            self.assertIn(marker, ui)
+        for marker in ("pageHasFocus", "FocusDirection.Next", "isRemoteConfirmKey(native.keyCode)", "windowFocused", "overlayOpen"):
+            self.assertIn(marker, main)
+        self.assertIn('if (isRemoteConfirmKey(key)) listOf("long")', advanced)
+        self.assertIn("!isRemoteConfirmKey(it.first)", advanced)
+        self.assertIn("horizontalScroll(rememberScrollState()).focusGroup()", book)
 
     def test_haybook_reference_library_layout(self):
         reader = source("HayBookPage.kt")
