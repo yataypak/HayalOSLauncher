@@ -40,6 +40,9 @@ internal object HayBookLibrary{
     @Synchronized private fun add(c:Context,b:HayBookRecord){val a=JSONArray();(books(c).filterNot{it.id==b.id}+b).forEach{a.put(JSONObject().put("id",it.id).put("title",it.title).put("author",it.author).put("format",it.format).put("file",it.file).put("cover",it.cover).put("origin",it.origin))};prefs(c).edit().putString("books",a.toString()).apply()}
     fun position(c:Context,id:String)=HayBookPosition(prefs(c).getInt("page_"+id,0),prefs(c).getInt("offset_"+id,0),prefs(c).getLong("audio_"+id,0))
     fun savePosition(c:Context,id:String,p:HayBookPosition){prefs(c).edit().putInt("page_"+id,p.page).putInt("offset_"+id,p.offset).putLong("audio_"+id,p.audio).putString("last",id).apply()}
+    fun noteOpened(c:Context,id:String){if(id.isBlank())return;val p=prefs(c);p.edit().putInt("opens_"+id,p.getInt("opens_"+id,0)+1).putLong("opened_"+id,System.currentTimeMillis()).apply()}
+    fun openCount(c:Context,id:String)=prefs(c).getInt("opens_"+id,0)
+    fun openedAt(c:Context,id:String)=prefs(c).getLong("opened_"+id,0L)
     fun last(c:Context)=prefs(c).getString("last","").orEmpty()
     fun favorites(c:Context)=prefs(c).getStringSet("favorites",emptySet()).orEmpty().toSet()
     fun favorites(c:Context,ids:Set<String>){prefs(c).edit().putStringSet("favorites",ids.toSet()).apply()}
@@ -206,7 +209,27 @@ internal object HayBookLibrary{
         conn.connectTimeout=10000;conn.readTimeout=25000;conn.instanceFollowRedirects=false;conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0")
         try{require(conn.responseCode==200){"Belge kaynağı HTTP "+conn.responseCode};require(conn.contentType.orEmpty().contains("pdf",true)||conn.contentType.orEmpty().contains("octet-stream",true)){"Kaynak PDF döndürmedi."};return ingest(c,source.title+".pdf","pdf",origin,conn.inputStream,"Resmî eğitim kaynağı")}finally{conn.disconnect()}
     }
-    fun download(c:Context,b:HayBookCatalog):HayBookRecord{val origin="Gutenberg #"+b.id+" • "+b.language;books(c).firstOrNull{it.origin==origin || it.origin=="Gutenberg #"+b.id}?.let{return it};val url=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".txt");val conn=url.openConnection() as HttpURLConnection;conn.connectTimeout=10000;conn.readTimeout=20000;conn.instanceFollowRedirects=false;conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0");try{require(conn.responseCode==200){"Kitap kaynağı HTTP "+conn.responseCode};val record=ingest(c,b.title+(if(b.language=="tr")" (Türkçe).txt" else if(b.language=="en")" (İngilizce).txt" else " ("+b.language+").txt"),"txt",origin,conn.inputStream,b.author);return runCatching{val cover=File(root(c),record.id+".jpg");val imageUrl=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg");val imageConn=imageUrl.openConnection() as HttpURLConnection;imageConn.connectTimeout=6000;imageConn.readTimeout=8000;imageConn.instanceFollowRedirects=false;try{require(imageConn.responseCode==200);val bmp=decode(read(imageConn.inputStream,2_000_000),800)?:error("Kapak okunamadı");try{cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,85,it)}}finally{bmp.recycle()};record.copy(cover=cover.absolutePath).also{add(c,it)}}finally{imageConn.disconnect()}}.getOrDefault(record)}finally{conn.disconnect()}}
+    fun downloadTurkishStory(c:Context,title:String):HayBookRecord{
+        require(title in listOf("Falaka","Diyet","Forsa","Yalnız Efe","And")){"Desteklenmeyen eser"}
+        val origin="Vikikaynak • "+title+" • Ömer Seyfettin"
+        books(c).firstOrNull{it.origin==origin}?.let{return it}
+        val encoded=java.net.URLEncoder.encode(title.replace(' ','_'),"UTF-8")
+        val conn=URL("https://tr.wikisource.org/w/api.php?action=parse&prop=text&format=json&formatversion=2&page="+encoded).openConnection() as HttpURLConnection
+        conn.connectTimeout=10000;conn.readTimeout=20000;conn.instanceFollowRedirects=false
+        conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0 (https://github.com/yataypak/HayalOSLauncher)")
+        try{
+            require(conn.responseCode==200){"Vikikaynak HTTP "+conn.responseCode}
+            val json=JSONObject(String(read(conn.inputStream,4_000_000),Charsets.UTF_8))
+            val doc=Jsoup.parse(json.getJSONObject("parse").getString("text"))
+            doc.select("script,style,table,.mw-editsection,.reference,.reflist,.navbox,.ws-noexport,.noprint").remove()
+            val body=doc.select("p,blockquote").map{it.text().trim()}.filter{it.isNotBlank()}.joinToString("\n\n")
+            require(body.length>500){"Eserin okunabilir tam metni bulunamadı"}
+            val record=ingest(c,title+".txt","txt",origin,(title+"\nÖmer Seyfettin\n\n"+body+"\n\nKaynak: https://tr.wikisource.org/wiki/"+encoded+"\nVikikaynak katkıları: CC BY-SA 4.0; özgün eser kamu malı.").byteInputStream(),"Ömer Seyfettin")
+            tags(c,record.id,HayBookTags("Belirtilmemiş","Türkçe","Hikâye"))
+            return record
+        }finally{conn.disconnect()}
+    }
+    fun download(c:Context,b:HayBookCatalog):HayBookRecord{val origin="Gutenberg #"+b.id+" • "+b.language;books(c).firstOrNull{it.origin==origin || it.origin=="Gutenberg #"+b.id}?.let{return it};val url=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".txt");val conn=url.openConnection() as HttpURLConnection;conn.connectTimeout=10000;conn.readTimeout=20000;conn.instanceFollowRedirects=false;conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0");try{require(conn.responseCode==200){"Kitap kaynağı HTTP "+conn.responseCode};val record=ingest(c,b.title+(if(b.language=="tr")" (Türkçe).txt" else if(b.language=="en")" (İngilizce).txt" else " ("+b.language+").txt"),"txt",origin,conn.inputStream,b.author);tags(c,record.id,HayBookTags("Belirtilmemiş",if(b.language=="tr")"Türkçe" else if(b.language=="en")"İngilizce" else "Diğer",b.category));return runCatching{val cover=File(root(c),record.id+".jpg");val imageUrl=URL("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg");val imageConn=imageUrl.openConnection() as HttpURLConnection;imageConn.connectTimeout=6000;imageConn.readTimeout=8000;imageConn.instanceFollowRedirects=false;try{require(imageConn.responseCode==200);val bmp=decode(read(imageConn.inputStream,2_000_000),800)?:error("Kapak okunamadı");try{cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,85,it)}}finally{bmp.recycle()};record.copy(cover=cover.absolutePath).also{add(c,it)}}finally{imageConn.disconnect()}}.getOrDefault(record)}finally{conn.disconnect()}}
     @Synchronized fun ensureSample(c:Context):HayBookRecord{books(c).firstOrNull{it.id=="haybook_sample"}?.let{return it};val f=File(root(c),"sample.txt");f.writeText("""İstanbul'da Bir Sabah
 
 Bölüm 1 • Şehrin Uyanışı
