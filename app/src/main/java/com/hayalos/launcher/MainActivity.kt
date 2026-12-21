@@ -482,7 +482,16 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             addDataScheme("package")
         }
         // Paket yayıncısı kaydı başarısız olsa bile ana ekran çalışmaya devam etsin.
-        val registered = runCatching { ctx.registerReceiver(receiver, f); true }.getOrDefault(false)
+        val registered = runCatching {
+            // Package change actions originate from Android's package manager.
+            if (Build.VERSION.SDK_INT >= 33) {
+                ctx.registerReceiver(receiver, f, Context.RECEIVER_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                ctx.registerReceiver(receiver, f)
+            }
+            true
+        }.getOrDefault(false)
         onDispose { if (registered) runCatching { ctx.unregisterReceiver(receiver) } }
     }
 

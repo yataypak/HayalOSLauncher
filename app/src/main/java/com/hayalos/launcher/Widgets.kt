@@ -88,6 +88,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1020,6 +1021,8 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
     }
     if (showSizeSettings) {
         Dialog(onDismissRequest = { showSizeSettings = false }) {
+            HayalDialogFocusGuard("ticker_size_settings")
+            CompositionLocalProvider(LocalFocusSection provides "ticker_size_settings") {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(themeColor(Color(0xFF142131), LocalTheme.current)).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Haber bandı boyutu", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -1036,10 +1039,13 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
                 }
                 GlassButton("Tamam", Icons.Rounded.Stop, Modifier.fillMaxWidth()) { showSizeSettings = false }
             }
+            }
         }
     }
     opened?.let { selected ->
         Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            HayalDialogFocusGuard("ticker_web_dialog")
+            CompositionLocalProvider(LocalFocusSection provides "ticker_web_dialog") {
             Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(themeColor(Color(0xFF101827), LocalTheme.current))) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(selected.title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
@@ -1048,6 +1054,7 @@ fun BreakingNewsTicker(ui: UiCtx, modifier: Modifier = Modifier) {
                 AndroidView(factory = { context -> WebView(context).apply {
                     settings.javaScriptEnabled = false; settings.domStorageEnabled = false; webViewClient = WebViewClient(); loadUrl(selected.link)
                 } }, modifier = Modifier.fillMaxSize())
+            }
             }
         }
     }
@@ -1172,6 +1179,8 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
     }
     opened?.let { item ->
         Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            HayalDialogFocusGuard("feed_web_dialog")
+            CompositionLocalProvider(LocalFocusSection provides "feed_web_dialog") {
             Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).clip(RoundedCornerShape(18.dp)).background(themeColor(Color(0xFF101827), LocalTheme.current))) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(item.title, color = homeInk(LocalTheme.current), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
@@ -1183,6 +1192,7 @@ fun FeedPanel(title: String, snapshot: FeedSnapshot, modifier: Modifier = Modifi
                     webViewClient = WebViewClient()
                     loadUrl(item.link)
                 } }, modifier = Modifier.fillMaxSize())
+            }
             }
         }
     }
@@ -1864,7 +1874,7 @@ fun NotesPanel(ui: UiCtx, modifier: Modifier = Modifier, fullDetail: Boolean = f
             }
         } else {
             if (fullDetail) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberHayalScrollState("widget_notes_detail"))) {
                     Text(note, color = homeInk(LocalTheme.current), fontSize = 16.sp, lineHeight = 23.sp)
                 }
             } else Text(note, color = Ink.text, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
@@ -1949,7 +1959,9 @@ private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
         }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxWidth(.94f).widthIn(max = 650.dp).heightIn(max = 660.dp).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C)).border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HayalDialogFocusGuard("dock_appearance_dialog")
+        CompositionLocalProvider(LocalFocusSection provides "dock_appearance_dialog") {
+        Column(Modifier.fillMaxWidth(.94f).widthIn(max = 650.dp).heightIn(max = 660.dp).verticalScroll(rememberHayalScrollState("dock_appearance_group_$dockGroup")).clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C)).border(1.dp, Color(0x6675CFFF), RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Dock görünüm ayarları",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
             listOf("Hazır tasarım","Boyut / köşeler","Renkler","İkon / yazı","İçerik").withIndex().toList().chunked(3).forEach{row->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -2068,6 +2080,7 @@ private fun DockAppearanceDialog(onDismiss: () -> Unit, onChanged: () -> Unit) {
                 }
             }
             Text(revision.toString(), color = Color.Transparent, fontSize = 1.sp)
+        }
         }
     }
 }

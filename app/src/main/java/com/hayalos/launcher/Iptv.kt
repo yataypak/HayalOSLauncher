@@ -82,6 +82,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -3503,9 +3504,13 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
         val (repoInputEnabled, repoInputGate) = rememberTvKeyboardGate()
         AlertDialog(
             onDismissRequest = { showCloudStreamRepoDialog = false },
-            title = { Text("CloudStream deposu ekle", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = {
+                HayalDialogFocusGuard("iptv_cloudstream_repo")
+                Text("CloudStream deposu ekle", color = Color.White, fontWeight = FontWeight.Bold)
+            },
             containerColor = themeColor(Color(0xFF182538), LocalTheme.current),
             text = {
+                CompositionLocalProvider(LocalFocusSection provides "iptv_cloudstream_repo") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("CloudStream repo.json adresini HTTPS olarak gir. HayalOS bu adresi CloudStream uygulamasına aktarır; eklentiler CloudStream içinde yönetilir.", color = Ink.muted, fontSize = 11.sp)
                     OutlinedTextField(
@@ -3517,6 +3522,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         label = { Text("HTTPS depo adresi") }
                     )
                     TvTextEditActions(cloudStreamRepoUrl, onValueChange = { cloudStreamRepoUrl = it })
+                }
                 }
             },
             confirmButton = {
@@ -3547,13 +3553,17 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
         val (sourceInputEnabled, sourceInputGate) = rememberTvKeyboardGate()
         AlertDialog(
             onDismissRequest = { showAddDialog = false; addError = "" },
-            title = { Text("IPTV kaynağı ekle", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = {
+                HayalDialogFocusGuard("iptv_add_source")
+                Text("IPTV kaynağı ekle", color = Color.White, fontWeight = FontWeight.Bold)
+            },
             containerColor = themeColor(Color(0xFF182538), LocalTheme.current),
             titleContentColor = Color.White,
             textContentColor = Color.White,
             text = {
+                CompositionLocalProvider(LocalFocusSection provides "iptv_add_source") {
                 Column(
-                    Modifier.heightIn(max = 430.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    Modifier.heightIn(max = 430.dp).verticalScroll(rememberHayalScrollState("iptv_add_source_scroll")),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3634,6 +3644,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         },
                         color = Ink.muted, fontSize = 10.sp
                     )
+                }
                 }
             },
             confirmButton = {
@@ -3797,12 +3808,14 @@ private fun IptvEntryRow(
         androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = "Oynat", tint = accent)
     }
     if (showDetails) {
+        val entryDetailId = "iptv_entry_details_${item.id}"
         AlertDialog(
             onDismissRequest = { showDetails = false },
             containerColor = themeColor(Color(0xFF182538), LocalTheme.current),
             titleContentColor = Color.White,
             textContentColor = Color.White,
             title = {
+                HayalDialogFocusGuard(entryDetailId)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (item.logo.isNotBlank()) AsyncImage(model = item.logo, contentDescription = item.name,
                         modifier = Modifier.size(width = 58.dp, height = 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
@@ -3814,7 +3827,8 @@ private fun IptvEntryRow(
                 }
             },
             text = {
-                Column(Modifier.heightIn(max = 440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                CompositionLocalProvider(LocalFocusSection provides entryDetailId) {
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberHayalScrollState("${entryDetailId}_scroll")),
                     verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (item.kind == "live") {
                         val now = System.currentTimeMillis()
@@ -3864,9 +3878,10 @@ private fun IptvEntryRow(
                         Text("Afiş ve diğer bilgiler IPTV sağlayıcısının sunduğu verilerle sınırlıdır.", color = Ink.muted, fontSize = 9.sp)
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showDetails = false }) { Text("Kapat") } }
-        )
+            }
+        },
+        confirmButton = { TextButton(onClick = { showDetails = false }) { Text("Kapat") } }
+    )
     }
 }
 

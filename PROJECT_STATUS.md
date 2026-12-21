@@ -493,3 +493,8 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 ## 21.12.2026 — Sistem izinleri ve ana dal uyumu
 - main bfd2283 durum kaydı birleştirildi. Önceki CI #6786 başarılı; d253b5d için yeni çalıştırma henüz oluşmamıştı.
 - Kurulum, izin merkezi ve Ayarlar aynı HOME rolü denetimini kullanır. Fire OS yönlendirme ile varsayılan HOME ayrıldı. Ayar intentleri paket görünürlüğü nedeniyle gereksiz engellenmez; bildirim ayarına paket bilgisi önce verilir. Android 14 tam/kısmi medya erişimi ayrıldı; PiP desteği izin olarak gösterilmez. Cihaz doğrulaması açık.
+
+## 21.12.2026 — Gemini ikinci paket, seçici aktarım
+- #6787 Debug ve imzalı Release CI başarılı; PR #26 çakışmasız. Gemini c39c804 Debug imza düzeltmesi kendi deposunda #7 ile doğrulanıyor.
+- IPTV kaynak dialogları, HayBook sınav sayfası, dizi detayları, widget/dock düzenlemeleri, kurulum odağı ve ortak düzenleyici kaydırma bağlantıları seçici aktarıldı. Android 13+ paket yayıncısı kaydı ve isteğe bağlı TV donanımı manifest ayarları eklendi.
+- Kalıcı imza/Gradle, mevcut kitap başlangıç kataloğu, kaldırılan modüller ve ana tema değişmeden korundu. Son CI ve cihaz testi açık. Gemini'nin diğer dosyaları ayrıca incelenecek.

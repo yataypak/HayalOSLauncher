@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,6 +27,8 @@ import androidx.compose.ui.window.DialogProperties
 @Composable
 internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHomeSections, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        HayalDialogFocusGuard("unified_home_editor")
+        CompositionLocalProvider(LocalFocusSection provides "unified_home_editor") {
         Column(Modifier.fillMaxWidth(.90f).widthIn(max = 680.dp).heightIn(max = 520.dp)
             .background(homePanel(theme), RoundedCornerShape(18.dp))
             .border(1.dp, theme.border1, RoundedCornerShape(18.dp)).padding(16.dp),
@@ -33,7 +36,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
             Text("ANA EKRANI DÜZENLE", color = homeInk(theme), fontSize = 19.sp, fontWeight = FontWeight.Black)
             Text("Seçili görünüm: ${theme.title} • Değişiklikler anında kaydedilir.", color = homeMuted(theme), fontSize = 12.sp)
             val context = androidx.compose.ui.platform.LocalContext.current
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberHayalScrollState("unified_home_editor_scroll")), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 listOf("top" to "Üst menü", "poster" to "Büyük poster", "continue" to "İzlemeye devam et", "movies" to "Film İzle",
                     "series" to "Dizi İzle", "channels" to "TV İzle", "favorite_tv" to "Favori TV", "favorite_radio" to "Favori Radyo",
                     "radio" to "Radyo Dinle", "widgets" to "Ek widget rafı", "catalog_permission" to "İçerik erişimi hatırlatması", "dock" to "Dock").forEach { (key, label) ->
@@ -120,6 +123,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                 GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.weight(1f)) { onDismiss(); ui.go("settings") }
                 GlassButton("Tamam", Icons.Rounded.CheckCircle, Modifier.weight(1f), onClick = onDismiss)
             }
+        }
         }
     }
 }
