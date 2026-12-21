@@ -243,7 +243,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         main = source("MainActivity.kt")
         advanced = source("Advanced.kt")
         book = source("HayBookPage.kt")
-        for marker in ("if (!actualFocus) false", "tween(if(television) 0 else focusMotionDuration)", "!n.isCanceled"):
+        # FocusBox now rejects confirm/menu events from hidden or disabled targets as well.
+        for marker in ("if (!actualFocus || !enabled || !visible) false", "tween(if(television) 0 else focusMotionDuration)", "!n.isCanceled", ".focusProperties { canFocus = enabled && visible }", ".combinedClickable(enabled = enabled && visible", "HayalFocusHub.requesters.setFocused(activeSection, stableFocusKey, effectiveRequester, it.isFocused)"):
             self.assertIn(marker, ui)
         for marker in ("pageHasFocus", "FocusDirection.Next", "isRemoteConfirmKey(native.keyCode)", "windowFocused", "overlayOpen"):
             self.assertIn(marker, main)
