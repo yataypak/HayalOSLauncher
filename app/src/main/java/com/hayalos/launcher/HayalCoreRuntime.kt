@@ -315,8 +315,8 @@ class FocusMemoryStore {
     fun remember(section: String, key: String, index: Int = -1, contentId: String = "") {
         if (section.isBlank() || key.isBlank()) return
         lastBySection[section] = key
-        if (contentId.isNotBlank()) lastContentBySection[section] = contentId
-        if (index >= 0) lastIndexBySection[section] = index
+        if (contentId.isNotBlank()) lastContentBySection[section] = contentId else lastContentBySection.remove(section)
+        if (index >= 0) lastIndexBySection[section] = index else lastIndexBySection.remove(section)
     }
 
     @Synchronized
@@ -372,10 +372,12 @@ class FocusMemoryStore {
  */
 class DialogFocusStack {
     private val stack = ArrayDeque<FocusRestoreFrame>()
+    private var rootFrame: FocusRestoreFrame? = null
 
     @Synchronized
     fun push(dialogId: String, openerSection: String, openerKey: String, openerContentId: String = "", openerIndex: Int = -1): FocusRestoreFrame {
         val frame = FocusRestoreFrame(dialogId, openerSection, openerKey, openerContentId, openerIndex)
+        if (stack.isEmpty()) rootFrame = frame
         stack.removeAll { it.dialogId == dialogId }
         stack.addLast(frame)
         return frame
@@ -386,8 +388,25 @@ class DialogFocusStack {
         if (stack.isEmpty()) return null
         val target = stack.lastOrNull { it.dialogId == dialogId } ?: return null
         stack.remove(target)
+        if (stack.isEmpty()) rootFrame = null
         return target
     }
+
+    @Synchronized
+    fun popForRestore(dialogId: String): FocusRestoreFrame? {
+        val target = stack.lastOrNull { it.dialogId == dialogId } ?: return null
+        val wasTop = stack.peekLast() === target
+        val root = rootFrame
+        stack.remove(target)
+        if (stack.isEmpty()) {
+            rootFrame = null
+            return root?.takeIf { it.openerSection.isNotBlank() && it.openerKey.isNotBlank() } ?: target
+        }
+        return if (wasTop) target else null
+    }
+
+    @Synchronized
+    fun peekRootFallback(): FocusRestoreFrame? = rootFrame
 
     @Synchronized
     fun top(): FocusRestoreFrame? = stack.peekLast()
@@ -396,7 +415,7 @@ class DialogFocusStack {
     fun depth(): Int = stack.size
 
     @Synchronized
-    fun clear() = stack.clear()
+    fun clear() { stack.clear(); rootFrame = null }
 }
 
 /**
@@ -470,6 +489,16 @@ class FocusRequesterRegistry<T : Any>(private val maxEntries: Int = 512) {
     @Synchronized
     fun isFocused(section: String, key: String, requester: T): Boolean =
         entries[composite(section, key)]?.let { it.ref.get() === requester && it.focused && it.visible && it.enabled } == true
+
+    @Synchronized
+    fun resolveNearestCandidate(section: String, preferredKey: String, preferredContentId: String, preferredIndex: Int): Entry<T>? {
+        val candidates = sectionEntries(section).filter { it.visible && it.enabled }
+        return candidates.firstOrNull { it.key == preferredKey }
+            ?: candidates.firstOrNull { preferredContentId.isNotBlank() && it.contentId == preferredContentId }
+            ?: candidates.minWithOrNull(compareBy<Entry<T>> {
+                if (it.index >= 0 && preferredIndex >= 0) kotlin.math.abs(it.index.toLong() - preferredIndex.toLong()) else Long.MAX_VALUE
+            }.thenBy { it.index }.thenBy { it.key })
+    }
 
     @Synchronized
     fun sectionEntries(section: String): List<Entry<T>> {
@@ -598,6 +627,15 @@ internal object HayalFocusHub {
     fun popDialog(dialogId: String = "modal"): FocusRestoreFrame? {
         val frame = dialogStack.pop(dialogId)
         if (frame != null) dialogEpoch.incrementAndGet()
+        dialogDepth.intValue = dialogStack.depth()
+        return frame
+    }
+
+    @Synchronized
+    fun popDialogForRestore(dialogId: String): FocusRestoreFrame? {
+        val before = dialogStack.depth()
+        val frame = dialogStack.popForRestore(dialogId)
+        if (dialogStack.depth() != before) dialogEpoch.incrementAndGet()
         dialogDepth.intValue = dialogStack.depth()
         return frame
     }
@@ -765,9 +803,8 @@ internal fun HayalDialogFocusGuard(
     DisposableEffect(dialogId) {
         HayalFocusHub.pushDialog(dialogId)
         onDispose {
-            val wasTop = HayalFocusHub.dialogStack.top()?.dialogId == dialogId
-            val popped = HayalFocusHub.popDialog(dialogId)
-            if (wasTop && popped != null && popped.openerSection.isNotBlank() && popped.openerKey.isNotBlank()) {
+            val popped = HayalFocusHub.popDialogForRestore(dialogId)
+            if (popped != null && popped.openerSection.isNotBlank() && popped.openerKey.isNotBlank()) {
                 val closeEpoch = HayalFocusHub.userNavigationEpoch()
                 val closeGeneration = HayalFocusHub.dialogGeneration()
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
@@ -819,7 +856,8 @@ internal fun BindHayalLazyFocusRestore(
                     HayalFocusHub.dialogGeneration() == generation
                 if (!valid()) return@launch
                 val initial = latestKeys.value
-                val index = resolveLazyFocusIndex(initial, frame.openerKey, frame.openerIndex)
+                val preferred = initial.firstOrNull { it == frame.openerKey } ?: initial.firstOrNull { frame.openerContentId.isNotBlank() && (it == frame.openerContentId || it.endsWith(":${frame.openerContentId}")) } ?: frame.openerKey
+                val index = resolveLazyFocusIndex(initial, preferred, frame.openerIndex)
                 if (index < 0) return@launch
                 val target = initial[index]
                 repeat(6) {
@@ -922,9 +960,9 @@ internal fun rememberHayalScrollState(section: String): ScrollState {
 }
 
 /** Compose 1.7: isteğin iletildiğini bildirir; başarı requesters.isFocused ile doğrulanır. */
-internal fun FocusRequester.safeRequest(): Boolean = runCatching {
+internal fun FocusRequester.safeRequest(verifyFocus: (() -> Boolean)? = null): Boolean = runCatching {
     requestFocus()
-    true
+    verifyFocus?.invoke() ?: true
 }.getOrDefault(false)
 
 /** Merkezi odak hafızasına kayıt bırakan yardımcı Modifier. */

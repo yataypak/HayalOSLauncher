@@ -256,7 +256,7 @@ fun FocusBox(
     )
     val effectiveRequester = registeredRequester
     var actualFocus by remember { mutableStateOf(false) }
-    val focused = actualFocus && androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val focused = actualFocus && visible && enabled && androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     val television = LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION || LocalContext.current.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
     // Compose's focus target already scrolls its ancestors into view. A second animated request races D-pad navigation.
     val interactionSource = remember { MutableInteractionSource() }
@@ -398,9 +398,9 @@ fun FocusBox(
                 } else false
             }
             .onFocusChanged {
-                actualFocus = it.isFocused
+                actualFocus = it.isFocused && visible && enabled
                 HayalFocusHub.requesters.setFocused(activeSection, stableFocusKey, effectiveRequester, it.isFocused)
-                if (it.isFocused) {
+                if (actualFocus) {
                     HayalFocusHub.rememberItem(activeSection, stableFocusKey, focusIndex, contentId, visible)
                 } else {
                     // Odak, tuş bırakılmadan başka öğeye geçerse eski basış durumu

@@ -215,4 +215,86 @@ class FocusEnginePhase6Test {
         stack.push("detail", "shelf_radio_Tümü", "radio:3", "radio:3", 12)
         assertEquals(12, stack.pop("detail")?.openerIndex)
     }
+
+    @Test
+    fun popForRestorePreventsOutOfOrderFocusStealAndFallsBackToRootOpener() {
+        val stack = DialogFocusStack()
+        // Kök açan -> outer -> inner -> deep
+        stack.push("outer", "shelf_movies", "poster:m12", "m12")
+        stack.push("inner", "outer", "btn_detay", "")
+        stack.push("deep", "", "", "") // boş açan bilgisi ile açılan iç dialog
+
+        // En alttaki "outer" üstte başka dialoglar açıkken kapanırsa odak çalmamalı (null)
+        assertNull(stack.popForRestore("outer"))
+        assertEquals(2, stack.depth())
+        assertEquals("deep", stack.top()?.dialogId)
+
+        // Üstteki "deep" kapandığında kendi açanı boş olsa bile üstte "inner" hâlâ açık olduğundan
+        // "deep" pop edilir, kendi açanını döndürür (ancak üstte inner kaldığı için root fallback tüketilmez)
+        stack.popForRestore("deep")
+        assertEquals(1, stack.depth())
+        assertNotNull(stack.peekRootFallback())
+
+        // "inner" artık stack'teki son modal; boş açanı olsa bile rootFallback ("shelf_movies:poster:m12") döner
+        val stack2 = DialogFocusStack()
+        stack2.push("modal_root", "dock", "app:com.tv", "com.tv")
+        stack2.push("modal_child", "", "", "")
+        assertNull(stack2.popForRestore("modal_root"))
+        val finalRestore = stack2.popForRestore("modal_child")
+        assertNotNull(finalRestore)
+        assertEquals("dock", finalRestore?.openerSection)
+        assertEquals("app:com.tv", finalRestore?.openerKey)
+        assertEquals("com.tv", finalRestore?.openerContentId)
+        assertEquals(0, stack2.depth())
+        assertNull(stack2.peekRootFallback())
+    }
+
+    @Test
+    fun resolveNearestCandidateUsesIndexProximityAndSkipsHiddenOrDisabled() {
+        val registry = FocusRequesterRegistry<String>(maxEntries = 32)
+        // Kasıtlı karışık kayıt sırası (LinkedHashMap ilk sıraya aldanmamalı)
+        registry.register("shelf_a", "card_9", "r9", contentId = "id_9", index = 9, visible = true, enabled = true)
+        registry.register("shelf_a", "card_4", "r4", contentId = "id_4", index = 4, visible = false, enabled = true)
+        registry.register("shelf_a", "card_5", "r5", contentId = "id_5", index = 5, visible = true, enabled = false)
+        registry.register("shelf_a", "card_1", "r1", contentId = "id_1", index = 1, visible = true, enabled = true)
+        registry.register("shelf_a", "card_6", "r6", contentId = "id_6", index = 6, visible = true, enabled = true)
+
+        // Hedef index = 5; 4 (gizli) ve 5 (devre dışı) elenir, en yakın geçerli öğe 6 (mesafe 1) seçilir (1 değil!)
+        val nearest = registry.resolveNearestCandidate(
+            section = "shelf_a",
+            preferredKey = "card_missing",
+            preferredContentId = "id_missing",
+            preferredIndex = 5
+        )
+        assertNotNull(nearest)
+        assertEquals("card_6", nearest?.key)
+        assertEquals(6, nearest?.index)
+
+        // İçerik kimliği eşleşmesi indeks mesafesinden önceliklidir
+        val byContent = registry.resolveNearestCandidate(
+            section = "shelf_a",
+            preferredKey = "old_prefix:id_1",
+            preferredContentId = "id_1",
+            preferredIndex = 8
+        )
+        assertEquals("card_1", byContent?.key)
+    }
+
+    @Test
+    fun categoryScrollAnchorsAndFocusKeysRemainIsolatedAcrossCategorySwitches() {
+        val memory = FocusMemoryStore()
+        memory.remember("home_cat_Filmler", "poster:src1|f12", index = 12, contentId = "src1|f12")
+        memory.rememberScroll("home_cat_Filmler", index = 10, offset = 48)
+
+        memory.remember("home_cat_Belgesel", "poster:src2|b3", index = 3, contentId = "src2|b3")
+        memory.rememberScroll("home_cat_Belgesel", index = 2, offset = 12)
+
+        // Başka kategoriye geçip geri dönüldüğünde önceki kategorinin kaydırma ve odak konumu sıfırlanmamalı
+        assertEquals(ScrollAnchor(10, 48), memory.restoreScroll("home_cat_Filmler"))
+        assertEquals("poster:src1|f12", memory.lastKey("home_cat_Filmler"))
+        assertEquals(12, memory.lastIndex("home_cat_Filmler"))
+
+        assertEquals(ScrollAnchor(2, 12), memory.restoreScroll("home_cat_Belgesel"))
+        assertEquals("poster:src2|b3", memory.lastKey("home_cat_Belgesel"))
+    }
 }

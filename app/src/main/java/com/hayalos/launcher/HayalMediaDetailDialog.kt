@@ -110,7 +110,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     val mainFocus=remember(media.id){FocusRequester()}
     val headerFocus=remember(media.id){FocusRequester()}
     val detailFocusSection = "media_detail_${media.sourceId}_${media.id}"
-    HayalDialogFocusGuard(detailFocusSection)
+    HayalDialogFocusGuard(detailFocusSection, firstFocusRequester = headerFocus)
     val guideFocus=remember(media.id){FocusRequester()}
     val prefs=remember(ctx){ctx.getSharedPreferences("hayal_media_detail_lists",Context.MODE_PRIVATE)}
     var token by remember{mutableStateOf(HayalMediaDetailMetadata.token(ctx))}
@@ -327,14 +327,14 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             sources.forEachIndexed{srcIdx,item->
                 val active=detailSourceKey(item)==detailSourceKey(chosen)
-                DetailButton(detailTurkishLabel(item.sourceName.ifBlank{item.subtitle.ifBlank{"Kaynak"}}),if(active)Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow,Modifier.width(156.dp),selected=active,focusKey="detail_source_${srcIdx}",contentId=detailSourceKey(item),focusIndex=srcIdx){chosen=item}
+                DetailButton(detailTurkishLabel(item.sourceName.ifBlank{item.subtitle.ifBlank{"Kaynak"}}),if(active)Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow,Modifier.width(156.dp),selected=active,focusKey="detail_source",contentId=detailSourceKey(item),focusIndex=srcIdx){chosen=item}
             }
         }
     }
     @Composable fun actorCards(all:Boolean){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             actors.take(if(all)50 else 12).forEachIndexed{actorIdx,actor->
-                FocusBox(Modifier.width(166.dp).height(66.dp),RoundedCornerShape(9.dp),bareSurface=true,scaleOnFocus=false,focusKey="detail_actor_${actorIdx}",contentId=actor.name,focusIndex=actorIdx,onClick={showCast=true}){focused->
+                FocusBox(Modifier.width(166.dp).height(66.dp),RoundedCornerShape(9.dp),bareSurface=true,scaleOnFocus=false,focusKey="detail_actor",contentId=actor.name,focusIndex=actorIdx,onClick={showCast=true}){focused->
                 Row(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(accent.copy(alpha=if(focused).25f else .10f)).border(if(focused)2.dp else 1.dp,accent.copy(alpha=if(focused)1f else .25f),RoundedCornerShape(9.dp)).padding(5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                     Box(Modifier.width(43.dp).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha=.35f)),contentAlignment=Alignment.Center){
                         if(actor.image.isNotBlank())AsyncImage(actor.image,actor.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit) else Icon(Icons.Rounded.Person,null,tint=homeMuted(theme))

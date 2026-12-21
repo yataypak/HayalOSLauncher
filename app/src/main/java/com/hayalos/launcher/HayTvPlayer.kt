@@ -2167,6 +2167,7 @@ internal fun HayTvPlayerPage(
                 }.distinct()
                 HayTvStreamLanguageCache.save(context, entry.sourceId, entry.id, audio, subtitles)
             }
+            @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
             override fun onMetadata(metadata: Metadata) {
                 for (index in 0 until metadata.length()) {
                     val icy = metadata.get(index) as? IcyInfo ?: continue
@@ -4473,8 +4474,15 @@ private fun hayPlayerKeyBrush(selected: Boolean): Brush = Brush.verticalGradient
 private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true, description: String = label, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
+    val keyId = buildStableFocusKey("hp_key", description.ifBlank { label.ifBlank { icon?.name.orEmpty() + ":" + Integer.toHexString(currentCompositeKeyHash) }) }
+    val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled)
     val shape = RoundedCornerShape(8.dp)
-    Row(modifier.height(height).widthIn(min = height - 2.dp).onFocusChanged { focused = it.isFocused }
+    Row(modifier.focusRequester(requester).focusProperties { canFocus = enabled }.height(height).widthIn(min = height - 2.dp).onFocusChanged {
+        focused = it.isFocused && enabled
+        HayalFocusHub.requesters.setFocused(section, keyId, requester, focused)
+        if (focused) HayalFocusHub.rememberItem(section, keyId)
+    }
         .shadow(if (focused) 5.dp else 2.dp, shape).clip(shape).background(hayPlayerKeyBrush(selected || focused))
         .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else if (selected) HayPlayerGold else Color(0xFF53677C), shape)
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = if (label.isEmpty()) 4.dp else 7.dp),
@@ -4488,8 +4496,15 @@ private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.com
 @Composable
 private fun HayPlayerToolTile(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
+    val keyId = buildStableFocusKey("hp_tool", title) + ":" + Integer.toHexString(currentCompositeKeyHash)
+    val requester = rememberHayalFocusRequester(section, keyId, contentId = title, enabled = enabled)
     val shape = RoundedCornerShape(8.dp)
-    Column(modifier.heightIn(min = 58.dp).onFocusChanged { focused = it.isFocused }.shadow(2.dp, shape).clip(shape)
+    Column(modifier.focusRequester(requester).focusProperties { canFocus = enabled }.heightIn(min = 58.dp).onFocusChanged {
+        focused = it.isFocused && enabled
+        HayalFocusHub.requesters.setFocused(section, keyId, requester, focused)
+        if (focused) HayalFocusHub.rememberItem(section, keyId, contentId = title)
+    }.shadow(2.dp, shape).clip(shape)
         .background(hayPlayerKeyBrush(focused)).border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0xFF53677C), shape)
         .clickable(enabled = enabled, onClick = onClick).padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
@@ -4510,12 +4525,20 @@ private fun PlayerTransportButton(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
+    val keyId = buildStableFocusKey("hp_transport", description.ifBlank { icon.name }) + ":" + Integer.toHexString(currentCompositeKeyHash)
+    val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled)
     val artTheme = LocalTheme.current
     val size = if (wide) largeSize else compactSize
     val shape = if(artTheme.isParchmentTheme()) RoundedCornerShape(50) else RoundedCornerShape(8.dp)
     Box(
         Modifier.size(size)
-            .onFocusChanged { focused = it.isFocused }
+            .focusRequester(requester).focusProperties { canFocus = enabled }
+            .onFocusChanged {
+                focused = it.isFocused && enabled
+                HayalFocusHub.requesters.setFocused(section, keyId, requester, focused)
+                if (focused) HayalFocusHub.rememberItem(section, keyId)
+            }
             .clip(shape)
             .background(if (focused) Brush.linearGradient(listOf(HayPurple, HayPanel))
                 else if(artTheme.isArtReferenceTheme() || artTheme.isSignatureTheme()) hayalSurfaceBrush(artTheme,video=true) else Brush.linearGradient(listOf(Color(0x332C2340), Color(0x22101420))))
@@ -4532,11 +4555,19 @@ private fun PlayerTransportButton(
 @Composable
 private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
     var focused by remember { mutableStateOf(false) }
+    val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
+    val keyId = "hp_mute:" + Integer.toHexString(currentCompositeKeyHash)
+    val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled)
     val artTheme = LocalTheme.current
     val shape = if(artTheme.isParchmentTheme()) RoundedCornerShape(50) else RoundedCornerShape(8.dp)
     Box(
         Modifier.size(if (wide) 30.dp else 24.dp)
-            .onFocusChanged { focused = it.isFocused }
+            .focusRequester(requester).focusProperties { canFocus = enabled }
+            .onFocusChanged {
+                focused = it.isFocused && enabled
+                HayalFocusHub.requesters.setFocused(section, keyId, requester, focused)
+                if (focused) HayalFocusHub.rememberItem(section, keyId)
+            }
             .clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .32f) else Color.Transparent)
             .border(if (focused) 1.4.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
@@ -4552,11 +4583,18 @@ private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit,
 @Composable
 private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     var focused by remember { mutableStateOf(false) }
+    val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
+    val keyId = "hp_speed:" + Integer.toHexString(currentCompositeKeyHash)
+    val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled)
     val artTheme = LocalTheme.current
     val size = if (wide) 34.dp else 27.dp
     val shape = if(artTheme.isArtReferenceTheme()) RoundedCornerShape(50) else RoundedCornerShape(10.dp)
     Row(
-        modifier.height(size).onFocusChanged { focused = it.isFocused }.clip(shape)
+        modifier.focusRequester(requester).focusProperties { canFocus = enabled }.height(size).onFocusChanged {
+            focused = it.isFocused && enabled
+            HayalFocusHub.requesters.setFocused(section, keyId, requester, focused)
+            if (focused) HayalFocusHub.rememberItem(section, keyId)
+        }.clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .36f) else Color.White.copy(alpha = .09f))
             .border(if (focused) 1.8.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .14f), shape)
             .artFrame(artTheme,focused).clickable(enabled = enabled, onClick = onClick)
