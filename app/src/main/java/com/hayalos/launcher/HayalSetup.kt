@@ -281,11 +281,11 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
     val checks = remember(refresh) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val pm = ctx.packageManager
-        val files = mediaPermissions()
+        val files = fullMediaPermissions()
         val loc = granted(ctx,Manifest.permission.ACCESS_COARSE_LOCATION) || granted(ctx,Manifest.permission.ACCESS_FINE_LOCATION)
         val media = files.count { granted(ctx,it) }
         val battery = runCatching { (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName) }.getOrDefault(false)
-        val home = runCatching { pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName }.getOrDefault(false)
+        val home = readHomeRoleState(ctx) == SystemAccessState.GRANTED
         val alarm = Build.VERSION.SDK_INT < 31 || runCatching { (ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms() }.getOrDefault(false)
         val nearby = Build.VERSION.SDK_INT < 31 || (granted(ctx,Manifest.permission.BLUETOOTH_CONNECT) && granted(ctx,Manifest.permission.BLUETOOTH_ADVERTISE))
         val requested = runCatching { pm.getPackageInfo(ctx.packageName,PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toSet() }.getOrDefault(emptySet())

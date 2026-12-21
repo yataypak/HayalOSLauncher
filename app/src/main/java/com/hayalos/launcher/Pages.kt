@@ -1871,26 +1871,17 @@ fun KeyTestPage(onBack: () -> Unit) {
 }
 
 // ───────────────────────── Varsayılan ana ekran ─────────────────────────
-private fun isHayalOsDefaultHome(context: Context): Boolean {
-    if (Build.VERSION.SDK_INT >= 29) {
-        val manager = context.getSystemService(android.app.role.RoleManager::class.java)
-        if (manager?.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) == true) {
-            return manager.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)
-        }
-    }
-    val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-    val resolved = context.packageManager.resolveActivity(homeIntent, 0)
-    return resolved?.activityInfo?.packageName == context.packageName
-}
+private fun isHayalOsDefaultHome(context: Context): Boolean =
+    readHomeRoleState(context) == SystemAccessState.GRANTED
 
 fun requestHayalOsHomeRole(context: Context) {
+    if (readHomeRoleState(context) == SystemAccessState.GRANTED) {
+        Toast.makeText(context, "HayalOS zaten varsayılan ana ekran.", Toast.LENGTH_SHORT).show()
+        return
+    }
     if (Build.VERSION.SDK_INT >= 29) {
         val manager = runCatching { context.getSystemService(android.app.role.RoleManager::class.java) }.getOrNull()
-        if (manager != null && manager.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) {
-            if (manager.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
-                Toast.makeText(context, "HayalOS zaten varsayılan ana ekran.", Toast.LENGTH_SHORT).show()
-                return
-            }
+        if (manager != null && runCatching { manager.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) }.getOrDefault(false)) {
             val started = runCatching {
                 context.startActivity(manager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 true

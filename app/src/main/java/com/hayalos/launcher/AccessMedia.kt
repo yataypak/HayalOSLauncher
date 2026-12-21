@@ -214,15 +214,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     }
     val networkConnected = isNetworkConnected(ctx)
     val installAllowed = runCatching { ctx.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
-    val homeAvailable = isHomeRoleAvailable(ctx)
-    val homeSelected = runCatching {
-        ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName
-    }.getOrDefault(false)
-    val homeState = when {
-        !homeAvailable -> SystemAccessState.UNSUPPORTED
-        homeSelected -> SystemAccessState.GRANTED
-        else -> SystemAccessState.DENIED
-    }
+    val homeState = readHomeRoleState(ctx)
     val overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx)
     val writeSettingsAllowed = Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(ctx)
     val exactAlarmAllowed = isExactAlarmAllowed(ctx)
@@ -237,7 +229,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         else -> SystemAccessState.DENIED
     }
     val media = mediaPermissions().any { granted(ctx, it) }
-    val allMedia = mediaPermissions().all { granted(ctx, it) }
+    val allMedia = fullMediaPermissions().all { granted(ctx, it) }
     val h = LocalTheme.current.hues
 
     val permissionCategories = remember {
@@ -267,6 +259,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Text("İnternet ve yerel ağ bağlantısı: " + if (networkConnected) "Bağlı (Verildi)" else "Bağlantı yok", color = if (networkConnected) h.a else Ink.muted, fontSize = 11.sp)
             Text("İnternet normal bir Android iznidir; ayrı onay ekranı gerekmez. Bağlantı durumu gerçek ağ arayüzünden okunur.", color = Ink.muted, fontSize = 10.sp)
             Text("Varsayılan ana ekran (Home): ${homeState.label}", color = if (homeState == SystemAccessState.GRANTED) h.a else Ink.muted, fontSize = 11.sp)
+            Text(if (deviceFamily == "Fire TV") "Fire OS varsayılan ana ekran seçimini kısıtlayabilir. Erişilebilirlik yönlendirmesi varsayılan launcher izni değildir." else "Home tuşu ve açılış davranışı cihazın Android ana ekran seçimine bağlıdır. Değişiklik yalnız sistem ekranında onaylanır.", color = Ink.muted, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassButton("Ağ ayarları", Icons.Rounded.Settings) {
                     openSystemSettingsSafe(ctx, Settings.ACTION_WIFI_SETTINGS, extraActions = listOf(Settings.ACTION_WIRELESS_SETTINGS))
@@ -366,7 +359,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 if (Build.VERSION.SDK_INT >= 23) openSystemSettingsSafe(ctx, Settings.ACTION_MANAGE_WRITE_SETTINGS, packageUri = true)
                 else refresh++
             }
-            Text("PiP (Resim içinde resim): " + if (pipSupported) SystemAccessState.GRANTED.label else SystemAccessState.UNSUPPORTED.label,
+            Text("PiP (Resim içinde resim): " + if (pipSupported) "Cihaz destekliyor (uygulama erişimi ayrıca denetlenir)" else SystemAccessState.UNSUPPORTED.label,
                 color = if (pipSupported) h.a else Ink.muted, fontSize = 11.sp)
             Text("Kamera donanımı: " + if (cameraSupported) "Mevcut (isteğe bağlı, şu an istenmiyor)" else SystemAccessState.UNSUPPORTED.label,
                 color = Ink.muted, fontSize = 10.sp)

@@ -1,5 +1,10 @@
 # HayalOS Launcher — Açık İşler ve Sohbet Devam Kaydı
 
+## 21.12.2026 — Güncel doğrulanmış devam noktası
+- Kaynak HEAD: `f4471549a15682a5bd7446776f632b82c03e1ab3`; [Actions #6781](https://github.com/yataypak/HayalOSLauncher/actions/runs/50693098962) başarılı (21.12.2026 02:24 TSİ). #6779 ve #6780 debug derlemesinde başarısız; #6777 iptal. Son kaynak düzeltmesi fragman genişliğini BoxWithConstraints kapsamında hesaplıyor.
+- #6781 debug, imzalı release, isteğe bağlı bileşen ZIP artifact kayıtları mevcut ve süresi dolmamış. İmza, APK yapısı, kaynak regresyon kontrolleri ve HayCast aktarım bütünlüğü CI adımları başarılı. Debug APK yayın etiketi v4.4.0-debug.6781. ZIP içeriği bağımsız indirilip incelenmedi; fiziksel cihaz testi yapılmadı.
+- Sıradaki görev: #6781 üzerinde TV/telefon radyo rafı, poster/fragman, izin ekranı, kumanda odağı ve zamanlı HLS kayıt regresyonu; ardından şifreli yedek/geri yükleme. Eski Oyun Merkezi #19 görevi roadmap kapsam dışı kararıyla çelişiyor; yeniden geliştirmeden önce kapsamı doğrula. PR #26 açık, birleştirilmedi.
+
 ## BÖLÜM 1/16: merkezi kumanda odağı, odak hafızası ve akıllı kaydırma — 20.12.2026
 - `HayalCoreRuntime.kt`: `clampScrollAnchor`, `buildStableFocusKey`, `FocusRestoreResult`, `FocusRestoreFrame`, içerik kimliği ve indeks destekli `FocusMemoryStore.resolveRestoreKey`, gerçek LIFO `DialogFocusStack`, `WeakReference` + `maxEntries = 512` + `unregister` destekli `FocusRequesterRegistry`, `navEpoch` (kullanıcı yön tuşu koruması), `rememberHayalFocusRequester`, `Handler` tabanlı `HayalDialogFocusGuard` (dispose iptaline karşı güvenli) ve `rememberHayalLazyListState`/`rememberHayalLazyGridState`/`rememberHayalScrollState` eklendi/güçlendirildi.
 - `Ui.kt`: `FocusBox` gerçek `FocusRequester` kayıt/temizliği, `contentId`, `visible` ve `enabled` desteğiyle güncellendi; `GlassButton` aynı isimli düğmelerde çakışmayı önleyen slot ekli (`btn_<slug>_<slot>`) kararlı anahtara geçirildi.
@@ -484,3 +489,7 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - 6785 ve 6786 GitHub Debug/Release derlemeleri başarılı. Son odak düzenlemeleri ayrı entegrasyon dalında; ana dal bfd2283 yalnız durum belgesi güncellemesi içeriyor.
 - Ana ekran, ayarlar, uygulamalar, bildirimler, medya detayları ve HayPlayer kontrollerinin uyumlu odak bağlantıları aktarıldı. Dialog sıra dışı kapanışında kök açan hedef saklanır. Üç yeni JVM senaryosu ve mevcut motorla uyarlanmış altı Compose UI senaryosu eklendi.
 - İmza, Manifest izinleri, kayıt 2 GB/2 saat, çalışan fragman paneli ve ana dal korunur. Son değişikliklerde CI, tam JVM/Android test derlemesi ve fiziksel cihaz doğrulaması açık. Gemini'nin alternatif odak motoru birebir kopyalanmadı.
+
+## 21.12.2026 — Sistem izinleri ve ana dal uyumu
+- main bfd2283 durum kaydı birleştirildi. Önceki CI #6786 başarılı; d253b5d için yeni çalıştırma henüz oluşmamıştı.
+- Kurulum, izin merkezi ve Ayarlar aynı HOME rolü denetimini kullanır. Fire OS yönlendirme ile varsayılan HOME ayrıldı. Ayar intentleri paket görünürlüğü nedeniyle gereksiz engellenmez; bildirim ayarına paket bilgisi önce verilir. Android 14 tam/kısmi medya erişimi ayrıldı; PiP desteği izin olarak gösterilmez. Cihaz doğrulaması açık.

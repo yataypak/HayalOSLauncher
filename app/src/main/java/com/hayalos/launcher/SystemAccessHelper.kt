@@ -220,21 +220,40 @@ internal fun isDndPolicyGranted(context: Context): Boolean =
             ?.isNotificationPolicyAccessGranted == true
     }.getOrDefault(false)
 
-internal fun isHomeRoleAvailable(context: Context): Boolean {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val manager = runCatching { context.getSystemService(RoleManager::class.java) }.getOrNull()
-        if (manager != null && manager.isRoleAvailable(RoleManager.ROLE_HOME)) return true
-    }
-    val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-    return runCatching { context.packageManager.resolveActivity(homeIntent, 0) != null }.getOrDefault(false)
+internal fun resolveHomeRoleState(roleAvailable: Boolean, roleHeld: Boolean, resolvedPackage: String?, ownPackage: String, hasHomeCandidates: Boolean): SystemAccessState = when {
+    roleAvailable -> if (roleHeld) SystemAccessState.GRANTED else SystemAccessState.DENIED
+    resolvedPackage == ownPackage -> SystemAccessState.GRANTED
+    hasHomeCandidates || !resolvedPackage.isNullOrBlank() -> SystemAccessState.DENIED
+    else -> SystemAccessState.UNSUPPORTED
 }
 
+internal fun readHomeRoleState(context: Context): SystemAccessState {
+    val role = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) runCatching {
+        val manager = context.getSystemService(RoleManager::class.java)
+        if (manager?.isRoleAvailable(RoleManager.ROLE_HOME) == true) true to manager.isRoleHeld(RoleManager.ROLE_HOME)
+        else false to false
+    }.getOrDefault(false to false) else false to false
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    val resolved = runCatching {
+        context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+    }.getOrNull()
+    val candidates = runCatching { context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).isNotEmpty() }.getOrDefault(false)
+    return resolveHomeRoleState(role.first, role.second, resolved, context.packageName, candidates)
+}
+
+internal fun isHomeRoleAvailable(context: Context): Boolean =
+    readHomeRoleState(context) != SystemAccessState.UNSUPPORTED
+
+/** Media request includes Android 14 selected-photo permission, but full access does not require it. */
+internal fun fullMediaPermissions(): Array<String> =
+    if (Build.VERSION.SDK_INT >= 33) arrayOf(android.Manifest.permission.READ_MEDIA_AUDIO,
+        android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
+    else arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+
 internal fun safeStartIntentCandidates(context: Context, candidates: List<Intent>): Boolean {
-    val pm = context.packageManager
     for (raw in candidates) {
         val intent = Intent(raw).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val resolvable = runCatching { intent.resolveActivity(pm) != null }.getOrDefault(false)
-        if (!resolvable) continue
+        // Android package visibility can hide resolvers even when startActivity is permitted.
         val started = runCatching {
             context.startActivity(intent)
             true
@@ -262,10 +281,10 @@ internal fun openSystemSettingsSafe(
     if (packageUri) {
         candidates.add(Intent(primaryAction, pkgUri))
     }
-    candidates.add(Intent(primaryAction))
     if (primaryAction == Settings.ACTION_APP_NOTIFICATION_SETTINGS) {
         candidates.add(Intent(primaryAction).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     }
+    candidates.add(Intent(primaryAction))
     extraActions.forEach { action ->
         if (packageUri) candidates.add(Intent(action, pkgUri))
         candidates.add(Intent(action))
