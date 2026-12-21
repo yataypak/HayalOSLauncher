@@ -135,7 +135,9 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
     }
     BackHandler{back()}
     LaunchedEffect(active,result,practice,deadline,bank){if(active&&!result&&!practice&&bank.isNotEmpty())while(true){now=android.os.SystemClock.elapsedRealtime();if(now>=deadline){finish();break};delay(250)}}
-    LaunchedEffect(active,result,index){withFrameNanos{};runCatching{first.requestFocus()}}
+    LaunchedEffect(active,result,index){withFrameNanos{};if(HayalFocusHub.dialogStack.depth()==0)first.safeRequest()}
+    val examFocusSection=if(active)"haybook_exam_active" else "haybook_exam_hub_$group"
+    CompositionLocalProvider(LocalFocusSection provides examFocusSection){
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF39271C),Color(0xFF171413),Color(0xFF0A0D10)))).onPreviewKeyEvent{e->
         val k=e.nativeKeyEvent.keyCode
         val handles=active&&(k in NativeKey.KEYCODE_F1..NativeKey.KEYCODE_F12 || k in setOf(NativeKey.KEYCODE_VOICE_ASSIST,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_PAGE_UP,NativeKey.KEYCODE_PAGE_DOWN,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START))
@@ -153,7 +155,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
             }
             if(error.isNotBlank())Text(error,color=Color(0xFFFFAA99),fontSize=12.sp)
             if(!active){
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberHayalScrollState("haybook_exam_hub_$group")),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     BookPanel(Modifier.fillMaxWidth()){
                         Text("Soru bankası • "+bank.size+" soru",color=gold,fontSize=18.sp,fontWeight=FontWeight.Bold)
                         val groups=bank.map{it.group}.distinct()
@@ -208,10 +210,24 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
                     }
                 }
                 val navigator:@Composable ()->Unit={BookPanel(Modifier.fillMaxWidth()){Text("Soru haritası",color=gold,fontSize=16.sp,fontWeight=FontWeight.Bold);questions.indices.chunked(5).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)){row.forEach{i->BookKey((i+1).toString()+if(i in flags)"*" else "",if((answerList.getOrNull(i)?:-1)>=0)Icons.Rounded.Check else Icons.Rounded.Circle,Modifier.weight(1f),i==index){index=i}}}};Text("✓ cevaplandı • * işaretli",color=muted,fontSize=10.sp)}}
-                if(wide)Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){Column(Modifier.weight(2f).fillMaxHeight().verticalScroll(rememberScrollState())){questionPanel()};Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())){navigator()}}
-                else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){questionPanel();navigator()}
+                if(wide)Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){Column(Modifier.weight(2f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_exam_q_${q.id}"))){questionPanel()};Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_exam_nav"))){navigator()}}
+                else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberHayalScrollState("haybook_exam_mobile_${q.id}")),verticalArrangement=Arrangement.spacedBy(8.dp)){questionPanel();navigator()}
             }
         }
     }
-    if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Sınavı bitir")},text={Text("Cevapların değerlendirilecek ve sonuç kaydedilecek.")},confirmButton={TextButton(onClick={finish()}){Text("Bitir")}},dismissButton={TextButton(onClick={confirm=false}){Text("Devam et")}})
+    }
+    if(confirm)AlertDialog(
+        onDismissRequest={confirm=false},
+        title={
+            HayalDialogFocusGuard("haybook_exam_finish")
+            Text("Sınavı bitir")
+        },
+        text={
+            CompositionLocalProvider(LocalFocusSection provides "haybook_exam_finish"){
+                Text("Cevapların değerlendirilecek ve sonuç kaydedilecek.")
+            }
+        },
+        confirmButton={TextButton(onClick={finish()}){Text("Bitir")}},
+        dismissButton={TextButton(onClick={confirm=false}){Text("Devam et")}}
+    )
 }

@@ -49,13 +49,49 @@ internal object HayalDiagnostics {
         }
         val reportFile = File(context.filesDir, CRASH_FILE)
         val previous = runCatching { reportFile.takeIf { it.isFile }?.readText().orEmpty() }.getOrDefault("")
-        val combined = buildString { appendLine(text); if (previous.isNotBlank()) { appendLine(); appendLine("--- Önceki çökme kayıtları ---"); append(previous) } }
+        val combined = buildString { appendLine(redactSensitiveDiagnostics(text)); if (previous.isNotBlank()) { appendLine(); appendLine("--- Önceki çökme kayıtları ---"); append(previous) } }
         reportFile.writeText(combined.take(MAX_REPORT_CHARS))
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putLong("last_crash_at", System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val timestamps = CrashLoopPolicy.appendTimestamp(prefs.getString("crash_timestamps", "").orEmpty(), now)
+        val alreadySafe = prefs.getBoolean("safe_mode_active", false)
+        val enterSafeMode = CrashLoopPolicy.canEnterSafeMode(timestamps, now, alreadySafe)
+        prefs.edit()
+            .putLong("last_crash_at", now)
             .putString("last_crash_type", error.javaClass.simpleName.take(120))
+            .putString("crash_timestamps", timestamps.joinToString(","))
+            .apply {
+                if (enterSafeMode) putBoolean("safe_mode_active", true)
+            }
             .apply()
     }
+
+    fun isSafeModeActive(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("safe_mode_active", false)
+
+    fun exitSafeMode(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("safe_mode_active", false)
+            .remove("crash_timestamps")
+            .apply()
+    }
+
+    fun crashCountInWindow(context: Context): Int {
+        val now = System.currentTimeMillis()
+        val csv = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("crash_timestamps", "").orEmpty()
+        return csv.split(',').mapNotNull { it.trim().toLongOrNull() }.count { now - it in 0L..CrashLoopPolicy.WINDOW_MS }
+    }
+
+    /** Başarılı ve çökmesiz açılıştan sonra eski çökme zaman damgalarını temizler; kullanıcı verilerine dokunmaz. */
+    fun markCleanStart(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("safe_mode_active", false)) {
+            prefs.edit().remove("crash_timestamps").apply()
+        }
+    }
+
+    /** Güvenli başlangıç modunda sorunlu olabilecek ağır widget'ları geçici olarak devre dışı bırakır. */
+    fun isWidgetTempDisabled(context: Context): Boolean = isSafeModeActive(context)
 
     private fun collectPreviousExitReasons(context: Context) {
         if (Build.VERSION.SDK_INT < 30) return
@@ -79,6 +115,10 @@ internal object HayalDiagnostics {
                 }
                 "Tarih: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(entry.timestamp))}\nTür: $reason\nSüreç: ${entry.processName}\nAçıklama: ${entry.description.orEmpty().take(500)}"
             }
+            val realCrashCount = entries.count { CrashLoopPolicy.isRealCrashExitReason(it.reason) }
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt("last_exit_real_crash_count", realCrashCount)
+                .apply()
             File(context.filesDir, "hayalos-exit-history.txt").writeText(history.take(8000))
         }
     }
@@ -89,7 +129,8 @@ internal object HayalDiagnostics {
     fun crashReport(context: Context): String = runCatching {
         val crash = File(context.filesDir, CRASH_FILE).takeIf { it.isFile }?.readText().orEmpty()
         val exits = File(context.filesDir, "hayalos-exit-history.txt").takeIf { it.isFile }?.readText().orEmpty()
-        listOf(crash, exits).filter { it.isNotBlank() }.joinToString("\n\n--- Önceki Android süreç çıkışları ---\n\n").take(MAX_REPORT_CHARS)
+        val joined = listOf(crash, exits).filter { it.isNotBlank() }.joinToString("\n\n--- Önceki Android süreç çıkışları ---\n\n")
+        redactSensitiveDiagnostics(joined).take(MAX_REPORT_CHARS)
     }.getOrDefault("Henüz çökme raporu bulunmuyor.")
 
     fun shareConsent(context: Context): Boolean =
@@ -103,16 +144,36 @@ internal object HayalDiagnostics {
         check(shareConsent(context)) { "Rapor paylaşım izni verilmedi." }
         val updateHistory = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
             .getString("download_history_json", "[]").orEmpty()
-        val report = buildString {
-            appendLine(crashReport(context))
-            appendLine()
-            appendLine("Güncelleme geçmişi (yerel kayıt):")
-            append(updateHistory.take(6000))
-        }.take(MAX_REPORT_CHARS)
+        val network = readNetworkSnapshot(context)
+        val audio = readAudioCapabilities(context)
+        val display = readDisplayCapabilities(context)
+        val inputs = readConnectedInputDevices()
+        val systemSummary = buildString {
+            appendLine("HayalOS anonim sistem özeti")
+            appendLine("Sürüm: ${BuildConfig.VERSION_NAME} • Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("Cihaz ailesi: ${detectDeviceFamily(context)} • ${Build.MANUFACTURER} ${Build.MODEL}")
+            appendLine("Ağ: ${network.transportLabel} • İnternet: ${if (network.hasInternet) "var" else "yok"} • Ölçülü: ${if (network.isMetered) "evet" else "hayır"}")
+            appendLine("Ekran: ${display.widthPx}x${display.heightPx} @ ${"%.1f".format(Locale.US, display.refreshRateHz)} Hz • HDR: ${display.hdrLabels.joinToString().ifBlank { "desteklenmiyor" }}")
+            appendLine("Ses çıkışları: ${audio.outputLabels.joinToString()} • Surround: ${audio.surroundFormats.joinToString().ifBlank { "yok / bildirilmedi" }}")
+            appendLine("Bağlı giriş cihazları: ${inputs.size} (${inputs.take(6).joinToString { it.category }})")
+            appendLine("Performans bütçesi: ${HayalImageCache.currentBudget.profile.label} • Coil disk: ${HayalImageCache.diskUsedBytes(context) / 1048576} MB / ${HayalImageCache.currentBudget.coilDiskCacheMb} MB")
+            appendLine("Güvenli mod: ${if (isSafeModeActive(context)) "evet" else "hayır"} • Aktif arka plan görevleri: ${HayalBackgroundTasks.activeTasks().joinToString().ifBlank { "yok" }}")
+            appendLine("Son odak geçişleri: ${HayalFocusHub.recentTransitions().take(8).joinToString(" -> ").ifBlank { "yok" }}")
+        }
+        val report = redactSensitiveDiagnostics(
+            buildString {
+                appendLine(systemSummary)
+                appendLine()
+                appendLine(crashReport(context))
+                appendLine()
+                appendLine("Güncelleme geçmişi (yerel kayıt):")
+                append(updateHistory.take(4000))
+            }
+        ).take(MAX_REPORT_CHARS)
         return Intent.createChooser(
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "HayalOS tanılama raporu")
+                putExtra(Intent.EXTRA_SUBJECT, "HayalOS anonim tanılama raporu")
                 putExtra(Intent.EXTRA_TEXT, report)
             },
             "Tanılama raporunu paylaş"

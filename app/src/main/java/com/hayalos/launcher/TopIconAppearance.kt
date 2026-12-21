@@ -196,6 +196,7 @@ fun TopIconAppearanceDialog(
             }
         }
     }
+    HayalDialogFocusGuard("top_icon_appearance_$iconKey")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(.92f).widthIn(max = 760.dp).heightIn(max = 820.dp).verticalScroll(rememberScrollState())
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
@@ -381,6 +382,7 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit 
             Text("$label: ${if (value) "AÇIK" else "KAPALI"}", color = Color.White, fontSize = 10.sp)
         }
     }
+    HayalDialogFocusGuard("top_menu_frame_appearance")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(.94f).widthIn(max = 520.dp).heightIn(max = 720.dp).verticalScroll(rememberScrollState())
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
@@ -582,6 +584,7 @@ fun ShelfTitleAppearanceDialog(
         Color(0xFFFF9288), Color(0xFFFF6EAA), Color(0xFF8FA8FF), Color(0xFF65D6C4),
         Color(0xFFFFB86B), Color(0xFFE6EDF7)
     )
+    HayalDialogFocusGuard("shelf_title_appearance_$shelfKey")
     Dialog(onDismissRequest = onDismiss, properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.fillMaxWidth(.94f).widthIn(max = 760.dp).heightIn(max=820.dp)
             .verticalScroll(rememberScrollState())
@@ -823,6 +826,7 @@ fun ShelfCategoryRenameDialog(
     onDismiss: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    HayalDialogFocusGuard("shelf_cat_rename_${shelfKey}_${originalName}")
     var value by remember(originalName) {
         mutableStateOf(ShelfCategoryLabelPrefs.get(context, shelfKey, originalName))
     }

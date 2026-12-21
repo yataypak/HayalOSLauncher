@@ -243,13 +243,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         main = source("MainActivity.kt")
         advanced = source("Advanced.kt")
         book = source("HayBookPage.kt")
-        for marker in ("if (!actualFocus) false", "tween(if(television) 0 else focusMotionDuration)", "!n.isCanceled"):
+        # FocusBox now rejects confirm/menu events from hidden or disabled targets as well.
+        for marker in ("if (!actualFocus || !enabled || !visible) false", "tween(if(television) 0 else focusMotionDuration)", "!n.isCanceled", ".focusProperties { canFocus = enabled && visible }", ".combinedClickable(enabled = enabled && visible", "HayalFocusHub.requesters.setFocused(activeSection, stableFocusKey, effectiveRequester, it.isFocused)"):
             self.assertIn(marker, ui)
         for marker in ("pageHasFocus", "FocusDirection.Next", "isRemoteConfirmKey(native.keyCode)", "windowFocused", "overlayOpen"):
             self.assertIn(marker, main)
         self.assertIn('if (isRemoteConfirmKey(key)) listOf("long")', advanced)
         self.assertIn("!isRemoteConfirmKey(it.first)", advanced)
-        self.assertIn("horizontalScroll(rememberScrollState()).focusGroup()", book)
+        self.assertIn('horizontalScroll(rememberHayalScrollState("haybook_row_$rowKey")).focusGroup()', book)
 
     def test_joined_category_ribbons_and_actual_focus(self):
         home = source("TvHome.kt")

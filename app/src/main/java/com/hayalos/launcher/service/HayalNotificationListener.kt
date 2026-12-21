@@ -56,6 +56,7 @@ class HayalNotificationListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         sbn?.let { item ->
             items.removeAll { it.key == item.key }
+            stateStore.removeKey(item.key)
             persist(applicationContext)
         }
     }
@@ -101,9 +102,11 @@ class HayalNotificationListener : NotificationListenerService() {
             }
         }.getOrNull()
         val previous = items.firstOrNull { it.key == sbn.key }
+        val changed = previous == null || previous.title != displayTitle || previous.body != displayBody || previous.time != sbn.postTime
         val notice = Notice(sbn.key, displayTitle, displayBody, sbn.packageName, sbn.postTime, image, mediaPlayback)
         storeNotice(notice)
-        if (announce && (previous == null || previous.title != notice.title || previous.body != notice.body || previous.time != notice.time) && !mediaPlayback) publishEvent(notice)
+        if (changed) stateStore.removeKey(notice.key)
+        if (announce && changed && !mediaPlayback && !stateStore.isMuted(sbn.packageName)) publishEvent(notice)
         persist(applicationContext)
     }
 
@@ -120,14 +123,32 @@ class HayalNotificationListener : NotificationListenerService() {
 
         private const val PREFS = "hayalos_notifications"
         private const val KEY_ITEMS = "active_items"
+        private const val KEY_READ_KEYS = "read_keys"
+        private const val KEY_MUTED_PACKAGES = "muted_packages"
         private const val MAX_ITEMS = 60
 
+        private val stateStore = com.hayalos.launcher.NotificationStateStore()
+        @Volatile private var stateLoaded = false
         val items = CopyOnWriteArrayList<Notice>()
         data class NoticeEvent(val id: Long, val notice: Notice)
         private val eventSequence = java.util.concurrent.atomic.AtomicLong(0)
         private val eventHistory = CopyOnWriteArrayList<NoticeEvent>()
         fun latestEventId(): Long = eventSequence.get()
         fun eventsAfter(id: Long): List<NoticeEvent> = eventHistory.filter { it.id > id }.sortedBy { it.id }
+        fun isRead(key: String): Boolean = stateStore.isRead(key)
+        fun markRead(key: String) {
+            if (stateStore.markRead(key)) persistState()
+        }
+        fun markAllRead() {
+            if (stateStore.markAllRead(items.map { it.key })) persistState()
+        }
+        fun unreadCount(): Int = stateStore.unreadCount(items.map { it.key })
+        fun isMuted(pkg: String): Boolean = stateStore.isMuted(pkg)
+        fun toggleMute(pkg: String): Boolean {
+            val muted = stateStore.toggleMute(pkg)
+            persistState()
+            return muted
+        }
         @Synchronized private fun publishEvent(notice: Notice) {
             eventHistory.add(NoticeEvent(eventSequence.incrementAndGet(), notice))
             while (eventHistory.size > MAX_ITEMS) eventHistory.removeAt(0)
@@ -139,9 +160,12 @@ class HayalNotificationListener : NotificationListenerService() {
         }
         fun testInApp(context: Context) {
             appContext = context.applicationContext
+            ensureStateLoaded(appContext)
             val now = System.currentTimeMillis()
             val notice = Notice("hayalos-test:$now", "HayalOS bildirim testi", "Uygulama içi bildirim sistemi çalışıyor.", context.packageName, now)
-            storeNotice(notice); publishEvent(notice); persist()
+            storeNotice(notice)
+            if (!stateStore.isMuted(context.packageName)) publishEvent(notice)
+            persist()
         }
         fun accessAllowed(context: Context): Boolean = runCatching {
             val component = ComponentName(context, HayalNotificationListener::class.java)
@@ -171,8 +195,33 @@ class HayalNotificationListener : NotificationListenerService() {
             if (enabled || accessAllowed(context)) runCatching { NotificationListenerService.requestRebind(component) }
         }
 
+        @Synchronized private fun ensureStateLoaded(context: Context?) {
+            if (stateLoaded) return
+            val safeContext = context?.applicationContext ?: return
+            runCatching {
+                val prefs = safeContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                val savedRead = prefs.getStringSet(KEY_READ_KEYS, emptySet()).orEmpty().toSet()
+                val savedMuted = prefs.getStringSet(KEY_MUTED_PACKAGES, emptySet()).orEmpty().toSet()
+                stateStore.markAllRead(savedRead)
+                savedMuted.forEach { pkg -> if (!stateStore.isMuted(pkg)) stateStore.toggleMute(pkg) }
+                stateLoaded = true
+            }.onFailure { lastError = it.message.orEmpty() }
+        }
+
+        private fun persistState(context: Context? = appContext) {
+            val safeContext = context?.applicationContext ?: return
+            runCatching {
+                safeContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putStringSet(KEY_READ_KEYS, HashSet(stateStore.readSnapshot()))
+                    .putStringSet(KEY_MUTED_PACKAGES, HashSet(stateStore.mutedSnapshot()))
+                    .apply()
+            }.onFailure { lastError = it.message.orEmpty() }
+        }
+
         @Synchronized fun restore(context: Context) {
             appContext = context.applicationContext
+            ensureStateLoaded(appContext)
             if (items.isNotEmpty()) return
             runCatching {
                 val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -200,6 +249,7 @@ class HayalNotificationListener : NotificationListenerService() {
         private fun persist(context: Context? = appContext) {
             val safeContext = context?.applicationContext ?: return
             runCatching {
+                stateStore.prune(items.map { it.key }.toSet())
                 val json = JSONArray()
                 items.take(MAX_ITEMS).forEach { notice ->
                     json.put(
@@ -213,7 +263,11 @@ class HayalNotificationListener : NotificationListenerService() {
                     )
                 }
                 safeContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .edit().putString(KEY_ITEMS, json.toString()).apply()
+                    .edit()
+                    .putString(KEY_ITEMS, json.toString())
+                    .putStringSet(KEY_READ_KEYS, HashSet(stateStore.readSnapshot()))
+                    .putStringSet(KEY_MUTED_PACKAGES, HashSet(stateStore.mutedSnapshot()))
+                    .apply()
             }.onFailure { lastError = it.message.orEmpty() }
         }
 
@@ -224,6 +278,7 @@ class HayalNotificationListener : NotificationListenerService() {
                 val active = service.activeNotifications?.firstOrNull { it.key == key } ?: return false
                 val pendingIntent = active.notification.contentIntent ?: return false
                 pendingIntent.send()
+                markRead(key)
                 true
             }.getOrDefault(false)
         }
@@ -286,6 +341,7 @@ class HayalNotificationListener : NotificationListenerService() {
             val existed = items.any { it.key == key }
             instance?.let { service -> runCatching { service.cancelNotification(key) } }
             items.removeAll { it.key == key }
+            stateStore.removeKey(key)
             persist()
             return existed
         }
@@ -293,6 +349,7 @@ class HayalNotificationListener : NotificationListenerService() {
         /** HayalOS listesini temizler; Android'in sistem bildirimlerini topluca silmez. */
         fun clearAll() {
             items.clear()
+            stateStore.clearReadKeys()
             persist()
         }
     }

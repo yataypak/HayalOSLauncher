@@ -129,6 +129,7 @@ fun ClockAppearanceDialog(ui: UiCtx, onDismiss: () -> Unit) {
     ClockAppearancePrefs.load(context)
     val theme = LocalTheme.current
     val swatches = listOf(theme.hues.a, Color.White, Color(0xFFFFD479), Color(0xFF72D8FF), Color(0xFF79E0B0), Color(0xFFC8A6FF), Color(0xFFFF8D83), Color(0xFF55D6C2), Color(0xFF5D8DFF), Color(0xFFB7A0FF), Color(0xFFFFA45B), Color(0xFFFF78B7), Color(0xFFFF5252), Color(0xFFB9C2CF), Color(0xFFE4E85B))
+    HayalDialogFocusGuard("clock_appearance_dialog")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(.90f).widthIn(max = 980.dp).heightIn(max = 760.dp).clip(RoundedCornerShape(22.dp)).background(themeColor(Color(0xF0121A2E), theme)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -620,10 +621,7 @@ fun WidgetEditDialog(
     val menuDensity = if (compactMobile) Density(baseDensity.density * 0.62f, baseDensity.fontScale / 0.62f) else baseDensity
     // TV kumandasında düzenleme penceresi açıldığında odak, alttaki ekranda kalmasın.
     val dialogInitialFocus = remember(key, themeId) { FocusRequester() }
-    LaunchedEffect(key, themeId) {
-        kotlinx.coroutines.delay(120)
-        runCatching { dialogInitialFocus.requestFocus() }
-    }
+    HayalDialogFocusGuard("widget_edit_${themeId}_$key", firstFocusRequester = dialogInitialFocus)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalDensity provides menuDensity) {
         Column(
@@ -746,10 +744,7 @@ private fun WidgetAddDialog(
     // TV'de pencere açıldığında odak arka ekranda kalırsa ilk seçim kumandayla
     // yapılamıyor. İlk ekleme düğmesine, liste boşsa kapatma düğmesine odak ver.
     val firstActionFocus = remember(themeId, hiddenKeys.firstOrNull()) { FocusRequester() }
-    LaunchedEffect(themeId, hiddenKeys.firstOrNull()) {
-        kotlinx.coroutines.delay(120)
-        runCatching { firstActionFocus.requestFocus() }
-    }
+    HayalDialogFocusGuard("widget_add_$themeId", firstFocusRequester = firstActionFocus)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxWidth(0.88f).widthIn(max = 420.dp).heightIn(max = 420.dp)
@@ -1107,10 +1102,7 @@ private fun StudioHomeContent(ui: UiCtx, onBack: () -> Unit) {
     }
     if (showResetLayout) {
         val resetDialogFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            delay(120)
-            runCatching { resetDialogFocus.requestFocus() }
-        }
+        HayalDialogFocusGuard("studio_reset_layout", firstFocusRequester = resetDialogFocus)
         Dialog(onDismissRequest = { showResetLayout = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
                 Modifier.fillMaxWidth(0.82f).widthIn(max = 340.dp).clip(RoundedCornerShape(18.dp))

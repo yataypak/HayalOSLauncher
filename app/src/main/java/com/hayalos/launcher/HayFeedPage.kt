@@ -437,12 +437,25 @@ private fun HayFeedMedia(address: String,modifier: Modifier=Modifier) {
             override fun onPlayerError(e: androidx.media3.common.PlaybackException) { error="Medya oynatılamadı: "+e.errorCodeName+". Kaynak veya biçim desteklenmiyor." }
         }
         player.addListener(listener)
-        onDispose { player.removeListener(listener);player.release() }
+        HayalAudioFocusCoordinator.request(
+            context = ctx,
+            owner = HayalAudioFocusCoordinator.Owner.HAYFEED_MEDIA,
+            onPause = { player.pause() },
+            onDuck = { vol -> player.volume = vol.coerceIn(0f, 1f) }
+        )
+        onDispose {
+            HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYFEED_MEDIA)
+            player.removeListener(listener)
+            player.release()
+        }
     }
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player,lifecycle) {
         val observer=androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP) player.pause()
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                player.pause()
+                HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYFEED_MEDIA)
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -543,6 +556,7 @@ private fun HayFeedBridgeDialog(onClose:()->Unit,onAdd:(String,String,String)->U
     var label by remember{mutableStateOf("")}
     var kind by remember{mutableStateOf("Sosyal")}
     var error by remember{mutableStateOf("")}
+    HayalDialogFocusGuard("hayfeed_bridge_dialog")
     Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             GlassButton("Geri",Icons.Rounded.ArrowBack,onClick=onClose)
@@ -843,6 +857,7 @@ internal fun HayFeedPage(ui:UiCtx,onBack:()->Unit){
         return
     }
     BackHandler{if(search){search=false;query=""}else if(mode!="Yeni" || category!="Tümü" || sourceFilter.isNotBlank())navigate("Yeni")else onBack()}
+    androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "hayfeed_${mode}_$category") {
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))){
         val wide=maxWidth>=740.dp
         val compact=maxWidth<600.dp
@@ -925,7 +940,8 @@ internal fun HayFeedPage(ui:UiCtx,onBack:()->Unit){
                             item{HayFeedSmallAction("Tüm kaynaklar",Icons.Rounded.List){sourceFilter=""}}
                             items(sources.filter{it.enabled},key={it.id}){source->GlassButton(source.name,feedIcon(source.kind),selected=sourceFilter==source.id){sourceFilter=source.id;category="Tümü"}}
                         }
-                        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                        val listState = rememberHayalLazyListState("hayfeed_list_${mode}_${category}_$sourceFilter")
+                        LazyColumn(state = listState, modifier = Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
                             if(mode=="Yeni" && category=="Tümü" && query.isBlank() && sourceFilter.isBlank()){
                                 val kinds=listOf("Videolar","Sosyal","Forumlar","Haberler","Siteler")
                                 items(kinds.chunked(if(wide)3 else 1)){group->
@@ -946,7 +962,11 @@ internal fun HayFeedPage(ui:UiCtx,onBack:()->Unit){
         if(sources.none{it.url==url})update(sources+HayFeedSource(UUID.randomUUID().toString(),name,url,kind))
         bridge=false;navigate("Kaynaklarım")
     })
-    removing?.let{source->AlertDialog(onDismissRequest={removing=null},title={Text("Kaynağı kaldır?")},text={Text(source.name)},confirmButton={TextButton(onClick={update(sources.filterNot{it.id==source.id});cache=cache-source.id;HayFeedStore.remove(ctx,source);removing=null}){Text("Kaldır")}},dismissButton={TextButton(onClick={removing=null}){Text("Vazgeç")}})}
+    removing?.let{source->
+        HayalDialogFocusGuard("hayfeed_remove_${source.id}")
+        AlertDialog(onDismissRequest={removing=null},title={Text("Kaynağı kaldır?")},text={Text(source.name)},confirmButton={TextButton(onClick={update(sources.filterNot{it.id==source.id});cache=cache-source.id;HayFeedStore.remove(ctx,source);removing=null}){Text("Kaldır")}},dismissButton={TextButton(onClick={removing=null}){Text("Vazgeç")}})
+    }
+    }
 }
 private fun hayFeedMediaMatches(source:HayFeedSource,entry:HayFeedEntry):Boolean {
     val media=entry.mediaUrl.isNotBlank() || hayFeedYoutubeId(entry.link).isNotBlank() || HayFeedSocialAddress.isDirectMedia(entry.link)

@@ -304,15 +304,24 @@ internal fun HayTvPlayerPage(
     }
     val playerLifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(playerLifecycleOwner, player) {
+        HayalAudioFocusCoordinator.request(
+            context = context,
+            owner = HayalAudioFocusCoordinator.Owner.PLAYER,
+            transient = false,
+            onPause = { runCatching { player.playWhenReady = false; player.pause() } },
+            onDuck = { gain -> runCatching { player.volume = gain } }
+        )
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 // HOME tuşu, uygulama değiştirme veya ekran kapanması durumunda sesi kes.
+                HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PLAYER)
                 runCatching { player.playWhenReady = false; player.pause() }
             }
         }
         playerLifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             playerLifecycleOwner.lifecycle.removeObserver(observer)
+            HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PLAYER)
             runCatching { player.playWhenReady = false; player.pause() }
             runCatching {
                 playerActivity?.window?.let { window ->
@@ -1003,7 +1012,12 @@ internal fun HayTvPlayerPage(
     // Keep the complete channel sequence available to D-pad focus traversal.
     // The old fixed 6/8-item window caused focus to wrap back to the first items.
     val visibleChannels = shownChannels
-    val channelRailState = rememberLazyListState()
+    val channelRailSection = "hayplayer_rail_${mediaMode}_${category}"
+    val channelRailState = rememberHayalLazyListState(channelRailSection, itemCount = visibleChannels.size)
+    val channelFocusKeys = remember(visibleChannels) { visibleChannels.map { "ch:${it.sourceId}|${it.id}" } }
+    BindHayalLazyFocusRestore(channelRailSection, channelFocusKeys,
+        isVisible = { index -> channelRailState.layoutInfo.visibleItemsInfo.any { it.index == index } },
+        scrollTo = { index -> channelRailState.scrollToItem(index) })
 
     var selectedRadioSource by remember { mutableStateOf<String?>(null) }
     var radioReloadSignal by remember { mutableIntStateOf(0) }
@@ -2153,6 +2167,7 @@ internal fun HayTvPlayerPage(
                 }.distinct()
                 HayTvStreamLanguageCache.save(context, entry.sourceId, entry.id, audio, subtitles)
             }
+            @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
             override fun onMetadata(metadata: Metadata) {
                 for (index in 0 until metadata.length()) {
                     val icy = metadata.get(index) as? IcyInfo ?: continue
@@ -2680,19 +2695,27 @@ internal fun HayTvPlayerPage(
             val slimLogoHeight = if (wide) 23.dp else 20.dp
             val channelRail: @Composable (Boolean) -> Unit = { slim ->
                 val railHeight = if (slim) slimHeight else channelStripHeight
+                CompositionLocalProvider(LocalFocusSection provides channelRailSection) {
                 LazyRow(Modifier.fillMaxWidth().height(railHeight).focusRestorer().focusGroup().padding(vertical = if (slim) 1.dp else 3.dp),
                             state = channelRailState, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 itemsIndexed(visibleChannels, key = { _, entry -> "${entry.sourceId}|${entry.id}" }) { absoluteIndex, entry ->
                     val selected = entry.id == currentChannel?.id && entry.sourceId == currentChannel?.sourceId
                     var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
                     val itemBringIntoView = remember(entry.sourceId, entry.id) { BringIntoViewRequester() }
+                    val contentId = "${entry.sourceId}|${entry.id}"
+                    val durableKey = "ch:$contentId"
+                    val itemRequester = rememberHayalFocusRequester(channelRailSection, durableKey, contentId, absoluteIndex, enabled = !playerControlsLocked)
                     Column(
                         Modifier.then(if (absoluteIndex == browseChannelIndex) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
+                            .focusRequester(itemRequester)
+                            .focusProperties { canFocus = !playerControlsLocked }
                             .bringIntoViewRequester(itemBringIntoView)
                             .onFocusChanged { state ->
                                 remoteFocused = state.isFocused
+                                HayalFocusHub.requesters.setFocused(channelRailSection, durableKey, itemRequester, state.isFocused)
                                 if (state.isFocused) {
                                     browseChannelIndex = absoluteIndex
+                                    HayalFocusHub.rememberItem(channelRailSection, durableKey, absoluteIndex, contentId)
                                     scope.launch { delay(60); runCatching { itemBringIntoView.bringIntoView() } }
                                 }
                             }
@@ -2717,6 +2740,7 @@ internal fun HayTvPlayerPage(
                     }
                 }
                         }
+                }
             }
             if (adaptiveTray == "none") {
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp),
@@ -4450,8 +4474,15 @@ private fun hayPlayerKeyBrush(selected: Boolean): Brush = Brush.verticalGradient
 private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true, description: String = label, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
+    val keyId = buildStableFocusKey("hp_key", description.ifBlank { label.ifBlank { icon?.name.orEmpty() } }) + ":" + Integer.toHexString(currentCompositeKeyHash)
+    val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled)
     val shape = RoundedCornerShape(8.dp)
-    Row(modifier.height(height).widthIn(min = height - 2.dp).onFocusChanged { focused = it.isFocused }
+    Row(modifier.focusRequester(requester).focusProperties { canFocus = enabled }.height(height).widthIn(min = height - 2.dp).onFocusChanged {
+        focused = it.isFocused && enabled
+        HayalFocusHub.requesters.setFocused(section, keyId, requester, focused)
+        if (focused) HayalFocusHub.rememberItem(section, keyId)
+    }
         .shadow(if (focused) 5.dp else 2.dp, shape).clip(shape).background(hayPlayerKeyBrush(selected || focused))
         .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else if (selected) HayPlayerGold else Color(0xFF53677C), shape)
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = if (label.isEmpty()) 4.dp else 7.dp),
@@ -4465,8 +4496,15 @@ private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.com
 @Composable
 private fun HayPlayerToolTile(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
+    val keyId = buildStableFocusKey("hp_tool", title) + ":" + Integer.toHexString(currentCompositeKeyHash)
+    val requester = rememberHayalFocusRequester(section, keyId, contentId = title, enabled = enabled)
     val shape = RoundedCornerShape(8.dp)
-    Column(modifier.heightIn(min = 58.dp).onFocusChanged { focused = it.isFocused }.shadow(2.dp, shape).clip(shape)
+    Column(modifier.focusRequester(requester).focusProperties { canFocus = enabled }.heightIn(min = 58.dp).onFocusChanged {
+        focused = it.isFocused && enabled
+        HayalFocusHub.requesters.setFocused(section, keyId, requester, focused)
+        if (focused) HayalFocusHub.rememberItem(section, keyId, contentId = title)
+    }.shadow(2.dp, shape).clip(shape)
         .background(hayPlayerKeyBrush(focused)).border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0xFF53677C), shape)
         .clickable(enabled = enabled, onClick = onClick).padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
@@ -4487,12 +4525,20 @@ private fun PlayerTransportButton(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
+    val keyId = buildStableFocusKey("hp_transport", description.ifBlank { icon.name }) + ":" + Integer.toHexString(currentCompositeKeyHash)
+    val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled)
     val artTheme = LocalTheme.current
     val size = if (wide) largeSize else compactSize
     val shape = if(artTheme.isParchmentTheme()) RoundedCornerShape(50) else RoundedCornerShape(8.dp)
     Box(
         Modifier.size(size)
-            .onFocusChanged { focused = it.isFocused }
+            .focusRequester(requester).focusProperties { canFocus = enabled }
+            .onFocusChanged {
+                focused = it.isFocused && enabled
+                HayalFocusHub.requesters.setFocused(section, keyId, requester, focused)
+                if (focused) HayalFocusHub.rememberItem(section, keyId)
+            }
             .clip(shape)
             .background(if (focused) Brush.linearGradient(listOf(HayPurple, HayPanel))
                 else if(artTheme.isArtReferenceTheme() || artTheme.isSignatureTheme()) hayalSurfaceBrush(artTheme,video=true) else Brush.linearGradient(listOf(Color(0x332C2340), Color(0x22101420))))
@@ -4509,11 +4555,19 @@ private fun PlayerTransportButton(
 @Composable
 private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
     var focused by remember { mutableStateOf(false) }
+    val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
+    val keyId = "hp_mute:" + Integer.toHexString(currentCompositeKeyHash)
+    val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled)
     val artTheme = LocalTheme.current
     val shape = if(artTheme.isParchmentTheme()) RoundedCornerShape(50) else RoundedCornerShape(8.dp)
     Box(
         Modifier.size(if (wide) 30.dp else 24.dp)
-            .onFocusChanged { focused = it.isFocused }
+            .focusRequester(requester).focusProperties { canFocus = enabled }
+            .onFocusChanged {
+                focused = it.isFocused && enabled
+                HayalFocusHub.requesters.setFocused(section, keyId, requester, focused)
+                if (focused) HayalFocusHub.rememberItem(section, keyId)
+            }
             .clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .32f) else Color.Transparent)
             .border(if (focused) 1.4.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
@@ -4529,11 +4583,18 @@ private fun PlayerMuteButton(muted: Boolean, wide: Boolean, onClick: () -> Unit,
 @Composable
 private fun PlayerSpeedButton(speed: Float, wide: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     var focused by remember { mutableStateOf(false) }
+    val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
+    val keyId = "hp_speed:" + Integer.toHexString(currentCompositeKeyHash)
+    val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled)
     val artTheme = LocalTheme.current
     val size = if (wide) 34.dp else 27.dp
     val shape = if(artTheme.isArtReferenceTheme()) RoundedCornerShape(50) else RoundedCornerShape(10.dp)
     Row(
-        modifier.height(size).onFocusChanged { focused = it.isFocused }.clip(shape)
+        modifier.focusRequester(requester).focusProperties { canFocus = enabled }.height(size).onFocusChanged {
+            focused = it.isFocused && enabled
+            HayalFocusHub.requesters.setFocused(section, keyId, requester, focused)
+            if (focused) HayalFocusHub.rememberItem(section, keyId)
+        }.clip(shape)
             .background(if (focused) HayPurple.copy(alpha = .36f) else Color.White.copy(alpha = .09f))
             .border(if (focused) 1.8.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = .14f), shape)
             .artFrame(artTheme,focused).clickable(enabled = enabled, onClick = onClick)
@@ -4966,8 +5027,20 @@ internal fun HayTvMultiViewDialog(
                                             }
                                         }
                                     }
-                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex], allMuted) {
-                                        streamPlayer?.volume = if (!allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
+                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex], allMuted, appInForeground) {
+                                        val audible = appInForeground && !allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]
+                                        if (streamPlayer != null && audible) {
+                                            HayalAudioFocusCoordinator.request(
+                                                context = context,
+                                                owner = HayalAudioFocusCoordinator.Owner.MULTIVIEW,
+                                                onPause = { streamPlayer.volume = 0f },
+                                                onDuck = { scale -> streamPlayer.volume = (slotVolumes[slotIndex] * scale).coerceIn(0f, 1f) }
+                                            )
+                                            streamPlayer.volume = slotVolumes[slotIndex]
+                                        } else {
+                                            streamPlayer?.volume = 0f
+                                            if (slotIndex == focusedSlot) HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.MULTIVIEW)
+                                        }
                                     }
                                     LaunchedEffect(streamPlayer, appInForeground) {
                                         streamPlayer?.playWhenReady = appInForeground

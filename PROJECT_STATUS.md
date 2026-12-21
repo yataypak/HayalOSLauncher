@@ -5,6 +5,71 @@
 - #6781 debug, imzalı release, isteğe bağlı bileşen ZIP artifact kayıtları mevcut ve süresi dolmamış. İmza, APK yapısı, kaynak regresyon kontrolleri ve HayCast aktarım bütünlüğü CI adımları başarılı. Debug APK yayın etiketi v4.4.0-debug.6781. ZIP içeriği bağımsız indirilip incelenmedi; fiziksel cihaz testi yapılmadı.
 - Sıradaki görev: #6781 üzerinde TV/telefon radyo rafı, poster/fragman, izin ekranı, kumanda odağı ve zamanlı HLS kayıt regresyonu; ardından şifreli yedek/geri yükleme. Eski Oyun Merkezi #19 görevi roadmap kapsam dışı kararıyla çelişiyor; yeniden geliştirmeden önce kapsamı doğrula. PR #26 açık, birleştirilmedi.
 
+## BÖLÜM 1/16: merkezi kumanda odağı, odak hafızası ve akıllı kaydırma — 20.12.2026
+- `HayalCoreRuntime.kt`: `clampScrollAnchor`, `buildStableFocusKey`, `FocusRestoreResult`, `FocusRestoreFrame`, içerik kimliği ve indeks destekli `FocusMemoryStore.resolveRestoreKey`, gerçek LIFO `DialogFocusStack`, `WeakReference` + `maxEntries = 512` + `unregister` destekli `FocusRequesterRegistry`, `navEpoch` (kullanıcı yön tuşu koruması), `rememberHayalFocusRequester`, `Handler` tabanlı `HayalDialogFocusGuard` (dispose iptaline karşı güvenli) ve `rememberHayalLazyListState`/`rememberHayalLazyGridState`/`rememberHayalScrollState` eklendi/güçlendirildi.
+- `Ui.kt`: `FocusBox` gerçek `FocusRequester` kayıt/temizliği, `contentId`, `visible` ve `enabled` desteğiyle güncellendi; `GlassButton` aynı isimli düğmelerde çakışmayı önleyen slot ekli (`btn_<slug>_<slot>`) kararlı anahtara geçirildi.
+- Gerçek ekran ve dialog bağlantıları: `MainActivity.kt` (tek `anyModalOpen` kaldırıldı, `cast_confirmation_dialog` ve `safe_mode_dialog` `HayalDialogFocusGuard` ile sarıldı, HUD genişletildi), `TvHome.kt` (raf `posterRowState` -> `rememberHayalLazyListState`, `shelfSection` + `sourceId|id` `contentId`, ilk girişte kaydırmayı sıfırlamama), `HayTvPlayer.kt` (`channelRailState` -> `rememberHayalLazyListState`, `hayplayer_${mediaMode}` bölüm odak kaydı), `Widgets.kt` (`dock_row` `itemCount`, `AppTile` ve `ReferenceDockTile` `app.pkg` `contentId`), `Pages.kt` (`apps_grid_${tab}` `rememberHayalLazyGridState`, `AppSheet` & `RenameDialog` `HayalDialogFocusGuard`), `QuickSettings.kt`, `ThemeElementAppearance.kt`, `TopIconAppearance.kt`, `PrayerQuran.kt` (`quran_verses` `itemCount`) ve `HayBookPage.kt` (`BookShelfTile` `contentId`, `rememberHayalScrollState`, `AlertDialog` `HayalDialogFocusGuard`).
+- Testler: `FocusEnginePhase6Test.kt` (saf JVM) ve `CentralFocusRestorationTest.kt` (Compose `androidTest`) eklendi.
+- Bu bölümde Drive, Cast, bildirim, yedekleme ve diğer modüllere dokunulmamıştır.
+- [ ] `CentralFocusRestorationTest` ve gerçek cihaz D-pad odak/scroll/dialog dönüş testleri emülatör/TV cihazında ve CI üzerinde çalıştırılacak (bu ortamda `adb`/emülatör yok).
+
+## Beşinci aşama: tam ekran entegrasyonu ve kalan işlevlerin kapatılması — 20.12.2026
+- `Ui.kt` (`FocusBox`, `GlassButton`), `TvHome.kt` (`HayalTopNavItem`, `HayalCenterShell`), `Widgets.kt` (`DockBar`), `MainActivity.kt` ve `Pages.kt` (`SettingsPage`): `LocalFocusSection` ve kararlı bileşik anahtar tabanlı odak hafızası bütün ortak `FocusBox` yüzeylerine bağlandı; `DockBar` ve `QuranPage` `rememberHayalLazyListState` (`ScrollAnchor`) kullanıyor; `MainActivity` modal açılış/kapanışında `pushDialog`/`popDialog` takip ediyor; `LocalDisplayScale` `HayalCenterShell` (yatay+dikey overscan) ve `SettingsPage` TV boşluklarına bağlandı.
+- `HayalCoreRuntime.kt`: `DisplayScaleSpec` (`dialogMaxWidthDp`, `dockHeightDp`, `shelfHeaderSp`), `LocalFocusSection`, `rememberHayalLazyListState`/`rememberHayalLazyGridState`, `HayalAudioFocusCoordinator` yeni sahipleri (`MULTIVIEW`, `HAYBOOK_AUDIO`, `HAYFEED_MEDIA`, `QURAN_AUDIO`, `HAYCAST`), görev türüne göre bayat kilit süresi (`TaskKind`, aktif `RECORDING` görevleri 15 dk sonrası ASLA düşürülmez) + `cancel` geri çağrısı ve `CrashLoopPolicy` (`isRealCrashExitReason`, `canEnterSafeMode`) eklendi.
+- Ses odağı: `HayFeedMedia` (`HayFeedPage.kt`), `HayBookAudio` (`HayBookPage.kt`), `QuranAudio` (`PrayerQuran.kt`) ve çoklu ekran odak kutucuğu (`HayTvPlayer.kt`) merkezi `HayalAudioFocusCoordinator` ile bağlandı.
+- `HayalComponents.kt`: `isApiCompatible`, isteğe bağlı `verifySha256`, `TaskKind.DOWNLOAD` kilidi, `recordInstallHistory` ve `ComponentInstallActivity` `Bileşeni kaldır` düğmesi gerçek indirme/kurulum akışına bağlandı.
+- `HayalDiagnostics.kt`: güvenli modun kendini döngüye almasını önleyen `canEnterSafeMode` ve `isRealCrashExitReason` sayımı eklendi.
+- `HayalDriveClient.kt`, `Pages.kt`, `HayalCloudBackup.kt`, `HayalUpdateManager.kt`: Drive kota sorgusu (`readQuota`/`parseQuotaJson`), dürüst `Doğrudan Google Drive API v3` satırı (sahte giriş yok), `HayalCastProtocol.supportedMediaMimeTypes`, `TaskKind.BACKUP` ve `TaskKind.UPDATE` bağlandı.
+- `Phase5IntegrationTest.kt` eklendi.
+- [ ] Harici Google Cloud OAuth 2.0, Cast Receiver App ID ve canlı Cloudflare Wrangler dağıtımı depo sahibi tarafından tamamlanacak.
+- [ ] Fiziksel TV/Box/Stick/Fire TV, telefon ve tablet cihazlarında tüm odak geçişleri, ses odağı, overscan, bileşen kaldırma/kurulum ve HTTPS HayCast PWA doğrulanacak.
+
+## Dördüncü aşama: merkezi altyapıların sistem geneline uygulanması — 20.12.2026
+- `HayalCoreRuntime.kt`: hızlı yön/ses/kanal/ileri-geri/rakam tuşlarının yanlışlıkla bastırılmasını önleyen `isDiscreteDeduplicatedAction` izin listesi, `FocusMemoryStore` kaydırma çapası (`ScrollAnchor`, `rememberScroll`/`restoreScroll`), `LocalDisplayScale`, `HayalPerformancePolicy.allowPreview`, `HayalBackgroundTasks` bayat kilit süresi (`15 dk`) / `cancel` ve geliştirici odak HUD telemetrisi (`previousFocusedLabel`, `lastDirectionKey`, `lastCommandSource`, `lastKeyCode`, `lastTransitionMs`, `blockedDuplicateCount`) eklendi.
+- `MainActivity.kt` ve `TvHome.kt`: `LocalDisplayScale` ağaca sağlandı ve `HayalCenterShell` TV overscan güvenli yatay boşluğuna + `top_nav` odak hafızasına bağlandı; HayCast dedup yalnızca ayrık komutlara uygulandı; fiziksel DPAD tuşları HUD açıkken kaydedildi; güvenli mod dışında 30 sn çökmesiz çalışma sonrası `HayalDiagnostics.markCleanStart` çağrısı eklendi.
+- `HayTvPlayer.kt` ve `HayBookPage.kt`: merkezi `HayalAudioFocusCoordinator` oynatıcı (`Owner.PLAYER`) ve HayBook TTS (`Owner.HAYBOOK_TTS`) içine bağlandı; `HayBookPage` aktif kitap odak hafızasına bağlandı.
+- `SilentLiveCardPreview.kt`: canlı kart önizlemeleri `HayalPerformancePolicy.allowPreview` ile performans profili ve güvenli moda bağlandı.
+- `HayalCloudBackup.kt` ve `HayalUpdateManager.kt`: `HayalBackgroundTasks` kilitleri (`cloud_backup`, `update_check`) eklendi.
+- `HayalDriveClient.kt` (yeni): sahte oturum/sır olmadan sıfır-şişkinlik OkHttp tabanlı Google Drive API v3 `appDataFolder` REST istemcisi ve `HayalCastProtocol.readiness` durum kontrolü eklendi.
+- `HayalComponents.kt`: `verifySha256`, `isApiCompatible`, kurulum geçmişi (`recordInstallHistory`/`installHistory`) ve `openUninstaller` yardımcıları eklendi.
+- `HayalDiagnostics.kt` ve `SystemDiagnosticsHelper.kt`: `markCleanStart`, `isWidgetTempDisabled`, OAuth sırları ve özel kullanıcı dosya yolu maskeleme (`access_token`, `refresh_token`, `client_secret`, `/data/user/...`, `/storage/emulated/...`) eklendi.
+- `Phase4IntegrationTest.kt` eklendi.
+- [ ] Harici Google Cloud OAuth 2.0 istemci kimliği, Cast Receiver App ID ve canlı Cloudflare Wrangler PWA dağıtımı depo sahibi tarafından tamamlanacak.
+- [ ] Fiziksel TV/Box/Stick/Fire TV ve telefon cihazlarında ses odağı geçişleri (Player/TTS/Ezan), HUD telemetrisi, overscan boşlukları, hızlı yön tuşları, önizleme kapatma ve güvenli mod kurtarma doğrulanacak.
+
+## Üçüncü aşama: merkezi çekirdek, Coil önbellek, odak hafızası, güvenli mod ve ses odağı — 20.12.2026
+- `HayalCoreRuntime.kt` eklendi: `PerfProfile`/`HayalPerformancePolicy`, dinamik `HayalImageCache` (Coil bellek % / disk MB sınırları `Hafif`/`Dengeli`/`Yüksek kalite` ve `isLowRamDevice`'a bağlı), `DisplayScalePolicy`, `FocusMemoryStore`/`HayalFocusHub`, `FocusKeyDeduplicator`, `HayalAudioFocusCoordinator` (API 26+ `AudioFocusRequest`), `HayalBackgroundTasks`, `CrashLoopPolicy` ve dürüst `readExternalIntegrations`.
+- `HayalDiagnostics.kt`: 120 sn içinde 3+ çökmede kullanıcı verisi silmeden Güvenli Başlangıç Modu etkinleştirme/çıkma eklendi; anonim rapora Coil önbellek, aktif görev ve son odak geçiş özeti eklendi.
+- `MainActivity.kt`: açılışta `HayalImageCache.apply`, moda bağlı `content_refresh` aralığı ve çift çalışma kilidi, `onTrimMemory` gerçek Coil/AppCache temizliği, `Menu` ve `HayCast` komut dedup'u, `nav` odak hafızası, Güvenli Başlangıç kurtarma penceresi ve geliştirici odak HUD katmanı bağlandı.
+- `Perf.kt`: performans modu düğmeleri doğrudan `HayalImageCache.apply` çağıracak şekilde bağlandı; önbellek/ölçeklendirme, dış entegrasyonlar ve odak/güvenli mod panelleri eklendi.
+- `Advanced.kt`: ölü `"widgets" -> go("widgets")` kumanda kısayolu gerçek `"studio"` rotasına düzeltildi.
+- `PrayerQuran.kt`: `AdhanPlaybackService` merkezi `HayalAudioFocusCoordinator` ile bağlandı.
+- `HayalComponents.kt`: isteğe bağlı imzalı bileşenlere `isAbiCompatible` ZipFile ABI denetimi eklendi.
+- `CoreRuntimePoliciesTest.kt` ve `docs/MASTER_AUDIT_AND_CLOUD_SETUP.md` eklendi.
+- [ ] Doğrudan Google Drive API v3 OAuth ve Google Cast SDK için harici Google Cloud / Cast Developer Console yapılandırması gerekiyor (detaylar `docs/MASTER_AUDIT_AND_CLOUD_SETUP.md` içinde).
+- [ ] Gerçek TV/Box/Stick/Fire TV ve telefonda odak hafızası, ses odağı, `onTrimMemory`, güvenli mod, ABI bileşen yükleme ve canlı Cloudflare PWA dağıtımı doğrulanacak.
+
+## İkinci aşama: kumanda profili, açık uygulamalar, kategorili izinler, teşhis ve HayCast PWA — 20.12.2026
+- `SystemAccessHelper.kt` ve `SystemDiagnosticsHelper.kt` eklendi/genişletildi: tekrar hızı politikası (`DEFAULT_REPEAT_MS`, `REPEAT_OPTIONS`, `clampRepeatMs`), Türkçe kullanım süresi biçimlendirme, gizli bilgi maskeleme (`redactSensitiveDiagnostics`), `Gson` tabanlı doğrulanmış kumanda profil JSON kodlayıcısı (`RemoteProfileCodec`), korumalı sistem uygulaması kontrolü ve gerçek Android API tabanlı ağ/ses/ekran/giriş cihazı okumaları.
+- `Advanced.kt`: İlk aşamada `remoteNames` filtresi dışında kaldığı için gizli kalan 4 zamanlama satırı düzeltildi; `Tuş tekrar hızı`, `Bağlı giriş cihazları`, `Tuş testi`, `Profili dışa aktar` ve `Profili içe aktar` eklendi.
+- `Pages.kt`: `RecentAppsPage` üzerinde ön plan kullanım süresi, korumalı sistem uygulaması kilidi/rozeti, çoklu seçim modu ve `Bilgi` kısayolu eklendi; bildirim ayarları yönlendirmeleri `openSystemSettingsSafe` ile birleştirildi.
+- `AccessMedia.kt`: İzinler ve Sistem Erişimleri merkezi 10 kategori filtresiyle (`Temel`, `Bildirim`, `Medya`, `Kumanda`, `Launcher`, `Arka Plan`, `HayCast`, `HayPlayer`, `HayBook`, `Güncelleme`) düzenlendi.
+- `Perf.kt` ve `HayalDiagnostics.kt`: Performans laboratuvarına 3 mod (`Hafif`, `Dengeli`, `Yüksek kalite`), ağ/ses/ekran/giriş cihazı teşhis panelleri ve gizli bilgileri maskelenmiş anonim rapor paylaşımı eklendi.
+- HayCast PWA (3 kopya senkron): kullanıcı onaylı pano yapıştırma (`PANO`), Screen Wake Lock (`Ekran açık kalsın`), token/PIN tutmayan RTT bağlantılı geçmiş (`pwaHistory`) ve manuel önbellek temizleme (`pwaClearCache`) eklendi.
+- `SystemDiagnosticsAndCodecTest.kt` ile 2. aşama JVM birim testleri eklendi; mevcut ChatGPT modülleri (bulut yedekleme, 2 GB kayıt sınırı, parçalı güncelleme, HayBook sesi, TV/radyo ayrımı) korunmuştur.
+- [ ] Gerçek TV/Box/Stick/Fire TV ve telefonda kumanda profili aktarımı, çoklu seçimle durdurma kısıtları, HDMI/HDR/Surround okumaları, pano/Wake Lock/HTTPS PWA ve bildirim kanalları test edilecek.
+
+## Sistem, izin, kumanda, bildirim ve HayCast denetimi — 20.12.2026
+- `app/build.gradle.kts` içinde yerel debug imzası düzeltildi: `hayalSigningReady` doğru olduğunda mevcut `release` imzası, yalnızca yerel ortamda eksikse `debugConfig` kullanılır.
+- `SystemAccessHelper.kt` eklendi: gerçek API tabanlı izin durumu etiketleri (`Verildi`, `Verilmedi`, `Cihaz tarafından desteklenmiyor`), cihaz uyumlu sistem ayarı açma yedek zinciri (`openSystemSettingsSafe`), `RemoteTimingPolicy` ve `NotificationStateStore`.
+- `AndroidManifest.xml` içindeki yinelenen `application/vnd.apple.mpegurl` intent-filter bloğu kaldırıldı.
+- `AccessMedia.kt`, `HayalSetup.kt` ve `Pages.kt` ayar yönlendirmeleri `openSystemSettingsSafe` ile güçlendirildi; DND fallback çökme riski giderildi; kısıtlı ayar iletişim kutusu, bildirim izni başlatıcısı ve Fire TV/eski bildirim erişimi yedek intent'leri güvenli hale getirildi.
+- `HayalNotificationListener.kt`, `NotificationUi.kt`, `MainActivity.kt`, `TvHome.kt` ve `Pages.kt` içinde okundu/okunmadı rozet sayısı, açılan bildirimi otomatik okundu işaretleme, `Tümünü okundu say`, uygulama filtresi ve uygulama bazlı sessize alma eklendi.
+- `Advanced.kt`, `MainActivity.kt` ve `HayalRemoteAccessibilityService.kt` içinde uzun basma, çift basma, Menü çift basma ve Geri kurtarma süreleri ayarlanabilir hale getirildi (varsayılanlar korundu).
+- `haycast-pwa/` ve `cloudflare/haycast-relay/src/index.ts` dosyaları `app/src/main/assets/haycast/` (v62) ile eşitlendi; `scripts/check_haycast_remote.py` güncellendi ve doğrulandı.
+- [ ] Gerçek Android TV / Google TV / Mi Box / Mi Stick / Fire TV ve telefonda izin yönlendirmelerini, varsayılan launcher/açılış davranışını, kumanda tuş zamanlamalarını, Açık Uygulamalar ekranını, bildirim dinleyiciyi ve HTTPS HayCast PWA kurulumunu test et.
+- [ ] GitHub Actions üzerinde kalıcı `release` imzalı APK ve `androidTest` koşularını doğrula (bu ortamda `adb`, emülatör ve GitHub uzak deposu yoktur; hiçbir değişiklik GitHub'a gönderilmedi).
+
 ## HayBook güncel devam noktası — 20.12.2026
 - Tam ekran kitaplık, kapanır yan menü, üst arama ve filtre, okuma geçmişi, yatay kategori rafları ve kitap kapakları kodlandı. Beş özgün Türkçe kısa masal ilk açılışta çevrimdışı eklenir. Katalog rafları ilk beş farklı başlığı gösterir; katalog kayıtları indirme gerektirir.
 - HayUniverse ekranları ve kalıntı birim testi kaldırıldı; önceki #6605 derlemesi eski HayUniverseMathTest.kt nedeniyle başarısızdı. Yeni derleme sonucu henüz doğrulanmadı.
@@ -413,3 +478,23 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 - Fragman paneli TV'de metnin yanında, oynatma ve tam ekran butonu altında; raf yazıları döndürülmüş gerçek ölçülerle ortalanıyor. 6779 cihaz doğrulaması açık.
 - Arka plan kayıt planı WorkManager ile kalıcı; kullanıcı kayıt hakkı onayı, şifresiz HLS, kaynak/ebeveyn kilidi denetimi, 2 GB ve 2 saat sınırı, kayıt geçmişinde durum/iptal. Android zamanlama kesinliği ve fiziksel cihaz doğrulaması açık.
+
+
+## 21.12.2026 — Gemini sistem entegrasyonu (ayrı dal)
+- Gemini b2093ea kaynaklarından 40 birebir dosya ve dört üç yönlü birleştirme; ana dalın zamanlı kayıt, 2 GB/2 saat sınırı, raf başlığı, fragman paneli, CI ve imza yapılandırması korundu. AI Studio geçici yapıştırma dosyası ve Gradle wrapper aktarılmadı.
+- Compose 1.7 odak isteği gerçek onFocusChanged olayıyla doğrulanır; requester kaydı yalnız doğru nesneyi kabul eder, görünmez/devre dışı FocusBox odak/OK alamaz. Liste/grid/scroll durumu bölüm bazında yeniden oluşturulur; boş listeler hafızayı silmez; kategoride zorunlu sıfırlama kaldırıldı. Dialog kapanışında yeni modal veya kullanıcı hareketi eski dönüşü iptal eder; medya detay ve fragman guard, kanal rail requester entegrasyonu eklendi.
+- İki yeni JVM testi eklendi; CI ve cihaz sonucu henüz yok. Ekran dışı öğenin içerik kimliğiyle asenkron odağa geri getirilmesi, diğer ekranlardaki eksik odak bağlantıları, Google OAuth ve Cast açık.
+
+## 21.12.2026 — Gemini 95c72f4 seçici entegrasyonu
+- 6785 ve 6786 GitHub Debug/Release derlemeleri başarılı. Son odak düzenlemeleri ayrı entegrasyon dalında; ana dal bfd2283 yalnız durum belgesi güncellemesi içeriyor.
+- Ana ekran, ayarlar, uygulamalar, bildirimler, medya detayları ve HayPlayer kontrollerinin uyumlu odak bağlantıları aktarıldı. Dialog sıra dışı kapanışında kök açan hedef saklanır. Üç yeni JVM senaryosu ve mevcut motorla uyarlanmış altı Compose UI senaryosu eklendi.
+- İmza, Manifest izinleri, kayıt 2 GB/2 saat, çalışan fragman paneli ve ana dal korunur. Son değişikliklerde CI, tam JVM/Android test derlemesi ve fiziksel cihaz doğrulaması açık. Gemini'nin alternatif odak motoru birebir kopyalanmadı.
+
+## 21.12.2026 — Sistem izinleri ve ana dal uyumu
+- main bfd2283 durum kaydı birleştirildi. Önceki CI #6786 başarılı; d253b5d için yeni çalıştırma henüz oluşmamıştı.
+- Kurulum, izin merkezi ve Ayarlar aynı HOME rolü denetimini kullanır. Fire OS yönlendirme ile varsayılan HOME ayrıldı. Ayar intentleri paket görünürlüğü nedeniyle gereksiz engellenmez; bildirim ayarına paket bilgisi önce verilir. Android 14 tam/kısmi medya erişimi ayrıldı; PiP desteği izin olarak gösterilmez. Cihaz doğrulaması açık.
+
+## 21.12.2026 — Gemini ikinci paket, seçici aktarım
+- #6787 Debug ve imzalı Release CI başarılı; PR #26 çakışmasız. Gemini c39c804 Debug imza düzeltmesi kendi deposunda #7 ile doğrulanıyor.
+- IPTV kaynak dialogları, HayBook sınav sayfası, dizi detayları, widget/dock düzenlemeleri, kurulum odağı ve ortak düzenleyici kaydırma bağlantıları seçici aktarıldı. Android 13+ paket yayıncısı kaydı ve isteğe bağlı TV donanımı manifest ayarları eklendi.
+- Kalıcı imza/Gradle, mevcut kitap başlangıç kataloğu, kaldırılan modüller ve ana tema değişmeden korundu. Son CI ve cihaz testi açık. Gemini'nin diğer dosyaları ayrıca incelenecek.

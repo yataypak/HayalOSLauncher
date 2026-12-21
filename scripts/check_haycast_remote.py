@@ -22,8 +22,8 @@ assert "command('digit_'+i)" in html
 assert 'action.startsWith("digit_")' in server
 assert "mutableCommands.subscriptionCount.value == 0" in server
 scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
-assert len(scripts) == 1
-Path("/tmp/haycast-inline.js").write_text(scripts[0], encoding="utf-8")
+assert len(scripts) in (1, 2)
+Path("/tmp/haycast-inline.js").write_text("\n;\n".join(scripts), encoding="utf-8")
 import json
 worker = Path("cloudflare/haycast-relay/src/index.ts").read_text(encoding="utf-8")
 for constant, filename in (("UI_HTML", "index.html"), ("UI_MANIFEST", "manifest.webmanifest"), ("UI_SW", "sw.js"), ("UI_ICON", "icon.svg")):
@@ -38,7 +38,7 @@ for button in ("pwaClose","pwaRemote","pwaFull","pwaShortcuts","pwaUpdate","pwaI
 for preference in ("size","radius","gap","style","theme","background","labels","motion","haptics","layout","padHeight","keyHeight","openInput","longPress","doubleTap","deadzone","repeat","reconnect","autoUpdate","physicalKeys"):
     assert f"'{preference}'," in html, f"Missing settings editor: {preference}"
 assert "localStorage.setItem(prefsKey" in html and "normalizePrefs" in html and "applyPrefs()" in html
-assert "v61" in (base / "sw.js").read_text(encoding="utf-8")
+assert "v62" in (base / "sw.js").read_text(encoding="utf-8")
 print("Validated advanced preferences, local persistence and drawer bindings.")
 
 # V8 groups, keyboard and Android section routes.

@@ -115,7 +115,7 @@ fun QuickSettingsDialog(ui: UiCtx, onDismiss: () -> Unit) {
     var muted by remember { mutableStateOf(try { audio.isStreamMute(AudioManager.STREAM_MUSIC) } catch (_: Exception) { false }) }
     var expandedQuickTile by remember { mutableStateOf<String?>(null) }
     val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(80); try { fr.requestFocus() } catch (_: Exception) {} }
+    HayalDialogFocusGuard("quick_settings_dialog", firstFocusRequester = fr)
     val s = ui.live.stats
     val btOn = ui.live.bluetooth
     fun sync() {
@@ -239,6 +239,7 @@ fun NoteDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit)
     val h = LocalTheme.current.hues
     var text by remember { mutableStateOf(initial) }
     val (noteEditing, noteKeyboardGate) = rememberTvKeyboardGate()
+    HayalDialogFocusGuard("note_dialog")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(themeColor(Color(0xF2101828), LocalTheme.current)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Kişisel not", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)

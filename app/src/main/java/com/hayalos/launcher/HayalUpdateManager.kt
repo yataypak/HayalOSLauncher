@@ -960,17 +960,22 @@ class HayalUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
         val app = applicationContext
         val prefs = app.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("auto_check", true)) return Result.success()
-        val check = HayalUpdateManager.checkForUpdate(app)
-        if (check.failed) return Result.retry()
-        val release = check.release ?: return Result.success()
-        prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
-        if (HayalUpdateManager.compareVersions(release.tag, BuildConfig.VERSION_NAME) > 0) {
-            val previous = prefs.getString("last_notified_tag_v2", "").orEmpty()
-            if (release.tag != previous && HayalUpdateManager.notifyUpdate(app, release)) {
-                prefs.edit().putString("last_notified_tag_v2", release.tag).apply()
+        if (!HayalBackgroundTasks.tryStart("update_check", TaskKind.UPDATE)) return Result.success()
+        return try {
+            val check = HayalUpdateManager.checkForUpdate(app)
+            if (check.failed) return Result.retry()
+            val release = check.release ?: return Result.success()
+            prefs.edit().putLong("last_auto_check", System.currentTimeMillis()).apply()
+            if (HayalUpdateManager.compareVersions(release.tag, BuildConfig.VERSION_NAME) > 0) {
+                val previous = prefs.getString("last_notified_tag_v2", "").orEmpty()
+                if (release.tag != previous && HayalUpdateManager.notifyUpdate(app, release)) {
+                    prefs.edit().putString("last_notified_tag_v2", release.tag).apply()
+                }
             }
+            Result.success()
+        } finally {
+            HayalBackgroundTasks.finish("update_check")
         }
-        return Result.success()
     }
 }
 

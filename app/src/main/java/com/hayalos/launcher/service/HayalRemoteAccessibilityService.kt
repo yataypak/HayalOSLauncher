@@ -39,7 +39,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     private var lastBackPackage=""
     private var lastBackAt=0L
     private var backCount=0
-    private val routedMenuKeys=mutableSetOf<Pair<Int,Int>>()
+    private val routedMenuKeys=mutableMapOf<Pair<Int,Int>,Long>()
     private val escapeHandler=android.os.Handler(android.os.Looper.getMainLooper())
     private fun escapeEnabled()=escapePrefs.getBoolean("longBackHome",true)
     private fun externalPackage():String {
@@ -71,12 +71,13 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         // Secondary route for physical MENU, only while HayalOS owns the focused window.
         if(com.hayalos.launcher.isHayalMenuKey(event)||event.keyCode==android.view.KeyEvent.KEYCODE_APP_SWITCH){
             val id=event.deviceId to event.keyCode
-            if(event.action==android.view.KeyEvent.ACTION_UP&&routedMenuKeys.remove(id)){
+            if(event.action==android.view.KeyEvent.ACTION_UP&&routedMenuKeys[id]==event.downTime){
+                routedMenuKeys.remove(id)
                 com.hayalos.launcher.MainActivity.routeMenuFromAccessibility(event);return true
             }
             if(event.action==android.view.KeyEvent.ACTION_DOWN){
-                if(event.repeatCount>0&&id in routedMenuKeys)return true
-                if(event.repeatCount==0&&com.hayalos.launcher.MainActivity.routeMenuFromAccessibility(event)){routedMenuKeys.add(id);return true}
+                if(routedMenuKeys[id]==event.downTime)return true
+                if(event.repeatCount==0&&!event.isCanceled&&com.hayalos.launcher.MainActivity.routeMenuFromAccessibility(event)){routedMenuKeys[id]=event.downTime;return true}
             }
         }
         val isBack=com.hayalos.launcher.isHayalBackKey(event)
@@ -86,7 +87,10 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                     escapeFired=false;escapeDownAt=android.os.SystemClock.elapsedRealtime()
                     escapePackage=externalPackage()
                     escapeHandler.removeCallbacks(escapeHome)
-                    if(escapePackage.isNotBlank())escapeHandler.postDelayed(escapeHome,1200)
+                    val backEscapeMs = com.hayalos.launcher.RemoteTimingPolicy.clampBackEscape(
+                        escapePrefs.getLong("longBackHomeMs", com.hayalos.launcher.RemoteTimingPolicy.DEFAULT_BACK_ESCAPE_MS)
+                    )
+                    if(escapePackage.isNotBlank())escapeHandler.postDelayed(escapeHome,backEscapeMs)
                 }
                 android.view.KeyEvent.ACTION_UP->{
                     escapeHandler.removeCallbacks(escapeHome)

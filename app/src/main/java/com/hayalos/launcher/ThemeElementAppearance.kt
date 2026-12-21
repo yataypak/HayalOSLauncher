@@ -350,6 +350,7 @@ fun ThemeElementAppearanceDialog(
     previewModel: Any? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    HayalDialogFocusGuard("appearance_${themeId}_${elementId}")
     var appearance by remember(themeId, elementId, defaultRadius) {
         mutableStateOf(ThemeElementAppearancePrefs.get(context, themeId, elementId, defaultRadius))
     }

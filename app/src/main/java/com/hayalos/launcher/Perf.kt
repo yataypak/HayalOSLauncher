@@ -74,7 +74,10 @@ private fun perfReport(ctx: Context, ui: UiCtx): String {
     sb.appendLine("Tüm uygulamalar yüklenene kadar: " + Perf.fmt(Perf.allAppsMs) + " (" + Perf.appCount + " uygulama)")
     sb.appendLine("Ana ekran hazır: " + Perf.fmt(Perf.homeMs))
     sb.appendLine("Önbellekteki uygulama kartı: " + AppCache.size())
-    sb.appendLine("Profil: " + (if (ui.cfg.lite.value) "Performans tasarrufu" else "Normal"))
+    sb.appendLine("Coil görsel önbellek: " + mb(HayalImageCache.memoryUsedBytes()) + " bellek / " + mb(HayalImageCache.diskUsedBytes(ctx)) + " disk (bütçe: " + HayalImageCache.currentBudget.coilDiskCacheMb + " MB)")
+    sb.appendLine("Aktif arka plan görevleri: " + HayalBackgroundTasks.activeTasks().joinToString().ifBlank { "yok" })
+    sb.appendLine("Güvenli mod: " + (if (HayalDiagnostics.isSafeModeActive(ctx)) "aktif" else "kapalı"))
+    sb.appendLine("Profil: " + HayalImageCache.currentBudget.profile.label)
     return sb.toString()
 }
 
@@ -96,7 +99,8 @@ fun PerfLabPage(ui: UiCtx, onBack: () -> Unit) {
     val lite = c.lite.value
     val uptime = if (tick >= 0) Perf.since() else 0L
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState())) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "perf") {
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberHayalScrollState("perf_scroll"))) {
         PageHeader("Performance Lab", "Gerçek ölçümler • süreç başlangıcından itibaren • sahte değer gösterilmez", onBack)
         Panel(Modifier.fillMaxWidth(), "Bellek") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -120,28 +124,131 @@ fun PerfLabPage(ui: UiCtx, onBack: () -> Unit) {
             Text("Son yeniden yükleme: " + Perf.fmt(Perf.lastLoadMs) + " • süreç ömrü: " + Perf.fmt(uptime), color = Ink.muted, fontSize = 11.sp)
         }
         Spacer(Modifier.padding(4.dp))
-        Panel(Modifier.fillMaxWidth(), "Profil: " + (if (lite) "Performans tasarrufu" else "Normal")) {
+        val perfMode = when {
+            lite -> 0
+            c.glass.intValue >= 2 && c.anim.value -> 2
+            else -> 1
+        }
+        Panel(Modifier.fillMaxWidth(), "Profil: " + when (perfMode) { 0 -> "Hafif (Tasarruf)"; 2 -> "Yüksek kalite"; else -> "Dengeli" }) {
             Text(
-                "Tasarruf profili animasyonu, açılış animasyonunu ve cam efektini kapatır; sistem durumu ve medya sorgularını daha seyrek yapar.",
+                "Hafif mod düşük donanımlı Mi Box / Mi Stick için animasyon ve cam efektlerini kapatır; tema ve kullanıcı verileri korunur.",
                 color = Ink.muted, fontSize = 11.sp
             )
             Spacer(Modifier.padding(3.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassButton("Normal profil", Icons.Rounded.Home, selected = !lite) { c.perfNormal() }
-                GlassButton("Performans tasarrufu", Icons.Rounded.Tune, selected = lite) { c.perfSaver() }
+                GlassButton("Hafif", Icons.Rounded.Tune, selected = perfMode == 0) {
+                    c.perfSaver()
+                    HayalImageCache.apply(ctx, PerfProfile.LIGHT, HayalDiagnostics.isSafeModeActive(ctx))
+                }
+                GlassButton("Dengeli", Icons.Rounded.Home, selected = perfMode == 1) {
+                    c.perfNormal()
+                    c.setInt("motionSpeed", c.motionSpeed, 1)
+                    HayalImageCache.apply(ctx, PerfProfile.BALANCED, HayalDiagnostics.isSafeModeActive(ctx))
+                }
+                GlassButton("Yüksek kalite", Icons.Rounded.Tune, selected = perfMode == 2) {
+                    c.setBool("lite", c.lite, false)
+                    c.setBool("anim", c.anim, true)
+                    c.setBool("boot", c.boot, true)
+                    c.setInt("glass", c.glass, 2)
+                    c.setInt("focusGrow", c.focusGrow, 2)
+                    c.setInt("motionSpeed", c.motionSpeed, 2)
+                    HayalImageCache.apply(ctx, PerfProfile.HIGH, HayalDiagnostics.isSafeModeActive(ctx))
+                }
+            }
+            Text(
+                "Aktif bütçe: Coil bellek %${(HayalImageCache.currentBudget.coilMemoryPercent * 100).toInt()} • Disk ${HayalImageCache.currentBudget.coilDiskCacheMb} MB • Animasyon ölçeği ${HayalImageCache.currentBudget.animationScale} • Yenileme ${HayalImageCache.currentBudget.contentRefreshIntervalMs / 3_600_000L} sa",
+                color = Ink.muted, fontSize = 10.sp
+            )
+        }
+        val netSnap = remember(tick / 5) { readNetworkSnapshot(ctx) }
+        val audioSnap = remember(tick / 5) { readAudioCapabilities(ctx) }
+        val displaySnap = remember(tick / 10) { readDisplayCapabilities(ctx) }
+        val inputDevices = remember(tick / 10) { readConnectedInputDevices() }
+        Spacer(Modifier.padding(4.dp))
+        Panel(Modifier.fillMaxWidth(), "Ağ ve bağlantı teşhisi") {
+            Text("Bağlantı türü: ${netSnap.transportLabel} • İnternet: ${if (netSnap.hasInternet) "var" else "yok"}", color = Ink.text, fontSize = 11.sp)
+            Text("Yerel IP: ${netSnap.localIpv4} • Ölçülü ağ: ${if (netSnap.isMetered) "evet" else "hayır"} • Bluetooth donanımı: ${if (netSnap.bluetoothSupported) "var" else "yok"}", color = Ink.muted, fontSize = 10.sp)
+        }
+        Spacer(Modifier.padding(4.dp))
+        Panel(Modifier.fillMaxWidth(), "Ses ve görüntü uyumluluğu") {
+            Text("Ekran: ${displaySnap.widthPx}×${displaySnap.heightPx} @ ${"%.1f".format(Locale.US, displaySnap.refreshRateHz)} Hz (${displaySnap.supportedModeCount} mod)", color = Ink.text, fontSize = 11.sp)
+            Text("HDR desteği: ${displaySnap.hdrLabels.joinToString().ifBlank { "Cihaz tarafından bildirilmedi / desteklenmiyor" }}", color = Ink.muted, fontSize = 10.sp)
+            Text("Ses çıkışı: ${audioSnap.outputLabels.joinToString()} • Seviye: %${audioSnap.volumePercent}${if (audioSnap.isMuted) " (sessiz)" else ""}", color = Ink.text, fontSize = 11.sp)
+            Text("Surround formatları: ${audioSnap.surroundFormats.joinToString().ifBlank { "Bildirilmedi / yalnızca stereo" }}", color = Ink.muted, fontSize = 10.sp)
+        }
+        Spacer(Modifier.padding(4.dp))
+        Panel(Modifier.fillMaxWidth(), "Bağlı giriş cihazları (${inputDevices.size})") {
+            if (inputDevices.isEmpty()) {
+                Text("Harici veya fiziksel giriş cihazı bildirilmedi.", color = Ink.muted, fontSize = 10.sp)
+            } else {
+                inputDevices.take(8).forEach { dev ->
+                    Text("• ${dev.name} — ${dev.category}${if (dev.isExternal) " (Harici)" else ""}", color = Ink.muted, fontSize = 10.sp)
+                }
+            }
+        }
+        val integrations = remember(tick / 10) { readExternalIntegrations(ctx) }
+        val scaleSpec = remember(displaySnap) {
+            val fam = detectDeviceFamily(ctx)
+            val isTv = ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+                fam.contains("TV", ignoreCase = true) || fam.contains("Mi Box", ignoreCase = true)
+            DisplayScalePolicy.resolve(displaySnap.widthPx, displaySnap.heightPx, isTv)
+        }
+        val safeModeActive = remember(tick / 5) { HayalDiagnostics.isSafeModeActive(ctx) }
+        val coilMemUsedMb = remember(tick / 2) { HayalImageCache.memoryUsedBytes() / 1_048_576L }
+        val coilMemMaxMb = remember(tick / 2) { HayalImageCache.memoryMaxBytes() / 1_048_576L }
+        val coilDiskUsedMb = remember(tick / 5) { HayalImageCache.diskUsedBytes(ctx) / 1_048_576L }
+        val activeTasks = remember(tick / 2) { HayalBackgroundTasks.activeTasks() }
+        Spacer(Modifier.padding(4.dp))
+        Panel(Modifier.fillMaxWidth(), "Görsel önbellek ve ekran ölçeklendirme") {
+            Text("Coil bellek: $coilMemUsedMb MB / $coilMemMaxMb MB • Disk: $coilDiskUsedMb MB / ${HayalImageCache.currentBudget.coilDiskCacheMb} MB", color = Ink.text, fontSize = 11.sp)
+            Text("Ekran sınıfı: ${scaleSpec.scaleClass.label} • Güvenli kenar: ${scaleSpec.safeHorizontalPaddingDp}×${scaleSpec.safeVerticalPaddingDp} dp • ABI: ${integrations.primaryAbi}", color = Ink.muted, fontSize = 10.sp)
+            Text("Aktif arka plan görevleri: ${if (activeTasks.isEmpty()) "yok" else activeTasks.joinToString()}", color = Ink.muted, fontSize = 10.sp)
+        }
+        Spacer(Modifier.padding(4.dp))
+        Panel(Modifier.fillMaxWidth(), "Dış entegrasyonlar ve bileşenler (gerçek durum)") {
+            Text("Google Play Hizmetleri: ${if (integrations.playServicesInstalled) "kurulu" else "yok"} • Ses tanıma (Android): ${if (integrations.speechRecognitionAvailable) "var" else "yok"} • Vosk bileşeni: ${if (integrations.voskComponentInstalled) "kurulu" else "kurulu değil"}", color = Ink.text, fontSize = 10.sp)
+            Text("Google Drive yedekleme (SAF/AES-GCM): ${if (integrations.driveBackupSafEnabled) "etkin" else "kapalı"} • Doğrudan Drive API v3 OAuth: ${if (integrations.driveDirectOAuthConfigured) "hazır" else "harici Google Cloud OAuth yapılandırması gerekli"}", color = Ink.muted, fontSize = 10.sp)
+            Text("Google Cast SDK: ${if (integrations.castSdkBundled) "etkin" else "yerleşik değil (HayCast yerel/röle bağlantısı kullanılır)"}", color = Ink.muted, fontSize = 10.sp)
+        }
+        Spacer(Modifier.padding(4.dp))
+        Panel(Modifier.fillMaxWidth(), "Odak hafızası ve güvenli başlangıç") {
+            Text("Son odak: ${HayalFocusHub.lastFocusedLabel.value} • Güvenli başlangıç modu: ${if (safeModeActive) "AKTİF (çökme koruması)" else "normal"}", color = Ink.text, fontSize = 10.sp)
+            val recentFocus = HayalFocusHub.recentTransitions().take(5).joinToString(" ← ")
+            if (recentFocus.isNotBlank()) Text("Geçişler: $recentFocus", color = Ink.muted, fontSize = 9.sp)
+            Spacer(Modifier.padding(3.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton(if (HayalFocusHub.debugOverlayEnabled.value) "Odak teşhisi: Açık" else "Odak teşhisi: Kapalı", Icons.Rounded.Tune, selected = HayalFocusHub.debugOverlayEnabled.value) {
+                    HayalFocusHub.debugOverlayEnabled.value = !HayalFocusHub.debugOverlayEnabled.value
+                }
+                if (safeModeActive) {
+                    GlassButton("Normal moda dön", Icons.Rounded.Home) {
+                        HayalDiagnostics.exitSafeMode(ctx)
+                        Toast.makeText(ctx, "Güvenli mod kapatıldı. Değişiklikler bir sonraki açılışta tam uygulanır.", Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
         }
         Spacer(Modifier.padding(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassButton("Önbelleği temizle ve yeniden yükle", Icons.Rounded.Delete) {
+                HayalImageCache.clearAll(ctx)
                 ui.reload(); System.gc()
-                Toast.makeText(ctx, "Önbellek temizlendi, uygulamalar yeniden yükleniyor", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "Görsel ve uygulama önbelleği temizlendi", Toast.LENGTH_SHORT).show()
             }
             GlassButton("Raporu dosyaya yaz", Icons.Rounded.Edit) {
                 val f = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "hayalos-perf-report.txt")
-                val ok = try { f.writeText(perfReport(ctx, ui)); true } catch (_: Exception) { false }
+                val ok = try { f.writeText(redactSensitiveDiagnostics(perfReport(ctx, ui))); true } catch (_: Exception) { false }
                 Toast.makeText(ctx, if (ok) "Rapor yazıldı: " + f.absolutePath else "Rapor yazılamadı", Toast.LENGTH_LONG).show()
             }
+            GlassButton("Anonim rapor paylaş", Icons.Rounded.Tune) {
+                runCatching {
+                    HayalDiagnostics.setShareConsent(ctx, true)
+                    ctx.startActivity(HayalDiagnostics.createShareIntent(ctx))
+                }.onFailure {
+                    Toast.makeText(ctx, "Paylaşım uygulaması bulunamadı.", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
+    }
     }
 }

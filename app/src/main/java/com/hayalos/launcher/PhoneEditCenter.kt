@@ -163,8 +163,9 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "haycast") {
     Column(
-        Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).verticalScroll(rememberHayalScrollState("haycast_scroll")).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader("HayCast", "Kumanda, cihazlar, ekran paylaşımı ve dosyalar", onBack)
@@ -475,6 +476,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         var allowPlayer by remember(device.id) { mutableStateOf("player" in device.scopes) }
         var allowContent by remember(device.id) { mutableStateOf("content" in device.scopes) }
         var allowMedia by remember(device.id) { mutableStateOf("media" in device.scopes) }
+        HayalDialogFocusGuard("haycast_edit_${device.id}")
         AlertDialog(
             onDismissRequest = { editingDevice = null },
             title = { Text("Cihaz izinlerini düzenle") },
@@ -550,6 +552,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         var allowPlayer by remember(pairing.id) { mutableStateOf(false) }
         var allowContent by remember(pairing.id) { mutableStateOf(false) }
         var allowMedia by remember(pairing.id) { mutableStateOf(false) }
+        HayalDialogFocusGuard("haycast_pair_${pairing.id}")
         AlertDialog(
             onDismissRequest = {
                 HayTvPhoneRemote.rejectPairing(pairing.id)
@@ -613,5 +616,6 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 }) { Text("Reddet") }
             }
         )
+    }
     }
 }

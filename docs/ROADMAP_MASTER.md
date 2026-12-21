@@ -52,6 +52,7 @@
 
 - [ ] Android dosya seçicisi ve desteklenen USB sağlayıcıları; video/sesin HayPlayer'a aktarımı, belge açma, izin reddi ve dosya kaldırılması senaryoları.
 - [ ] Kumanda, bağlantı, ekran paylaşımı ve aktarımın fiziksel cihaz testleri; onaylı İmparator tasarımının uygulanması.
+- [ ] v62 HayCast PWA kurulum istemi ve çevrimdışı önbellek davranışının gerçek HTTPS telefon/tarayıcı üzerinde doğrulanması.
 - [ ] HayStore ve yerleşik Oyun Merkezi artık kapsam dışı; yeni geliştirme yapılmaz.
 
 ## 6. Ayarlar — eksik/çalışmayan kontroller
@@ -59,6 +60,12 @@
 - [ ] Ayar ekranlarını bölüm bölüm denetle; aynı ayarın birden fazla yerde görünmesini önle.
 - [ ] Her ayarın gerçekten ilgili davranışı değiştirdiğini ve uygulama yeniden açıldığında korunduğunu test et.
 - [ ] İlk açılış izinleri ve bildirim izinlerinin açıklama/izin akışını doğrula.
+- [ ] Mi Box, Mi Stick, Google TV, Fire TV ve telefonda İzinler ve Sistem Erişimleri merkezi alternatif ayar yönlendirmelerini, 10 kategori filtresini, varsayılan launcher davranışını ve ayarlanabilir kumanda basış/tekrar süreleri ile profil JSON içe/dışa aktarımını gerçek cihazlarda doğrula.
+- [ ] Açık Uygulamalar ekranında kullanım süresi, korumalı sistem uygulaması uyarısı, çoklu seçim ve Performans Laboratuvarı (`Hafif`/`Dengeli`/`Yüksek kalite`) ile Coil önbellek/ses/HDR/ağ/odak/güvenli mod/anonim rapor panellerini gerçek cihazda doğrula.
+- [ ] Doğrudan Google Drive API v3 yedekleme (`drive.appdata`/`drive.file`) ve Google Cast SDK/Receiver için harici konsol yapılandırmalarını tamamla (`docs/MASTER_AUDIT_AND_CLOUD_SETUP.md`).
+- [ ] `AdhanPlaybackService` + HayPlayer + HayBook TTS arasında `HayalAudioFocusCoordinator` geçişlerini, önizleme profil kapatmasını (`SilentLiveCardPreview`), `LocalDisplayScale` TV overscan boşluklarını ve çökme sonrası Güvenli Başlangıç kurtarma / 30 sn temiz açılış sıfırlamasını gerçek cihazda test et.
+- [ ] Geliştirici odak HUD katmanında fiziksel ve HayCast yön/ses/kanal tuşlarının düşürülmeden çalıştığını, ayrık komut dedup sayacını, `HayalComponents` SHA-256/API/kurulum geçmişi ve `HayalBackgroundTasks` bayat kilit kurtarmasını cihaz üzerinde doğrula.
+- [ ] Bildirim merkezinde okundu/okunmadı rozeti, uygulama filtresi ve uygulama bazlı sessize alma davranışını gerçek bildirim dinleyici bağlantısıyla test et.
 - [ ] Kullanılmayan veya artık başka bölüme taşınmış eski ayar kalıntılarını temizle.
 - [ ] Kaldırılması kararlaştırılmış Su Asistanı ve Web Browser menülerini geri ekleme.
 

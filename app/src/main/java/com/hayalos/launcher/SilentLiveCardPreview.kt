@@ -35,14 +35,21 @@ internal object CardPreviewCoordinator {
  * Sessiz canlı kanal önizlemesi. Bu composable yalnızca kart odaktayken/üzerindeyken
  * oluşturulur; odak ayrılınca oynatıcı serbest bırakılır ve arka planda yayın sürmez.
  */
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun SilentLiveCardPreview(streamUrl: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val previewAllowed = remember(context) {
+        HayalPerformancePolicy.allowPreview(
+            HayalImageCache.currentBudget.profile,
+            HayalDiagnostics.isSafeModeActive(context)
+        )
+    }
+    if (!previewAllowed) return
     val token = remember(streamUrl) { Any() }
     LaunchedEffect(token) { CardPreviewCoordinator.claim(token) }
     DisposableEffect(token) { onDispose { CardPreviewCoordinator.release(token) } }
     if (CardPreviewCoordinator.isActive(token)) {
-        val context = LocalContext.current
         var failed by remember(streamUrl) { mutableStateOf(false) }
         val player = remember(streamUrl) {
             ExoPlayer.Builder(context).build().apply {

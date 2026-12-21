@@ -82,11 +82,12 @@ private val setupChapters = listOf(
 )
 
 private fun setupSystem(ctx: Context, action: String, packageUri: Boolean = false) {
-    val intent = Intent(action).apply { if (packageUri) data = Uri.parse("package:" + ctx.packageName) }
-    if (runCatching { ctx.startActivity(intent) }.isFailure) {
-        runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
-        Toast.makeText(ctx, "Bu cihazda ilgili ekran bulunamadı. Cihaz ayarlarından kontrol edin.", Toast.LENGTH_LONG).show()
-    }
+    openSystemSettingsSafe(
+        context = ctx,
+        primaryAction = action,
+        packageUri = packageUri,
+        helpOnFailure = "Bu cihazda ilgili sistem ekranı bulunamadı. Cihaz ayarlarından manuel kontrol edin."
+    )
 }
 
 /** Layout and palette preview; no media requests or permission side effects. */
@@ -163,11 +164,13 @@ private fun SetupThemePicker(ui: UiCtx) {
 
 @Composable
 fun ThemeInstallPage(ui: UiCtx, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(homeBackgroundBrush(LocalTheme.current)).padding(18.dp).verticalScroll(rememberScrollState()),
+    CompositionLocalProvider(LocalFocusSection provides "theme_gallery") {
+    Column(Modifier.fillMaxSize().background(homeBackgroundBrush(LocalTheme.current)).padding(18.dp).verticalScroll(rememberHayalScrollState("theme_gallery_scroll")),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         PageHeader("Tema galerisi", "Aynı düzen, farklı renk ve arka planlar. İzinler ve kurulum korunur.", onBack)
         SetupThemePicker(ui)
         GlassButton("Tamam", Icons.Rounded.CheckCircle, onClick = onBack)
+    }
     }
 }
 
@@ -275,16 +278,22 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
     fun askMany(permissions: Array<String>) { runCatching { multiple.launch(permissions) }.onFailure { setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) } }
     fun status(value: Boolean) = if(value) "Açık" else "Kapalı · isteğe bağlı"
     val nextFocus = remember { FocusRequester() }
-    LaunchedEffect(step) { delay(320); runCatching { nextFocus.requestFocus() } }
+    LaunchedEffect(step) {
+        val epoch = HayalFocusHub.userNavigationEpoch()
+        delay(120)
+        if (!skipDialog && HayalFocusHub.dialogStack.depth() == 0 && HayalFocusHub.userNavigationEpoch() == epoch) {
+            nextFocus.safeRequest()
+        }
+    }
     BackHandler { if(step>0) step-- else if(completedInitially) onExit() else skipDialog=true }
     val checks = remember(refresh) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val pm = ctx.packageManager
-        val files = mediaPermissions()
+        val files = fullMediaPermissions()
         val loc = granted(ctx,Manifest.permission.ACCESS_COARSE_LOCATION) || granted(ctx,Manifest.permission.ACCESS_FINE_LOCATION)
         val media = files.count { granted(ctx,it) }
         val battery = runCatching { (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName) }.getOrDefault(false)
-        val home = runCatching { pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName }.getOrDefault(false)
+        val home = readHomeRoleState(ctx) == SystemAccessState.GRANTED
         val alarm = Build.VERSION.SDK_INT < 31 || runCatching { (ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms() }.getOrDefault(false)
         val nearby = Build.VERSION.SDK_INT < 31 || (granted(ctx,Manifest.permission.BLUETOOTH_CONNECT) && granted(ctx,Manifest.permission.BLUETOOTH_ADVERTISE))
         val requested = runCatching { pm.getPackageInfo(ctx.packageName,PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toSet() }.getOrDefault(emptySet())
@@ -292,6 +301,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
             accessibilityServiceEnabled(ctx,com.hayalos.launcher.service.FireTvHomeRedirectService::class.java),home,alarm,nearby,battery,pm.canRequestPackageInstalls(),granted(ctx,Manifest.permission.RECORD_AUDIO),requested)
     }
     val theme = LocalTheme.current
+    CompositionLocalProvider(LocalFocusSection provides "hayal_setup_step_$step") {
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))) {
         val wide = maxWidth >= 680.dp
         val short = maxHeight < 400.dp
@@ -324,7 +334,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                 val chapter=setupChapters[active]
                 val content: @Composable ()->Unit = {
                     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(Color(0xE6263646),Color(0xE60D1722))))
-                        .border(1.dp,Color(0xFF64788D),RoundedCornerShape(16.dp)).verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                        .border(1.dp,Color(0xFF64788D),RoundedCornerShape(16.dp)).verticalScroll(rememberHayalScrollState("hayal_setup_step_$active")).padding(12.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
                         Text(chapter.title,color=Color.White,fontSize=if(wide)25.sp else 21.sp,fontWeight=FontWeight.Bold)
                         Text(chapter.description,color=Color(0xFFD2DEEA),fontSize=12.sp,lineHeight=18.sp)
                         when(active){
@@ -398,6 +408,20 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
             }
         }
     }
-    if(skipDialog)AlertDialog(onDismissRequest={skipDialog=false},title={Text("Kurulumu daha sonra tamamla")},text={Text("HayalOS şimdi açılır. İzinleri ve kurulum rehberini Ayarlar'dan yeniden açabilirsiniz.")},confirmButton={TextButton(onClick={skipDialog=false;finishSetup()}){Text("HayalOS'u aç")}},dismissButton={TextButton(onClick={skipDialog=false}){Text("Kuruluma dön")}})
+    }
+    if(skipDialog)AlertDialog(
+        onDismissRequest={skipDialog=false},
+        title={
+            HayalDialogFocusGuard("hayal_setup_skip_dialog")
+            Text("Kurulumu daha sonra tamamla")
+        },
+        text={
+            CompositionLocalProvider(LocalFocusSection provides "hayal_setup_skip_dialog"){
+                Text("HayalOS şimdi açılır. İzinleri ve kurulum rehberini Ayarlar'dan yeniden açabilirsiniz.")
+            }
+        },
+        confirmButton={TextButton(onClick={skipDialog=false;finishSetup()}){Text("HayalOS'u aç")}},
+        dismissButton={TextButton(onClick={skipDialog=false}){Text("Kuruluma dön")}}
+    )
 }
 private data class SetupChecks(val location:Boolean,val media:Int,val mediaTotal:Int,val notifications:Boolean,val listener:Boolean,val remote:Boolean,val fire:Boolean,val home:Boolean,val alarm:Boolean,val nearby:Boolean,val battery:Boolean,val install:Boolean,val mic:Boolean,val requested:Set<String>)

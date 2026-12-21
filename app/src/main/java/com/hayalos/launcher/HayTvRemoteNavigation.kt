@@ -124,26 +124,36 @@ internal fun HayTvAlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    properties: DialogProperties = DialogProperties()
+    properties: DialogProperties = DialogProperties(),
+    dialogId: String = ""
 ) {
-    AlertDialog(onDismissRequest = onDismissRequest, modifier = modifier.hayTvGamepadDialogKeys(),
-        confirmButton = {
-            RegisterHayTvDialogWindow()
-            confirmButton()
-        },
-        dismissButton = dismissButton, icon = icon, title = title, text = text,
-        containerColor = containerColor, properties = properties)
+    val resolvedId = dialogId.ifBlank { "haytv_alert_${Integer.toHexString(currentCompositeKeyHash)}" }
+    HayalDialogFocusGuard(dialogId = resolvedId)
+    CompositionLocalProvider(LocalFocusSection provides resolvedId) {
+        AlertDialog(onDismissRequest = onDismissRequest, modifier = modifier.hayTvGamepadDialogKeys(),
+            confirmButton = {
+                RegisterHayTvDialogWindow()
+                confirmButton()
+            },
+            dismissButton = dismissButton, icon = icon, title = title, text = text,
+            containerColor = containerColor, properties = properties)
+    }
 }
 
 @Composable
 internal fun HayTvDialog(
     onDismissRequest: () -> Unit,
     properties: DialogProperties = DialogProperties(),
+    dialogId: String = "",
     content: @Composable () -> Unit
 ) {
+    val resolvedId = dialogId.ifBlank { "haytv_dialog_${Integer.toHexString(currentCompositeKeyHash)}" }
     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
+        HayalDialogFocusGuard(dialogId = resolvedId)
         RegisterHayTvDialogWindow()
-        Box(Modifier.hayTvGamepadDialogKeys()) { content() }
+        CompositionLocalProvider(LocalFocusSection provides resolvedId) {
+            Box(Modifier.hayTvGamepadDialogKeys()) { content() }
+        }
     }
 }
 

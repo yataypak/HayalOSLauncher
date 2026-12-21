@@ -405,6 +405,124 @@ class AdvancedPrefs(context: Context) {
         saveValue(key, action)
     }
 
+    private var remoteTimingRevision by mutableStateOf(0)
+
+    fun remoteLongPressMs(): Long {
+        remoteTimingRevision
+        return RemoteTimingPolicy.clampLongPress(p.getLong("remote_long_press_ms", RemoteTimingPolicy.DEFAULT_LONG_PRESS_MS))
+    }
+
+    fun setRemoteLongPressMs(ms: Long) {
+        p.edit().putLong("remote_long_press_ms", RemoteTimingPolicy.clampLongPress(ms)).apply()
+        remoteTimingRevision++
+    }
+
+    fun remoteDoublePressMs(): Long {
+        remoteTimingRevision
+        return RemoteTimingPolicy.clampDoublePress(p.getLong("remote_double_press_ms", RemoteTimingPolicy.DEFAULT_DOUBLE_PRESS_MS))
+    }
+
+    fun setRemoteDoublePressMs(ms: Long) {
+        p.edit().putLong("remote_double_press_ms", RemoteTimingPolicy.clampDoublePress(ms)).apply()
+        remoteTimingRevision++
+    }
+
+    fun remoteMenuDoublePressMs(): Long {
+        remoteTimingRevision
+        return RemoteTimingPolicy.clampMenuDoublePress(p.getLong("remote_menu_double_press_ms", RemoteTimingPolicy.DEFAULT_MENU_DOUBLE_PRESS_MS))
+    }
+
+    fun setRemoteMenuDoublePressMs(ms: Long) {
+        p.edit().putLong("remote_menu_double_press_ms", RemoteTimingPolicy.clampMenuDoublePress(ms)).apply()
+        remoteTimingRevision++
+    }
+
+    fun remoteBackEscapeMs(): Long {
+        remoteTimingRevision
+        val escapePrefs = appContext.getSharedPreferences("hayalos_remote_escape", Context.MODE_PRIVATE)
+        return RemoteTimingPolicy.clampBackEscape(escapePrefs.getLong("longBackHomeMs", RemoteTimingPolicy.DEFAULT_BACK_ESCAPE_MS))
+    }
+
+    fun setRemoteBackEscapeMs(ms: Long) {
+        val clamped = RemoteTimingPolicy.clampBackEscape(ms)
+        appContext.getSharedPreferences("hayalos_remote_escape", Context.MODE_PRIVATE)
+            .edit().putLong("longBackHomeMs", clamped).apply()
+        p.edit().putLong("remote_back_escape_ms", clamped).apply()
+        remoteTimingRevision++
+    }
+
+    fun remoteRepeatMs(): Long {
+        remoteTimingRevision
+        return RemoteTimingPolicy.clampRepeatMs(p.getLong("remote_repeat_ms", RemoteTimingPolicy.DEFAULT_REPEAT_MS))
+    }
+
+    fun setRemoteRepeatMs(ms: Long) {
+        p.edit().putLong("remote_repeat_ms", RemoteTimingPolicy.clampRepeatMs(ms)).apply()
+        remoteTimingRevision++
+    }
+
+    fun exportRemoteProfileJson(): String {
+        val labels = customRemoteKeys().associate { (k, v) -> k.toString() to v }
+        val mappings = (p.all + dataStoreValues).mapNotNull { (k, v) ->
+            if (Regex("^remote_\\d+_(short|long|double|triple)$").matches(k) && v is String && v != "none") k to v else null
+        }.toMap()
+        val combos = remoteCombos().associate { (a, b, action) -> remoteComboKey(a, b) to action }
+        return RemoteProfileCodec.encode(
+            RemoteProfileSnapshot(
+                version = 1,
+                profile = remoteProfile(),
+                longPressMs = remoteLongPressMs(),
+                doublePressMs = remoteDoublePressMs(),
+                menuDoublePressMs = remoteMenuDoublePressMs(),
+                backEscapeMs = remoteBackEscapeMs(),
+                repeatMs = remoteRepeatMs(),
+                customLabels = labels,
+                mappings = mappings,
+                combos = combos
+            )
+        )
+    }
+
+    fun importRemoteProfileJson(raw: String): Result<Int> = RemoteProfileCodec.decode(raw).map { snap ->
+        setRemoteProfile(snap.profile)
+        setRemoteLongPressMs(snap.longPressMs)
+        setRemoteDoublePressMs(snap.doublePressMs)
+        setRemoteMenuDoublePressMs(snap.menuDoublePressMs)
+        setRemoteBackEscapeMs(snap.backEscapeMs)
+        setRemoteRepeatMs(snap.repeatMs)
+        var count = 0
+        snap.customLabels.forEach { (codeStr, label) ->
+            val code = codeStr.toIntOrNull() ?: return@forEach
+            if (code !in remoteKeyCodes && code !in reservedRemoteNavigationKeys) {
+                addCustomRemoteKey(code, label)
+                count++
+            }
+        }
+        snap.mappings.forEach { (key, action) ->
+            val parts = key.removePrefix("remote_").split("_")
+            if (parts.size != 2) return@forEach
+            val code = parts[0].toIntOrNull() ?: return@forEach
+            if (code in reservedRemoteNavigationKeys) return@forEach
+            when (parts[1]) {
+                "short" -> if (!isRemoteConfirmKey(code)) { setRemoteAction(code, action, false); count++ }
+                "long" -> { setRemoteAction(code, action, true); count++ }
+                "double" -> if (!isRemoteConfirmKey(code)) { setRemoteDoubleAction(code, action); count++ }
+                "triple" -> if (!isRemoteConfirmKey(code)) { setRemoteTripleAction(code, action); count++ }
+            }
+        }
+        snap.combos.forEach { (key, action) ->
+            val parts = key.removePrefix("remote_combo_").split("_")
+            if (parts.size != 2) return@forEach
+            val a = parts[0].toIntOrNull() ?: return@forEach
+            val b = parts[1].toIntOrNull() ?: return@forEach
+            if (a != b && a !in reservedRemoteNavigationKeys && b !in reservedRemoteNavigationKeys && !isRemoteConfirmKey(a) && !isRemoteConfirmKey(b)) {
+                setRemoteComboAction(a, b, action)
+                count++
+            }
+        }
+        count
+    }
+
     private fun remoteComboKey(first: Int, second: Int): String {
         val low = minOf(first, second)
         val high = maxOf(first, second)
@@ -638,7 +756,7 @@ fun performRemoteAction(
         action == "settings" -> go("settings")
         action == "search" -> go("search")
         action == "control" -> go("control")
-        action == "widgets" -> go("widgets")
+        action == "widgets" -> go("studio")
         action == "favorites" -> goApps("Favoriler")
         action == "recent" -> go("recent")
         action == "open_apps" -> if (systemAction != null) systemAction.invoke("open_apps") else go("recent")
@@ -666,6 +784,10 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     var remoteComboActionTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var remoteProfileDialog by remember { mutableStateOf(false) }
     var resetRemoteMappingsDialog by remember { mutableStateOf(false) }
+    var showInputDevicesDialog by remember { mutableStateOf(false) }
+    var showImportProfileDialog by remember { mutableStateOf(false) }
+    var importProfileDraft by remember { mutableStateOf("") }
+    var importProfileError by remember { mutableStateOf("") }
     var profileDialog by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingProfile by remember { mutableStateOf<HayalProfile?>(null) }
     var pendingAllowedPackage by remember { mutableStateOf<String?>(null) }
@@ -753,6 +875,56 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         })
         add(SRow("Yeni tuş tanı", "Kumandadaki özel tuşa bas; tuş kodunu otomatik kaydet", "Tuşu yakala") { captureRemoteKey = true })
         add(SRow("İki tuş kombinasyonu", "İki tuşa aynı anda basıldığında çalışacak komutu seç", "${advanced.remoteCombos().size} eşleştirme") { remoteComboDialog = true })
+        add(SRow("Uzun basma süresi", "Kumanda tuşlarında uzun basma algılama eşiği", "${advanced.remoteLongPressMs()} ms") {
+            advanced.setRemoteLongPressMs(RemoteTimingPolicy.nextOption(advanced.remoteLongPressMs(), RemoteTimingPolicy.LONG_PRESS_OPTIONS))
+        })
+        add(SRow("Çift basma süresi", "Özel tuşlarda çift basma algılama aralığı", "${advanced.remoteDoublePressMs()} ms") {
+            advanced.setRemoteDoublePressMs(RemoteTimingPolicy.nextOption(advanced.remoteDoublePressMs(), RemoteTimingPolicy.DOUBLE_PRESS_OPTIONS))
+        })
+        add(SRow("Menü çift basma süresi", "Menü tuşu ile Açık Uygulamalar'a geçiş aralığı", "${advanced.remoteMenuDoublePressMs()} ms") {
+            advanced.setRemoteMenuDoublePressMs(RemoteTimingPolicy.nextOption(advanced.remoteMenuDoublePressMs(), RemoteTimingPolicy.MENU_DOUBLE_PRESS_OPTIONS))
+        })
+        add(SRow("Geri ile kurtarma süresi", "Takılan uygulamalardan çıkmak için Geri tuşuna basılı tutma süresi", "${advanced.remoteBackEscapeMs()} ms") {
+            advanced.setRemoteBackEscapeMs(RemoteTimingPolicy.nextOption(advanced.remoteBackEscapeMs(), RemoteTimingPolicy.BACK_ESCAPE_OPTIONS))
+        })
+        add(SRow("Tuş tekrar hızı", "Oyun ve desteklenen kumanda kontrolleri için tekrar aralığı", "${advanced.remoteRepeatMs()} ms") {
+            advanced.setRemoteRepeatMs(RemoteTimingPolicy.nextOption(advanced.remoteRepeatMs(), RemoteTimingPolicy.REPEAT_OPTIONS))
+        })
+        add(SRow("Bağlı giriş cihazları", "Bluetooth, USB, gamepad, klavye ve fare cihazlarını algıla", "${readConnectedInputDevices().size} cihaz") {
+            showInputDevicesDialog = true
+        })
+        add(SRow("Tuş testi", "Algılanan tuş kodlarını ve tepkimeyi canlı test et", "Aç") {
+            ui.go("keytest")
+        })
+        add(SRow("Profili dışa aktar", "Kumanda ayarlarını, zamanlamaları ve eşlemeleri JSON olarak paylaş", "Dışa aktar") {
+            val json = advanced.exportRemoteProfileJson()
+            val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            runCatching { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("HayalOS Kumanda Profili", json)) }
+            val sent = runCatching {
+                ctx.startActivity(
+                    android.content.Intent.createChooser(
+                        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_SUBJECT, "HayalOS Kumanda Profili")
+                            putExtra(android.content.Intent.EXTRA_TEXT, json)
+                        },
+                        "Kumanda profilini paylaş"
+                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                true
+            }.getOrDefault(false)
+            Toast.makeText(
+                ctx,
+                if (sent) "Profil panoya kopyalandı ve paylaşım ekranı açıldı." else "Profil JSON olarak panoya kopyalandı.",
+                Toast.LENGTH_LONG
+            ).show()
+        })
+        add(SRow("Profili içe aktar", "Önceden dışa aktarılan JSON kumanda profilini geri yükle", "İçe aktar") {
+            val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            importProfileDraft = runCatching { clipboard?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty() }.getOrDefault("")
+            importProfileError = ""
+            showImportProfileDialog = true
+        })
         add(SRow("Eşlemeleri varsayılana döndür", "Özel komutları ve kombinasyonları temizler; seçili kumandanın varsayılanlarını yükler", "Sıfırla") { resetRemoteMappingsDialog = true })
         add(SRow("Film / dizi fragman önizlemesi", "Kart üzerinde odak beklediğinde sessiz fragmanı aç", if (previewPrefs.trailersEnabled()) "Açık" else "Kapalı") {
             previewPrefs.setTrailersEnabled(!previewPrefs.trailersEnabled())
@@ -821,7 +993,21 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     val profileNames = HayalProfile.values().map { it.title }.toSet()
     val remoteNames = editableRemoteKeys.flatMap { (code, label) -> if(isRemoteConfirmKey(code)) listOf("$label • Uzun basma") else listOf("$label • Kısa basma", "$label • Uzun basma", "$label • Çift basma", "$label • Üç kez basma") }.toSet() +
         advanced.customRemoteKeys().map { (_, label) -> "Özel tuşu kaldır • $label" }.toSet() +
-        setOf("Kumanda profili", "Yeni tuş tanı", "İki tuş kombinasyonu", "Eşlemeleri varsayılana döndür")
+        setOf(
+            "Kumanda profili",
+            "Yeni tuş tanı",
+            "İki tuş kombinasyonu",
+            "Uzun basma süresi",
+            "Çift basma süresi",
+            "Menü çift basma süresi",
+            "Geri ile kurtarma süresi",
+            "Tuş tekrar hızı",
+            "Bağlı giriş cihazları",
+            "Tuş testi",
+            "Profili dışa aktar",
+            "Profili içe aktar",
+            "Eşlemeleri varsayılana döndür"
+        )
     val securityNames = setOf("Secure ADB", "TV / HDMI girişleri")
     val visibleRows = rows.filter { row ->
         val inSection = when (section) {
@@ -835,11 +1021,12 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             row.desc.contains(query, ignoreCase = true) ||
             row.value.contains(query, ignoreCase = true))
     }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "advanced_$section") {
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Gelişmiş özellikler", "Profiller • kumanda • cihaz güvenliği", onBack)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
             sectionNames.forEachIndexed { index, name ->
-                GlassButton(name, Icons.Rounded.Tune, Modifier.weight(1f), selected = section == index) { section = index }
+                GlassButton(name, Icons.Rounded.Tune, Modifier.weight(1f), selected = section == index, focusKey = "adv_sec_$index", contentId = name, focusIndex = index) { section = index }
             }
         }
         if (section == 1) {
@@ -862,6 +1049,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
     if (captureRemoteKey) RemoteKeyCaptureDialog(advanced) { captureRemoteKey = false }
     removeRemoteKeyTarget?.let { target ->
+        HayalDialogFocusGuard("adv_remove_key_${target.first}")
         AlertDialog(
             onDismissRequest = { removeRemoteKeyTarget = null },
             title = { Text("Özel kumanda tuşunu kaldır") },
@@ -876,6 +1064,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         )
     }
     if (resetRemoteMappingsDialog) {
+        HayalDialogFocusGuard("adv_reset_remote_mappings")
         AlertDialog(
             onDismissRequest = { resetRemoteMappingsDialog = false },
             title = { Text("Kumanda eşlemelerini sıfırla") },
@@ -890,11 +1079,67 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             dismissButton = { TextButton(onClick = { resetRemoteMappingsDialog = false }) { Text("Vazgeç") } }
         )
     }
+    if (showInputDevicesDialog) {
+        val devices = remember { readConnectedInputDevices() }
+        HayalDialogFocusGuard("adv_input_devices")
+        AlertDialog(
+            onDismissRequest = { showInputDevicesDialog = false },
+            title = { Text("Bağlı giriş cihazları (${devices.size})") },
+            text = {
+                if (devices.isEmpty()) {
+                    Text("Fiziksel veya harici kumanda / klavye / gamepad algılanmadı.")
+                } else {
+                    LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(devices, key = { it.id }) { dev ->
+                            Text("• ${dev.name}\n  Tür: ${dev.category}${if (dev.isExternal) " • Harici (BT/USB)" else ""}", fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showInputDevicesDialog = false }) { Text("Kapat") } }
+        )
+    }
+    if (showImportProfileDialog) {
+        val (draftEditing, draftGate) = rememberTvKeyboardGate()
+        HayalDialogFocusGuard("adv_import_profile")
+        AlertDialog(
+            onDismissRequest = { showImportProfileDialog = false },
+            title = { Text("Kumanda profili içe aktar") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Dışa aktarılan JSON profil metnini yapıştırın. PIN ve gizli bilgiler içermez.", fontSize = 11.sp)
+                    OutlinedTextField(
+                        value = importProfileDraft,
+                        onValueChange = { importProfileDraft = it; importProfileError = "" },
+                        readOnly = !draftEditing,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 180.dp).then(draftGate),
+                        label = { Text("Profil JSON") }
+                    )
+                    if (importProfileError.isNotBlank()) {
+                        Text(importProfileError, color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val res = advanced.importRemoteProfileJson(importProfileDraft)
+                    res.onSuccess { count ->
+                        showImportProfileDialog = false
+                        Toast.makeText(ctx, "Kumanda profili yüklendi ($count ayar uygulandı).", Toast.LENGTH_LONG).show()
+                    }.onFailure { err ->
+                        importProfileError = err.message ?: "Profil JSON geçersiz."
+                    }
+                }) { Text("Geri yükle") }
+            },
+            dismissButton = { TextButton(onClick = { showImportProfileDialog = false }) { Text("İptal") } }
+        )
+    }
     if (remoteComboDialog) {
         val comboKeys = editableRemoteKeys.filterNot { isRemoteConfirmKey(it.first) }
         val comboPairs = comboKeys.flatMapIndexed { index, first ->
             comboKeys.drop(index + 1).map { second -> Triple(first.first, second.first, "${first.second} + ${second.second}") }
         }
+        HayalDialogFocusGuard("adv_remote_combo")
         AlertDialog(
             onDismissRequest = { remoteComboDialog = false },
             title = { Text("İki tuş kombinasyonu") },
@@ -914,6 +1159,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         )
     }
     remoteComboActionTarget?.let { pair ->
+        HayalDialogFocusGuard("adv_combo_action_${pair.first}_${pair.second}")
         AlertDialog(
             onDismissRequest = { remoteComboActionTarget = null },
             title = { Text("Kombinasyon komutu seç") },
@@ -931,7 +1177,9 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             confirmButton = { TextButton(onClick = { remoteComboActionTarget = null }) { Text("Kapat") } }
         )
     }
-    if (remoteProfileDialog) AlertDialog(
+    if (remoteProfileDialog) {
+        HayalDialogFocusGuard("adv_remote_profile")
+        AlertDialog(
         onDismissRequest = { remoteProfileDialog = false },
         title = { Text("Kumanda modelini seç") },
         text = {
@@ -946,7 +1194,9 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         },
         confirmButton = { TextButton(onClick = { remoteProfileDialog = false }) { Text("Kapat") } }
     )
+    }
     remoteActionTarget?.let { target ->
+        HayalDialogFocusGuard("adv_remote_action_${target.first}_${target.second}")
         AlertDialog(
             onDismissRequest = { remoteActionTarget = null },
             title = { Text("Tuş komutu seç") },
@@ -977,6 +1227,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
     if (pinDialog) {
         val (pinEditing, pinKeyboardGate) = rememberTvKeyboardGate()
+        HayalDialogFocusGuard("adv_pin_dialog")
         AlertDialog(
             onDismissRequest = { pinDialog = false; currentPin = ""; newPin = ""; pinError = "" },
             title = { Text("Ebeveyn PIN'i") },
@@ -1005,6 +1256,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
     profileDialog?.let { target ->
         val (profilePinEditing, profilePinGate) = rememberTvKeyboardGate()
+        HayalDialogFocusGuard("adv_profile_switch_${target.name}")
         AlertDialog(
             onDismissRequest = { profileDialog = null; currentPin = ""; pinError = "" },
             title = { Text("Profil geçişi") },
@@ -1029,6 +1281,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
     if (allowedPinDialog) {
         val (allowedPinEditing, allowedPinGate) = rememberTvKeyboardGate()
+        HayalDialogFocusGuard("adv_allowed_pin")
         AlertDialog(
             onDismissRequest = {
                 allowedPinDialog = false
@@ -1060,6 +1313,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 allowedPinError = ""
             }) { Text("İptal") } }
         )
+    }
     }
 }
 
@@ -1105,6 +1359,7 @@ private fun RemoteControlPreview(profile: String) {
 fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
     val requester = remember { FocusRequester() }
     var captured by remember { mutableStateOf("") }
+    HayalDialogFocusGuard("adv_capture_remote_key", firstFocusRequester = requester)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Kumanda tuşunu tanı") },
@@ -1132,5 +1387,4 @@ fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = onDismiss) { Text("Tamam") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Kapat") } }
     )
-    LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
 }
