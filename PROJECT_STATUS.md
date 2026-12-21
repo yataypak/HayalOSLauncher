@@ -1,5 +1,10 @@
 # HayalOS Launcher — Açık İşler ve Sohbet Devam Kaydı
 
+## 21.12.2026 — Güncel doğrulanmış devam noktası
+- Kaynak HEAD: `f4471549a15682a5bd7446776f632b82c03e1ab3`; [Actions #6781](https://github.com/yataypak/HayalOSLauncher/actions/runs/50693098962) başarılı (21.12.2026 02:24 TSİ). #6779 ve #6780 debug derlemesinde başarısız; #6777 iptal. Son kaynak düzeltmesi fragman genişliğini BoxWithConstraints kapsamında hesaplıyor.
+- #6781 debug, imzalı release, isteğe bağlı bileşen ZIP artifact kayıtları mevcut ve süresi dolmamış. İmza, APK yapısı, kaynak regresyon kontrolleri ve HayCast aktarım bütünlüğü CI adımları başarılı. Debug APK yayın etiketi v4.4.0-debug.6781. ZIP içeriği bağımsız indirilip incelenmedi; fiziksel cihaz testi yapılmadı.
+- Sıradaki görev: #6781 üzerinde TV/telefon radyo rafı, poster/fragman, izin ekranı, kumanda odağı ve zamanlı HLS kayıt regresyonu; ardından şifreli yedek/geri yükleme. Eski Oyun Merkezi #19 görevi roadmap kapsam dışı kararıyla çelişiyor; yeniden geliştirmeden önce kapsamı doğrula. PR #26 açık, birleştirilmedi.
+
 ## HayBook güncel devam noktası — 20.12.2026
 - Tam ekran kitaplık, kapanır yan menü, üst arama ve filtre, okuma geçmişi, yatay kategori rafları ve kitap kapakları kodlandı. Beş özgün Türkçe kısa masal ilk açılışta çevrimdışı eklenir. Katalog rafları ilk beş farklı başlığı gösterir; katalog kayıtları indirme gerektirir.
 - HayUniverse ekranları ve kalıntı birim testi kaldırıldı; önceki #6605 derlemesi eski HayUniverseMathTest.kt nedeniyle başarısızdı. Yeni derleme sonucu henüz doğrulanmadı.
