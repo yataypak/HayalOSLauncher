@@ -25,6 +25,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,6 +37,8 @@ import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -291,7 +296,8 @@ data class FocusRestoreFrame(
     val dialogId: String,
     val openerSection: String,
     val openerKey: String,
-    val openerContentId: String = ""
+    val openerContentId: String = "",
+    val openerIndex: Int = -1
 )
 
 /**
@@ -368,8 +374,8 @@ class DialogFocusStack {
     private val stack = ArrayDeque<FocusRestoreFrame>()
 
     @Synchronized
-    fun push(dialogId: String, openerSection: String, openerKey: String, openerContentId: String = ""): FocusRestoreFrame {
-        val frame = FocusRestoreFrame(dialogId, openerSection, openerKey, openerContentId)
+    fun push(dialogId: String, openerSection: String, openerKey: String, openerContentId: String = "", openerIndex: Int = -1): FocusRestoreFrame {
+        val frame = FocusRestoreFrame(dialogId, openerSection, openerKey, openerContentId, openerIndex)
         stack.removeAll { it.dialogId == dialogId }
         stack.addLast(frame)
         return frame
@@ -546,6 +552,22 @@ internal object HayalFocusHub {
     private val navEpoch = AtomicLong(0L)
     private val dialogEpoch = AtomicLong(0L)
     fun dialogGeneration(): Long = dialogEpoch.get()
+    private val lazyRestorers = ConcurrentHashMap<String, (FocusRestoreFrame, Long, Long) -> Unit>()
+
+    fun registerLazyRestorer(section: String, restore: (FocusRestoreFrame, Long, Long) -> Unit) {
+        lazyRestorers[section] = restore
+    }
+
+    fun unregisterLazyRestorer(section: String, restore: (FocusRestoreFrame, Long, Long) -> Unit) {
+        lazyRestorers.remove(section, restore)
+    }
+
+    fun dispatchRestore(frame: FocusRestoreFrame, epoch: Long, generation: Long) {
+        if (userNavigationEpoch() != epoch || dialogGeneration() != generation) return
+        val restore = lazyRestorers[frame.openerSection]
+        if (restore != null) restore(frame, epoch, generation)
+        else requestRestore(frame.openerSection, frame.openerKey, epoch)
+    }
     private var lastFocusChangedAt = 0L
     private val transitions = ArrayDeque<String>(32)
 
@@ -566,7 +588,7 @@ internal object HayalFocusHub {
     fun pushDialog(dialogId: String = "modal"): FocusRestoreFrame {
         val pair = currentFocusPair() ?: ("" to "")
         val contentId = if (pair.first.isNotBlank()) memory.lastContentId(pair.first).orEmpty() else ""
-        val frame = dialogStack.push(dialogId, pair.first, pair.second, contentId)
+        val frame = dialogStack.push(dialogId, pair.first, pair.second, contentId, memory.lastIndex(pair.first))
         dialogEpoch.incrementAndGet()
         dialogDepth.intValue = dialogStack.depth()
         return frame
@@ -752,12 +774,7 @@ internal fun HayalDialogFocusGuard(
                     // Yeni dialog açılırsa veya kullanıcı gezinirse eski istek geçersizdir.
                     if (HayalFocusHub.userNavigationEpoch() == closeEpoch &&
                         HayalFocusHub.dialogGeneration() == closeGeneration) {
-                        HayalFocusHub.requestRestore(
-                            section = popped.openerSection,
-                            key = popped.openerKey,
-                            expectedEpoch = closeEpoch,
-                            fallbackToNearest = true
-                        )
+                        HayalFocusHub.dispatchRestore(popped, closeEpoch, closeGeneration)
                     }
                 }, 48L)
             }
@@ -770,6 +787,67 @@ internal fun HayalDialogFocusGuard(
             if (HayalFocusHub.userNavigationEpoch() == epoch) {
                 firstFocusRequester.safeRequest()
             }
+        }
+    }
+}
+
+/** Resolve the original content before falling back to its nearest surviving index. */
+internal fun resolveLazyFocusIndex(keys: List<String>, requestedKey: String, previousIndex: Int): Int {
+    if (keys.isEmpty()) return -1
+    val exact = keys.indexOf(requestedKey)
+    return if (exact >= 0) exact else previousIndex.coerceIn(0, keys.lastIndex)
+}
+
+/** Each list owns its restoration job; disappearing lists cancel pending work. */
+@Composable
+internal fun BindHayalLazyFocusRestore(
+    section: String,
+    keys: List<String>,
+    isVisible: (Int) -> Boolean,
+    scrollTo: suspend (Int) -> Unit
+) {
+    val latestKeys = rememberUpdatedState(keys)
+    val latestVisible = rememberUpdatedState(isVisible)
+    val latestScroll = rememberUpdatedState(scrollTo)
+    val scope = rememberCoroutineScope()
+    DisposableEffect(section, scope) {
+        var pending: Job? = null
+        val restore: (FocusRestoreFrame, Long, Long) -> Unit = { frame, epoch, generation ->
+            pending?.cancel()
+            pending = scope.launch {
+                fun valid() = HayalFocusHub.userNavigationEpoch() == epoch &&
+                    HayalFocusHub.dialogGeneration() == generation
+                if (!valid()) return@launch
+                val initial = latestKeys.value
+                val index = resolveLazyFocusIndex(initial, frame.openerKey, frame.openerIndex)
+                if (index < 0) return@launch
+                val target = initial[index]
+                repeat(6) {
+                    if (!valid()) return@launch
+                    val currentIndex = latestKeys.value.indexOf(target)
+                    if (currentIndex < 0) return@launch
+                    if (!latestVisible.value(currentIndex)) {
+                        try {
+                            latestScroll.value(currentIndex)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: IndexOutOfBoundsException) {
+                            return@launch
+                        }
+                    }
+                    withFrameNanos { }
+                    if (!valid()) return@launch
+                    val result = HayalFocusHub.requestRestore(section, target, epoch, fallbackToNearest = false)
+                    if (result == FocusRestoreResult.OK || result == FocusRestoreResult.CANCELED_BY_USER) return@launch
+                    delay(32L)
+                }
+                // Do not jump to unrelated mounted content if the target is still unavailable.
+            }
+        }
+        HayalFocusHub.registerLazyRestorer(section, restore)
+        onDispose {
+            pending?.cancel()
+            HayalFocusHub.unregisterLazyRestorer(section, restore)
         }
     }
 }

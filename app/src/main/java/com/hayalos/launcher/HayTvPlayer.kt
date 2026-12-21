@@ -1014,6 +1014,10 @@ internal fun HayTvPlayerPage(
     val visibleChannels = shownChannels
     val channelRailSection = "hayplayer_rail_${mediaMode}_${category}"
     val channelRailState = rememberHayalLazyListState(channelRailSection, itemCount = visibleChannels.size)
+    val channelFocusKeys = remember(visibleChannels) { visibleChannels.map { "ch:${it.sourceId}|${it.id}" } }
+    BindHayalLazyFocusRestore(channelRailSection, channelFocusKeys,
+        isVisible = { index -> channelRailState.layoutInfo.visibleItemsInfo.any { it.index == index } },
+        scrollTo = { index -> channelRailState.scrollToItem(index) })
 
     var selectedRadioSource by remember { mutableStateOf<String?>(null) }
     var radioReloadSignal by remember { mutableIntStateOf(0) }

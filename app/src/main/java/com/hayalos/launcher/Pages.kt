@@ -46,6 +46,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -557,7 +558,12 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val shortcuts=listOf("Sistem ayarları" to Icons.Rounded.Settings,"Tema ayarları" to Icons.Rounded.Palette).filter{(label,_)->tab in setOf("Tümü","Sistem")&&(query.isBlank()||label.contains(query,true))}
     val h = LocalTheme.current.hues
     // Kategori seçildiğinde kaydırma konumu kendi bölüm anahtarıyla hatırlanır ve geçerli öğe sayısına göre sınırlanır.
-    val gridState = rememberHayalLazyGridState("apps_grid_${tab}", itemCount = list.size)
+    val appGridSection = "apps_grid_${tab}"
+    val gridState = rememberHayalLazyGridState(appGridSection, itemCount = list.size + shortcuts.size)
+    val appGridFocusKeys = shortcuts.indices.map { "shortcut:$it" } + list.map { "app:${it.pkg}" }
+    BindHayalLazyFocusRestore(appGridSection, appGridFocusKeys,
+        isVisible = { index -> gridState.layoutInfo.visibleItemsInfo.any { it.index == index } },
+        scrollTo = { index -> gridState.scrollToItem(index) })
     Column(Modifier.fillMaxSize().padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = 4.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = 3.dp)
@@ -744,7 +750,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         ) {
             shortcuts.forEachIndexed{i,(label,icon)->
                 item(key="hayal_settings_shortcut_"+i){
-                    FocusBox(Modifier.fillMaxWidth().height(maxOf(if(compactLayout)50.dp else 58.dp,appIconDp+12.dp)),RoundedCornerShape(10.dp),scaleOnFocus=false,onClick={if(label=="Sistem ayarları")ui.system(Settings.ACTION_SETTINGS) else ui.go("theme_settings")}){focused->
+                    FocusBox(Modifier.fillMaxWidth().height(maxOf(if(compactLayout)50.dp else 58.dp,appIconDp+12.dp)),RoundedCornerShape(10.dp),scaleOnFocus=false,focusSection=appGridSection,focusKey="shortcut:$i",focusIndex=i,onClick={if(label=="Sistem ayarları")ui.system(Settings.ACTION_SETTINGS) else ui.go("theme_settings")}){focused->
                         Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(LocalTheme.current,focused)).border(if(focused)2.dp else 1.dp,hayalOutline(LocalTheme.current,focused),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Box(Modifier.size(appIconDp).clip(RoundedCornerShape(8.dp)).background(h.a.copy(alpha=.19f)),contentAlignment=Alignment.Center){Icon(icon,label,tint=homeInk(LocalTheme.current),modifier=Modifier.size(24.dp))}
                             Text(label,color=homeInk(LocalTheme.current),fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=2)
@@ -752,7 +758,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     }
                 }
             }
-            items(list, key = { it.pkg }) { app ->
+            itemsIndexed(list, key = { _, app -> app.pkg }) { appIndex, app ->
                 val appearanceContext = LocalContext.current
                 val appearanceTheme = LocalTheme.current
                 val appAppearance = ThemeElementAppearancePrefs.get(
@@ -767,6 +773,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 FocusBox(
                     Modifier.fillMaxWidth().height(maxOf(if (compactLayout) 50.dp else 58.dp, appIconDp + 12.dp)).then(appScale),
                     appShape,
+                    focusSection = appGridSection, focusKey = "app", contentId = app.pkg, focusIndex = appIndex + shortcuts.size,
                     onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }
                 ) { f ->
                     Box(Modifier.fillMaxSize().clip(appShape)

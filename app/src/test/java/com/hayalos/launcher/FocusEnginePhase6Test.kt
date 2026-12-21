@@ -200,4 +200,19 @@ class FocusEnginePhase6Test {
         assertEquals(ScrollAnchor(2, 10), memory.restoreScroll("movie_drama", 5))
         assertEquals(ScrollAnchor(3, 0), memory.restoreScroll("movie_action", 4))
     }
+    @Test
+    fun lazyRestorePrefersContentIdentityOverOldIndex() {
+        val keys = listOf("app:b", "app:c", "app:a")
+        assertEquals(2, resolveLazyFocusIndex(keys, "app:a", 0))
+        assertEquals(1, resolveLazyFocusIndex(keys, "app:removed", 1))
+        assertEquals(2, resolveLazyFocusIndex(keys, "app:removed", 15))
+        assertEquals(-1, resolveLazyFocusIndex(emptyList(), "app:a", 0))
+    }
+
+    @Test
+    fun dialogFrameRetainsOriginalIndexAcrossFocusChanges() {
+        val stack = DialogFocusStack()
+        stack.push("detail", "shelf_radio_Tümü", "radio:3", "radio:3", 12)
+        assertEquals(12, stack.pop("detail")?.openerIndex)
+    }
 }

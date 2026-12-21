@@ -3701,13 +3701,19 @@ private fun MosaicContentShelf(
         )[shelfAppearance.accent]
         else -> shelfAccentBase
     }
-    var selectedCategory by rememberSaveable(categoryType) { mutableStateOf("Tümü") }
+    var selectedCategory by rememberSaveable(shelfId) { mutableStateOf("Tümü") }
     val filteredEntries = remember(entries, selectedCategory, categoryType) {
         if (selectedCategory == "Tümü") entries
         else entries.filter { mediaShelfMatches(it, filterType, selectedCategory) }
     }
-    val shelfSection = "shelf_${categoryType}_${selectedCategory}"
+    val shelfSection = "shelf_${shelfId}_${selectedCategory}"
     val posterRowState = rememberHayalLazyListState(shelfSection, itemCount = filteredEntries.size)
+    val shelfFocusKeys = remember(filteredEntries, shelfId) { filteredEntries.map { item ->
+        "shelf_$shelfId:" + if (item.sourceId.isNotBlank()) "${item.sourceId}|${item.id}" else item.id
+    } }
+    BindHayalLazyFocusRestore(shelfSection, shelfFocusKeys,
+        isVisible = { index -> posterRowState.layoutInfo.visibleItemsInfo.any { it.index == index } },
+        scrollTo = { index -> posterRowState.scrollToItem(index) })
     var focusedPosterIndex by remember(shelfSection) { mutableIntStateOf(-1) }
     LaunchedEffect(filteredEntries.size, focusedPosterIndex, shelfSection, posterRowState) {
         if (filteredEntries.size > 1 && focusedPosterIndex < 0) {
