@@ -246,15 +246,21 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var selectedCategory by remember { mutableStateOf("Tümü") }
     fun showCat(vararg cats: String): Boolean = selectedCategory == "Tümü" || selectedCategory in cats
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "permissions") {
+    val categoryRailState = rememberHayalLazyListState("permissions_cats", permissionCategories.size)
+    BindHayalLazyFocusRestore("permissions_cats", permissionCategories.map { "perm_cat:$it" },
+        isVisible = { index -> categoryRailState.layoutInfo.visibleItemsInfo.any { it.index == index } },
+        scrollTo = { index -> categoryRailState.scrollToItem(index) })
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberHayalScrollState("permissions_$selectedCategory")), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PageHeader("İzin ve erişim merkezi", "$deviceFamily • Android ${Build.VERSION.RELEASE} • Gerçek Android API durumları", onBack)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (refresh > 0) "Son kontrol: güncel • Kategori: $selectedCategory" else "İzin durumunu kontrol et", color = Ink.muted, fontSize = 10.sp)
             GlassButton("Yeniden kontrol et", Icons.Rounded.Settings) { refresh++ }
         }
-        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(permissionCategories) { cat ->
-                GlassButton(cat, Icons.Rounded.Security, selected = selectedCategory == cat) { selectedCategory = cat }
+        LazyRow(state = categoryRailState, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(permissionCategories.size, key = { permissionCategories[it] }) { idx ->
+                val cat = permissionCategories[idx]
+                GlassButton(cat, Icons.Rounded.Security, selected = selectedCategory == cat, focusSection = "permissions_cats", focusKey = "perm_cat", contentId = cat, focusIndex = idx) { selectedCategory = cat }
             }
         }
         if (showCat("Temel", "Launcher", "HayCast")) Panel(Modifier.fillMaxWidth(), "Ağ ve varsayılan ana ekran") {
@@ -448,21 +454,25 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
     }
-    if (showRestrictedHelp) AlertDialog(
-        onDismissRequest = { showRestrictedHelp = false },
-        title = { Text("Android kısıtlanmış ayarı") },
-        text = { Text("Bu güvenlik uyarısı Android tarafından gösterilir; HayalOS bunu kendi başına kaldıramaz. Şimdi şu adımları uygula:\n\n1. ‘Uygulama bilgilerini aç’ düğmesine bas.\n2. HayalOS Uygulama bilgileri ekranında sağ üstteki ⋮ menüsünü aç ve ‘Kısıtlanmış ayarlara izin ver’ seçeneğini seç. Xiaomi/Redmi/POCO sürümünde bu seçenek görünmüyorsa sayfanın en altına kadar kaydır.\n3. Telefon PIN'i veya parmak iziyle onayla.\n4. HayalOS'a dön, ‘Bildirim erişimini aç’ düğmesine tekrar bas ve ‘HayalOS Bildirim Köprüsü’ erişimini etkinleştir.\n\n‘Kısıtlanmış ayarlara izin ver’ seçeneği görünmüyorsa bildirim erişimi ekranına dön, HayalOS anahtarına dokunup çıkan ‘Kısıtlanmış ayar’ uyarısında TAMAM'a bas; ardından bu adımları tekrar uygula. Android bu izni kullanıcı onayı olmadan açtırmaz.") },
-        confirmButton = { TextButton(onClick = {
-            showRestrictedHelp = false
-            openSystemSettingsSafe(
-                ctx,
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                packageUri = true,
-                helpOnFailure = "Uygulama bilgileri ekranı açılamadı. Cihaz Ayarları > Uygulamalar > HayalOS yolunu izleyin."
-            )
-        }) { Text("Uygulama bilgilerini aç") } },
-        dismissButton = { TextButton(onClick = { showRestrictedHelp = false }) { Text("Kapat") } }
-    )
+    if (showRestrictedHelp) {
+        HayalDialogFocusGuard("permissions_restricted_dialog")
+        AlertDialog(
+            onDismissRequest = { showRestrictedHelp = false },
+            title = { Text("Android kısıtlanmış ayarı") },
+            text = { Text("Bu güvenlik uyarısı Android tarafından gösterilir; HayalOS bunu kendi başına kaldıramaz. Şimdi şu adımları uygula:\n\n1. ‘Uygulama bilgilerini aç’ düğmesine bas.\n2. HayalOS Uygulama bilgileri ekranında sağ üstteki ⋮ menüsünü aç ve ‘Kısıtlanmış ayarlara izin ver’ seçeneğini seç. Xiaomi/Redmi/POCO sürümünde bu seçenek görünmüyorsa sayfanın en altına kadar kaydır.\n3. Telefon PIN'i veya parmak iziyle onayla.\n4. HayalOS'a dön, ‘Bildirim erişimini aç’ düğmesine tekrar bas ve ‘HayalOS Bildirim Köprüsü’ erişimini etkinleştir.\n\n‘Kısıtlanmış ayarlara izin ver’ seçeneği görünmüyorsa bildirim erişimi ekranına dön, HayalOS anahtarına dokunup çıkan ‘Kısıtlanmış ayar’ uyarısında TAMAM'a bas; ardından bu adımları tekrar uygula. Android bu izni kullanıcı onayı olmadan açtırmaz.") },
+            confirmButton = { TextButton(onClick = {
+                showRestrictedHelp = false
+                openSystemSettingsSafe(
+                    ctx,
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    packageUri = true,
+                    helpOnFailure = "Uygulama bilgileri ekranı açılamadı. Cihaz Ayarları > Uygulamalar > HayalOS yolunu izleyin."
+                )
+            }) { Text("Uygulama bilgilerini aç") } },
+            dismissButton = { TextButton(onClick = { showRestrictedHelp = false }) { Text("Kapat") } }
+        )
+    }
+    }
 }
 
 private fun restrictionSdk(): Int = 33

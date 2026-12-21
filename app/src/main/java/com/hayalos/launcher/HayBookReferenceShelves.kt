@@ -99,7 +99,17 @@ internal data class ReferenceShelfBook(
 
 @Composable private fun ReferenceBook(b:ReferenceShelfBook,index:Int,width:Dp,height:Dp,firstFocus:FocusRequester?=null){
     val tint=listOf(Color(0xFF5C2316),Color(0xFF264443),Color(0xFF49321A),Color(0xFF243855),Color(0xFF642F34))[index%5]
-    FocusBox(Modifier.width(width).height(height).then(if(firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier),RoundedCornerShape(3.dp),selected=false,bareSurface=true,showFocusBorder=false,onClick=b.open){focused->
+    FocusBox(
+        Modifier.width(width).height(height).then(if(firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier),
+        RoundedCornerShape(3.dp),
+        selected=false,
+        bareSurface=true,
+        showFocusBorder=false,
+        focusKey="book_ref",
+        contentId="${b.title}|${b.author}",
+        focusIndex=index,
+        onClick=b.open
+    ){focused->
         Box(Modifier.fillMaxSize().padding(horizontal=3.dp,vertical=3.dp).graphicsLayer{
             rotationY=if(focused)0f else if(index%3==1)-12f else 8f
             rotationZ=if(focused)0f else if(index%4==0)-2.5f else if(index%4==3)2f else 0f

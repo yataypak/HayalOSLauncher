@@ -99,7 +99,8 @@ fun PerfLabPage(ui: UiCtx, onBack: () -> Unit) {
     val lite = c.lite.value
     val uptime = if (tick >= 0) Perf.since() else 0L
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState())) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "perf") {
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberHayalScrollState("perf_scroll"))) {
         PageHeader("Performance Lab", "Gerçek ölçümler • süreç başlangıcından itibaren • sahte değer gösterilmez", onBack)
         Panel(Modifier.fillMaxWidth(), "Bellek") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -248,5 +249,6 @@ fun PerfLabPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
         }
+    }
     }
 }

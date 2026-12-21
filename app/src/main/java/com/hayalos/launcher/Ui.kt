@@ -422,6 +422,11 @@ fun GlassButton(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     focusKey: String = "",
+    focusSection: String = "",
+    contentId: String = "",
+    focusIndex: Int = -1,
+    visible: Boolean = true,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     val h = LocalHues.current
@@ -436,8 +441,9 @@ fun GlassButton(
     val customSurface = theme.isSignatureTheme() || theme.isArtReferenceTheme() || appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
-    val resolvedFocusKey = remember(focusKey, text, btnSlot) {
+    val resolvedFocusKey = remember(focusKey, text, btnSlot, contentId) {
         if (focusKey.isNotBlank()) focusKey
+        else if (contentId.isNotBlank()) "btn_$btnSlot"
         else {
             val slug = text.trim().lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").take(20).ifBlank { "btn" }
             "btn_${slug}_$btnSlot"
@@ -450,7 +456,12 @@ fun GlassButton(
         showFocusBorder = true,
         bareSurface = customSurface,
         onLongClick = { showAppearance = true },
+        focusSection = focusSection,
         focusKey = resolvedFocusKey,
+        contentId = contentId,
+        focusIndex = focusIndex,
+        visible = visible,
+        enabled = enabled,
         onClick = onClick
     ) { focused ->
         val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color(0xAA34465F)

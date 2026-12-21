@@ -1021,11 +1021,12 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             row.desc.contains(query, ignoreCase = true) ||
             row.value.contains(query, ignoreCase = true))
     }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "advanced_$section") {
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp)) {
         PageHeader("Gelişmiş özellikler", "Profiller • kumanda • cihaz güvenliği", onBack)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
             sectionNames.forEachIndexed { index, name ->
-                GlassButton(name, Icons.Rounded.Tune, Modifier.weight(1f), selected = section == index) { section = index }
+                GlassButton(name, Icons.Rounded.Tune, Modifier.weight(1f), selected = section == index, focusKey = "adv_sec_$index", contentId = name, focusIndex = index) { section = index }
             }
         }
         if (section == 1) {
@@ -1048,6 +1049,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
     if (captureRemoteKey) RemoteKeyCaptureDialog(advanced) { captureRemoteKey = false }
     removeRemoteKeyTarget?.let { target ->
+        HayalDialogFocusGuard("adv_remove_key_${target.first}")
         AlertDialog(
             onDismissRequest = { removeRemoteKeyTarget = null },
             title = { Text("Özel kumanda tuşunu kaldır") },
@@ -1062,6 +1064,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         )
     }
     if (resetRemoteMappingsDialog) {
+        HayalDialogFocusGuard("adv_reset_remote_mappings")
         AlertDialog(
             onDismissRequest = { resetRemoteMappingsDialog = false },
             title = { Text("Kumanda eşlemelerini sıfırla") },
@@ -1078,6 +1081,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
     if (showInputDevicesDialog) {
         val devices = remember { readConnectedInputDevices() }
+        HayalDialogFocusGuard("adv_input_devices")
         AlertDialog(
             onDismissRequest = { showInputDevicesDialog = false },
             title = { Text("Bağlı giriş cihazları (${devices.size})") },
@@ -1097,6 +1101,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
     }
     if (showImportProfileDialog) {
         val (draftEditing, draftGate) = rememberTvKeyboardGate()
+        HayalDialogFocusGuard("adv_import_profile")
         AlertDialog(
             onDismissRequest = { showImportProfileDialog = false },
             title = { Text("Kumanda profili içe aktar") },
@@ -1134,6 +1139,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         val comboPairs = comboKeys.flatMapIndexed { index, first ->
             comboKeys.drop(index + 1).map { second -> Triple(first.first, second.first, "${first.second} + ${second.second}") }
         }
+        HayalDialogFocusGuard("adv_remote_combo")
         AlertDialog(
             onDismissRequest = { remoteComboDialog = false },
             title = { Text("İki tuş kombinasyonu") },
@@ -1153,6 +1159,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         )
     }
     remoteComboActionTarget?.let { pair ->
+        HayalDialogFocusGuard("adv_combo_action_${pair.first}_${pair.second}")
         AlertDialog(
             onDismissRequest = { remoteComboActionTarget = null },
             title = { Text("Kombinasyon komutu seç") },
@@ -1170,7 +1177,9 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             confirmButton = { TextButton(onClick = { remoteComboActionTarget = null }) { Text("Kapat") } }
         )
     }
-    if (remoteProfileDialog) AlertDialog(
+    if (remoteProfileDialog) {
+        HayalDialogFocusGuard("adv_remote_profile")
+        AlertDialog(
         onDismissRequest = { remoteProfileDialog = false },
         title = { Text("Kumanda modelini seç") },
         text = {
@@ -1185,7 +1194,9 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         },
         confirmButton = { TextButton(onClick = { remoteProfileDialog = false }) { Text("Kapat") } }
     )
+    }
     remoteActionTarget?.let { target ->
+        HayalDialogFocusGuard("adv_remote_action_${target.first}_${target.second}")
         AlertDialog(
             onDismissRequest = { remoteActionTarget = null },
             title = { Text("Tuş komutu seç") },
@@ -1216,6 +1227,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
     if (pinDialog) {
         val (pinEditing, pinKeyboardGate) = rememberTvKeyboardGate()
+        HayalDialogFocusGuard("adv_pin_dialog")
         AlertDialog(
             onDismissRequest = { pinDialog = false; currentPin = ""; newPin = ""; pinError = "" },
             title = { Text("Ebeveyn PIN'i") },
@@ -1244,6 +1256,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
     profileDialog?.let { target ->
         val (profilePinEditing, profilePinGate) = rememberTvKeyboardGate()
+        HayalDialogFocusGuard("adv_profile_switch_${target.name}")
         AlertDialog(
             onDismissRequest = { profileDialog = null; currentPin = ""; pinError = "" },
             title = { Text("Profil geçişi") },
@@ -1268,6 +1281,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
 
     if (allowedPinDialog) {
         val (allowedPinEditing, allowedPinGate) = rememberTvKeyboardGate()
+        HayalDialogFocusGuard("adv_allowed_pin")
         AlertDialog(
             onDismissRequest = {
                 allowedPinDialog = false
@@ -1299,6 +1313,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
                 allowedPinError = ""
             }) { Text("İptal") } }
         )
+    }
     }
 }
 
@@ -1344,6 +1359,7 @@ private fun RemoteControlPreview(profile: String) {
 fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
     val requester = remember { FocusRequester() }
     var captured by remember { mutableStateOf("") }
+    HayalDialogFocusGuard("adv_capture_remote_key", firstFocusRequester = requester)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Kumanda tuşunu tanı") },
@@ -1371,5 +1387,4 @@ fun RemoteKeyCaptureDialog(advanced: AdvancedPrefs, onDismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = onDismiss) { Text("Tamam") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Kapat") } }
     )
-    LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
 }

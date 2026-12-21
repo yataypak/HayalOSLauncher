@@ -35,7 +35,7 @@ internal object CardPreviewCoordinator {
  * Sessiz canlı kanal önizlemesi. Bu composable yalnızca kart odaktayken/üzerindeyken
  * oluşturulur; odak ayrılınca oynatıcı serbest bırakılır ve arka planda yayın sürmez.
  */
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun SilentLiveCardPreview(streamUrl: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current

@@ -211,6 +211,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         else -> "Güncelle"
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "update") {
     Column(
         Modifier.fillMaxSize()
             .background(Brush.linearGradient(listOf(Color(0xFF07131D), Color(0xFF101D2A), Color(0xFF09131E))))
@@ -222,13 +223,13 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text("GÜNCELLEME MERKEZİ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = .7.sp)
                 Text("Sürüm • indirme • tanılama", color = Color(0xFF9FB0C1), fontSize = 9.sp)
             }
-            FocusBox(Modifier.size(34.dp), CircleShape, onClick = { if (!checking) refreshKey++ }) { focused ->
+            FocusBox(Modifier.size(34.dp), CircleShape, focusKey = "update_refresh", contentId = "update_refresh", onClick = { if (!checking) refreshKey++ }) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Refresh, "Sürümleri kontrol et", tint = if (focused) Color.White else hues.a, modifier = Modifier.size(18.dp))
                 }
             }
             Spacer(Modifier.width(5.dp))
-            FocusBox(Modifier.size(34.dp), CircleShape, onClick = onBack) { focused ->
+            FocusBox(Modifier.size(34.dp), CircleShape, focusKey = "update_close", contentId = "update_close", onClick = onBack) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("×", color = if (focused) Color.White else Color(0xFFB8C6D5), fontSize = 24.sp)
                 }
@@ -380,7 +381,15 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("Yenilikler", "Geçmiş", "Raporlar", "Ayarlar").forEachIndexed { index, label ->
-                FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(10.dp), selected = selectedTab == index, onClick = { selectedTab = index }) { focused ->
+                FocusBox(
+                    Modifier.weight(1f).height(34.dp),
+                    RoundedCornerShape(10.dp),
+                    selected = selectedTab == index,
+                    focusKey = "update_tab_$index",
+                    contentId = label,
+                    focusIndex = index,
+                    onClick = { selectedTab = index }
+                ) { focused ->
                     Box(
                         Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                             .background(if (selectedTab == index || focused) hues.a.copy(alpha = .18f) else Color.White.copy(alpha = .035f))
@@ -429,6 +438,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
     }
+    }
 }
 
 @Composable
@@ -468,7 +478,7 @@ private fun CircularUpdateAction(
             trackColor = if (oceanTheme) theme.hues.b.copy(alpha = .24f) else accent.copy(alpha = .16f),
             strokeWidth = if (oceanTheme) 5.dp else 4.dp
         )
-        FocusBox(Modifier.size(size - 13.dp), CircleShape, selected = enabled, onClick = { if (enabled) onClick() }) { focused ->
+        FocusBox(Modifier.size(size - 13.dp), CircleShape, selected = enabled, enabled = enabled, focusKey = "update_circle", contentId = title, onClick = { if (enabled) onClick() }) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(CircleShape)
                     .background(if (oceanTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) .42f else .27f), Color(0xFF10283A), theme.hues.b.copy(alpha = .24f), theme.hues.c.copy(alpha = .13f))) else Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .45f else .24f), Color(0xFF101B28), accent.copy(alpha = .12f))))
@@ -499,7 +509,7 @@ private fun UpdateNewsTab(body: String) {
         if (groups.isEmpty()) {
             Text("Bu yayın için doğrulanmış sürüm notu bulunmuyor. Eksik bilgiyle özellik veya hata düzeltmesi uydurulmadı.", color = Color(0xFFB1C0CE), fontSize = 9.sp)
         } else {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberHayalScrollState("update_scroll_news")), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 groups.forEach { group ->
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -541,7 +551,7 @@ private fun UpdateHistoryTab(context: Context, installState: String, installMess
         if (history.isEmpty()) {
             Text("Henüz güncelleme indirme işlemi yok.", color = Color(0xFFB1C0CE), fontSize = 9.sp)
         } else {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberHayalScrollState("update_scroll_history")), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 history.chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         pair.forEach { item ->
@@ -609,7 +619,7 @@ private fun UpdateReportsTab(
             }
         }
         if (hasReport) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = .20f)).padding(8.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberHayalScrollState("update_scroll_reports")).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = .20f)).padding(8.dp)) {
                 Text(report.take(5000), color = Color(0xFFB9C8D5), fontSize = 7.sp)
             }
         } else {
@@ -622,7 +632,7 @@ private fun UpdateReportsTab(
             }
             Switch(checked = shareConsent, onCheckedChange = onConsentChange)
             Spacer(Modifier.width(6.dp))
-            FocusBox(Modifier.size(40.dp), CircleShape, onClick = {
+            FocusBox(Modifier.size(40.dp), CircleShape, focusKey = "update_share_report", contentId = "update_share_report", onClick = {
                 runCatching {
                     require(shareConsent) { "Önce rapor paylaşım iznini aç." }
                     context.startActivity(HayalDiagnostics.createShareIntent(context))
@@ -652,7 +662,7 @@ private fun UpdateSettingsTab(
 ) {
     UpdateGlassCard(Modifier.fillMaxSize()) {
         Text("GÜNCELLEME TERCİHLERİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberHayalScrollState("update_scroll_settings")), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             UpdateSettingRow("Otomatik sürüm kontrolü", "Zamanlanmış kontrol; ağ aç/kapa olayı tetiklemez.", autoCheck, onAutoCheck)
             UpdateSettingRow("Uygulama açılışında kontrol", "Launcher açıldığında bir defa kontrol et.", startupCheck, onStartupCheck)
             UpdateSettingRow("Yalnızca Wi-Fi", "Yalnızca otomatik sürüm kontrollerini sınırlar; elle başlatılan APK indirmesi bağlı Wi-Fi veya mobil ağda çalışır. Bağlantı kesilirse indirme otomatik sürer.", wifiOnly, onWifiOnly)
