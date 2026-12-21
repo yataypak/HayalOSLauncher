@@ -55,6 +55,29 @@ object RemoteTimingPolicy {
     }
 }
 
+/** A press is identified by its actual Android DOWN timestamp, not a debounce interval. */
+internal class PhysicalPressLedger {
+    private val lastHandled = LinkedHashMap<Triple<Int, Int, Int>, Long>()
+    fun wasHandled(device: Int, code: Int, scan: Int, downTime: Long): Boolean =
+        lastHandled[Triple(device, code, scan)] == downTime
+    fun remember(device: Int, code: Int, scan: Int, downTime: Long) {
+        lastHandled[Triple(device, code, scan)] = downTime
+        while (lastHandled.size > 64) lastHandled.remove(lastHandled.keys.first())
+    }
+    fun clear() = lastHandled.clear()
+}
+
+internal enum class LauncherMenuDestination { APPS, HOME, RECENT, RETURN }
+
+/** MENU's second distinct press must use the user's configured window and same input source. */
+internal fun launcherMenuDestination(page: String, now: Long, lastTapAt: Long, sameSource: Boolean, windowMs: Long, appSwitch: Boolean): LauncherMenuDestination = when {
+    appSwitch -> LauncherMenuDestination.RECENT
+    page == "apps" && sameSource && lastTapAt > 0L && now - lastTapAt in 0L..RemoteTimingPolicy.clampMenuDoublePress(windowMs) -> LauncherMenuDestination.RECENT
+    page == "apps" -> LauncherMenuDestination.HOME
+    page == "recent" -> LauncherMenuDestination.RETURN
+    else -> LauncherMenuDestination.APPS
+}
+
 /**
  * Bildirim okundu/okunmadı ve uygulama bazlı sessize alma durumları için saf Kotlin yardımcısı.
  */

@@ -102,21 +102,28 @@ internal fun isHayalMenuKey(event: android.view.KeyEvent): Boolean {
 class MainActivity : ComponentActivity() {
     internal var launcherMenuHandler: ((android.view.KeyEvent) -> Boolean)? = null
     private val handledMenuKeys=mutableSetOf<Pair<Int,Int>>()
+    private val menuPressLedger=PhysicalPressLedger()
     internal var keyDiagnosticsActive=false
-    private val backKeysDown=mutableSetOf<Pair<Int,Int>>()
+    private val backKeysDown=mutableMapOf<Pair<Int,Int>,Long>()
     companion object {
         private var focusedActivity:java.lang.ref.WeakReference<MainActivity>?=null
         internal fun routeMenuFromAccessibility(event:android.view.KeyEvent):Boolean =
             focusedActivity?.get()?.takeIf{it.hasWindowFocus()}?.routeLauncherMenu(event)==true
     }
     private fun routeLauncherMenu(event:android.view.KeyEvent):Boolean{
-        if(!isHayalMenuKey(event)&&event.keyCode!=android.view.KeyEvent.KEYCODE_APP_SWITCH)return false
+        if(keyDiagnosticsActive || (!isHayalMenuKey(event)&&event.keyCode!=android.view.KeyEvent.KEYCODE_APP_SWITCH))return false
         val id=event.deviceId to event.keyCode
-        if(event.action==android.view.KeyEvent.ACTION_UP)return handledMenuKeys.remove(id)
+        val duplicate=menuPressLedger.wasHandled(event.deviceId,event.keyCode,event.scanCode,event.downTime)
+        if(event.action==android.view.KeyEvent.ACTION_UP){
+            if(!duplicate)return false
+            handledMenuKeys.remove(id)
+            return true
+        }
         if(event.action!=android.view.KeyEvent.ACTION_DOWN)return false
-        if(event.repeatCount>0)return id in handledMenuKeys
-        if(!HayalFocusHub.shouldAcceptKey("menu:${event.keyCode}", 90L))return true
+        if(duplicate)return true
+        if(event.repeatCount>0||event.isCanceled)return false
         if(launcherMenuHandler?.invoke(event)!=true)return false
+        menuPressLedger.remember(event.deviceId,event.keyCode,event.scanCode,event.downTime)
         handledMenuKeys.add(id)
         return true
     }
@@ -127,8 +134,15 @@ class MainActivity : ComponentActivity() {
         val backFallback=isHayalBackKey(event)&&event.keyCode!=android.view.KeyEvent.KEYCODE_BACK
         if(!keyDiagnosticsActive&&(event.keyCode==android.view.KeyEvent.KEYCODE_BACK||backFallback)){
             val key=event.deviceId to event.keyCode
-            if(event.action==android.view.KeyEvent.ACTION_DOWN){backKeysDown.add(key);return true}
-            if(event.action==android.view.KeyEvent.ACTION_UP){backKeysDown.remove(key);if(!event.isCanceled)onBackPressedDispatcher.onBackPressed();return true}
+            if(event.action==android.view.KeyEvent.ACTION_DOWN){
+                if(event.repeatCount==0&&!event.isCanceled)backKeysDown[key]=event.downTime
+                return true
+            }
+            if(event.action==android.view.KeyEvent.ACTION_UP){
+                val started=backKeysDown.remove(key)
+                if(started==event.downTime&&!event.isCanceled)onBackPressedDispatcher.onBackPressed()
+                return true
+            }
         }
         if((menu&&event.keyCode!=android.view.KeyEvent.KEYCODE_MENU)||backFallback){
             val normalized=android.view.KeyEvent(event.downTime,event.eventTime,event.action,if(backFallback)android.view.KeyEvent.KEYCODE_BACK else android.view.KeyEvent.KEYCODE_MENU,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source)
@@ -287,7 +301,7 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) { focusedActivity=java.lang.ref.WeakReference(this); applyLauncherFullscreen() }
-        else { if(focusedActivity?.get()===this)focusedActivity=null;handledMenuKeys.clear() }
+        else { if(focusedActivity?.get()===this)focusedActivity=null;handledMenuKeys.clear();backKeysDown.clear();menuPressLedger.clear() }
     }
 
     override fun onResume() {
@@ -371,8 +385,9 @@ internal fun dispatchPhoneRemoteKey(context: Context, keyCode: Int) {
     var current: Context? = context
     while (current != null) {
         if (current is android.app.Activity) {
-            current.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
-            current.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+            val down=android.os.SystemClock.uptimeMillis()
+            current.dispatchKeyEvent(android.view.KeyEvent(down,down,android.view.KeyEvent.ACTION_DOWN,keyCode,0,0,-1,0,0,android.view.InputDevice.SOURCE_KEYBOARD))
+            current.dispatchKeyEvent(android.view.KeyEvent(down,android.os.SystemClock.uptimeMillis(),android.view.KeyEvent.ACTION_UP,keyCode,0,0,-1,0,0,android.view.InputDevice.SOURCE_KEYBOARD))
             return
         }
         current = (current as? android.content.ContextWrapper)?.baseContext
@@ -615,6 +630,24 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     var remoteKeysDown by remember { mutableStateOf(setOf<Int>()) }
     var consumedRemoteComboKeys by remember { mutableStateOf(setOf<Int>()) }
     var lastMenuTapAt by remember { mutableLongStateOf(0L) }
+    var lastMenuSource by remember { mutableStateOf("") }
+    fun clearMenuSequence() { lastMenuTapAt=0L; lastMenuSource="" }
+    fun handleLauncherMenu(appSwitch:Boolean, source:String, now:Long) {
+        HayalFocusHub.markUserNavigation()
+        when {
+            renaming!=null -> { renaming=null;clearMenuSequence() }
+            appearanceTarget!=null -> { appearanceTarget=null;clearMenuSequence() }
+            noteEdit -> { noteEdit=false;clearMenuSequence() }
+            quick -> { quick=false;clearMenuSequence() }
+            sheet!=null -> { sheet=null;clearMenuSequence() }
+            else -> when(launcherMenuDestination(page,now,lastMenuTapAt,lastMenuSource==source,advanced.remoteMenuDoublePressMs(),appSwitch)){
+                LauncherMenuDestination.APPS -> { appsTab="Tümü";page="apps";lastMenuTapAt=now;lastMenuSource=source }
+                LauncherMenuDestination.HOME -> { page="home";clearMenuSequence() }
+                LauncherMenuDestination.RECENT -> { if(page!="recent"){recentReturnPage=if(page=="apps"&&!appSwitch)"home" else page;page="recent"};clearMenuSequence() }
+                LauncherMenuDestination.RETURN -> {page=recentReturnPage;clearMenuSequence()}
+            }
+        }
+    }
 
 
     LaunchedEffect(page, cfg.moduleMedia.value, cfg.wMedia.value, cfg.wContinue.value, advanced.profile,HayalSections.enabled(ctx,"player")) {
@@ -680,6 +713,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(page) {
         HayalFocusHub.markUserNavigation()
+        if(page!="apps")clearMenuSequence()
         // Ekran değiştiğinde yarım kalan çoklu basış zamanlayıcılarını ve tuş durumlarını sıfırla.
         pendingRemoteShorts.values.forEach { it.cancel() }
         pendingRemoteShorts = emptyMap()
@@ -760,7 +794,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
             if(!HayalSections.enabled(ctx,"cast"))return@collect
-            if(isDiscreteDeduplicatedAction(action) && !HayalFocusHub.shouldAcceptKey("cast:$action", 75L))return@collect
+            if(action !in setOf("menu","back") && isDiscreteDeduplicatedAction(action) && !HayalFocusHub.shouldAcceptKey("cast:$action", 75L))return@collect
             HayalFocusHub.recordKeyEvent("HayCast", 0, action)
             val externalNavigation = action in setOf("up", "down", "left", "right", "ok", "select", "a", "back", "b") &&
                 HayalRemoteAccessibilityService.connected &&
@@ -827,7 +861,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "settings" -> { page = "settings"; quick = false }
                     "search" -> { page = "search"; quick = false }
                     "back", "b" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_BACK)
-                    "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else if (page in setOf("hayfeed","haylife","haybook")) dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_MENU) else quick = true
+                    "menu", "start" -> handleLauncherMenu(false,"HayCast",SystemClock.uptimeMillis())
                     "quick_settings" -> quick = true
                     "up" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_UP)
                     "down" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
@@ -943,10 +977,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(updateSignal) { if (updateSignal > 0) { settingsSubpageReturnPage = page; page = "update"; sheet = null; renaming = null } }
     BackHandler(enabled = true) {
+        clearMenuSequence()
+        HayalFocusHub.markUserNavigation()
         when {
             // Kapatma sırası, aşağıdaki çizim sırasıyla aynı olmalı:
             // yeniden adlandırma > not düzenleme > hızlı ayarlar > uygulama menüsü.
             renaming != null -> renaming = null
+            appearanceTarget != null -> appearanceTarget = null
             noteEdit -> noteEdit = false
             quick -> quick = false
             sheet != null -> sheet = null
@@ -1073,19 +1110,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         if(page=="keytest" || (page=="haytv"&&HayTvRemoteActionBus.capturingKey)) false
         else {
             if(event.action==android.view.KeyEvent.ACTION_DOWN && event.repeatCount==0 && !event.isCanceled){
-                val now=SystemClock.elapsedRealtime()
-                when{
-                    renaming!=null -> renaming=null
-                    noteEdit -> noteEdit=false
-                    quick -> quick=false
-                    sheet!=null -> sheet=null
-                    appSwitch -> {if(page!="recent"){recentReturnPage=page;page="recent"};lastMenuTapAt=0L}
-                    page=="home" -> {appsTab="Tümü";page="apps";lastMenuTapAt=now}
-                    page=="apps" && lastMenuTapAt>0L && now-lastMenuTapAt<=700L -> {recentReturnPage="home";page="recent";lastMenuTapAt=0L}
-                    page=="apps" -> {page="home";lastMenuTapAt=0L}
-                    page=="recent" -> {page=recentReturnPage;lastMenuTapAt=0L}
-                    else -> {appsTab="Tümü";page="apps";lastMenuTapAt=now}
-                }
+                handleLauncherMenu(appSwitch,"physical:${event.deviceId}:${event.keyCode}:${event.scanCode}",event.eventTime)
             }
             true
         }
@@ -1133,6 +1158,15 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         val focusManager = LocalFocusManager.current
         val television = (LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION || ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
         val windowFocused = LocalWindowInfo.current.isWindowFocused
+        LaunchedEffect(windowFocused) {
+            if(!windowFocused){
+                clearMenuSequence()
+                pendingRemoteShorts.values.forEach { it.cancel() }
+                pendingRemoteShorts=emptyMap();lastRemoteTapAtByKey=emptyMap();remoteTapCounts=emptyMap()
+                remoteKeysDown=emptySet();consumedRemoteComboKeys=emptySet()
+                HayalFocusHub.markUserNavigation()
+            }
+        }
         var pageHasFocus by remember(page) { mutableStateOf(false) }
         val overlayOpen = sheet != null || appearanceTarget != null || renaming != null || quick || noteEdit || pendingCastConfirmation.isNotBlank() || showBootAnimation
         // Recover once on screen/window entry, never steal focus during a directional transition.
@@ -1149,38 +1183,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 val isPhysicalAppSwitchKey = native.keyCode == android.view.KeyEvent.KEYCODE_APP_SWITCH
                 if (e.type == KeyEventType.KeyDown && native.repeatCount == 0 && page != "keytest" &&
                     (isPhysicalMenuKey || isPhysicalAppSwitchKey)) {
-                    when {
-                        isPhysicalAppSwitchKey -> {
-                            dispatchRemoteAction("open_apps")
-                            lastMenuTapAt = 0L
-                        }
-                        renaming != null -> renaming = null
-                        noteEdit -> noteEdit = false
-                        quick -> quick = false
-                        sheet != null -> sheet = null
-                        page == "home" -> {
-                            appsTab = "Tümü"
-                            page = "apps"
-                            lastMenuTapAt = SystemClock.elapsedRealtime()
-                        }
-                        page == "apps" -> {
-                            val now = SystemClock.elapsedRealtime()
-                            if (lastMenuTapAt > 0L && now - lastMenuTapAt <= advanced.remoteMenuDoublePressMs()) {
-                                // Çift MENU: gerçek Android son uygulamalar ekranını açmayı dene.
-                                // Erişilebilirlik servisi kapalıysa sistem güvenlik sınırı nedeniyle
-                                // launcher içindeki son uygulamalar görünümüne geri dön.
-                                dispatchRemoteAction("open_apps")
-                                lastMenuTapAt = 0L
-                            } else {
-                                page = "home"
-                                lastMenuTapAt = now
-                            }
-                        }
-                        // MENU ana ekranda uygulama çekmecesini, çift basışta çalışan uygulamaları açar.
-                        // Diğer sayfalarda tuşun yerel davranışı korunur.
-                        else -> return@onPreviewKeyEvent false
-                    }
-                    true
+                    // One policy for Activity, accessibility and Compose fallback.
+                    menuHandler.value(native)
                 // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
                 // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
                 } else if (page in setOf("hayfeed","haylife","haybook") && (native.keyCode in android.view.KeyEvent.KEYCODE_F1..android.view.KeyEvent.KEYCODE_F12 || native.keyCode == android.view.KeyEvent.KEYCODE_VOICE_ASSIST)) {
@@ -1216,7 +1220,15 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     // davranışı (odaklı düğmeyi etkinleştirme) korunur.
                     val longOnlyMapping = longAction != "none" && shortAction == "none" &&
                         doubleAction == "none" && tripleAction == "none" && !hasComboMapping
-                    if (longOnlyMapping) {
+                    if (e.type == KeyEventType.KeyUp && native.isCanceled) {
+                        pendingRemoteShorts[code]?.cancel()
+                        pendingRemoteShorts = pendingRemoteShorts - code
+                        lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
+                        remoteTapCounts = remoteTapCounts - code
+                        remoteKeysDown = remoteKeysDown - code
+                        consumedRemoteComboKeys = consumedRemoteComboKeys - code
+                        true
+                    } else if (longOnlyMapping) {
                         if (e.type == KeyEventType.KeyDown) false
                         else if (e.type == KeyEventType.KeyUp) {
                             val isLongPress = native.eventTime - native.downTime >= advanced.remoteLongPressMs()
@@ -1225,13 +1237,19 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         } else false
                     } else if (!hasMapping) false
                     else if (e.type == KeyEventType.KeyDown) {
-                        if (code !in remoteKeysDown) {
+                        if (native.repeatCount == 0 && code !in remoteKeysDown) {
                             remoteKeysDown = remoteKeysDown + code
                             val partner = remoteKeysDown.firstOrNull { other ->
-                                other != code && advanced.remoteComboAction(other, code) != "none"
+                                other != code && other !in consumedRemoteComboKeys && advanced.remoteComboAction(other, code) != "none"
                             }
                             if (partner != null) {
                                 consumedRemoteComboKeys = consumedRemoteComboKeys + partner + code
+                                for (member in listOf(partner,code)) {
+                                    pendingRemoteShorts[member]?.cancel()
+                                    pendingRemoteShorts = pendingRemoteShorts - member
+                                    lastRemoteTapAtByKey = lastRemoteTapAtByKey - member
+                                    remoteTapCounts = remoteTapCounts - member
+                                }
                                 dispatchRemoteAction(advanced.remoteComboAction(partner, code))
                             }
                         }
