@@ -479,3 +479,8 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Gemini b2093ea kaynaklarından 40 birebir dosya ve dört üç yönlü birleştirme; ana dalın zamanlı kayıt, 2 GB/2 saat sınırı, raf başlığı, fragman paneli, CI ve imza yapılandırması korundu. AI Studio geçici yapıştırma dosyası ve Gradle wrapper aktarılmadı.
 - Compose 1.7 odak isteği gerçek onFocusChanged olayıyla doğrulanır; requester kaydı yalnız doğru nesneyi kabul eder, görünmez/devre dışı FocusBox odak/OK alamaz. Liste/grid/scroll durumu bölüm bazında yeniden oluşturulur; boş listeler hafızayı silmez; kategoride zorunlu sıfırlama kaldırıldı. Dialog kapanışında yeni modal veya kullanıcı hareketi eski dönüşü iptal eder; medya detay ve fragman guard, kanal rail requester entegrasyonu eklendi.
 - İki yeni JVM testi eklendi; CI ve cihaz sonucu henüz yok. Ekran dışı öğenin içerik kimliğiyle asenkron odağa geri getirilmesi, diğer ekranlardaki eksik odak bağlantıları, Google OAuth ve Cast açık.
+
+## 21.12.2026 — Gemini 95c72f4 seçici entegrasyonu
+- 6785 ve 6786 GitHub Debug/Release derlemeleri başarılı. Son odak düzenlemeleri ayrı entegrasyon dalında; ana dal bfd2283 yalnız durum belgesi güncellemesi içeriyor.
+- Ana ekran, ayarlar, uygulamalar, bildirimler, medya detayları ve HayPlayer kontrollerinin uyumlu odak bağlantıları aktarıldı. Dialog sıra dışı kapanışında kök açan hedef saklanır. Üç yeni JVM senaryosu ve mevcut motorla uyarlanmış altı Compose UI senaryosu eklendi.
+- İmza, Manifest izinleri, kayıt 2 GB/2 saat, çalışan fragman paneli ve ana dal korunur. Son değişikliklerde CI, tam JVM/Android test derlemesi ve fiziksel cihaz doğrulaması açık. Gemini'nin alternatif odak motoru birebir kopyalanmadı.

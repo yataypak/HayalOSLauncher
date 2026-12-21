@@ -4475,7 +4475,7 @@ private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.com
     modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true, description: String = label, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val section = LocalFocusSection.current.ifBlank { "hayplayer_controls" }
-    val keyId = buildStableFocusKey("hp_key", description.ifBlank { label.ifBlank { icon?.name.orEmpty() + ":" + Integer.toHexString(currentCompositeKeyHash) }) }
+    val keyId = buildStableFocusKey("hp_key", description.ifBlank { label.ifBlank { icon?.name.orEmpty() } }) + ":" + Integer.toHexString(currentCompositeKeyHash)
     val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled)
     val shape = RoundedCornerShape(8.dp)
     Row(modifier.focusRequester(requester).focusProperties { canFocus = enabled }.height(height).widthIn(min = height - 2.dp).onFocusChanged {
