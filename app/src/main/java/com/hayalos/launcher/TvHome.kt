@@ -89,6 +89,7 @@ import android.media.AudioManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -247,6 +248,7 @@ private fun WeatherAppearanceDialog(onDismiss: () -> Unit) {
     val colorNames = listOf("Otomatik / Mevsim", "Altın", "Buz mavisi", "Mor", "Zümrüt", "Mercan")
     val colorValues = listOf(theme.hues.a, Color(0xFFFFD36F), Color(0xFF7EDBFF), Color(0xFFC8A6FF), Color(0xFF79E0B0), Color(0xFFFF8D83))
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        HayalDialogFocusGuard("weather_appearance_dialog")
         Column(Modifier.fillMaxWidth(.88f).widthIn(max = 720.dp).clip(RoundedCornerShape(22.dp))
             .background(themeColor(Color(0xF0121A2E), theme)).border(1.dp, theme.hues.a.copy(alpha = .4f), RoundedCornerShape(22.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -522,6 +524,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     }
     if (showNotifications) {
         Dialog(onDismissRequest = { showNotifications = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            HayalDialogFocusGuard("home_notifications_dialog")
+            CompositionLocalProvider(LocalFocusSection provides "home_notifications_dialog") {
             BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x55000000))) {
                 Column(
                     Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)
@@ -539,7 +543,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                             Text("BİLDİRİMLER", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
                             Text("${notificationItems.size} son bildirim", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
                         }
-                        FocusBox(Modifier.size(28.dp), RoundedCornerShape(8.dp), onClick = { showNotifications = false }) { focused ->
+                        FocusBox(Modifier.size(28.dp), RoundedCornerShape(8.dp), focusKey = "notif_popup_close", onClick = { showNotifications = false }) { focused ->
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) Color.White else hues.a, modifier = Modifier.size(16.dp))
                             }
@@ -547,8 +551,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     }
                     if (notificationItems.isEmpty()) {
                         Text("Henüz bildirim yok.", color = themeColor(Color(0xFFCAD4E2), LocalTheme.current), fontSize = 10.sp)
-                    } else notificationItems.forEach { notice ->
-                        FocusBox(Modifier.fillMaxWidth().heightIn(min = 48.dp), RoundedCornerShape(10.dp), onClick = {
+                    } else notificationItems.forEachIndexed { idx, notice ->
+                        FocusBox(Modifier.fillMaxWidth().heightIn(min = 48.dp), RoundedCornerShape(10.dp), focusKey = "notif_popup_item", contentId = notice.key, focusIndex = idx, onClick = {
                             val opened = HayalNotificationListener.openNotification(notice.key)
                             if (!opened) ui.apps.firstOrNull { it.pkg == notice.packageName }?.let { ui.open(it) }
                             showNotifications = false
@@ -561,7 +565,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                             }
                         }
                     }
-                    FocusBox(Modifier.fillMaxWidth().height(32.dp), RoundedCornerShape(9.dp), onClick = {
+                    FocusBox(Modifier.fillMaxWidth().height(32.dp), RoundedCornerShape(9.dp), focusKey = "notif_popup_all", onClick = {
                         showNotifications = false
                         ui.go("notif")
                     }) { focused ->
@@ -571,6 +575,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -624,6 +629,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
     }
     if (showWeatherForecast) {
         Dialog(onDismissRequest = { showWeatherForecast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            HayalDialogFocusGuard("home_weather_forecast_dialog")
+            CompositionLocalProvider(LocalFocusSection provides "home_weather_forecast_dialog") {
             Column(
                 Modifier.fillMaxWidth(.90f).widthIn(max = 980.dp).clip(RoundedCornerShape(22.dp))
                     .background(Brush.linearGradient(listOf(themeColor(Color(0xFF17283B), LocalTheme.current), themeColor(Color(0xFF101824), LocalTheme.current), themeColor(Color(0xFF172235), LocalTheme.current))))
@@ -637,7 +644,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                         Text("${ui.city.name} • Günlük tahmin", color = themeColor(Color(0xFF9FB0C5), LocalTheme.current), fontSize = 9.sp)
                     }
                     Spacer(Modifier.weight(1f))
-                    FocusBox(Modifier.size(34.dp), RoundedCornerShape(10.dp), onClick = { showWeatherForecast = false }) { focused ->
+                    FocusBox(Modifier.size(34.dp), RoundedCornerShape(10.dp), focusKey = "weather_close", onClick = { showWeatherForecast = false }) { focused ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) themeColor(Color(0xFFFFD36F), LocalTheme.current) else Color.White, modifier = Modifier.size(18.dp))
                         }
@@ -647,6 +654,8 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     listOf(5, 15, 30).forEach { days ->
                         FocusBox(Modifier.weight(1f).height(34.dp), RoundedCornerShape(10.dp),
                             selected = selectedWeatherDays == days,
+                            focusKey = "weather_days_$days",
+                            contentId = "$days",
                             onClick = { selectedWeatherDays = days }) { focused ->
                             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
                                 .background(if (selectedWeatherDays == days) themeColor(Color(0x334FC7D8), LocalTheme.current) else Color.White.copy(alpha = .045f)),
@@ -663,6 +672,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
                     Text("Bilgi: Ücretsiz hava durumu kaynağı günlük tahmini en fazla 15 gün için sağlıyor. 30 günlük görünümde yalnızca mevcut 15 günlük tahmin gösterilir; kalan günler için kesin veri üretilmez.",
                         color = themeColor(Color(0xFF9FB0C5), LocalTheme.current), fontSize = 9.sp)
                 }
+            }
             }
         }
     }
@@ -1066,6 +1076,7 @@ private fun TopNavButtonSettingsDialog(
     val labels = mapOf("home" to "Ana sayfa", "tv" to "HayPlayer", "haylife" to "HayBook", "haycast" to "HayCast", "apps" to "Uygulamalar", "search" to "Ara")
     var revision by remember { mutableIntStateOf(0) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        HayalDialogFocusGuard("topnav_button_settings_dialog")
         Column(Modifier.fillMaxWidth(.88f).widthIn(max = 420.dp).clip(RoundedCornerShape(16.dp))
             .background(Color(0xF0141D2C)).border(1.dp, LocalTheme.current.hues.a.copy(alpha = .65f), RoundedCornerShape(16.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1124,6 +1135,7 @@ private fun TopMenuButtonSettingsDialog(
     val labels = mapOf("weather" to "Hava durumu", "prayer" to "Namaz", "adhan" to "Ezan sesi", "clock" to "Saat", "qr" to "HayCast QR")
     var revision by remember { mutableIntStateOf(0) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        HayalDialogFocusGuard("topmenu_button_settings_dialog")
         Column(
             Modifier.fillMaxWidth(.88f).widthIn(max = 420.dp).clip(RoundedCornerShape(18.dp))
                 .background(Color(0xF51A2638)).border(1.dp, LocalTheme.current.hues.a.copy(alpha = .65f), RoundedCornerShape(18.dp))
@@ -1208,6 +1220,7 @@ private fun ProfileControlPanel(
     var volume by remember { mutableStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
     var editedName by remember(name) { mutableStateOf(name) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        HayalDialogFocusGuard("profile_control_panel_dialog")
         BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
             val compact = maxWidth < 600.dp
             val pad = if (compact) 4.dp else 12.dp
@@ -1446,6 +1459,7 @@ private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
 
     if (showTimer) {
         Dialog(onDismissRequest = { showTimer = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            HayalDialogFocusGuard("dock_timer_dialog")
             Column(Modifier.width(310.dp).clip(RoundedCornerShape(20.dp))
                 .background(themeColor(Color(0xFF172438), LocalTheme.current)).border(1.dp, hues.a.copy(alpha = .5f), RoundedCornerShape(20.dp))
                 .padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2635,6 +2649,7 @@ private fun ContinueShelfAppearanceDialog(onDismiss: () -> Unit) {
     val borders = listOf(0, 1, 2, 3)
     val textSizes = listOf("Küçük", "Biraz küçük", "Normal", "Büyük", "Çok büyük")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        HayalDialogFocusGuard("continue_shelf_appearance_dialog")
         Column(Modifier.fillMaxWidth(.92f).widthIn(max = 560.dp)
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
             .border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(18.dp)).padding(14.dp),
@@ -3199,6 +3214,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                             val item = continueItems.getOrNull(cellIndex)
                             if (item != null) {
                                 FocusBox(Modifier.weight(1f).fillMaxHeight().padding(horizontal = continueWidthInset / 2, vertical = continueHeightInset / 2), RoundedCornerShape(continueRadius),
+                                    focusSection = "continue_shelf", focusKey = "continue_card_${cellIndex}", contentId = item.id, focusIndex = cellIndex,
                                     onLongClick = { showContinueAppearance = true }, onClick = {
                                         if (mobilePreviewInput && item.kind in setOf("movie", "series") && touchContinuePreviewId != item.id) {
                                             touchContinuePreviewId = item.id
@@ -3264,7 +3280,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                                     }
                                 }
                             } else {
-                                FocusBox(Modifier.weight(1f).fillMaxHeight().padding(horizontal=continueWidthInset/2,vertical=continueHeightInset/2),RoundedCornerShape(continueRadius),onLongClick={showContinueAppearance=true},onClick={ui.go("haytv")}) { focused ->
+                                FocusBox(Modifier.weight(1f).fillMaxHeight().padding(horizontal=continueWidthInset/2,vertical=continueHeightInset/2),RoundedCornerShape(continueRadius),
+                                    focusSection="continue_shelf", focusKey="continue_empty_${cellIndex}", focusIndex=cellIndex,
+                                    onLongClick={showContinueAppearance=true},onClick={ui.go("haytv")}) { focused ->
                                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(continueRadius)).background(hayalSurfaceBrush(homeTheme,focused)).border(.7.dp,hayalOutline(homeTheme,focused),RoundedCornerShape(continueRadius)),contentAlignment=Alignment.Center) {
                                         Column(horizontalAlignment=Alignment.CenterHorizontally) {
                                             Icon(Icons.Rounded.PlayArrow,null,tint=homeFocus(homeTheme),modifier=Modifier.size(15.dp))
@@ -3943,6 +3961,10 @@ private fun MosaicContentShelf(
                 FocusBox(Modifier.height(shelfCategoryHeight)
                     .width(minimumWidth*widthScale),
                     categoryElementShape, bareSurface = true, showFocusBorder = false, scaleOnFocus = false,
+                    focusSection = "shelf_cats_${shelfId}",
+                    focusKey = "cat_${shelfId}",
+                    contentId = category,
+                    focusIndex = index,
                     onLongClick = { categoryAppearanceTarget = categoryElementId to categoryLabel },
                     onClick = { selectedCategory = category }) { focused ->
                     val activeGradient = hayalRibbonBrush(homeTheme, categoryColor, focused)
@@ -4781,9 +4803,12 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
     }
     if(widgetDetail.isNotBlank()) {
         Dialog(onDismissRequest={widgetDetail=""}) {
-            Column(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(14.dp)).background(hayalSurfaceBrush(theme)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                GlassButton("Kapat",Icons.Rounded.Close) { widgetDetail="" }
-                StudioWidget(widgetDetail,ui,Modifier.weight(1f).fillMaxWidth(),fullDetail=true)
+            HayalDialogFocusGuard("studio_widget_${widgetDetail}")
+            CompositionLocalProvider(LocalFocusSection provides "studio_widget_${widgetDetail}") {
+                Column(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(14.dp)).background(hayalSurfaceBrush(theme)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    GlassButton("Kapat",Icons.Rounded.Close, focusKey = "studio_widget_close") { widgetDetail="" }
+                    StudioWidget(widgetDetail,ui,Modifier.weight(1f).fillMaxWidth(),fullDetail=true)
+                }
             }
         }
     }

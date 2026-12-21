@@ -259,14 +259,25 @@ fun SettingsList(
 ) {
     val theme = LocalTheme.current
     val h = theme.hues
+    val settingsSection = "settings_list_${LocalFocusSection.current}"
+    val listState = rememberHayalLazyListState(settingsSection, itemCount = rows.size)
     LazyColumn(
-        modifier.focusRestorer().focusGroup(),
+        modifier = modifier.focusRestorer().focusGroup(),
+        state = listState,
         verticalArrangement = Arrangement.spacedBy(if (compactCards) 3.dp else 6.dp),
         contentPadding = PaddingValues(vertical = 4.dp)
     ) {
-        items(rows.size,key={i->i.toString()+"|"+rows[i].title}) { i ->
-            val r=rows[i]
-            FocusBox(Modifier.fillMaxWidth().then(if(i==0&&firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier), RoundedCornerShape(if (compactCards) 13.dp else 16.dp), scaleOnFocus=false,onClick = r.onClick) { f ->
+        items(rows.size, key = { i -> i.toString() + "|" + rows[i].title }) { i ->
+            val r = rows[i]
+            FocusBox(
+                Modifier.fillMaxWidth().then(if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
+                RoundedCornerShape(if (compactCards) 13.dp else 16.dp),
+                scaleOnFocus = false,
+                focusKey = "setting_row",
+                contentId = r.title,
+                focusIndex = i,
+                onClick = r.onClick
+            ) { f ->
                 Row(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 7.dp else 10.dp)
@@ -389,6 +400,7 @@ fun AppSheet(
         }
     }
     if (customGroupDialog) {
+        HayalDialogFocusGuard("app_sheet_group_${app.pkg}")
         AlertDialog(
             onDismissRequest = { customGroupDialog = false; editingWholeGroup = false },
             title = { Text("Özel uygulama grubu") },
@@ -418,6 +430,7 @@ fun AppSheet(
         )
     }
     if (folderDialog) {
+        HayalDialogFocusGuard("app_sheet_folder_${app.pkg}")
         AlertDialog(
             onDismissRequest = { folderDialog = false; editingWholeFolder = false },
             title = { Text("Uygulama klasörü") },
@@ -813,6 +826,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         }
     }
     if (groupPicker) {
+        HayalDialogFocusGuard("apps_group_picker")
         AlertDialog(onDismissRequest = { groupPicker = false }, title = { Text("Uygulama grupları") },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -831,6 +845,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         val name = groupDraft.trim().take(if (isLegacyGroup) 28 else 32)
         val duplicate = !name.equals(oldName, ignoreCase = true) && (customTabs.any { it != editTab && it.substringAfter(":").equals(name, ignoreCase = true) } || AppTabs.any { it.equals(name, ignoreCase = true) })
         val candidates = all.filter { it.pkg !in store.hidden && (memberQuery.isBlank() || it.label.contains(memberQuery, true) || it.pkg.contains(memberQuery, true)) }
+        HayalDialogFocusGuard("apps_group_editor_${editTab.ifBlank { "new" }}")
         AlertDialog(onDismissRequest = { groupEditor = false }, title = { Text(if (editTab.isBlank()) "Yeni grup oluştur" else "Grubu düzenle") }, text = {
             Column(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(groupDraft, { groupDraft = it.take(32) }, readOnly = !nameEditing, modifier = Modifier.fillMaxWidth().then(nameGate), singleLine = true, label = { Text("Grup adı") })
@@ -872,6 +887,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         })
     }
     if (confirmDelete) {
+        HayalDialogFocusGuard("apps_group_delete_${editTab}")
         AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Grubu sil?") },
             text = { Text("Yalnızca grup kaldırılır. Cihazdaki uygulamalar silinmez.") },
             confirmButton = { TextButton(onClick = {
@@ -983,6 +999,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         if(com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(app.pkg))return
         openAppInfo(app.pkg)
     }
+    CompositionLocalProvider(LocalFocusSection provides "recent") {
     Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(horizontal=18.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         PageHeader("Açık Uygulamalar",if(store.guestMode)"Misafir oturumu" else "${recent.size} son kullanılan uygulama${if(selectedPackages.isNotEmpty())" • ${selectedPackages.size} seçili" else ""}",onBack)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -1027,13 +1044,15 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
             val columns=if(!grid)1 else if(maxWidth>=850.dp)4 else if(maxWidth>=540.dp)3 else 2
-            LazyVerticalGrid(GridCells.Fixed(columns),modifier=Modifier.fillMaxSize().focusRestorer(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(4.dp)){
-                items(recent,key={it.pkg}){app->
+            val recentGridState = rememberHayalLazyGridState("recent_grid_$grid", recent.size)
+            LazyVerticalGrid(GridCells.Fixed(columns), state = recentGridState, modifier=Modifier.fillMaxSize().focusRestorer(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(4.dp)){
+                items(recent.size,key={recent[it].pkg}){idx->
+                    val app=recent[idx]
                     val isProtected=app.pkg in protectedPackages
                     val isSelected=app.pkg in selectedPackages
                     val durationMs=usageDuration[app.pkg]?:0L
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(if(isSelected)2.dp else 1.dp,if(isSelected)LocalTheme.current.hues.a else hayalOutline(theme),RoundedCornerShape(12.dp)).padding(7.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        FocusBox(Modifier.fillMaxWidth().height(if(grid)86.dp else 62.dp),RoundedCornerShape(8.dp),bareSurface=true,scaleOnFocus=false,onClick={
+                        FocusBox(Modifier.fillMaxWidth().height(if(grid)86.dp else 62.dp),RoundedCornerShape(8.dp),bareSurface=true,scaleOnFocus=false,focusKey="recent_app",contentId=app.pkg,focusIndex=idx,onClick={
                             if(multiSelect){
                                 if(isProtected)Toast.makeText(ctx,"Korumalı sistem uygulaması seçilemez.",Toast.LENGTH_SHORT).show()
                                 else selectedPackages=if(isSelected)selectedPackages-app.pkg else selectedPackages+app.pkg
@@ -1056,9 +1075,9 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                             }
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                            GlassButton("Aç",Icons.Rounded.PlayArrow,Modifier.weight(1f)){ui.open(app)}
-                            GlassButton("Bilgi",Icons.Rounded.Info,Modifier.weight(.9f)){openAppInfo(app.pkg)}
-                            if(!isProtected)GlassButton("Kapat",Icons.Rounded.Close,Modifier.weight(1f)){closeTarget=app}
+                            GlassButton("Aç",Icons.Rounded.PlayArrow,Modifier.weight(1f),focusKey="recent_open",contentId="${app.pkg}_open",focusIndex=idx){ui.open(app)}
+                            GlassButton("Bilgi",Icons.Rounded.Info,Modifier.weight(.9f),focusKey="recent_info",contentId="${app.pkg}_info",focusIndex=idx){openAppInfo(app.pkg)}
+                            if(!isProtected)GlassButton("Kapat",Icons.Rounded.Close,Modifier.weight(1f),focusKey="recent_close",contentId="${app.pkg}_close",focusIndex=idx){closeTarget=app}
                         }
                     }
                 }
@@ -1066,9 +1085,11 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     closeTarget?.let{app->
+        HayalDialogFocusGuard("recent_close_${app.pkg}")
         AlertDialog(onDismissRequest={closeTarget=null},title={Text(app.label)},text={Text("Bu uygulama zorla durdurulsun mu? Kaydedilmemiş işler kapanabilir. Erişilebilirlik açıksa sistemin Zorla durdur düğmesi otomatik çalıştırılır. Durdurulduğu doğrulanınca kart kaldırılır; kullanım geçmişi korunur.")},
             confirmButton={TextButton(onClick={closeTarget=null;appDetails(app)}){Text("Zorla durdur")}},
             dismissButton={Row{TextButton(onClick={hidden=hidden+app.pkg;closeTarget=null}){Text("Kartı gizle")};TextButton(onClick={closeTarget=null}){Text("Vazgeç")}}})
+    }
     }
 }
 
@@ -1184,9 +1205,13 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
     }
     val unreadCount = remember(list, stateVersion) { HayalNotificationListener.unreadCount() }
     val fmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
+    val notifActionsState = rememberHayalLazyListState("notif_actions")
+    val notifPkgsState = rememberHayalLazyListState("notif_pkgs", packages.size + 1)
+    val notifListState = rememberHayalLazyListState("notif_list", visibleList.size)
+    CompositionLocalProvider(LocalFocusSection provides "notif") {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
         PageHeader("Bildirim merkezi", "${list.size} bildirim • $unreadCount okunmadı • ${if (listenerConnected) "canlı bağlantı" else "bildirim erişimi bekleniyor"}", onBack)
-        LazyRow(Modifier.fillMaxWidth().focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyRow(state = notifActionsState, modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             item { GlassButton("Tümünü okundu say", Icons.Rounded.DoneAll) { HayalNotificationListener.markAllRead(); stateVersion++ } }
             item { GlassButton("Temizle", Icons.Rounded.Delete) { HayalNotificationListener.clearAll(); list = emptyList(); stateVersion++ } }
             item { GlassButton("Uygulama bildirimi", Icons.Rounded.Notifications) {
@@ -1219,18 +1244,22 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
             GlassButton("Yeniden bağlan", Icons.Rounded.Refresh) { HayalNotificationListener.rebindIfAllowed(ctx) }
         }
         if (packages.isNotEmpty()) {
-            LazyRow(Modifier.fillMaxWidth().padding(vertical = 4.dp).focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(state = notifPkgsState, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item {
                     val label = if (selectedPkg == null) "Tümü (${list.size})" else "Tümü"
-                    GlassButton(label, Icons.Rounded.Notifications) { selectedPkg = null }
+                    GlassButton(label, Icons.Rounded.Notifications, focusKey = "notif_pkg_all", contentId = "notif_pkg_all") { selectedPkg = null }
                 }
-                items(packages, key = { it }) { pkg ->
+                items(packages.size, key = { packages[it] }) { pkgIdx ->
+                    val pkg = packages[pkgIdx]
                     val appLabel = ui.apps.firstOrNull { it.pkg == pkg }?.label ?: pkg.substringAfterLast('.')
                     val count = list.count { it.packageName == pkg }
                     val muted = remember(pkg, stateVersion) { HayalNotificationListener.isMuted(pkg) }
                     GlassButton(
                         "${if (muted) "Sessiz • " else ""}$appLabel ($count)",
-                        if (muted) Icons.Rounded.NotificationsOff else Icons.Rounded.Apps
+                        if (muted) Icons.Rounded.NotificationsOff else Icons.Rounded.Apps,
+                        focusKey = "notif_pkg",
+                        contentId = pkg,
+                        focusIndex = pkgIdx + 1
                     ) { selectedPkg = if (selectedPkg == pkg) null else pkg }
                 }
             }
@@ -1275,8 +1304,9 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
         if (visibleList.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = homeMuted(theme), fontSize = 12.sp)
-        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(visibleList, key = { it.key }) { n ->
+        LazyColumn(state = notifListState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(visibleList.size, key = { visibleList[it].key }) { nIdx ->
+                val n = visibleList[nIdx]
                 val app = ui.apps.firstOrNull { it.pkg == n.packageName }
                 val isRead = remember(n.key, stateVersion) { HayalNotificationListener.isRead(n.key) }
                 val isMuted = remember(n.packageName, stateVersion) { HayalNotificationListener.isMuted(n.packageName) }
@@ -1299,7 +1329,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
                             Text((app?.label ?: n.packageName) + (if (isMuted) " • sessiz" else ""), color = h.a, fontSize = 9.sp)
                         }
                         Text(fmt.format(Date(n.time)), color = homeMuted(theme), fontSize = 10.sp)
-                        FocusBox(Modifier.size(28.dp), CircleShape, onClick = {
+                        FocusBox(Modifier.size(28.dp), CircleShape, focusKey = "notif_dismiss", contentId = "${n.key}_dismiss", focusIndex = nIdx, onClick = {
                             HayalNotificationListener.markRead(n.key)
                             HayalNotificationListener.dismiss(n.key)
                             list = list.filterNot { it.key == n.key }
@@ -1309,7 +1339,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
                                 Icon(Icons.Rounded.Close, "Bildirimi sil", tint = h.a, modifier = Modifier.size(15.dp))
                             }
                         }
-                        GlassButton("Aç", Icons.Rounded.PlayArrow) {
+                        GlassButton("Aç", Icons.Rounded.PlayArrow, focusKey = "notif_open", contentId = "${n.key}_open", focusIndex = nIdx) {
                             HayalNotificationListener.markRead(n.key)
                             stateVersion++
                             val opened = HayalNotificationListener.openNotification(n.key)
@@ -1322,13 +1352,14 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
     }
+    }
 }
 
 // ───────────────────────── Kontrol merkezi ─────────────────────────
 @Composable
-private fun CCTile(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
+private fun CCTile(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, index: Int = -1, onClick: () -> Unit) {
     val h = LocalTheme.current.hues
-    FocusBox(modifier, LocalTheme.current.shape(-4.dp), onClick = onClick) { f ->
+    FocusBox(modifier, LocalTheme.current.shape(-4.dp), focusKey = "cc_tile", contentId = title, focusIndex = index, onClick = onClick) { f ->
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Icon(icon, null, tint = if (f) h.a else Ink.text, modifier = Modifier.size(24.dp))
             Column {
@@ -1343,7 +1374,8 @@ private fun CCTile(title: String, sub: String, icon: androidx.compose.ui.graphic
 fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val s = ui.live.stats
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState())) {
+    CompositionLocalProvider(LocalFocusSection provides "control") {
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberHayalScrollState("control_scroll"))) {
         PageHeader("Kontrol merkezi", "Menü tuşu ile her yerden açılır • işlemler cihaz yetkilerine göre çalışır", onBack)
         val tiles = listOf<Triple<String, String, Pair<androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>>>(
             Triple("Uygulama yönetimi", "Android uygulamaları", Icons.Rounded.Apps to { ui.system(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS) }),
@@ -1357,9 +1389,9 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Triple("Cihaz güvenliği", "PIN ve Secure ADB", Icons.Rounded.Settings to { ui.go("advanced_security") }),
             Triple("Android ayarları", "Tüm sistem ayarları", Icons.Rounded.Settings to { ui.system(Settings.ACTION_SETTINGS) })
         )
-        tiles.chunked(4).forEach { row ->
+        tiles.chunked(4).forEachIndexed { rIdx, row ->
             Row(Modifier.fillMaxWidth().height(84.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (t, sub, ic) -> CCTile(t, sub, ic.first, Modifier.weight(1f).fillMaxHeight(), ic.second) }
+                row.forEachIndexed { cIdx, (t, sub, ic) -> CCTile(t, sub, ic.first, Modifier.weight(1f).fillMaxHeight(), index = rIdx * 4 + cIdx, onClick = ic.second) }
             }
         }
         Panel(Modifier.fillMaxWidth(), "Sistem bilgisi") {
@@ -1377,6 +1409,7 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
         MarketPulsePanel()
+    }
     }
 }
 
@@ -1402,6 +1435,7 @@ fun MarketPulseDialog(onDismiss: () -> Unit) {
         else -> snapshot?.stocks.orEmpty()
     }
     val subtitles = listOf("USD • EUR • GBP • CHF / TL", "Gram • Çeyrek • Ons", "Bitcoin • Ethereum • ilk 250 coin ve altcoin (piyasa değerine göre)", "Borsa İstanbul • canlı aktif BIST şirketleri")
+    HayalDialogFocusGuard("market_pulse_dialog")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxWidth(.92f).widthIn(max = 920.dp)
@@ -2538,6 +2572,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         else -> emptyList()
     }
 
+    CompositionLocalProvider(LocalFocusSection provides "settings_$tab") {
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(activeTheme))) {
         if (activeTheme.isArtReferenceTheme() || activeTheme.id in SignatureSkins) UnifiedHomeBackdrop(activeTheme)
         val compact = maxWidth < 720.dp
@@ -2673,6 +2708,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         )
     }
     if (showUsageClearConfirm) {
+        HayalDialogFocusGuard("settings_usage_clear")
         AlertDialog(
             onDismissRequest = { showUsageClearConfirm = false },
             title = { Text("Kullanım geçmişi temizlensin mi?") },
@@ -2682,6 +2718,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         )
     }
     if (showFavoritesClearConfirm) {
+        HayalDialogFocusGuard("settings_fav_clear")
         AlertDialog(
             onDismissRequest = { showFavoritesClearConfirm = false },
             title = { Text("Tüm favoriler kaldırılsın mı?") },
@@ -2691,6 +2728,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         )
     }
     if (showNamesResetConfirm) {
+        HayalDialogFocusGuard("settings_names_reset")
         AlertDialog(
             onDismissRequest = { showNamesResetConfirm = false },
             title = { Text("Özel uygulama adları sıfırlansın mı?") },
@@ -2705,6 +2743,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         )
     }
     if (showDockResetConfirm) {
+        HayalDialogFocusGuard("settings_dock_reset")
         AlertDialog(
             onDismissRequest = { showDockResetConfirm = false },
             title = { Text("Dock sırası varsayılana dönsün mü?") },
@@ -2714,6 +2753,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         )
     }
     if (showSettingsResetConfirm) {
+        HayalDialogFocusGuard("settings_all_reset")
         AlertDialog(
             onDismissRequest = { showSettingsResetConfirm = false },
             title = { Text("Launcher ayarları sıfırlansın mı?") },
@@ -2738,6 +2778,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     }
     if(cloudFolder!=null||cloudEncryptedImport!=null){
         val importing=cloudEncryptedImport!=null
+        HayalDialogFocusGuard("settings_cloud_backup_pass")
         AlertDialog(onDismissRequest={if(!cloudBusy){cloudFolder=null;cloudEncryptedImport=null;cloudPassword=""}},
             title={Text(if(importing)"Şifreli yedeği aç" else "Otomatik yedek parolası")},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -2756,10 +2797,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             }){Text(if(cloudBusy)"İşleniyor…" else if(importing)"Aç" else "Etkinleştir")}},
             dismissButton={TextButton(enabled=!cloudBusy,onClick={cloudFolder=null;cloudEncryptedImport=null;cloudPassword=""}){Text("Vazgeç")}})
     }
-    if(cloudHistory)AlertDialog(onDismissRequest={cloudHistory=false},title={Text("Yedek geçmişi")},
-        text={Column(Modifier.heightIn(max=300.dp).verticalScroll(rememberScrollState())){val files=HayalCloudBackup.history(ctx);if(files.isEmpty())Text("Henüz doğrulanmış yedek yok.")else files.forEach{Text(it)}}},
-        confirmButton={TextButton(onClick={cloudHistory=false}){Text("Kapat")}})
+    if(cloudHistory){
+        HayalDialogFocusGuard("settings_cloud_history")
+        AlertDialog(onDismissRequest={cloudHistory=false},title={Text("Yedek geçmişi")},
+            text={Column(Modifier.heightIn(max=300.dp).verticalScroll(rememberScrollState())){val files=HayalCloudBackup.history(ctx);if(files.isEmpty())Text("Henüz doğrulanmış yedek yok.")else files.forEach{Text(it)}}},
+            confirmButton={TextButton(onClick={cloudHistory=false}){Text("Kapat")}})
+    }
     pendingBackupRestore?.let { backupJsonText ->
+        HayalDialogFocusGuard("settings_backup_restore")
         AlertDialog(
             onDismissRequest = { pendingBackupRestore = null },
             title = { Text("Yedek geri yüklensin mi?") },
@@ -2780,6 +2825,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         )
     }
     if (showCustomShelfDialog) {
+        HayalDialogFocusGuard("settings_custom_shelf")
         Dialog(onDismissRequest = { showCustomShelfDialog = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             val hues = LocalTheme.current.hues
             Column(
@@ -2859,6 +2905,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     }
 
     if (showMediaFeedAppPicker) {
+        HayalDialogFocusGuard("settings_media_feed_picker")
         Dialog(onDismissRequest = { showMediaFeedAppPicker = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             val hues = LocalTheme.current.hues
             Column(
@@ -2919,6 +2966,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
             }
         }
+    }
     }
 
 }

@@ -39,9 +39,28 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@Composable private fun DetailButton(label:String,icon:ImageVector,modifier:Modifier=Modifier,selected:Boolean=false,primary:Boolean=false,action:()->Unit){
+@Composable private fun DetailButton(
+    label:String,
+    icon:ImageVector,
+    modifier:Modifier=Modifier,
+    selected:Boolean=false,
+    primary:Boolean=false,
+    focusKey:String="",
+    contentId:String="",
+    focusIndex:Int=-1,
+    action:()->Unit
+){
     val theme=LocalTheme.current;val accent=theme.hues.a
-    FocusBox(modifier.heightIn(min=34.dp),RoundedCornerShape(9.dp),bareSurface=true,scaleOnFocus=false,onClick=action){focused->
+    FocusBox(
+        modifier.heightIn(min=34.dp),
+        RoundedCornerShape(9.dp),
+        bareSurface=true,
+        scaleOnFocus=false,
+        focusKey=focusKey.ifBlank{buildStableFocusKey("detail_btn",label.ifBlank{icon.name})},
+        contentId=contentId,
+        focusIndex=focusIndex,
+        onClick=action
+    ){focused->
         Row(Modifier.fillMaxWidth().heightIn(min=34.dp).clip(RoundedCornerShape(9.dp))
             .background(Brush.verticalGradient(listOf(accent.copy(alpha=if(focused).66f else if(primary).45f else .17f),accent.copy(alpha=if(focused).35f else if(primary).23f else .06f))))
             .border(if(focused)2.dp else 1.dp,accent.copy(alpha=if(focused||selected)1f else .4f),RoundedCornerShape(9.dp)).padding(horizontal=8.dp,vertical=6.dp),
@@ -304,18 +323,18 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     }
     @Composable fun sourceCards(){
         DetailSection("İzleme kaynakları ("+sources.size+")")
-        if(!live)DetailButton(if(catalogScanning)"Kaynaklar taranıyor…" else "Kaynakları yeniden tara",Icons.Rounded.Refresh,Modifier.width(190.dp)){if(!catalogScanning)catalogScanRevision++}
+        if(!live)DetailButton(if(catalogScanning)"Kaynaklar taranıyor…" else "Kaynakları yeniden tara",Icons.Rounded.Refresh,Modifier.width(190.dp),focusKey="detail_rescan"){if(!catalogScanning)catalogScanRevision++}
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            sources.forEach{item->
+            sources.forEachIndexed{srcIdx,item->
                 val active=detailSourceKey(item)==detailSourceKey(chosen)
-                DetailButton(detailTurkishLabel(item.sourceName.ifBlank{item.subtitle.ifBlank{"Kaynak"}}),if(active)Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow,Modifier.width(156.dp),selected=active){chosen=item}
+                DetailButton(detailTurkishLabel(item.sourceName.ifBlank{item.subtitle.ifBlank{"Kaynak"}}),if(active)Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow,Modifier.width(156.dp),selected=active,focusKey="detail_source_${srcIdx}",contentId=detailSourceKey(item),focusIndex=srcIdx){chosen=item}
             }
         }
     }
     @Composable fun actorCards(all:Boolean){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            actors.take(if(all)50 else 12).forEach{actor->
-                FocusBox(Modifier.width(166.dp).height(66.dp),RoundedCornerShape(9.dp),bareSurface=true,scaleOnFocus=false,onClick={showCast=true}){focused->
+            actors.take(if(all)50 else 12).forEachIndexed{actorIdx,actor->
+                FocusBox(Modifier.width(166.dp).height(66.dp),RoundedCornerShape(9.dp),bareSurface=true,scaleOnFocus=false,focusKey="detail_actor_${actorIdx}",contentId=actor.name,focusIndex=actorIdx,onClick={showCast=true}){focused->
                 Row(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(accent.copy(alpha=if(focused).25f else .10f)).border(if(focused)2.dp else 1.dp,accent.copy(alpha=if(focused)1f else .25f),RoundedCornerShape(9.dp)).padding(5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                     Box(Modifier.width(43.dp).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha=.35f)),contentAlignment=Alignment.Center){
                         if(actor.image.isNotBlank())AsyncImage(actor.image,actor.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit) else Icon(Icons.Rounded.Person,null,tint=homeMuted(theme))
@@ -340,10 +359,10 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     Icon(Icons.Rounded.PlayArrow,null,tint=accent,modifier=Modifier.size(22.dp))
                     Text("HayalOS  /  "+if(live)"Kanal detayı" else if(isSeries)"Dizi detayı" else "Film detayı",color=homeInk(theme),fontSize=14.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f),maxLines=1)
-                    DetailButton(if(!wide)"" else if(favorite)"Favoride" else "Favori",if(favorite)Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,Modifier.width(if(wide)96.dp else 38.dp).focusRequester(headerFocus),selected=favorite){toggleFavorite()}
-                    if(!live)DetailButton(if(!wide)"" else if(watchlist)"Listede" else "İzleme listesi",Icons.Rounded.Bookmark,Modifier.width(if(wide)112.dp else 38.dp),selected=watchlist){watchlist=!watchlist;prefs.edit().putBoolean("watch."+listKey,watchlist).apply()}
-                    DetailButton("",Icons.Rounded.Info,Modifier.width(38.dp)){infoDialog=true}
-                    DetailButton("",Icons.Rounded.Close,Modifier.width(38.dp)){onDismiss()}
+                    DetailButton(if(!wide)"" else if(favorite)"Favoride" else "Favori",if(favorite)Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,Modifier.width(if(wide)96.dp else 38.dp).focusRequester(headerFocus),selected=favorite,focusKey="detail_favorite",contentId=media.id){toggleFavorite()}
+                    if(!live)DetailButton(if(!wide)"" else if(watchlist)"Listede" else "İzleme listesi",Icons.Rounded.Bookmark,Modifier.width(if(wide)112.dp else 38.dp),selected=watchlist,focusKey="detail_watchlist",contentId=media.id){watchlist=!watchlist;prefs.edit().putBoolean("watch."+listKey,watchlist).apply()}
+                    DetailButton("",Icons.Rounded.Info,Modifier.width(38.dp),focusKey="detail_info",contentId=media.id){infoDialog=true}
+                    DetailButton("",Icons.Rounded.Close,Modifier.width(38.dp),focusKey="detail_close",contentId=media.id){onDismiss()}
                 }
                 if(live){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -351,7 +370,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                             if(poster.isNotBlank())AsyncImage(poster,title,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)else Icon(Icons.Rounded.LiveTv,null,tint=accent)
                         }
                         Column(Modifier.weight(1f)){Text(title,color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Black,maxLines=2);Text(chosen.sourceName.ifBlank{chosen.subtitle},color=homeMuted(theme),fontSize=12.sp,maxLines=1)}
-                        if(wide)DetailButton("EPG",Icons.Rounded.DateRange,Modifier.width(68.dp)){runCatching{guideFocus.requestFocus()}}
+                        if(wide)DetailButton("EPG",Icons.Rounded.DateRange,Modifier.width(68.dp),focusKey="detail_epg_jump"){guideFocus.safeRequest()}
                         DetailButton(if(wide)"Kaynak" else "",Icons.Rounded.SwapHoriz,Modifier.width(if(wide)94.dp else 37.dp)){sourceDialog=true}
                         DetailButton(if(wide)"Kaydet" else "",Icons.Rounded.FiberManualRecord,Modifier.width(if(wide)90.dp else 37.dp)){
                             if(chosen.sourceId.isNotBlank()&&chosen.sourceItemId.isNotBlank()){
@@ -386,8 +405,8 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                             if(epgLoading)Text("Yayın akışı yükleniyor…",color=homeMuted(theme),fontSize=12.sp)
                             else if(rows.isEmpty())Text("Bu kaynakta bu gün için yayın akışı bulunamadı.",color=homeMuted(theme),fontSize=12.sp)
                             Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                rows.take(100).forEach{p->
-                                    FocusBox(Modifier.fillMaxWidth().heightIn(min=32.dp),RoundedCornerShape(6.dp),bareSurface=true,scaleOnFocus=false,onClick={program=p}){focused->
+                                rows.take(100).forEachIndexed{epgIdx,p->
+                                    FocusBox(Modifier.fillMaxWidth().heightIn(min=32.dp),RoundedCornerShape(6.dp),bareSurface=true,scaleOnFocus=false,focusKey="detail_epg_${p.startMillis}",contentId="${p.startMillis}|${p.title}",focusIndex=epgIdx,onClick={program=p}){focused->
                                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(accent.copy(alpha=if(focused).35f else if(p==current).2f else .04f)).border(if(focused)2.dp else 0.dp,accent,RoundedCornerShape(6.dp)).padding(7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                                             Text(timeFormat.format(Date(p.startMillis))+" – "+timeFormat.format(Date(p.endMillis)),color=homeMuted(theme),fontSize=11.sp,modifier=Modifier.width(91.dp))
                                             if(p==current||p==next)DetailTag(if(p==current)"Şimdi" else "Sonraki")
