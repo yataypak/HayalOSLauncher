@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -182,174 +184,267 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
 
+    val bluetoothSupported = remember(ctx) { isBluetoothSupported(ctx) }
+    val micSupported = remember(ctx) { isMicrophoneSupported(ctx) }
+    val locationSupported = remember(ctx) { isLocationSupported(ctx) }
+    val cameraSupported = remember(ctx) { isCameraSupported(ctx) }
+    val pipSupported = remember(ctx) { isPipSupported(ctx) }
+    val deviceFamily = remember(ctx) { detectDeviceFamily(ctx) }
+    val bluetoothLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+
     val postNotif = Build.VERSION.SDK_INT < 33 || granted(ctx, Manifest.permission.POST_NOTIFICATIONS)
-    val appNotificationsEnabled = Build.VERSION.SDK_INT < 24 || runCatching {
-        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled()
-    }.getOrDefault(false)
+    val appNotificationsEnabled = isNotificationsAllowed(ctx)
     val notificationChannelCount = if (Build.VERSION.SDK_INT >= 26) runCatching {
         (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notificationChannels.size
     }.getOrDefault(0) else 0
-    val dndAllowed = Build.VERSION.SDK_INT < 23 || runCatching {
-        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).isNotificationPolicyAccessGranted
-    }.getOrDefault(false)
-    val batteryExempt = Build.VERSION.SDK_INT < 23 || runCatching {
-        (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
-    }.getOrDefault(false)
-    val usageAccessAllowed = runCatching {
-        val appOps = ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-        appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, ctx.applicationInfo.uid, ctx.packageName) == AppOpsManager.MODE_ALLOWED
-    }.getOrDefault(false)
+    val dndAllowed = isDndPolicyGranted(ctx)
+    val batteryExempt = isBatteryOptimizationExempt(ctx)
+    val usageAccessAllowed = isUsageAccessGranted(ctx)
     val microphone = granted(ctx, Manifest.permission.RECORD_AUDIO)
+    val micState = when {
+        !micSupported -> SystemAccessState.UNSUPPORTED
+        microphone -> SystemAccessState.GRANTED
+        else -> SystemAccessState.DENIED
+    }
+    val bluetoothState = when {
+        !bluetoothSupported -> SystemAccessState.UNSUPPORTED
+        Build.VERSION.SDK_INT < 31 -> SystemAccessState.GRANTED
+        granted(ctx, Manifest.permission.BLUETOOTH_CONNECT) && granted(ctx, Manifest.permission.BLUETOOTH_ADVERTISE) -> SystemAccessState.GRANTED
+        else -> SystemAccessState.DENIED
+    }
+    val networkConnected = isNetworkConnected(ctx)
+    val installAllowed = runCatching { ctx.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+    val homeAvailable = isHomeRoleAvailable(ctx)
+    val homeSelected = runCatching {
+        ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName
+    }.getOrDefault(false)
+    val homeState = when {
+        !homeAvailable -> SystemAccessState.UNSUPPORTED
+        homeSelected -> SystemAccessState.GRANTED
+        else -> SystemAccessState.DENIED
+    }
     val overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx)
     val writeSettingsAllowed = Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(ctx)
-    val exactAlarmAllowed = Build.VERSION.SDK_INT < 31 || runCatching {
-        (ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()
-    }.getOrDefault(false)
+    val exactAlarmAllowed = isExactAlarmAllowed(ctx)
     val listener = notificationListenerGranted(ctx)
     val listenerConnected = HayalNotificationListener.connected
     val remoteAccessibility = accessibilityServiceEnabled(ctx, HayalRemoteAccessibilityService::class.java)
     val fireTvAccessibility = accessibilityServiceEnabled(ctx, FireTvHomeRedirectService::class.java)
     val location = granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) || granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
+    val locationState = when {
+        !locationSupported -> SystemAccessState.UNSUPPORTED
+        location -> SystemAccessState.GRANTED
+        else -> SystemAccessState.DENIED
+    }
     val media = mediaPermissions().any { granted(ctx, it) }
     val allMedia = mediaPermissions().all { granted(ctx, it) }
     val h = LocalTheme.current.hues
 
+    val permissionCategories = remember {
+        listOf("Tümü", "Temel", "Bildirim", "Medya", "Kumanda", "Launcher", "Arka Plan", "HayCast", "HayPlayer", "HayBook", "Güncelleme")
+    }
+    var selectedCategory by remember { mutableStateOf("Tümü") }
+    fun showCat(vararg cats: String): Boolean = selectedCategory == "Tümü" || selectedCategory in cats
+
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("İzin ve erişim merkezi", "İlk açılış izinleri ve tüm özel sistem erişimleri burada görüntülenir; her izni daha sonra değiştirebilirsin.", onBack)
+        PageHeader("İzin ve erişim merkezi", "$deviceFamily • Android ${Build.VERSION.RELEASE} • Gerçek Android API durumları", onBack)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (refresh > 0) "Son kontrol: güncel" else "İzin durumunu kontrol et", color = Ink.muted, fontSize = 10.sp)
-            GlassButton("Yenile", Icons.Rounded.Settings) { refresh++ }
+            Text(if (refresh > 0) "Son kontrol: güncel • Kategori: $selectedCategory" else "İzin durumunu kontrol et", color = Ink.muted, fontSize = 10.sp)
+            GlassButton("Yeniden kontrol et", Icons.Rounded.Settings) { refresh++ }
         }
-        Panel(Modifier.fillMaxWidth(), "Bildirim sistemi") {
-            Text("Android bildirim izni: " + if (postNotif) "Verildi" else "Gerekli", color = if (postNotif) h.a else Ink.muted, fontSize = 11.sp)
-            Text("HayalOS uygulama bildirimleri: " + if (appNotificationsEnabled) "Açık" else "Kapalı", color = if (appNotificationsEnabled) h.a else Ink.muted, fontSize = 11.sp)
+        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(permissionCategories) { cat ->
+                GlassButton(cat, Icons.Rounded.Security, selected = selectedCategory == cat) { selectedCategory = cat }
+            }
+        }
+        if (showCat("Temel", "Launcher", "HayCast")) Panel(Modifier.fillMaxWidth(), "Ağ ve varsayılan ana ekran") {
+            Text("İnternet ve yerel ağ bağlantısı: " + if (networkConnected) "Bağlı (Verildi)" else "Bağlantı yok", color = if (networkConnected) h.a else Ink.muted, fontSize = 11.sp)
+            Text("İnternet normal bir Android iznidir; ayrı onay ekranı gerekmez. Bağlantı durumu gerçek ağ arayüzünden okunur.", color = Ink.muted, fontSize = 10.sp)
+            Text("Varsayılan ana ekran (Home): ${homeState.label}", color = if (homeState == SystemAccessState.GRANTED) h.a else Ink.muted, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton("Ağ ayarları", Icons.Rounded.Settings) {
+                    openSystemSettingsSafe(ctx, Settings.ACTION_WIFI_SETTINGS, extraActions = listOf(Settings.ACTION_WIRELESS_SETTINGS))
+                }
+                GlassButton("Varsayılan launcher", Icons.Rounded.Home) {
+                    requestHayalOsHomeRole(ctx)
+                }
+            }
+        }
+        if (showCat("Bildirim", "Temel", "HayPlayer", "HayBook", "Güncelleme")) Panel(Modifier.fillMaxWidth(), "Bildirim sistemi") {
+            Text("Android bildirim izni: " + if (postNotif) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label, color = if (postNotif) h.a else Ink.muted, fontSize = 11.sp)
+            Text("HayalOS uygulama bildirimleri: " + if (appNotificationsEnabled) "Verildi" else "Verilmedi", color = if (appNotificationsEnabled) h.a else Ink.muted, fontSize = 11.sp)
             Text("Tanımlı bildirim kategorisi: $notificationChannelCount", color = Ink.muted, fontSize = 10.sp)
-            Text("Rahatsız Etmeyin erişimi: " + if (dndAllowed) "Açık" else "Kapalı", color = if (dndAllowed) h.a else Ink.muted, fontSize = 11.sp)
-            Text("Bildirim dinleme izni: " + if (listener) "Açık" else "Kapalı", color = if (listener) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Rahatsız Etmeyin erişimi: " + if (dndAllowed) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label, color = if (dndAllowed) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Bildirim dinleme izni: " + if (listener) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label, color = if (listener) h.a else Ink.muted, fontSize = 11.sp)
             Text("Canlı servis bağlantısı: " + if (listenerConnected) "Bağlı" else if (listener) "Yeniden bağlanması bekleniyor" else "İzin bekleniyor", color = if (listenerConnected) h.a else Ink.muted, fontSize = 11.sp)
             Text("Bildirim merkezi ve medya oturumları için Android'in özel Bildirim Erişimi izni gerekir. TV üreticisine göre ayar ekranının adı değişebilir.", color = Ink.muted, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (Build.VERSION.SDK_INT >= 33 && !postNotif) GlassButton("Bildirim izni", Icons.Rounded.Notifications) { notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                if (Build.VERSION.SDK_INT >= 33 && !postNotif) GlassButton("Bildirim izni", Icons.Rounded.Notifications) {
+                    runCatching { notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                        .onFailure { openSystemSettingsSafe(ctx, Settings.ACTION_APP_NOTIFICATION_SETTINGS) }
+                }
                 GlassButton(if (listener) "Erişimi yönet" else "Bildirim erişimini aç", Icons.Rounded.Notifications) {
-                    // Android 13+ dışarıdan yüklenen APK'larda önce kullanıcıya sistem uyarısını
-                    // gösterir. Kullanıcı bu ekrandan HayalOS'a döndüğünde sonraki adımı anlat.
                     returningFromNotificationSettings = Build.VERSION.SDK_INT >= restrictionSdk() && !listener
-                    val opened = runCatching {
-                        ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }.isSuccess
+                    val opened = openSystemSettingsSafe(
+                        ctx,
+                        Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
+                        extraActions = listOf("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"),
+                        helpOnFailure = "Bu cihaz bildirim erişimi ekranını sunmuyor. Cihaz ayarlarında Bildirim Erişimi menüsünü kontrol edin."
+                    )
                     if (!opened) {
                         returningFromNotificationSettings = false
-                        val fallbackOpened = runCatching {
-                            ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
-                        }.isSuccess
-                        if (!fallbackOpened) showRestrictedHelp = true
+                        showRestrictedHelp = true
                     }
                 }
                 if (Build.VERSION.SDK_INT >= restrictionSdk() && !listener) GlassButton("Kısıtlı ayar adımları", Icons.Rounded.Settings) { showRestrictedHelp = true }
                 GlassButton("Rahatsız Etmeyin erişimini yönet", Icons.Rounded.Settings) {
-                    runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
-                        .onFailure { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                    openSystemSettingsSafe(
+                        ctx,
+                        Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS,
+                        extraActions = listOf(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    )
                 }
                 GlassButton("Merkezi aç", Icons.Rounded.Notifications) { ui.go("notif") }
             }
         }
-        Panel(Modifier.fillMaxWidth(), "HayTv canlı altyazı mikrofonu") {
-            Text(if (microphone) "Mikrofon izni verildi" else "Canlı altyazıyı kullanmak için mikrofon izni bekleniyor",
-                color = if (microphone) h.a else Ink.muted, fontSize = 11.sp)
-            Text("Mikrofon yalnızca HayTv Player içinde canlı altyazı özelliğini sen etkinleştirdiğinde kullanılır. İzin vermek tek başına dinlemeyi başlatmaz.",
-                color = Ink.muted, fontSize = 10.sp)
-            GlassButton(if (microphone) "Uygulama izinlerini yönet" else "Mikrofon izni iste", Icons.Rounded.MusicNote) {
-                if (!microphone) microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                else runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
+        if (showCat("Kumanda", "HayCast", "Temel")) Panel(Modifier.fillMaxWidth(), "Bluetooth ve cihaz bağlantısı") {
+            Text("Bluetooth / Yakındaki cihazlar: ${bluetoothState.label}", color = if (bluetoothState == SystemAccessState.GRANTED) h.a else Ink.muted, fontSize = 11.sp)
+            Text("HayCast BLE keşfi ve Bluetooth kumanda bağlantıları için kullanılır.", color = Ink.muted, fontSize = 10.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (bluetoothSupported && Build.VERSION.SDK_INT >= 31 && bluetoothState != SystemAccessState.GRANTED) {
+                    GlassButton("Bluetooth izni ver", Icons.Rounded.Settings) {
+                        runCatching {
+                            bluetoothLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE))
+                        }.onFailure { openSystemSettingsSafe(ctx, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri = true) }
+                    }
+                }
+                GlassButton("Bluetooth ayarları", Icons.Rounded.Settings) {
+                    openSystemSettingsSafe(ctx, Settings.ACTION_BLUETOOTH_SETTINGS)
+                }
             }
         }
-        Panel(Modifier.fillMaxWidth(), "Diğer özel sistem erişimleri") {
+        if (showCat("HayPlayer", "HayBook", "Kumanda", "Temel")) Panel(Modifier.fillMaxWidth(), "HayTv canlı altyazı mikrofonu") {
+            Text("Mikrofon durumu: ${micState.label}", color = if (micState == SystemAccessState.GRANTED) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Mikrofon yalnızca HayTv Player canlı altyazı veya sesli komut/kitap özelliklerini başlattığında kullanılır. İzin vermek tek başına kayıt başlatmaz.",
+                color = Ink.muted, fontSize = 10.sp)
+            if (micSupported) {
+                GlassButton(if (microphone) "Uygulama izinlerini yönet" else "Mikrofon izni iste", Icons.Rounded.MusicNote) {
+                    if (!microphone) runCatching { microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                        .onFailure { openSystemSettingsSafe(ctx, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri = true) }
+                    else openSystemSettingsSafe(ctx, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri = true)
+                }
+            }
+        }
+        if (showCat("Güncelleme", "HayCast", "HayPlayer", "Arka Plan", "Launcher")) Panel(Modifier.fillMaxWidth(), "Diğer özel sistem erişimleri") {
             Text("Bu izinler Android tarafından ayrı güvenlik ekranlarında yönetilir. HayalOS bunları kullanıcı onayı olmadan etkinleştiremez.",
                 color = Ink.muted, fontSize = 10.sp)
-            Text("Ekran üstünde gösterme: " + if (overlayAllowed) "Açık" else "Kapalı",
+            Text("APK yükleme (güncellemeler): " + if (installAllowed) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label,
+                color = if (installAllowed) h.a else Ink.muted, fontSize = 11.sp)
+            GlassButton("APK yükleme iznini yönet", Icons.Rounded.Settings) {
+                openSystemSettingsSafe(ctx, Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri = true)
+            }
+            Text("Ekran üstünde gösterme: " + if (overlayAllowed) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label,
                 color = if (overlayAllowed) h.a else Ink.muted, fontSize = 11.sp)
             GlassButton("Ekran üstü erişimini yönet", Icons.Rounded.Settings) {
-                if (Build.VERSION.SDK_INT >= 23) runCatching {
-                    ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
-                }.onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
+                if (Build.VERSION.SDK_INT >= 23) openSystemSettingsSafe(ctx, Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri = true)
                 else refresh++
             }
-            Text("Kesin alarm: " + if (exactAlarmAllowed) "Açık" else "Kapalı",
+            Text("Kesin alarm (zamanlanmış yayın kaydı / namaz vakitleri): " + if (exactAlarmAllowed) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label,
                 color = if (exactAlarmAllowed) h.a else Ink.muted, fontSize = 11.sp)
             if (Build.VERSION.SDK_INT >= 31) GlassButton("Kesin alarm erişimini yönet", Icons.Rounded.Settings) {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}"))) }
-                    .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
+                openSystemSettingsSafe(ctx, Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri = true)
             }
-            Text("Sistem ayarlarını değiştirme: " + if (writeSettingsAllowed) "Açık" else "Kapalı",
+            Text("Sistem ayarlarını değiştirme: " + if (writeSettingsAllowed) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label,
                 color = if (writeSettingsAllowed) h.a else Ink.muted, fontSize = 11.sp)
             GlassButton("Sistem ayarları erişimini yönet", Icons.Rounded.Settings) {
-                if (Build.VERSION.SDK_INT >= 23) runCatching {
-                    ctx.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${ctx.packageName}")))
-                }.onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
+                if (Build.VERSION.SDK_INT >= 23) openSystemSettingsSafe(ctx, Settings.ACTION_MANAGE_WRITE_SETTINGS, packageUri = true)
                 else refresh++
             }
+            Text("PiP (Resim içinde resim): " + if (pipSupported) SystemAccessState.GRANTED.label else SystemAccessState.UNSUPPORTED.label,
+                color = if (pipSupported) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Kamera donanımı: " + if (cameraSupported) "Mevcut (isteğe bağlı, şu an istenmiyor)" else SystemAccessState.UNSUPPORTED.label,
+                color = Ink.muted, fontSize = 10.sp)
+            Text("Ekran paylaşımı (MediaProjection): Her oturumda Android'in canlı kullanıcı onay penceresi açılır.", color = Ink.muted, fontSize = 10.sp)
         }
-        Panel(Modifier.fillMaxWidth(), "Erişilebilirlik hizmetleri") {
-            Text("Sistem uygulama değiştirici: " + if (remoteAccessibility) "Açık" else "Kapalı", color = if (remoteAccessibility) h.a else Ink.muted, fontSize = 11.sp)
-            Text("Fire TV ana ekran yönlendirme: " + if (fireTvAccessibility) "Açık" else "Kapalı", color = if (fireTvAccessibility) h.a else Ink.muted, fontSize = 11.sp)
+        if (showCat("Kumanda", "Launcher", "HayCast")) Panel(Modifier.fillMaxWidth(), "Erişilebilirlik hizmetleri") {
+            Text("Sistem uygulama değiştirici: " + if (remoteAccessibility) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label, color = if (remoteAccessibility) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Fire TV ana ekran yönlendirme: " + if (fireTvAccessibility) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label, color = if (fireTvAccessibility) h.a else Ink.muted, fontSize = 11.sp)
             Text("Bu özel izin Android'in Erişilebilirlik ayarlarından kullanıcı tarafından etkinleştirilir. TV ve TV Box cihazlarında menü adı üreticiye göre değişebilir.", color = Ink.muted, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassButton("Erişilebilirlik ayarlarını aç", Icons.Rounded.Settings) {
-                    runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                        .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
+                    openSystemSettingsSafe(
+                        ctx,
+                        Settings.ACTION_ACCESSIBILITY_SETTINGS,
+                        extraActions = listOf("com.amazon.device.settings.action.ACCESSIBILITY_SETTINGS"),
+                        helpOnFailure = "Bu cihazda Erişilebilirlik ayar ekranı bulunamadı. Cihaz Ayarları > Erişilebilirlik yolunu kontrol edin."
+                    )
                 }
                 GlassButton("Durumu yenile", Icons.Rounded.Settings) { refresh++ }
             }
         }
-        Panel(Modifier.fillMaxWidth(), "Arka plan ve kullanım erişimi") {
-            Text("Pil optimizasyonu istisnası: " + if (batteryExempt) "Etkin" else "Standart pil yönetimi", color = if (batteryExempt) h.a else Ink.muted, fontSize = 11.sp)
+        if (showCat("Arka Plan", "Launcher", "Güncelleme", "HayPlayer")) Panel(Modifier.fillMaxWidth(), "Arka plan ve kullanım erişimi") {
+            Text("Pil optimizasyonu istisnası: " + if (batteryExempt) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label, color = if (batteryExempt) h.a else Ink.muted, fontSize = 11.sp)
             Text("Android, arka plan işlemlerini pil tasarrufu için kısıtlayabilir. Bu ekran yalnızca sistem ayarını açar; istisnayı sen seçersin.", color = Ink.muted, fontSize = 10.sp)
             GlassButton("Pil optimizasyonu ayarlarını aç", Icons.Rounded.Settings) {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-                    .onFailure { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
+                openSystemSettingsSafe(ctx, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             }
-            Text("Uygulama kullanım erişimi: " + if (usageAccessAllowed) "Açık" else "Kapalı", color = if (usageAccessAllowed) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Uygulama kullanım erişimi: " + if (usageAccessAllowed) SystemAccessState.GRANTED.label else SystemAccessState.DENIED.label, color = if (usageAccessAllowed) h.a else Ink.muted, fontSize = 11.sp)
             Text("Son kullanılan uygulamalar ve kullanım istatistikleri için Android'in ayrı iznidir.", color = Ink.muted, fontSize = 10.sp)
             GlassButton("Kullanım erişimini yönet", Icons.Rounded.Settings) {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-                    .onFailure { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
+                openSystemSettingsSafe(ctx, Settings.ACTION_USAGE_ACCESS_SETTINGS)
             }
         }
-        Panel(Modifier.fillMaxWidth(), "Konum erişimi") {
-            Text(if (location) "Konum izni verildi" else "Konum izni henüz verilmedi", color = if (location) h.a else Ink.muted, fontSize = 11.sp)
-            Text("Yalnızca hava durumu ve konuma bağlı yerel bilgiler için ön plan konumu kullanılır. Arka plan konumu istenmez.", color = Ink.muted, fontSize = 10.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassButton(if (location) "Konumdan şehir seç" else "Konum izni iste", Icons.Rounded.LocationOn) {
-                    if (!location) locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
-                    else {
-                        val nearest = nearestCityFromLastLocation(ctx)
-                        if (nearest != null) ui.cfg.setInt("city", ui.cfg.city, nearest)
-                        else Toast.makeText(ctx, "Son konum bulunamadı. Konum hizmetlerini açıp tekrar dene.", Toast.LENGTH_LONG).show()
+        if (showCat("Temel")) Panel(Modifier.fillMaxWidth(), "Konum erişimi") {
+            Text("Konum izni: ${locationState.label}", color = if (locationState == SystemAccessState.GRANTED) h.a else Ink.muted, fontSize = 11.sp)
+            Text("Yalnızca hava durumu ve namaz vakitleri için ön plan konumu kullanılır. Arka plan konumu istenmez.", color = Ink.muted, fontSize = 10.sp)
+            if (locationSupported) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassButton(if (location) "Konumdan şehir seç" else "Konum izni iste", Icons.Rounded.LocationOn) {
+                        if (!location) runCatching { locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) }
+                            .onFailure { openSystemSettingsSafe(ctx, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri = true) }
+                        else {
+                            val nearest = nearestCityFromLastLocation(ctx)
+                            if (nearest != null) ui.cfg.setInt("city", ui.cfg.city, nearest)
+                            else Toast.makeText(ctx, "Son konum bulunamadı. Konum hizmetlerini açıp tekrar dene.", Toast.LENGTH_LONG).show()
+                        }
                     }
                 }
             }
         }
-        if (!isTvDevice) {
-        Panel(Modifier.fillMaxWidth(), "Medya ve galeri erişimi") {
-            Text(if (allMedia) "Medya izinleri verildi" else if (media) "Kısmi medya erişimi var" else "Medya izni verilmedi", color = if (media) h.a else Ink.muted, fontSize = 11.sp)
-            Text("Şu An Ne Çalıyor bilgisi bildirim erişimini kullanır. Galeri ve yerel medya dosyaları için Android sürümüne uygun fotoğraf, video ve ses izinleri ayrı istenir.", color = Ink.muted, fontSize = 10.sp)
-            GlassButton("Medya izinlerini iste", Icons.Rounded.MusicNote) { mediaLauncher.launch(mediaPermissions()) }
-            GlassButton("Medya merkezini aç", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
+        if (showCat("Medya", "HayPlayer", "HayBook", "HayCast")) Panel(Modifier.fillMaxWidth(), "Medya ve galeri erişimi") {
+            Text(if (allMedia) SystemAccessState.GRANTED.label else if (media) "Kısmi erişim verildi" else SystemAccessState.DENIED.label, color = if (media) h.a else Ink.muted, fontSize = 11.sp)
+            Text(
+                if (isTvDevice) "TV cihazlarında yerel video/ses ve USB dosyaları için Android dosya seçicisi veya medya izinleri kullanılır."
+                else "Şu An Ne Çalıyor bilgisi bildirim erişimini kullanır. Galeri ve yerel medya dosyaları için Android sürümüne uygun fotoğraf, video ve ses izinleri ayrı istenir.",
+                color = Ink.muted, fontSize = 10.sp
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton("Medya izinlerini iste", Icons.Rounded.MusicNote) {
+                    runCatching { mediaLauncher.launch(mediaPermissions()) }
+                        .onFailure { openSystemSettingsSafe(ctx, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri = true) }
+                }
+                GlassButton("Medya merkezini aç", Icons.Rounded.PlayArrow) { ui.go("nowplaying") }
+            }
         }
-        }
-        Panel(Modifier.fillMaxWidth(), "Dosya ve klasör seçimi") {
-            Text("Dosya erişimi, tüm depolamayı açan geniş bir izin yerine Android'in güvenli dosya seçicisiyle yapılır. Seçilen dosyaya kalıcı okuma izni alınır.", color = Ink.muted, fontSize = 10.sp)
+        if (showCat("Medya", "HayBook", "HayCast", "HayPlayer", "Güncelleme")) Panel(Modifier.fillMaxWidth(), "Dosya, USB ve klasör seçimi") {
+            Text("Dosya ve USB erişimi, tüm depolamayı açan geniş bir izin yerine Android'in güvenli dosya seçicisiyle yapılır. Seçilen dosyaya kalıcı okuma izni alınır.", color = Ink.muted, fontSize = 10.sp)
             if (selectedFile.isNotBlank()) Text("Dosya: $selectedFile", color = h.a, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (selectedFolder.isNotBlank()) Text("Klasör: $selectedFolder", color = h.a, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassButton("Dosya seç", Icons.Rounded.FolderOpen) { fileLauncher.launch(arrayOf("*/*")) }
-                GlassButton("Klasör seç", Icons.Rounded.FolderOpen) { folderLauncher.launch(null) }
+                GlassButton("Dosya seç", Icons.Rounded.FolderOpen) {
+                    runCatching { fileLauncher.launch(arrayOf("*/*")) }
+                        .onFailure { Toast.makeText(ctx, "Bu cihazda dosya seçici uygulaması bulunamadı.", Toast.LENGTH_LONG).show() }
+                }
+                GlassButton("Klasör seç", Icons.Rounded.FolderOpen) {
+                    runCatching { folderLauncher.launch(null) }
+                        .onFailure { Toast.makeText(ctx, "Bu cihazda klasör seçici uygulaması bulunamadı.", Toast.LENGTH_LONG).show() }
+                }
             }
         }
-        Panel(Modifier.fillMaxWidth(), "Uygulama izinleri") {
+        if (showCat("Temel", "Launcher", "Bildirim", "Medya", "Kumanda", "Arka Plan", "HayCast", "HayPlayer", "HayBook", "Güncelleme")) Panel(Modifier.fillMaxWidth(), "Uygulama izinleri") {
             Text("Android izin yöneticisinden tüm izinleri ve son erişimleri görüntüleyebilirsin.", color = Ink.muted, fontSize = 10.sp)
             GlassButton("HayalOS uygulama izinleri", Icons.Rounded.Settings) {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
+                openSystemSettingsSafe(ctx, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri = true)
             }
         }
     }
@@ -359,7 +454,12 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         text = { Text("Bu güvenlik uyarısı Android tarafından gösterilir; HayalOS bunu kendi başına kaldıramaz. Şimdi şu adımları uygula:\n\n1. ‘Uygulama bilgilerini aç’ düğmesine bas.\n2. HayalOS Uygulama bilgileri ekranında sağ üstteki ⋮ menüsünü aç ve ‘Kısıtlanmış ayarlara izin ver’ seçeneğini seç. Xiaomi/Redmi/POCO sürümünde bu seçenek görünmüyorsa sayfanın en altına kadar kaydır.\n3. Telefon PIN'i veya parmak iziyle onayla.\n4. HayalOS'a dön, ‘Bildirim erişimini aç’ düğmesine tekrar bas ve ‘HayalOS Bildirim Köprüsü’ erişimini etkinleştir.\n\n‘Kısıtlanmış ayarlara izin ver’ seçeneği görünmüyorsa bildirim erişimi ekranına dön, HayalOS anahtarına dokunup çıkan ‘Kısıtlanmış ayar’ uyarısında TAMAM'a bas; ardından bu adımları tekrar uygula. Android bu izni kullanıcı onayı olmadan açtırmaz.") },
         confirmButton = { TextButton(onClick = {
             showRestrictedHelp = false
-            runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
+            openSystemSettingsSafe(
+                ctx,
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                packageUri = true,
+                helpOnFailure = "Uygulama bilgileri ekranı açılamadı. Cihaz Ayarları > Uygulamalar > HayalOS yolunu izleyin."
+            )
         }) { Text("Uygulama bilgilerini aç") } },
         dismissButton = { TextButton(onClick = { showRestrictedHelp = false }) { Text("Kapat") } }
     )

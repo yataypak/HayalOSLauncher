@@ -126,6 +126,7 @@ internal object HayalCloudBackup {
     }
     @Synchronized fun write(ctx:Context):Boolean {
         val p=prefs(ctx);if(!enabled(ctx))return true
+        if(!HayalBackgroundTasks.tryStart("cloud_backup", TaskKind.BACKUP))return false
         var created:Uri?=null
         return try{
             val tree=Uri.parse(p.getString("tree","").orEmpty())
@@ -150,6 +151,8 @@ internal object HayalCloudBackup {
             created?.let{runCatching{DocumentsContract.deleteDocument(ctx.contentResolver,it)}}
             p.edit().putString("status","Yedekleme başarısız; klasör erişimini ve depolamayı kontrol et.").apply()
             false
+        }finally{
+            HayalBackgroundTasks.finish("cloud_backup")
         }
     }
 }

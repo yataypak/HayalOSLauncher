@@ -86,7 +86,10 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                     escapeFired=false;escapeDownAt=android.os.SystemClock.elapsedRealtime()
                     escapePackage=externalPackage()
                     escapeHandler.removeCallbacks(escapeHome)
-                    if(escapePackage.isNotBlank())escapeHandler.postDelayed(escapeHome,1200)
+                    val backEscapeMs = com.hayalos.launcher.RemoteTimingPolicy.clampBackEscape(
+                        escapePrefs.getLong("longBackHomeMs", com.hayalos.launcher.RemoteTimingPolicy.DEFAULT_BACK_ESCAPE_MS)
+                    )
+                    if(escapePackage.isNotBlank())escapeHandler.postDelayed(escapeHome,backEscapeMs)
                 }
                 android.view.KeyEvent.ACTION_UP->{
                     escapeHandler.removeCallbacks(escapeHome)

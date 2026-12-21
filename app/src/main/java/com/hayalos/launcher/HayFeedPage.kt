@@ -437,12 +437,25 @@ private fun HayFeedMedia(address: String,modifier: Modifier=Modifier) {
             override fun onPlayerError(e: androidx.media3.common.PlaybackException) { error="Medya oynatılamadı: "+e.errorCodeName+". Kaynak veya biçim desteklenmiyor." }
         }
         player.addListener(listener)
-        onDispose { player.removeListener(listener);player.release() }
+        HayalAudioFocusCoordinator.request(
+            context = ctx,
+            owner = HayalAudioFocusCoordinator.Owner.HAYFEED_MEDIA,
+            onPause = { player.pause() },
+            onDuck = { vol -> player.volume = vol.coerceIn(0f, 1f) }
+        )
+        onDispose {
+            HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYFEED_MEDIA)
+            player.removeListener(listener)
+            player.release()
+        }
     }
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player,lifecycle) {
         val observer=androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP) player.pause()
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                player.pause()
+                HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYFEED_MEDIA)
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }

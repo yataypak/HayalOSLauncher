@@ -115,6 +115,7 @@ class MainActivity : ComponentActivity() {
         if(event.action==android.view.KeyEvent.ACTION_UP)return handledMenuKeys.remove(id)
         if(event.action!=android.view.KeyEvent.ACTION_DOWN)return false
         if(event.repeatCount>0)return id in handledMenuKeys
+        if(!HayalFocusHub.shouldAcceptKey("menu:${event.keyCode}", 90L))return true
         if(launcherMenuHandler?.invoke(event)!=true)return false
         handledMenuKeys.add(id)
         return true
@@ -132,6 +133,16 @@ class MainActivity : ComponentActivity() {
         if((menu&&event.keyCode!=android.view.KeyEvent.KEYCODE_MENU)||backFallback){
             val normalized=android.view.KeyEvent(event.downTime,event.eventTime,event.action,if(backFallback)android.view.KeyEvent.KEYCODE_BACK else android.view.KeyEvent.KEYCODE_MENU,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source)
             return super.dispatchKeyEvent(normalized)
+        }
+        if(!keyDiagnosticsActive && event.action==android.view.KeyEvent.ACTION_DOWN && event.repeatCount==0){
+            val dir = when(event.keyCode){
+                android.view.KeyEvent.KEYCODE_DPAD_UP -> "Yukarı"
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> "Aşağı"
+                android.view.KeyEvent.KEYCODE_DPAD_LEFT -> "Sol"
+                android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> "Sağ"
+                else -> null
+            }
+            HayalFocusHub.recordKeyEvent("Fiziksel", event.keyCode, dir)
         }
         return super.dispatchKeyEvent(event)
     }
@@ -219,6 +230,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         HayalPhysicalKeys.load(this)
         runCatching { HayalDiagnostics.installCrashHandler(applicationContext) }
+        val safeModeAtBoot = runCatching { HayalDiagnostics.isSafeModeActive(applicationContext) }.getOrDefault(false)
+        val initialPerfPrefs = getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
+        val initialProfile = HayalPerformancePolicy.resolveProfile(
+            lite = initialPerfPrefs.getBoolean("lite", false),
+            glass = initialPerfPrefs.getInt("glass", 1),
+            anim = initialPerfPrefs.getBoolean("anim", true),
+            safeMode = safeModeAtBoot
+        )
+        val initialBudget = runCatching { HayalImageCache.apply(applicationContext, initialProfile, safeModeAtBoot) }
+            .getOrElse { HayalPerformancePolicy.budgetFor(initialProfile, safeMode = safeModeAtBoot) }
         // Remove only the obsolete HayalOS DNS preference file. Android's own DNS setting belongs to the user.
         runCatching { deleteSharedPreferences("hayalos_network_privacy") }
         // Bazı TV üretici yazılımlarında alarm/servis API'leri beklenmeyen istisna döndürebilir.
@@ -227,15 +248,18 @@ class MainActivity : ComponentActivity() {
         runCatching { HayalUpdateManager.schedule(this) }
         // Güncelleme kontrolü ağ aç/kapa olaylarına bağlanmaz; kullanıcı isteği ve zamanlanmış kontrol kullanılır.
         lifecycleScope.launch(Dispatchers.IO) {
+            if (!HayalBackgroundTasks.tryStart("content_refresh")) return@launch
             try {
                 val lastContentCheck = RemoteContentUpdates.lastCheck(applicationContext)
-                if (System.currentTimeMillis() - lastContentCheck >= 6L * 60L * 60L * 1000L) {
+                if (System.currentTimeMillis() - lastContentCheck >= initialBudget.contentRefreshIntervalMs) {
                     runCatching { RemoteContentUpdates.checkAndInstall(applicationContext) }
                 }
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {
                 // Uzak içerik denetimi başarısız olsa da uygulama açılışı etkilenmez.
+            } finally {
+                HayalBackgroundTasks.finish("content_refresh")
             }
         }
         applyLauncherFullscreen()
@@ -276,7 +300,13 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) AppCache.clear()
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+            HayalImageCache.clearMemory()
+        }
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            AppCache.clear()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -514,7 +544,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 val b = readBattery(ctx); live.battery = b.first; live.charging = b.second
                 live.usb = readUsb(ctx); live.bluetooth = readBluetooth(ctx)
                 readVolume(ctx).let { live.volumePct = it.first; live.muted = it.second }
-                live.notifCount = HayalNotificationListener.items.size
+                live.notifCount = HayalNotificationListener.unreadCount()
                 if (!HayalNotificationListener.connected) HayalNotificationListener.rebindIfAllowed(ctx)
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
@@ -563,6 +593,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     var pendingBookUri by remember { mutableStateOf("") }
     var pendingCastConfirmation by remember { mutableStateOf("") }
     var showBootAnimation by remember { mutableStateOf(false) }
+    var showSafeModeDialog by remember { mutableStateOf(HayalDiagnostics.isSafeModeActive(ctx)) }
+    val safeModeActive = remember(showSafeModeDialog) { HayalDiagnostics.isSafeModeActive(ctx) }
+    LaunchedEffect(cfg.lite.value, cfg.glass.intValue, cfg.anim.value, safeModeActive) {
+        val profile = HayalPerformancePolicy.resolveProfile(cfg.lite.value, cfg.glass.intValue, cfg.anim.value, safeModeActive)
+        HayalImageCache.apply(ctx, profile, safeModeActive)
+    }
     var perfReturnPage by remember { mutableStateOf("settings") }
     var recentReturnPage by remember { mutableStateOf("home") }
     var settingsSubpageReturnPage by remember { mutableStateOf("home") }
@@ -631,13 +667,19 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 bootTone.release()
             }
         }
-        if (advanced.bootAnimation) {
+        if (advanced.bootAnimation && !safeModeActive) {
             showBootAnimation = true
             delay(1850L)
             showBootAnimation = false
         }
+        // Çökmeden 30 sn çalışan normal açılışlarda eski zaman damgalarını temizle (ayarları silmez).
+        if (!safeModeActive) {
+            delay(30_000L)
+            HayalDiagnostics.markCleanStart(ctx)
+        }
     }
     LaunchedEffect(page) {
+        HayalFocusHub.rememberItem("nav", page)
         // Ekran değiştiğinde yarım kalan çoklu basış zamanlayıcılarını ve tuş durumlarını sıfırla.
         pendingRemoteShorts.values.forEach { it.cancel() }
         pendingRemoteShorts = emptyMap()
@@ -718,6 +760,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.commands.collect { action ->
             if(!HayalSections.enabled(ctx,"cast"))return@collect
+            if(isDiscreteDeduplicatedAction(action) && !HayalFocusHub.shouldAcceptKey("cast:$action", 75L))return@collect
+            HayalFocusHub.recordKeyEvent("HayCast", 0, action)
             val externalNavigation = action in setOf("up", "down", "left", "right", "ok", "select", "a", "back", "b") &&
                 HayalRemoteAccessibilityService.connected &&
                 HayalRemoteAccessibilityService.foregroundPackageName.isNotBlank() &&
@@ -1057,6 +1101,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         dens.density * densityFactors[cfg.interfaceScale.intValue.coerceIn(0, 2)],
         dens.fontScale * if (cfg.bigText.value) 1.2f else 1f
     )
+    val displayScale = remember(ctx) {
+        val dm = ctx.resources.displayMetrics
+        val fam = detectDeviceFamily(ctx)
+        val isTv = ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+            fam.contains("TV", ignoreCase = true) || fam.contains("Mi Box", ignoreCase = true)
+        DisplayScalePolicy.resolve(dm.widthPixels, dm.heightPixels, isTv)
+    }
     val glass = floatArrayOf(0.6f, 1f, 1.35f)[cfg.glass.intValue.coerceIn(0, 2)]
     val grow = floatArrayOf(1.03f, 1.06f, 1.10f)[cfg.focusGrow.intValue.coerceIn(0, 2)]
     val localNavigationPage = page in setOf("settings","theme_settings","modules","home", "apps", "recent", "haytv", "hayfeed", "haylife", "haybook", "keytest", "advanced", "advanced_remote", "advanced_security")
@@ -1072,6 +1123,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     CompositionLocalProvider(
         LocalDensity provides density, LocalTheme provides theme, LocalHues provides theme.hues,
         LocalGlass provides glass, LocalFocusGrow provides grow,
+        LocalDisplayScale provides displayScale,
+        LocalFocusSection provides page,
         LocalRemoteLongPressKeys provides remoteLongOnlyKeys,
         LocalBrandName provides cfg.brandName.value, LocalBrandMark provides cfg.brandMark.value,
         LocalBrandTagline provides cfg.brandTagline.value, LocalUiCtx provides ui
@@ -1112,7 +1165,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         }
                         page == "apps" -> {
                             val now = SystemClock.elapsedRealtime()
-                            if (lastMenuTapAt > 0L && now - lastMenuTapAt <= 650L) {
+                            if (lastMenuTapAt > 0L && now - lastMenuTapAt <= advanced.remoteMenuDoublePressMs()) {
                                 // Çift MENU: gerçek Android son uygulamalar ekranını açmayı dene.
                                 // Erişilebilirlik servisi kapalıysa sistem güvenlik sınırı nedeniyle
                                 // launcher içindeki son uygulamalar görünümüne geri dön.
@@ -1143,7 +1196,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 } else if (isRemoteConfirmKey(native.keyCode)) {
                     // OK/A/Enter must reach the focused item. Only a dedicated long shortcut is permitted.
                     val longAction = advanced.remoteAction(native.keyCode, true)
-                    if (!localNavigationPage && longAction != "none" && e.type == KeyEventType.KeyUp && !native.isCanceled && native.eventTime - native.downTime >= 550L) {
+                    if (!localNavigationPage && longAction != "none" && e.type == KeyEventType.KeyUp && !native.isCanceled && native.eventTime - native.downTime >= advanced.remoteLongPressMs()) {
                         dispatchRemoteAction(longAction)
                         true
                     } else false
@@ -1166,7 +1219,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     if (longOnlyMapping) {
                         if (e.type == KeyEventType.KeyDown) false
                         else if (e.type == KeyEventType.KeyUp) {
-                            val isLongPress = native.eventTime - native.downTime >= 550L
+                            val isLongPress = native.eventTime - native.downTime >= advanced.remoteLongPressMs()
                             if (isLongPress) dispatchRemoteAction(longAction)
                             isLongPress
                         } else false
@@ -1192,7 +1245,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         true
                     } else {
                         remoteKeysDown = remoteKeysDown - code
-                        val longPress = native.eventTime - native.downTime >= 550L
+                        val longPress = native.eventTime - native.downTime >= advanced.remoteLongPressMs()
+                        val doubleWindowMs = advanced.remoteDoublePressMs()
+                        val tripleWindowMs = (doubleWindowMs + 140L).coerceIn(360L, 1050L)
                         if (longPress) {
                             pendingRemoteShorts[code]?.cancel()
                             pendingRemoteShorts = pendingRemoteShorts - code
@@ -1202,7 +1257,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         } else if (tripleAction != "none") {
                             val now = SystemClock.elapsedRealtime()
                             val previousTap = lastRemoteTapAtByKey[code] ?: 0L
-                            val count = if (previousTap > 0L && now - previousTap <= 520L) (remoteTapCounts[code] ?: 1) + 1 else 1
+                            val count = if (previousTap > 0L && now - previousTap <= tripleWindowMs) (remoteTapCounts[code] ?: 1) + 1 else 1
                             pendingRemoteShorts[code]?.cancel()
                             if (count >= 3) {
                                 pendingRemoteShorts = pendingRemoteShorts - code
@@ -1213,7 +1268,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                                 lastRemoteTapAtByKey = lastRemoteTapAtByKey + (code to now)
                                 remoteTapCounts = remoteTapCounts + (code to count)
                                 val job = remoteScope.launch {
-                                    delay(520L)
+                                    delay(tripleWindowMs)
                                     val taps = remoteTapCounts[code] ?: count
                                     dispatchRemoteAction(if (taps >= 2 && doubleAction != "none") doubleAction else shortAction)
                                     pendingRemoteShorts = pendingRemoteShorts - code
@@ -1225,7 +1280,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         } else if (doubleAction != "none") {
                             val now = SystemClock.elapsedRealtime()
                             val previousTap = lastRemoteTapAtByKey[code] ?: 0L
-                            if (previousTap > 0L && now - previousTap <= 380L) {
+                            if (previousTap > 0L && now - previousTap <= doubleWindowMs) {
                                 pendingRemoteShorts[code]?.cancel()
                                 pendingRemoteShorts = pendingRemoteShorts - code
                                 lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
@@ -1234,7 +1289,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                                 lastRemoteTapAtByKey = lastRemoteTapAtByKey + (code to now)
                                 pendingRemoteShorts[code]?.cancel()
                                 val job = remoteScope.launch {
-                                    delay(380L)
+                                    delay(doubleWindowMs)
                                     dispatchRemoteAction(shortAction)
                                     pendingRemoteShorts = pendingRemoteShorts - code
                                     lastRemoteTapAtByKey = lastRemoteTapAtByKey - code
@@ -1247,7 +1302,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 } else false
             }
         ) {
-            ThemeBackground(theme, cfg.anim.value, cfg.motionSpeed.intValue)
+            ThemeBackground(theme, cfg.anim.value && !safeModeActive && !cfg.lite.value, cfg.motionSpeed.intValue)
             WallpaperLayer()
             Box(Modifier.fillMaxSize().onFocusChanged { pageHasFocus = it.hasFocus }.focusGroup()) {
             pageStateHolder.SaveableStateProvider(page) {
@@ -1316,6 +1371,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 )
             }
             if (pendingCastConfirmation.isNotBlank()) {
+                HayalDialogFocusGuard("cast_confirmation_dialog")
                 AlertDialog(
                     onDismissRequest = { pendingCastConfirmation = "" },
                     title = { Text("HayCast • Player'a yansıt") },
@@ -1337,6 +1393,58 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             NotificationHeadsUp(ui, visible = page != "notif")
             renaming?.let { app ->
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
+            }
+            if (showSafeModeDialog && safeModeActive) {
+                HayalDialogFocusGuard("safe_mode_dialog")
+                AlertDialog(
+                    onDismissRequest = { showSafeModeDialog = false },
+                    title = { Text("Güvenli Başlangıç Modu") },
+                    text = { Text("HayalOS art arda çökme algıladı. Kullanıcı ayarların ve verilerin silinmeden animasyonlar geçici olarak azaltıldı. Teşhis ekranını açabilir, normal moda dönebilir veya sistem launcher'ına geçebilirsin.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            HayalDiagnostics.exitSafeMode(ctx)
+                            showSafeModeDialog = false
+                        }) { Text("Normal moda dön") }
+                    },
+                    dismissButton = {
+                        androidx.compose.foundation.layout.Row {
+                            TextButton(onClick = {
+                                showSafeModeDialog = false
+                                perfReturnPage = "home"
+                                page = "perf"
+                            }) { Text("Teşhis") }
+                            TextButton(onClick = {
+                                showSafeModeDialog = false
+                                openSystemSettingsSafe(
+                                    context = ctx,
+                                    primaryAction = android.provider.Settings.ACTION_HOME_SETTINGS,
+                                    extraActions = listOf(android.provider.Settings.ACTION_SETTINGS),
+                                    helpOnFailure = "Ana ekran ayarları açılamadı."
+                                )
+                            }) { Text("Sistem launcher") }
+                        }
+                    }
+                )
+            }
+            if (HayalFocusHub.debugOverlayEnabled.value) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(12.dp)
+                        .background(Color(0xDD0B1320), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        "Odak: ${HayalFocusHub.lastFocusedLabel.value} ← ${HayalFocusHub.previousFocusedLabel.value}\n" +
+                            "Yön: ${HayalFocusHub.lastDirectionKey.value} • Tuş: ${HayalFocusHub.lastKeyCode.intValue} (${HayalFocusHub.lastCommandSource.value}) • ${HayalFocusHub.lastTransitionMs.longValue} ms\n" +
+                            "Geri yükleme: ${HayalFocusHub.lastRestoreTarget.value} (${HayalFocusHub.lastRestoreResult.value})\n" +
+                            "Kaydırma: ${HayalFocusHub.lastScrollSummary.value} • Dialog: ${HayalFocusHub.dialogDepth.intValue} • Görünür: ${if (HayalFocusHub.lastVisibleState.value) "evet" else "hayır"}\n" +
+                            "Engellenen çift: ${HayalFocusHub.blockedDuplicateCount.intValue} • Mod: ${HayalImageCache.currentBudget.profile.label} • ${displayScale.scaleClass.label}",
+                        color = Color(0xFF9DE6FF),
+                        fontSize = 9.sp,
+                        lineHeight = 12.sp
+                    )
+                }
             }
             if (showBootAnimation) HayalBootScreenOverlay()
         }

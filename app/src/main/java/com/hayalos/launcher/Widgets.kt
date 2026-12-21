@@ -327,6 +327,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
     FocusBox(Modifier.then(themeElementMotion(appearance)), appShape, scaleOnFocus = dockTileWidth == null,
+        focusKey = "app", contentId = app.pkg,
         onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
         val focusScale by animateFloatAsState(
             targetValue = if (focused && dockTileWidth == null) focusScaleFactor.coerceIn(1f, if(activeTheme.isSignatureTheme()) 1.06f else 1.3f) else 1f,
@@ -1348,6 +1349,7 @@ private fun ReferenceDockTile(
     FocusBox(
         Modifier.width(tileWidth * widthScale).height(48.dp * heightScale).then(themeElementMotion(appearance)),
         itemShape, bareSurface = true, showFocusBorder = false,
+        focusKey = "dock_ref", contentId = app.pkg, focusIndex = tileIndex,
         onLongClick = { onLongClick?.invoke() ?: ui.sheet(app) },
         onClick = { ui.open(app) }
     ) { focused ->
@@ -1572,16 +1574,19 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             return ((rowWidth - itemGap * (count - 1)) / count).coerceAtLeast(82.dp)
         }
         if (dockRows == 1) {
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (dockItems.isEmpty()) {
-                    DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
-                } else {
-                    LazyRow(Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
-                        itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton), onLongClick = { ui.sheet(app) }) }
-                    }
-                    if (showAllButton) {
-                        if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
-                        else DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
+            val dockListState = rememberHayalLazyListState("dock_row", itemCount = uniqueDockItems.size)
+            androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "dock") {
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (dockItems.isEmpty()) {
+                        DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
+                    } else {
+                        LazyRow(state = dockListState, modifier = Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
+                            itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton), onLongClick = { ui.sheet(app) }) }
+                        }
+                        if (showAllButton) {
+                            if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
+                            else DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
+                        }
                     }
                 }
             }

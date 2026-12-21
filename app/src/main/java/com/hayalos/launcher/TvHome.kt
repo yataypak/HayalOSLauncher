@@ -958,7 +958,7 @@ private fun CompactStatusStrip(ui: UiCtx, compact: Boolean, narrow: Boolean = fa
         }
         if (TopMenuButtonPrefs.visible(context, "qr")) HayCastHomeQrButton(
             ui, topButtonWidth("qr"), if (ultraCompact) 23.dp else if (narrow) 26.dp else 30.dp,
-            notificationCount = HayalNotificationListener.items.distinctBy { it.key }.size,
+            notificationCount = HayalNotificationListener.unreadCount(),
             onLongClick = { topButtonConfigKey = "qr" }, onOpenNotifications = { showNotifications = true }) { url ->
             hayCastPanelUrl = url
             showProfilePanel = true
@@ -3706,11 +3706,16 @@ private fun MosaicContentShelf(
         if (selectedCategory == "Tümü") entries
         else entries.filter { mediaShelfMatches(it, filterType, selectedCategory) }
     }
-    val posterRowState = rememberLazyListState()
+    val shelfSection = "shelf_${categoryType}_${selectedCategory}"
+    val posterRowState = rememberHayalLazyListState(shelfSection, itemCount = filteredEntries.size)
     var focusedPosterIndex by remember(categoryType) { mutableIntStateOf(-1) }
+    var lastScrolledCategory by remember(categoryType) { mutableStateOf(selectedCategory) }
     LaunchedEffect(selectedCategory) {
-        focusedPosterIndex = -1
-        posterRowState.scrollToItem(0)
+        if (lastScrolledCategory != selectedCategory) {
+            lastScrolledCategory = selectedCategory
+            focusedPosterIndex = -1
+            posterRowState.scrollToItem(0)
+        }
     }
     LaunchedEffect(filteredEntries.size, focusedPosterIndex, categoryType) {
         if (filteredEntries.size > 1 && focusedPosterIndex < 0) {
@@ -4001,6 +4006,7 @@ private fun MosaicContentShelf(
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {
+            androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides shelfSection) {
             LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds().focusRestorer(),
                 horizontalArrangement = Arrangement.spacedBy(cardGap)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
@@ -4032,6 +4038,10 @@ private fun MosaicContentShelf(
                             cardAppearancePreviewModel = item.artwork.takeIf { it.isNotBlank() }
                             cardAppearanceTarget = itemAppearanceKey to item.title
                         },
+                        focusSection = shelfSection,
+                        focusKey = "shelf_${shelfId}",
+                        contentId = if (item.sourceId.isNotBlank()) "${item.sourceId}|${item.id}" else item.id,
+                        focusIndex = index,
                         onClick = {
                             touchPreviewItemId = null
                             lastTouchTapAt = 0L
@@ -4219,6 +4229,7 @@ private fun MosaicContentShelf(
                     }
                 }
             }
+            }
         }
         }
     }
@@ -4296,7 +4307,7 @@ private fun HayalTopNavItem(
     val advancedWidthScale = 0.85f + elementAppearance.width * 0.075f
     val advancedHeightScale = 0.85f + elementAppearance.height * 0.075f
     FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp)
-        .graphicsLayer { scaleX = advancedWidthScale; scaleY = advancedHeightScale }, navShape, showFocusBorder = false, bareSurface = true, onLongClick = { onLongClick?.invoke() ?: run { showIconAppearance = true } }, onClick = onClick) { focused ->
+        .graphicsLayer { scaleX = advancedWidthScale; scaleY = advancedHeightScale }, navShape, showFocusBorder = false, bareSurface = true, onLongClick = { onLongClick?.invoke() ?: run { showIconAppearance = true } }, focusSection = "top_nav", focusKey = iconKey, onClick = onClick) { focused ->
         val active = selected || focused
         val glassTheme = LocalTheme.current.id == "glass-label"
         val oceanTheme = false
@@ -4800,14 +4811,18 @@ private fun ArtHomeDock(ui: UiCtx, theme: AppTheme, dockHeight: androidx.compose
 internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable () -> Unit) {
     val theme = LocalTheme.current
     val context = LocalContext.current
+    val scaleSpec = LocalDisplayScale.current
+    LaunchedEffect(active) { HayalFocusHub.rememberItem("top_nav", active) }
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))) {
         val tiny = maxWidth < 500.dp
         val compact = maxWidth < 900.dp
+        val padH = if (tiny) 4.dp else if (compact) 8.dp else (scaleSpec.safeHorizontalPaddingDp / 2).coerceIn(8, 24).dp
+        val padV = if (tiny || compact) 4.dp else (scaleSpec.safeVerticalPaddingDp / 4).coerceIn(4, 12).dp
         val showArtSidebar = theme.isArtReferenceTheme() && maxWidth > maxHeight && maxWidth >= 640.dp
         if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) UnifiedHomeBackdrop(theme)
         Row(Modifier.fillMaxSize()) {
         if (showArtSidebar) ArtReferenceSidebar(ui, theme, Modifier.width(if (theme.isParchmentTheme()) 112.dp else 42.dp).fillMaxHeight().padding(5.dp), active)
-        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (tiny) 4.dp else 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = padH, vertical = padV), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (theme.isSignatureTheme()) SignatureHomeHeader(ui,theme,compact,tiny,onEdit={ui.go("settings")},active=active)
             else if (theme.isArtReferenceTheme()) ReferenceArtHeader(ui, theme, compact, compact, tiny, onEdit = { ui.go("settings") }, onNavigate = { ui.go("home") })
             else Row(Modifier.fillMaxWidth().height(if (tiny) 38.dp else 48.dp).clip(RoundedCornerShape(10.dp))
@@ -4823,7 +4838,11 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
                 if (TopNavButtonPrefs.visible(context, "search")) HayalTopNavItem("ARA", Icons.Rounded.Search, selected = active == "search", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(.7f)) { ui.go("search") }
                 if (!tiny) CompactStatusStrip(ui, compact = compact, narrow = compact, ultraCompact = false)
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides active) {
+                    content()
+                }
+            }
         }
     }
     }

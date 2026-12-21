@@ -166,6 +166,7 @@ fun NotificationHeadsUp(ui: UiCtx, visible: Boolean) {
                 }
             }
             FocusBox(Modifier.size(34.dp), RoundedCornerShape(11.dp), onClick = {
+                HayalNotificationListener.markRead(notice.key)
                 val opened = HayalNotificationListener.openNotification(notice.key)
                 if (!opened) {
                     val installed = app

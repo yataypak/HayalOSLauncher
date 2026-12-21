@@ -304,15 +304,24 @@ internal fun HayTvPlayerPage(
     }
     val playerLifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(playerLifecycleOwner, player) {
+        HayalAudioFocusCoordinator.request(
+            context = context,
+            owner = HayalAudioFocusCoordinator.Owner.PLAYER,
+            transient = false,
+            onPause = { runCatching { player.playWhenReady = false; player.pause() } },
+            onDuck = { gain -> runCatching { player.volume = gain } }
+        )
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 // HOME tuşu, uygulama değiştirme veya ekran kapanması durumunda sesi kes.
+                HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PLAYER)
                 runCatching { player.playWhenReady = false; player.pause() }
             }
         }
         playerLifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             playerLifecycleOwner.lifecycle.removeObserver(observer)
+            HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PLAYER)
             runCatching { player.playWhenReady = false; player.pause() }
             runCatching {
                 playerActivity?.window?.let { window ->
@@ -1003,7 +1012,7 @@ internal fun HayTvPlayerPage(
     // Keep the complete channel sequence available to D-pad focus traversal.
     // The old fixed 6/8-item window caused focus to wrap back to the first items.
     val visibleChannels = shownChannels
-    val channelRailState = rememberLazyListState()
+    val channelRailState = rememberHayalLazyListState("hayplayer_rail_${mediaMode}_${category}", itemCount = visibleChannels.size)
 
     var selectedRadioSource by remember { mutableStateOf<String?>(null) }
     var radioReloadSignal by remember { mutableIntStateOf(0) }
@@ -2680,12 +2689,14 @@ internal fun HayTvPlayerPage(
             val slimLogoHeight = if (wide) 23.dp else 20.dp
             val channelRail: @Composable (Boolean) -> Unit = { slim ->
                 val railHeight = if (slim) slimHeight else channelStripHeight
+                CompositionLocalProvider(LocalFocusSection provides "hayplayer_${mediaMode}") {
                 LazyRow(Modifier.fillMaxWidth().height(railHeight).focusRestorer().focusGroup().padding(vertical = if (slim) 1.dp else 3.dp),
                             state = channelRailState, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 itemsIndexed(visibleChannels, key = { _, entry -> "${entry.sourceId}|${entry.id}" }) { absoluteIndex, entry ->
                     val selected = entry.id == currentChannel?.id && entry.sourceId == currentChannel?.sourceId
                     var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
                     val itemBringIntoView = remember(entry.sourceId, entry.id) { BringIntoViewRequester() }
+                    val durableKey = buildStableFocusKey("ch", entry.id, "${entry.sourceId}|${entry.id}")
                     Column(
                         Modifier.then(if (absoluteIndex == browseChannelIndex) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
                             .bringIntoViewRequester(itemBringIntoView)
@@ -2693,6 +2704,7 @@ internal fun HayTvPlayerPage(
                                 remoteFocused = state.isFocused
                                 if (state.isFocused) {
                                     browseChannelIndex = absoluteIndex
+                                    HayalFocusHub.rememberItem("hayplayer_${mediaMode}", durableKey, absoluteIndex, "${entry.sourceId}|${entry.id}")
                                     scope.launch { delay(60); runCatching { itemBringIntoView.bringIntoView() } }
                                 }
                             }
@@ -2717,6 +2729,7 @@ internal fun HayTvPlayerPage(
                     }
                 }
                         }
+                }
             }
             if (adaptiveTray == "none") {
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp),
@@ -4966,8 +4979,20 @@ internal fun HayTvMultiViewDialog(
                                             }
                                         }
                                     }
-                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex], allMuted) {
-                                        streamPlayer?.volume = if (!allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
+                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex], allMuted, appInForeground) {
+                                        val audible = appInForeground && !allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]
+                                        if (streamPlayer != null && audible) {
+                                            HayalAudioFocusCoordinator.request(
+                                                context = context,
+                                                owner = HayalAudioFocusCoordinator.Owner.MULTIVIEW,
+                                                onPause = { streamPlayer.volume = 0f },
+                                                onDuck = { scale -> streamPlayer.volume = (slotVolumes[slotIndex] * scale).coerceIn(0f, 1f) }
+                                            )
+                                            streamPlayer.volume = slotVolumes[slotIndex]
+                                        } else {
+                                            streamPlayer?.volume = 0f
+                                            if (slotIndex == focusedSlot) HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.MULTIVIEW)
+                                        }
                                     }
                                     LaunchedEffect(streamPlayer, appInForeground) {
                                         streamPlayer?.playWhenReady = appInForeground

@@ -823,6 +823,7 @@ fun ShelfCategoryRenameDialog(
     onDismiss: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    HayalDialogFocusGuard("shelf_cat_rename_${shelfKey}_${originalName}")
     var value by remember(originalName) {
         mutableStateOf(ShelfCategoryLabelPrefs.get(context, shelfKey, originalName))
     }

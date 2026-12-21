@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.compositionLocalOf
@@ -52,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -220,10 +223,44 @@ fun FocusBox(
     bareSurface: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onDoubleClick: (() -> Unit)? = null,
+    focusSection: String = "",
+    focusKey: String = "",
+    contentId: String = "",
+    focusIndex: Int = -1,
+    focusRequester: FocusRequester? = null,
+    visible: Boolean = true,
+    enabled: Boolean = true,
     onClick: () -> Unit,
     scaleOnFocus: Boolean = true,
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
+    val activeSection = focusSection.ifBlank { LocalFocusSection.current }
+    val compositeHash = androidx.compose.runtime.currentCompositeKeyHash
+    val stableFocusKey = remember(focusKey, contentId, compositeHash) {
+        when {
+            focusKey.isNotBlank() && contentId.isNotBlank() && focusKey != contentId -> "$focusKey:$contentId"
+            focusKey.isNotBlank() -> focusKey
+            contentId.isNotBlank() -> "item:$contentId"
+            else -> "fb_${Integer.toHexString(compositeHash)}"
+        }
+    }
+    val registeredRequester = rememberHayalFocusRequester(
+        section = activeSection,
+        key = stableFocusKey,
+        contentId = contentId,
+        index = focusIndex,
+        visible = visible,
+        enabled = enabled
+    )
+    val effectiveRequester = focusRequester ?: registeredRequester
+    DisposableEffect(activeSection, stableFocusKey, focusRequester, contentId, focusIndex, visible, enabled) {
+        if (focusRequester != null) {
+            HayalFocusHub.registerRequester(activeSection, stableFocusKey, focusRequester, contentId, focusIndex, visible, enabled)
+        }
+        onDispose {
+            if (focusRequester != null) HayalFocusHub.unregisterRequester(activeSection, stableFocusKey, focusRequester)
+        }
+    }
     var actualFocus by remember { mutableStateOf(false) }
     val focused = actualFocus && androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     val television = LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION || LocalContext.current.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
@@ -272,6 +309,7 @@ fun FocusBox(
     }
     Box(
         modifier
+            .focusRequester(effectiveRequester)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -366,25 +404,35 @@ fun FocusBox(
             }
             .onFocusChanged {
                 actualFocus = it.isFocused
-                // Odak, tuş bırakılmadan başka öğeye geçerse eski basış durumu
-                // taşınmasın; yeniden odaklanınca sahte OK/uzun basma oluşmasın.
-                if (!it.isFocused) {
+                if (it.isFocused) {
+                    HayalFocusHub.rememberItem(activeSection, stableFocusKey, focusIndex, contentId, visible)
+                } else {
+                    // Odak, tuş bırakılmadan başka öğeye geçerse eski basış durumu
+                    // taşınmasın; yeniden odaklanınca sahte OK/uzun basma oluşmasın.
                     pressed = false
                     lastRemoteClickAt = 0L
                     longFired = false
                 }
             }
             .hoverable(interactionSource)
-            .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick, onDoubleClick = onDoubleClick)
+            .combinedClickable(enabled = enabled, interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick, onDoubleClick = onDoubleClick)
     ) { content(focused) }
 }
 
 @Composable
-fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
+fun GlassButton(
+    text: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    focusKey: String = "",
+    onClick: () -> Unit
+) {
     val h = LocalHues.current
     val theme = LocalTheme.current
     val context = LocalContext.current
     val mobile = LocalConfiguration.current.screenWidthDp < 600
+    val btnSlot = Integer.toHexString(androidx.compose.runtime.currentCompositeKeyHash)
     val elementId = "button.${text.hashCode()}"
     val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 3)
     val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else if (theme.isArtReferenceTheme()) RoundedCornerShape(50) else RoundedCornerShape(if (theme.isSignatureTheme()) 8.dp else if (mobile) 11.dp else 14.dp)
@@ -392,6 +440,13 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
     val customSurface = theme.isSignatureTheme() || theme.isArtReferenceTheme() || appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
+    val resolvedFocusKey = remember(focusKey, text, btnSlot) {
+        if (focusKey.isNotBlank()) focusKey
+        else {
+            val slug = text.trim().lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").take(20).ifBlank { "btn" }
+            "btn_${slug}_$btnSlot"
+        }
+    }
     FocusBox(
         modifier.heightIn(min = if (mobile) 32.dp else 38.dp).then(themeElementMotion(appearance)).graphicsLayer { scaleX = widthScale; scaleY = heightScale },
         shape,
@@ -399,6 +454,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
         showFocusBorder = true,
         bareSurface = customSurface,
         onLongClick = { showAppearance = true },
+        focusKey = resolvedFocusKey,
         onClick = onClick
     ) { focused ->
         val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color(0xAA34465F)

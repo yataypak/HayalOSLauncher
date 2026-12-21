@@ -82,11 +82,12 @@ private val setupChapters = listOf(
 )
 
 private fun setupSystem(ctx: Context, action: String, packageUri: Boolean = false) {
-    val intent = Intent(action).apply { if (packageUri) data = Uri.parse("package:" + ctx.packageName) }
-    if (runCatching { ctx.startActivity(intent) }.isFailure) {
-        runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
-        Toast.makeText(ctx, "Bu cihazda ilgili ekran bulunamadı. Cihaz ayarlarından kontrol edin.", Toast.LENGTH_LONG).show()
-    }
+    openSystemSettingsSafe(
+        context = ctx,
+        primaryAction = action,
+        packageUri = packageUri,
+        helpOnFailure = "Bu cihazda ilgili sistem ekranı bulunamadı. Cihaz ayarlarından manuel kontrol edin."
+    )
 }
 
 /** Layout and palette preview; no media requests or permission side effects. */
