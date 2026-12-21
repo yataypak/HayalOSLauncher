@@ -173,4 +173,31 @@ class FocusEnginePhase6Test {
         assertEquals(false, dedup.shouldAccept("menu:home", 1020L))
         assertTrue(dedup.shouldAccept("menu:home", 1120L))
     }
+    @Test
+    fun focusRegistryOnlyAcceptsObservedFocusOfCurrentRequester() {
+        val registry = FocusRequesterRegistry<Any>()
+        val first = Any()
+        val replacement = Any()
+        registry.register("shelf", "movie:1", first)
+        assertEquals(false, registry.isFocused("shelf", "movie:1", first))
+        registry.setFocused("shelf", "movie:1", first, true)
+        assertTrue(registry.isFocused("shelf", "movie:1", first))
+        registry.register("shelf", "movie:1", replacement)
+        registry.setFocused("shelf", "movie:1", first, true)
+        assertEquals(false, registry.isFocused("shelf", "movie:1", replacement))
+        registry.setFocused("shelf", "movie:1", replacement, true)
+        assertTrue(registry.isFocused("shelf", "movie:1", replacement))
+        registry.register("shelf", "movie:1", replacement, enabled = false)
+        assertEquals(false, registry.isFocused("shelf", "movie:1", replacement))
+    }
+
+    @Test
+    fun differentCategoriesRetainIndependentScrollAnchors() {
+        val memory = FocusMemoryStore()
+        memory.rememberScroll("movie_action", 8, 25)
+        memory.rememberScroll("movie_drama", 2, 10)
+        assertEquals(ScrollAnchor(8, 25), memory.restoreScroll("movie_action", 20))
+        assertEquals(ScrollAnchor(2, 10), memory.restoreScroll("movie_drama", 5))
+        assertEquals(ScrollAnchor(3, 0), memory.restoreScroll("movie_action", 4))
+    }
 }

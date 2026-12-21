@@ -1012,7 +1012,8 @@ internal fun HayTvPlayerPage(
     // Keep the complete channel sequence available to D-pad focus traversal.
     // The old fixed 6/8-item window caused focus to wrap back to the first items.
     val visibleChannels = shownChannels
-    val channelRailState = rememberHayalLazyListState("hayplayer_rail_${mediaMode}_${category}", itemCount = visibleChannels.size)
+    val channelRailSection = "hayplayer_rail_${mediaMode}_${category}"
+    val channelRailState = rememberHayalLazyListState(channelRailSection, itemCount = visibleChannels.size)
 
     var selectedRadioSource by remember { mutableStateOf<String?>(null) }
     var radioReloadSignal by remember { mutableIntStateOf(0) }
@@ -2689,22 +2690,27 @@ internal fun HayTvPlayerPage(
             val slimLogoHeight = if (wide) 23.dp else 20.dp
             val channelRail: @Composable (Boolean) -> Unit = { slim ->
                 val railHeight = if (slim) slimHeight else channelStripHeight
-                CompositionLocalProvider(LocalFocusSection provides "hayplayer_${mediaMode}") {
+                CompositionLocalProvider(LocalFocusSection provides channelRailSection) {
                 LazyRow(Modifier.fillMaxWidth().height(railHeight).focusRestorer().focusGroup().padding(vertical = if (slim) 1.dp else 3.dp),
                             state = channelRailState, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 itemsIndexed(visibleChannels, key = { _, entry -> "${entry.sourceId}|${entry.id}" }) { absoluteIndex, entry ->
                     val selected = entry.id == currentChannel?.id && entry.sourceId == currentChannel?.sourceId
                     var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
                     val itemBringIntoView = remember(entry.sourceId, entry.id) { BringIntoViewRequester() }
-                    val durableKey = buildStableFocusKey("ch", entry.id, "${entry.sourceId}|${entry.id}")
+                    val contentId = "${entry.sourceId}|${entry.id}"
+                    val durableKey = "ch:$contentId"
+                    val itemRequester = rememberHayalFocusRequester(channelRailSection, durableKey, contentId, absoluteIndex, enabled = !playerControlsLocked)
                     Column(
                         Modifier.then(if (absoluteIndex == browseChannelIndex) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
+                            .focusRequester(itemRequester)
+                            .focusProperties { canFocus = !playerControlsLocked }
                             .bringIntoViewRequester(itemBringIntoView)
                             .onFocusChanged { state ->
                                 remoteFocused = state.isFocused
+                                HayalFocusHub.requesters.setFocused(channelRailSection, durableKey, itemRequester, state.isFocused)
                                 if (state.isFocused) {
                                     browseChannelIndex = absoluteIndex
-                                    HayalFocusHub.rememberItem("hayplayer_${mediaMode}", durableKey, absoluteIndex, "${entry.sourceId}|${entry.id}")
+                                    HayalFocusHub.rememberItem(channelRailSection, durableKey, absoluteIndex, contentId)
                                     scope.launch { delay(60); runCatching { itemBringIntoView.bringIntoView() } }
                                 }
                             }

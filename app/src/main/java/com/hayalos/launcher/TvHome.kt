@@ -3708,16 +3708,8 @@ private fun MosaicContentShelf(
     }
     val shelfSection = "shelf_${categoryType}_${selectedCategory}"
     val posterRowState = rememberHayalLazyListState(shelfSection, itemCount = filteredEntries.size)
-    var focusedPosterIndex by remember(categoryType) { mutableIntStateOf(-1) }
-    var lastScrolledCategory by remember(categoryType) { mutableStateOf(selectedCategory) }
-    LaunchedEffect(selectedCategory) {
-        if (lastScrolledCategory != selectedCategory) {
-            lastScrolledCategory = selectedCategory
-            focusedPosterIndex = -1
-            posterRowState.scrollToItem(0)
-        }
-    }
-    LaunchedEffect(filteredEntries.size, focusedPosterIndex, categoryType) {
+    var focusedPosterIndex by remember(shelfSection) { mutableIntStateOf(-1) }
+    LaunchedEffect(filteredEntries.size, focusedPosterIndex, shelfSection, posterRowState) {
         if (filteredEntries.size > 1 && focusedPosterIndex < 0) {
             // Raflar 2,5 dakikada bir değişir; üç raf 45 saniye arayla sırayla ilerler.
             val phaseDelay = when (categoryType) {
@@ -3729,7 +3721,7 @@ private fun MosaicContentShelf(
             delay(phaseDelay)
             while (true) {
                 delay(150_000L)
-                if (focusedPosterIndex < 0 && !posterRowState.isScrollInProgress && filteredEntries.size > 1) {
+                if (focusedPosterIndex < 0 && HayalFocusHub.dialogDepth.intValue == 0 && !posterRowState.isScrollInProgress && filteredEntries.size > 1) {
                     val next = (posterRowState.firstVisibleItemIndex + 1) % filteredEntries.size
                     posterRowState.animateScrollToItem(next)
                 }
@@ -4009,7 +4001,7 @@ private fun MosaicContentShelf(
             androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides shelfSection) {
             LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds().focusRestorer(),
                 horizontalArrangement = Arrangement.spacedBy(cardGap)) {
-                itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
+                itemsIndexed(filteredEntries, key = { _, item -> "${item.sourceId}|${item.id}" }) { index, item ->
                     val cardAccent = if (shelfAppearance.cardColor >= 0) titleTextPalette[shelfAppearance.cardColor] else palette[index % palette.size]
                     val itemAppearanceKey = "shelf.$shelfId.${item.id}"
                     val itemAppearance = ThemeElementAppearancePrefs.get(shelfContext, LocalTheme.current.id, itemAppearanceKey, defaultRadius = shelfAppearance.cardRadius)
@@ -4812,7 +4804,6 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
     val theme = LocalTheme.current
     val context = LocalContext.current
     val scaleSpec = LocalDisplayScale.current
-    LaunchedEffect(active) { HayalFocusHub.rememberItem("top_nav", active) }
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))) {
         val tiny = maxWidth < 500.dp
         val compact = maxWidth < 900.dp

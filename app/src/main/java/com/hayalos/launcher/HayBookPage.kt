@@ -246,7 +246,6 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     val scope=rememberCoroutineScope()
     var books by remember{mutableStateOf<List<HayBookRecord>>(emptyList())}
     var chosen by rememberSaveable{mutableStateOf("")}
-    LaunchedEffect(chosen) { if (chosen.isNotBlank()) HayalFocusHub.rememberItem("haybook", chosen) }
     var loaded by remember{mutableStateOf<HayBookContent?>(null)}
     var loadedId by remember{mutableStateOf("")}
     var error by remember{mutableStateOf("")}

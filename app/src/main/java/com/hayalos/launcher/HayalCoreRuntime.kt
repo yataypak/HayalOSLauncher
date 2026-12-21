@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ import coil.memory.MemoryCache
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.ArrayDeque
@@ -278,6 +280,7 @@ enum class FocusRestoreResult(val label: String) {
     FALLBACK_NEAREST("En yakın öğeye dönüldü"),
     CANCELED_BY_USER("Kullanıcı hareketi nedeniyle iptal"),
     MISSING_REQUESTER("Hedef ağaçta yok"),
+    NOT_GRANTED("Odak isteği kabul edilmedi"),
     HIDDEN("Hedef görünür değil"),
     DISABLED("Hedef devre dışı"),
     EMPTY_LIST("Liste boş")
@@ -401,7 +404,8 @@ class FocusRequesterRegistry<T : Any>(private val maxEntries: Int = 512) {
         val index: Int,
         val visible: Boolean,
         val enabled: Boolean,
-        val ref: WeakReference<T>
+        val ref: WeakReference<T>,
+        var focused: Boolean = false
     )
 
     private val entries = LinkedHashMap<String, Entry<T>>()
@@ -421,8 +425,9 @@ class FocusRequesterRegistry<T : Any>(private val maxEntries: Int = 512) {
         if (section.isBlank() || key.isBlank()) return
         pruneDeadLocked()
         val id = composite(section, key)
-        entries.remove(id)
-        entries[id] = Entry(section, key, contentId, index, visible, enabled, WeakReference(requester))
+        val previous = entries.remove(id)
+        val stillFocused = previous != null && previous.ref.get() === requester && previous.focused && visible && enabled
+        entries[id] = Entry(section, key, contentId, index, visible, enabled, WeakReference(requester), stillFocused)
         while (entries.size > maxEntries) {
             val firstKey = entries.entries.firstOrNull()?.key ?: break
             entries.remove(firstKey)
@@ -449,6 +454,16 @@ class FocusRequesterRegistry<T : Any>(private val maxEntries: Int = 512) {
         }
         return entry
     }
+
+    @Synchronized
+    fun setFocused(section: String, key: String, requester: T, focused: Boolean) {
+        val entry = entries[composite(section, key)] ?: return
+        if (entry.ref.get() === requester) entry.focused = focused && entry.visible && entry.enabled
+    }
+
+    @Synchronized
+    fun isFocused(section: String, key: String, requester: T): Boolean =
+        entries[composite(section, key)]?.let { it.ref.get() === requester && it.focused && it.visible && it.enabled } == true
 
     @Synchronized
     fun sectionEntries(section: String): List<Entry<T>> {
@@ -529,6 +544,8 @@ internal object HayalFocusHub {
     val lastVisibleState = mutableStateOf(true)
     val revision = mutableIntStateOf(0)
     private val navEpoch = AtomicLong(0L)
+    private val dialogEpoch = AtomicLong(0L)
+    fun dialogGeneration(): Long = dialogEpoch.get()
     private var lastFocusChangedAt = 0L
     private val transitions = ArrayDeque<String>(32)
 
@@ -550,6 +567,7 @@ internal object HayalFocusHub {
         val pair = currentFocusPair() ?: ("" to "")
         val contentId = if (pair.first.isNotBlank()) memory.lastContentId(pair.first).orEmpty() else ""
         val frame = dialogStack.push(dialogId, pair.first, pair.second, contentId)
+        dialogEpoch.incrementAndGet()
         dialogDepth.intValue = dialogStack.depth()
         return frame
     }
@@ -557,6 +575,7 @@ internal object HayalFocusHub {
     @Synchronized
     fun popDialog(dialogId: String = "modal"): FocusRestoreFrame? {
         val frame = dialogStack.pop(dialogId)
+        if (frame != null) dialogEpoch.incrementAndGet()
         dialogDepth.intValue = dialogStack.depth()
         return frame
     }
@@ -592,24 +611,36 @@ internal object HayalFocusHub {
             return recordRestore("$section:$key", FocusRestoreResult.CANCELED_BY_USER)
         }
         val direct = requesters.lookup(section, key)
-        if (direct != null) {
-            if (!direct.visible) return recordRestore("$section:$key", FocusRestoreResult.HIDDEN)
-            if (!direct.enabled) return recordRestore("$section:$key", FocusRestoreResult.DISABLED)
+        if (direct != null && direct.visible && direct.enabled) {
             val req = direct.ref.get()
-            if (req != null && req.safeRequest()) {
-                return recordRestore("$section:$key", FocusRestoreResult.OK)
+            if (req != null) {
+                // Compose 1.7 requestFocus() returns Unit. Only an actual focus event proves success.
+                if (requesters.isFocused(section, key, req) ||
+                    (req.safeRequest() && requesters.isFocused(section, key, req))) {
+                    return recordRestore("$section:$key", FocusRestoreResult.OK)
+                }
+                return recordRestore("$section:$key", FocusRestoreResult.NOT_GRANTED)
             }
         }
-        if (!fallbackToNearest) return recordRestore("$section:$key", FocusRestoreResult.MISSING_REQUESTER)
-        val candidates = requesters.sectionEntries(section).filter { it.visible && it.enabled }
+        if (!fallbackToNearest) return recordRestore("$section:$key", when {
+            direct != null && !direct.visible -> FocusRestoreResult.HIDDEN
+            direct != null && !direct.enabled -> FocusRestoreResult.DISABLED
+            else -> FocusRestoreResult.MISSING_REQUESTER
+        })
+        val candidates = requesters.sectionEntries(section).filter { it.visible && it.enabled && it.key != key }
         if (candidates.isEmpty()) return recordRestore("$section:$key", FocusRestoreResult.MISSING_REQUESTER)
-        val bestKey = memory.resolveRestoreKey(section, candidates.map { it.key })
-        val fallback = candidates.firstOrNull { it.key == bestKey } ?: candidates.first()
+        val savedContent = memory.lastContentId(section)
+        val savedIndex = direct?.index?.takeIf { it >= 0 } ?: memory.lastIndex(section).coerceAtLeast(0)
+        val fallback = candidates.firstOrNull { !savedContent.isNullOrBlank() && it.contentId == savedContent }
+            ?: candidates.minWithOrNull(compareBy<FocusRequesterRegistry.Entry<FocusRequester>> {
+                if (it.index >= 0) kotlin.math.abs(it.index.toLong() - savedIndex.toLong()) else Long.MAX_VALUE
+            }.thenBy { it.index }.thenBy { it.key }) ?: return recordRestore("$section:$key", FocusRestoreResult.MISSING_REQUESTER)
         val req = fallback.ref.get()
-        return if (req != null && req.safeRequest()) {
+        return if (req != null && (requesters.isFocused(section, fallback.key, req) ||
+                (req.safeRequest() && requesters.isFocused(section, fallback.key, req)))) {
             recordRestore("$section:${fallback.key}", FocusRestoreResult.FALLBACK_NEAREST)
         } else {
-            recordRestore("$section:$key", FocusRestoreResult.MISSING_REQUESTER)
+            recordRestore("$section:$key", FocusRestoreResult.NOT_GRANTED)
         }
     }
 
@@ -689,9 +720,10 @@ internal fun rememberHayalFocusRequester(
     contentId: String = "",
     index: Int = -1,
     visible: Boolean = true,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    existingRequester: FocusRequester? = null
 ): FocusRequester {
-    val requester = remember(section, key) { FocusRequester() }
+    val requester = remember(section, key, existingRequester) { existingRequester ?: FocusRequester() }
     DisposableEffect(section, key, contentId, index, visible, enabled, requester) {
         HayalFocusHub.registerRequester(section, key, requester, contentId, index, visible, enabled)
         onDispose { HayalFocusHub.unregisterRequester(section, key, requester) }
@@ -709,14 +741,17 @@ internal fun HayalDialogFocusGuard(
     firstFocusRequester: FocusRequester? = null
 ) {
     DisposableEffect(dialogId) {
-        val frame = HayalFocusHub.pushDialog(dialogId)
+        HayalFocusHub.pushDialog(dialogId)
         onDispose {
-            val popped = HayalFocusHub.popDialog(dialogId) ?: frame
-            if (popped.openerSection.isNotBlank() && popped.openerKey.isNotBlank()) {
+            val wasTop = HayalFocusHub.dialogStack.top()?.dialogId == dialogId
+            val popped = HayalFocusHub.popDialog(dialogId)
+            if (wasTop && popped != null && popped.openerSection.isNotBlank() && popped.openerKey.isNotBlank()) {
                 val closeEpoch = HayalFocusHub.userNavigationEpoch()
+                val closeGeneration = HayalFocusHub.dialogGeneration()
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    // Kullanıcı dialog kapandıktan hemen sonra yön tuşuna bastıysa odağı çalma.
-                    if (HayalFocusHub.userNavigationEpoch() == closeEpoch) {
+                    // Yeni dialog açılırsa veya kullanıcı gezinirse eski istek geçersizdir.
+                    if (HayalFocusHub.userNavigationEpoch() == closeEpoch &&
+                        HayalFocusHub.dialogGeneration() == closeGeneration) {
                         HayalFocusHub.requestRestore(
                             section = popped.openerSection,
                             key = popped.openerKey,
@@ -742,15 +777,25 @@ internal fun HayalDialogFocusGuard(
 /** ScrollAnchor destekli LazyListState: indeks sınırlandırmalı geri yükleme ve yerleşim sonrası kayıt. */
 @Composable
 internal fun rememberHayalLazyListState(section: String, itemCount: Int = -1): LazyListState {
-    val anchor = remember(section) { HayalFocusHub.memory.restoreScroll(section, itemCount) }
-    val state = rememberLazyListState(anchor.index, anchor.offset)
+    val anchor = remember(section) { HayalFocusHub.memory.restoreScroll(section, if (itemCount == 0) -1 else itemCount) }
+    val state = key(section) { rememberLazyListState(anchor.index, anchor.offset) }
     LaunchedEffect(section, state) {
-        snapshotFlow { state.isScrollInProgress to (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
-            .filter { !it.first }
+        val epoch = HayalFocusHub.userNavigationEpoch()
+        val count = snapshotFlow { state.layoutInfo.totalItemsCount }.first { it > 0 }
+        val target = clampScrollAnchor(anchor, count)
+        if (HayalFocusHub.userNavigationEpoch() == epoch && !state.isScrollInProgress &&
+            (state.firstVisibleItemIndex != target.index || state.firstVisibleItemScrollOffset != target.offset)) {
+            state.scrollToItem(target.index, target.offset)
+        }
+        snapshotFlow { Triple(state.isScrollInProgress, state.layoutInfo.totalItemsCount, state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
+            .filter { !it.first && it.second > 0 }
             .distinctUntilChanged()
-            .collect { (_, pos) ->
-                HayalFocusHub.recordScroll(section, pos.first, pos.second)
-            }
+            .collect { (_, _, pos) -> HayalFocusHub.recordScroll(section, pos.first, pos.second) }
+    }
+    DisposableEffect(section, state) {
+        onDispose {
+            if (state.layoutInfo.totalItemsCount > 0) HayalFocusHub.recordScroll(section, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
+        }
     }
     return state
 }
@@ -758,15 +803,25 @@ internal fun rememberHayalLazyListState(section: String, itemCount: Int = -1): L
 /** ScrollAnchor destekli LazyGridState: indeks sınırlandırmalı ızgara kaydırma konumu. */
 @Composable
 internal fun rememberHayalLazyGridState(section: String, itemCount: Int = -1): LazyGridState {
-    val anchor = remember(section) { HayalFocusHub.memory.restoreScroll(section, itemCount) }
-    val state = rememberLazyGridState(anchor.index, anchor.offset)
+    val anchor = remember(section) { HayalFocusHub.memory.restoreScroll(section, if (itemCount == 0) -1 else itemCount) }
+    val state = key(section) { rememberLazyGridState(anchor.index, anchor.offset) }
     LaunchedEffect(section, state) {
-        snapshotFlow { state.isScrollInProgress to (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
-            .filter { !it.first }
+        val epoch = HayalFocusHub.userNavigationEpoch()
+        val count = snapshotFlow { state.layoutInfo.totalItemsCount }.first { it > 0 }
+        val target = clampScrollAnchor(anchor, count)
+        if (HayalFocusHub.userNavigationEpoch() == epoch && !state.isScrollInProgress &&
+            (state.firstVisibleItemIndex != target.index || state.firstVisibleItemScrollOffset != target.offset)) {
+            state.scrollToItem(target.index, target.offset)
+        }
+        snapshotFlow { Triple(state.isScrollInProgress, state.layoutInfo.totalItemsCount, state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
+            .filter { !it.first && it.second > 0 }
             .distinctUntilChanged()
-            .collect { (_, pos) ->
-                HayalFocusHub.recordScroll(section, pos.first, pos.second)
-            }
+            .collect { (_, _, pos) -> HayalFocusHub.recordScroll(section, pos.first, pos.second) }
+    }
+    DisposableEffect(section, state) {
+        onDispose {
+            if (state.layoutInfo.totalItemsCount > 0) HayalFocusHub.recordScroll(section, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
+        }
     }
     return state
 }
@@ -775,19 +830,20 @@ internal fun rememberHayalLazyGridState(section: String, itemCount: Int = -1): L
 @Composable
 internal fun rememberHayalScrollState(section: String): ScrollState {
     val savedOffset = remember(section) { HayalFocusHub.memory.restoreScroll(section).offset }
-    val state = rememberScrollState(savedOffset)
+    val state = key(section) { rememberScrollState(savedOffset) }
     LaunchedEffect(section, state) {
-        snapshotFlow { state.isScrollInProgress to state.value }
-            .filter { !it.first }
+        snapshotFlow { Triple(state.isScrollInProgress, state.maxValue, state.value) }
+            .filter { !it.first && it.second in 1 until Int.MAX_VALUE }
             .distinctUntilChanged()
-            .collect { (_, pos) ->
-                HayalFocusHub.recordScroll(section, 0, pos)
-            }
+            .collect { (_, _, pos) -> HayalFocusHub.recordScroll(section, 0, pos) }
+    }
+    DisposableEffect(section, state) {
+        onDispose { if (state.maxValue in 1 until Int.MAX_VALUE) HayalFocusHub.recordScroll(section, 0, state.value) }
     }
     return state
 }
 
-/** FocusRequester bağlanmadan veya kaldırılan öğede çağrıldığında çökmez. */
+/** Compose 1.7: isteğin iletildiğini bildirir; başarı requesters.isFocused ile doğrulanır. */
 internal fun FocusRequester.safeRequest(): Boolean = runCatching {
     requestFocus()
     true

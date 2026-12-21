@@ -473,3 +473,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 
 - Fragman paneli TV'de metnin yanında, oynatma ve tam ekran butonu altında; raf yazıları döndürülmüş gerçek ölçülerle ortalanıyor. 6779 cihaz doğrulaması açık.
 - Arka plan kayıt planı WorkManager ile kalıcı; kullanıcı kayıt hakkı onayı, şifresiz HLS, kaynak/ebeveyn kilidi denetimi, 2 GB ve 2 saat sınırı, kayıt geçmişinde durum/iptal. Android zamanlama kesinliği ve fiziksel cihaz doğrulaması açık.
+
+
+## 21.12.2026 — Gemini sistem entegrasyonu (ayrı dal)
+- Gemini b2093ea kaynaklarından 40 birebir dosya ve dört üç yönlü birleştirme; ana dalın zamanlı kayıt, 2 GB/2 saat sınırı, raf başlığı, fragman paneli, CI ve imza yapılandırması korundu. AI Studio geçici yapıştırma dosyası ve Gradle wrapper aktarılmadı.
+- Compose 1.7 odak isteği gerçek onFocusChanged olayıyla doğrulanır; requester kaydı yalnız doğru nesneyi kabul eder, görünmez/devre dışı FocusBox odak/OK alamaz. Liste/grid/scroll durumu bölüm bazında yeniden oluşturulur; boş listeler hafızayı silmez; kategoride zorunlu sıfırlama kaldırıldı. Dialog kapanışında yeni modal veya kullanıcı hareketi eski dönüşü iptal eder; medya detay ve fragman guard, kanal rail requester entegrasyonu eklendi.
+- İki yeni JVM testi eklendi; CI ve cihaz sonucu henüz yok. Ekran dışı öğenin içerik kimliğiyle asenkron odağa geri getirilmesi, diğer ekranlardaki eksik odak bağlantıları, Google OAuth ve Cast açık.

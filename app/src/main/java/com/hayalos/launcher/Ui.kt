@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -250,17 +251,10 @@ fun FocusBox(
         contentId = contentId,
         index = focusIndex,
         visible = visible,
-        enabled = enabled
+        enabled = enabled,
+        existingRequester = focusRequester
     )
-    val effectiveRequester = focusRequester ?: registeredRequester
-    DisposableEffect(activeSection, stableFocusKey, focusRequester, contentId, focusIndex, visible, enabled) {
-        if (focusRequester != null) {
-            HayalFocusHub.registerRequester(activeSection, stableFocusKey, focusRequester, contentId, focusIndex, visible, enabled)
-        }
-        onDispose {
-            if (focusRequester != null) HayalFocusHub.unregisterRequester(activeSection, stableFocusKey, focusRequester)
-        }
-    }
+    val effectiveRequester = registeredRequester
     var actualFocus by remember { mutableStateOf(false) }
     val focused = actualFocus && androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     val television = LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION || LocalContext.current.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
@@ -310,6 +304,7 @@ fun FocusBox(
     Box(
         modifier
             .focusRequester(effectiveRequester)
+            .focusProperties { canFocus = enabled && visible }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -370,7 +365,7 @@ fun FocusBox(
                 // Parent FocusBox'lar çocuklarının OK tuşunu önceden yakalamamalı.
                 // Namaz kartının içindeki Ezan anahtarı TV kumandasında aksi halde
                 // ebeveyn kartın tıklamasına düşüyordu.
-                if (!actualFocus) false
+                if (!actualFocus || !enabled || !visible) false
                 else if (isMenu && onLongClick != null) {
                     if (e.type == KeyEventType.KeyDown && n.repeatCount == 0) onLongClick()
                     true
@@ -404,6 +399,7 @@ fun FocusBox(
             }
             .onFocusChanged {
                 actualFocus = it.isFocused
+                HayalFocusHub.requesters.setFocused(activeSection, stableFocusKey, effectiveRequester, it.isFocused)
                 if (it.isFocused) {
                     HayalFocusHub.rememberItem(activeSection, stableFocusKey, focusIndex, contentId, visible)
                 } else {
@@ -415,7 +411,7 @@ fun FocusBox(
                 }
             }
             .hoverable(interactionSource)
-            .combinedClickable(enabled = enabled, interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick, onDoubleClick = onDoubleClick)
+            .combinedClickable(enabled = enabled && visible, interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick, onDoubleClick = onDoubleClick)
     ) { content(focused) }
 }
 

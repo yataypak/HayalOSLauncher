@@ -90,6 +90,8 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     val live=media.kind=="live";val isSeries=media.kind=="series"
     val mainFocus=remember(media.id){FocusRequester()}
     val headerFocus=remember(media.id){FocusRequester()}
+    val detailFocusSection = "media_detail_${media.sourceId}_${media.id}"
+    HayalDialogFocusGuard(detailFocusSection)
     val guideFocus=remember(media.id){FocusRequester()}
     val prefs=remember(ctx){ctx.getSharedPreferences("hayal_media_detail_lists",Context.MODE_PRIVATE)}
     var token by remember{mutableStateOf(HayalMediaDetailMetadata.token(ctx))}
@@ -325,6 +327,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         }
     }
     Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        CompositionLocalProvider(LocalFocusSection provides detailFocusSection) {
         BoxWithConstraints(Modifier.fillMaxSize(.97f).clip(RoundedCornerShape(18.dp)).background(homeBackgroundBrush(theme)).border(1.5.dp,accent.copy(alpha=.8f),RoundedCornerShape(18.dp)).padding(10.dp)){
             val wide=maxWidth>=610.dp
             val posterWidth=(maxWidth*.18f).coerceIn(100.dp,175.dp)
@@ -474,7 +477,11 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
             }
         }
     }
-    if(trailerFullscreen)Dialog(onDismissRequest={trailerFullscreen=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+    }
+    if(trailerFullscreen){
+        HayalDialogFocusGuard("${detailFocusSection}_trailer")
+        Dialog(onDismissRequest={trailerFullscreen=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+        CompositionLocalProvider(LocalFocusSection provides "${detailFocusSection}_trailer") {
         val fullFocus=remember{FocusRequester()}
         LaunchedEffect(Unit){withFrameNanos{};runCatching{fullFocus.requestFocus()}}
         Box(Modifier.fillMaxSize().background(Color.Black),contentAlignment=Alignment.Center){
@@ -488,6 +495,8 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                 }
             }
         }
+    }
+    }
     }
     LaunchedEffect(trailerFullscreen){if(!trailerFullscreen&&trailerPlaying){withFrameNanos{};runCatching{trailerFocus.requestFocus()}}}
     if(sourceDialog)AlertDialog(onDismissRequest={sourceDialog=false},title={Text("Yayın kaynağı")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){sources.forEach{item->DetailButton(detailTurkishLabel(item.sourceName.ifBlank{item.subtitle.ifBlank{"Kaynak"}}),Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),selected=detailSourceKey(item)==detailSourceKey(chosen)){chosen=item;sourceDialog=false}}}},confirmButton={TextButton(onClick={sourceDialog=false}){Text("Kapat")}})

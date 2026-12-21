@@ -679,7 +679,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         }
     }
     LaunchedEffect(page) {
-        HayalFocusHub.rememberItem("nav", page)
+        HayalFocusHub.markUserNavigation()
         // Ekran değiştiğinde yarım kalan çoklu basış zamanlayıcılarını ve tuş durumlarını sıfırla.
         pendingRemoteShorts.values.forEach { it.cancel() }
         pendingRemoteShorts = emptyMap()
